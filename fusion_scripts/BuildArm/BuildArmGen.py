@@ -215,6 +215,39 @@ LUNA_SPEC = {
     'solved': LUNA_SOLVED,
 }
 
+# I2RT YAM (EXO-471): a TABLE-MOUNTED leader arm, base fixed to the table, six revolute joints
+# joint1..joint6 (yam/yam.urdf, vendored from i2rt-robotics/i2rt, see yam/SOURCE.md). Labels
+# Y1..Y6 so nothing keyed on G1's J labels can apply. Width is the DERIVED one (EXO-456, 52 mm)
+# whatever WIDTH_MODE says: there is no manual YAM table and no G1 link to inherit one from by
+# index. pad_r is `armgen.ROTOR_PAD_R` (26) on every link, the module's rotor pad, a default.
+# No wrist side rule and no end link: those are G1 right-arm rules (EXO-444/445); the YAM end
+# (wrist cuff, gripper mount) is out of scope here.
+YAM_URDF = os.path.join(BuildArm.REPO_DIR, 'yam', 'yam.urdf')
+YAM_ARM_NAME = 'generated_yam_arm'
+YAM_REPORT_PATH = os.path.join(BuildArm.REPO_DIR, 'yam', 'exports', 'buildarm_yam_report.txt')
+YAM_JOINTS = [{'label': 'Y%d' % k, 'name': 'joint%d' % k} for k in range(1, 7)]
+YAM_LINKS = link_widths([{'a': 'Y%d' % (k + 1), 'b': 'Y%d' % (k + 2),
+                          'name': 'link_Y%d%d' % (k + 1, k + 2),
+                          'width': sweepgen.RIBBON_W_DERIVED, 'pad_r': armgen.ROTOR_PAD_R}
+                         for k in range(5)], 'derived')
+# Not precomputed: one free sign (Y1), 2 combinations, about 70 s of pure Python in all
+# (`tools/luna_solve.py --arm yam`), so the build enumerates them itself.
+YAM_SOLVED = None
+YAM_SPEC = {
+    'key': 'yam',
+    'name': YAM_ARM_NAME,
+    'urdf': YAM_URDF,
+    'origin_at': 'joint1',
+    # parked 1.2 m off the G1 shoulder along +Y (Luna is at 0.6), display only
+    'offset': (0.0, 1.2, 0.0),
+    'fixed': [],
+    'derived': YAM_JOINTS,
+    'links': YAM_LINKS,
+    'limited': tuple(j['label'] for j in YAM_JOINTS),
+    'report': YAM_REPORT_PATH,
+    'solved': YAM_SOLVED,
+}
+
 
 def report_limits(rep, spec, limits, order, unbuilt=()):
     """EXO-204/EXO-208: the joint limit every generated link stop actually gives, by sweep."""

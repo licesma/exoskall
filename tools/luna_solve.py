@@ -13,6 +13,8 @@ the smallest key is exactly what one process would have done.
 
     python3 tools/luna_solve.py --only 0,1,2,3 --out /tmp/luna_0.json
     python3 tools/luna_solve.py --merge /tmp/luna_*.json
+
+EXO-471: `--arm yam` solves `BuildArmGen.YAM_SPEC` the same way (default `luna`).
 """
 import json
 import os
@@ -24,11 +26,14 @@ sys.path.insert(0, os.path.join(HERE, '_adsk_stub'))
 sys.path.insert(0, os.path.join(HERE, '..', 'fusion_scripts', 'BuildArm'))
 
 
+ARM = 'luna'
+
+
 def _spec():
     import BuildArmGen
     import armgen
     import sweepgen
-    spec = BuildArmGen.LUNA_SPEC
+    spec = {'luna': BuildArmGen.LUNA_SPEC, 'yam': BuildArmGen.YAM_SPEC}[ARM]
     joints, by_child = armgen.parse_urdf(spec['urdf'])
     origin, _a = armgen.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -74,7 +79,7 @@ def merge(files):
                  dict((l, round(v, 4)) for l, v in r['slides'].items() if abs(v) > 1e-9)))
     best = rows[0]
     print()
-    print('TAKEN k=%d, %d of 6 links route, total centre line %.3f mm, total slide %.3f mm'
+    print('TAKEN k=%d, %d links route, total centre line %.3f mm, total slide %.3f mm'
           % (best['k'], best['ok'], best['total'], best['key'][2]))
     print(json.dumps({'signs': best['combo'],
                       'slides': dict((l, round(v, 6)) for l, v in best['slides'].items())},
@@ -87,6 +92,10 @@ def merge(files):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
+    if '--arm' in a:
+        i = a.index('--arm')
+        ARM = a[i + 1]
+        del a[i:i + 2]
     if a and a[0] == '--merge':
         merge(a[1:])
     else:

@@ -1971,6 +1971,10 @@ def route_fits(frames, links, stops=None, target=None):
                                        % (name, gap, target)))
             else:
                 per[(a, b)] = (True, '')
+        # EXO-471: a pair that is not square is refused whatever the slides are, so it is
+        # reported in `per` but never handed to the slide solve as the pair to fix.
+        if table[b].get('unslidable'):
+            continue
         if first is None and not per[(a, b)][0]:
             first = (a, b)
     if first is None:
@@ -2144,7 +2148,22 @@ def solve_spins(frames, links, stops=None, **kw):
         # turns its module and the chain walks on; the refusal is carried on the row and
         # reported by name. A link nobody can draw is still a link nobody builds (EXO-82) -
         # `sweep_route` is the thing that raised, and the caller decides what to do about it.
-        spin, info = encoder_spin(R_ab, t_ab)
+        try:
+            spin, info = encoder_spin(R_ab, t_ab)
+        except ValueError as e:
+            # EXO-471: a pair whose stator axis is NOT in the rotor pad plane (YAM's parallel
+            # pitch axes) has no landing this router can draw (EXO-88). Refused by name; module
+            # B keeps its seed spin and the chain walks on. No slide can change it (a slide moves
+            # a module along its own axis, never its direction), so `route_fits` does not ask
+            # one to. Never reached on G1 or Luna: every pair of both is square.
+            frames[b] = (RB, tB)
+            table[b] = {'spin': 0.0, 'margin': None, 'residual_deg': None,
+                        'encoder_link_deg': None, 'route': None, 'unslidable': True,
+                        'refused': 'NOT SQUARE (EXO-471): %s' % e,
+                        'why': ('no link spins it: the pair is not square, so the seed pose '
+                                'is kept (EXO-471)')}
+            routes[name] = None
+            continue
         per = dict(kw)
         per.update((stops or {}).get(a, {}))
         try:
@@ -2385,7 +2404,9 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
                 try:
                     spin, _info = encoder_spin(R_ab, t_ab)
                 except ValueError:
-                    break
+                    # EXO-471: not square (see `solve_spins`); keep the seed pose and walk
+                    # on, as `solve_spins` does. Never reached on G1 or Luna.
+                    continue
                 spun[b] = (g.frame_spun(RB, spin), tB)
         # EXO-444: the wrist side rule (G1 right arm only, `spec['wrist_side']`): a TIE-BREAK
         # after links, centre line and slide - before the lowest combination. 0 everywhere
