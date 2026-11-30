@@ -3135,6 +3135,47 @@ close('EXO-445: the neck starts inside the pad and stays clear of the M3 counter
       [math.hypot(armgen.END_HAND_X[0], armgen.END_NECK_Y_IN) < armgen.END_PAD_R,
        -armgen.END_NECK_Y_IN > armgen.ROTOR_HOLE_RADIUS + armgen.ROTOR_CBORE_R], [True, True], 0)
 
+# ---------------- EXO-481: the general pair solver (pairgen), any axis angle ----------------
+# Synthetic pairs, each link checked by the independent checker of tools/pair_property_test.py
+# (it shares no geometry code with the solver). The full sweep is that tool's own run.
+import pairgen  # noqa: E402
+sys.path.insert(0, HERE)
+import pair_property_test as _ppt  # noqa: E402
+
+
+def _gen(theta, phi, along, across):
+    _R, _t = _ppt.pair(theta, phi, along, across)
+    _rt, _fit = sweepgen.spin_check(_R, _t, 26.0, 52.0)
+    _ok, _bad, _num = _ppt.check(_R, _t, 26.0, _rt, _fit['spin'])
+    if not _ok:
+        print('     checker: %s' % '; '.join(_bad))
+    return _rt, _ok
+
+
+_sec = pairgen.Section(52.0, 8.0)
+close('EXO-481: the section sets the bend radii: about its width 15, across it 31',
+      [_sec.bend_r(0.0, 1.0), _sec.bend_r(1.0, 0.0)], [15.0, 31.0], 1e-12)
+close('EXO-481: a square pair is still the square solver\'s (G1 J2->J3 frame)',
+      [sweepgen.is_square(*armgen.relative_frame(*F['J2'], *F['J3']))], [True], 0)
+_rf, _okf = _gen(180.0, 0.0, -24.5, 200.0)
+close('EXO-481: parallel axes, coplanar planes -> ONE FLAT PLATE (edge entry, no bend), '
+      'checker passes', [_rf.get('general', False), _rf['attach'] == 'edge',
+                         _rf['family'] == 'flat', _okf, len(_rf['path'])],
+      [True, True, True, True, 1], 0)
+_rs, _oks = _gen(180.0, 0.0, -60.0, 200.0)
+close('EXO-481: parallel axes, planes 35.5 mm apart -> the edge entry with ONE step, checker '
+      'passes', [_rs['attach'] == 'edge', _rs['family'] == 'step', _rs['drop'], _oks],
+      [True, True, -35.5, True], 1e-9)
+_ro, _oko = _gen(60.0, 180.0, 80.0, 80.0)
+close('EXO-481: 60 deg pair -> one face-entry bend, checker passes',
+      [_ro['attach'] == 'face', _ro['family'] == 'bend', abs(_ro['e_deg']), _oko],
+      [True, True, 30.0, True], 1e-9)
+try:
+    _gen(90.0, 0.0, 0.0, 10.0)
+    close('EXO-481: module B on top of the rotor pad is refused', [0], [1], 0)
+except ValueError as _e:
+    close('EXO-481: module B on top of the rotor pad is refused by name', [1], [1], 0)
+
 print()
 if fails:
     print('FAILED:', fails)

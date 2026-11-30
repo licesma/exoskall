@@ -64,6 +64,37 @@ STOP_ANGLE = 348.0
 STOP_CHORD_MARGIN = g.MIN_CLEARANCE
 
 
+def _pairgen():
+    """EXO-481: the general pair solver, imported on first use (it imports this module)."""
+    import pairgen
+    return pairgen
+
+
+def is_square(R_ab, t_ab):
+    """EXO-481: does `sweep_route`'s own (square) solver take this pair? Exactly the two
+    conditions it used to refuse on; everything else goes to `pairgen`."""
+    num = g.landing_numbers(R_ab, t_ab)
+    return 'u' in num and num['snap_axis_rad'] <= AXIS_SQUARE_MAX
+
+
+def _plate_depth_fn(route):
+    """EXO-481: for a general route, the signed distance of an (s, w, z) point past the
+    landing plate's near face along the arrival direction; None for a square route, whose
+    plate is square to s and whose callers keep reading `p[0] - s_near`."""
+    if not route.get('general'):
+        return None
+    if route.get('attach') == 'edge':
+        # an EDGE entry joins the plate flush, in its plane: no face to enter, no EXO-183
+        # collar (the blends are in the plate's own plane, inside its outline)
+        return lambda p: float('inf')
+    u, w, t1, q = route['u'], route['w'], route['t1'], route['near_pt']
+
+    def depth(p):
+        pa = [u[i] * p[0] + w[i] * p[1] + (p[2] if i == 2 else 0.0) for i in range(3)]
+        return sum((pa[i] - q[i]) * t1[i] for i in range(3))
+    return depth
+
+
 # ---------------- small geometry helpers ----------------
 
 def _rot2(p, a):
@@ -394,13 +425,15 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
     ribbon's cross section, the landing plate's outline and every number the report needs.
     """
     num = g.landing_numbers(R_ab, t_ab)
-    if 'u' not in num:
-        raise ValueError('the two joint axes are parallel: the landing plate has no normal '
-                         'in the rotor pad plane (in-plane part %.2e)' % num['zb_in_plane'])
-    if num['snap_axis_rad'] > AXIS_SQUARE_MAX:
-        raise ValueError('the stator axis is %.4f rad out of the rotor pad plane (max %.0e): '
-                         'the landing plate would not face the ribbon'
-                         % (num['snap_axis_rad'], AXIS_SQUARE_MAX))
+    if 'u' not in num or num['snap_axis_rad'] > AXIS_SQUARE_MAX:
+        # EXO-481: the pair is NOT square (parallel or oblique axes). These two conditions
+        # used to refuse it (EXO-471); the general pair solver routes it instead - the same
+        # ribbon, attachments and checks plus ONE bend about the plates' common line. A
+        # square pair never reaches this line, so G1 and Luna size exactly as before.
+        return _pairgen().general_route(R_ab, t_ab, pad_r, width, thickness=thickness,
+                                        web=web, stop_angle=stop_angle, stop_half=stop_half,
+                                        stop_h=stop_h, stop_why=stop_why,
+                                        plate_check=plate_check)
     half_w, half_t = width / 2.0, thickness / 2.0
     u, w = num['u'], num['w']
     axial, y_sign = num['axial'], num['y_sign']
@@ -605,6 +638,18 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                              'body fills the r %.1f cylinder (need %.1f mm outside it)'
                              % (clear_p, at_p[0], at_p[1], at_p[2], CLEAR_Z, CLEAR_R,
                                 g.MIN_CLEARANCE))
+        # EXO-481: `_plate_radial_clearance` reads the plate's w off the A-frame y components
+        # (right only when u = +x_A) and walks only the outline, never the cut at CLEAR_Z, so it
+        # let YAM's link_Y45 plate through module A (20 mm inside it at 13df77e). The same bar,
+        # measured frame-true over the plate's whole area, refuses what it misses; the number
+        # it reports above is left as it was.
+        (m_true, at_true, _w), _pts = _pairgen().plate_vs_a(num, land['R_t'], flange, pad_r)
+        if m_true is not None and m_true < slack - 1e-9:
+            raise ValueError('the landing plate comes %.3f mm inside the r %.1f + %.1f cylinder '
+                             'under module A at A (%.2f, %.2f, %.2f), measured frame-true over '
+                             'its whole area (EXO-481)'
+                             % (-m_true, CLEAR_R, g.MIN_CLEARANCE, at_true[0], at_true[1],
+                                at_true[2]))
         clear_b, at_b = _module_b_clearance(segs, num, half_w, half_t)
         if clear_b is not None and clear_b < CLEAR_R + g.MIN_CLEARANCE + slack:
             raise ValueError('the ribbon passes %.2f mm from axis B alongside module B\'s '
@@ -1267,13 +1312,16 @@ def link_samples(route, step=ACT_STEP, collar=None):
     half_w, half_t = route['width'] / 2.0, route['thickness'] / 2.0
     collar = ELBOW_R_IN if collar is None else collar
     s_near = route['s_near']
+    depth = _plate_depth_fn(route)      # EXO-481: None on a square route
+    owned = route.get('in_plate')       # EXO-481: an edge entry's flush end IS the plate
     ks = (-1.0, -0.5, 0.0, 0.5, 1.0)
     out = []
     for sg in route['path']:
         for p in _sample(sg, step):
             d, n = _seg_frame(sg, p)
             wd = g.cross(d, n)
-            grow = collar if abs(p[0] - s_near) <= collar else 0.0
+            dep = (p[0] - s_near) if depth is None else depth(p)
+            grow = collar if abs(dep) <= collar else 0.0
             h_t, h_w = half_t + grow, half_w + grow
             part = 'ribbon' if grow == 0.0 else COLLAR_PART
             for kt in ks:
@@ -1281,6 +1329,8 @@ def link_samples(route, step=ACT_STEP, collar=None):
                     if abs(kt) < 1.0 and abs(kw) < 1.0:
                         continue
                     q = [p[i] + n[i] * h_t * kt + wd[i] * h_w * kw for i in range(3)]
+                    if owned is not None and owned(q):
+                        continue
                     out.append((part, _swz_to_a(num, q)))
     pad_r = route['pad_r']
     rim = []
@@ -1550,7 +1600,8 @@ def hole_rings(route, ring=None):
     ys = [R_s[i][1] for i in range(3)]
     zs = [R_s[i][2] for i in range(3)]
     inserts = g.insert_slab_points(num, xs, ys, zs)
-    fx0, fx1, fy0, fy1 = route['foot_box']
+    if route['foot_box'] is not None:       # EXO-481: None for an edge entry
+        fx0, fx1, fy0, fy1 = route['foot_box']
     for ins in inserts:
         x_h, y_h = ins['slab']
         bx, by = ins['b']
@@ -1563,7 +1614,8 @@ def hole_rings(route, ring=None):
              g._rect_point_dist((bx, by), *g.actuator_rect(g.ACT_OPEN_MARGIN)))]
         for face in ('untouched', 'entered'):
             bounds = list(common)
-            if face == 'entered':
+            # EXO-481: an edge entry has no footprint on either face (foot_box None)
+            if face == 'entered' and route['foot_box'] is not None:
                 bounds.append(('the ribbon footprint',
                                g._rect_point_dist((x_h, y_h), fx0, fx1, fy0, fy1)))
             why, d = min(bounds, key=lambda b: b[1])
@@ -1693,7 +1745,13 @@ def spin_check(R_ab, t_ab, pad_r, width, quarter=SPIN_QUARTER, tol=SPIN_TOL, **k
     settle (EXO-192's J5 2-cycle cannot happen). A square landing draws its tongue at 0, its
     nearest quarter turn IS 0, and every EXO-150 number is unchanged - to the bit.
 
-    Returns (route, fit); `spin_walk` is [(tongue asked, tongue drawn)] per sizing."""
+    Returns (route, fit); `spin_walk` is [(tongue asked, tongue drawn)] per sizing.
+
+    EXO-481: a pair that is not square goes to `pairgen.spin_check`, which sizes each of its
+    candidates at that candidate's own encoder spin (+Y along its tongue) and returns the
+    same (route, fit)."""
+    if not is_square(R_ab, t_ab):
+        return _pairgen().spin_check(R_ab, t_ab, pad_r, width, **kw)
     spin, info = encoder_spin(R_ab, t_ab, 0.0)
     route = sweep_route(g.spin_frame(R_ab, spin), t_ab, pad_r, width, **kw)
     th, walk = route['tongue_deg'], [(0.0, route['tongue_deg'])]
@@ -1964,7 +2022,11 @@ def route_fits(frames, links, stops=None, target=None):
             per[(a, b)] = (False, '%s: %s' % (name, table[b]['refused']))
         else:
             route = table[b]['route']
-            gap, _at = rotor_join_clearance(route['numbers'], pad_r, route['pad_trim'])
+            if route.get('general'):
+                # EXO-481: measured in the true frame B (any axis angle) by the general solver
+                gap = route['rotor_join_gap']
+            else:
+                gap, _at = rotor_join_clearance(route['numbers'], pad_r, route['pad_trim'])
             if gap < target - 1e-6:
                 per[(a, b)] = (False, ('%s: the rotor join clears module B by %.3f mm, '
                                        'under the %.2f mm this solve asks for'
@@ -2118,6 +2180,85 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
     return slides, rows
 
 
+def flatten_steps(remake, links, order, slides, stops=None, target=None):
+    """EXO-481 (Esteban, 2026-11-30): a link that joins the next stator by an EDGE entry between
+    PARALLEL planes is one flat plate when the rotor pad plane and the landing plate plane
+    coincide, and a STEP (a level change) when they do not. A module's slide along its own
+    axis moves one of the two planes, so every such step left after `solve_slides` is offered
+    the slide that removes it: module B by the step (its landing module), else module A.
+
+    A candidate is taken only if, at it, every link that routed still routes and still fits
+    (`route_fits`), the stepped link comes out flat, no link that was flat gets a step, and
+    no module pair closes below min(its gap before, MIN_CLEARANCE + SLIDE_MARGIN) - the same
+    comparative guard as EXO-218. Links in chain order; nothing else moves.
+
+    `remake(slides)` returns the seed frames at those slides. Returns (slides, rows) with rows
+    in `solve_slides`' shape. An arm with no non-square pair returns at once, untouched."""
+    target = g.MIN_CLEARANCE + SLIDE_MARGIN if target is None else target
+    slides = dict(slides)
+    frames = remake(slides)
+    if all(is_square(*g.relative_frame(frames[a][0], frames[a][1], frames[b][0], frames[b][1]))
+           for _n, a, b, _p, _w in links):
+        return slides, []
+    rows = []
+
+    def state(sl):
+        fr = remake(sl)
+        _spun, table = solve_spins(fr, links, stops=stops)
+        fam = {}
+        for name, a, b, pad_r, width in links:
+            rt = table[b].get('route')
+            fam[name] = (None if rt is None else
+                         (rt.get('family') if rt.get('attach') == 'edge' else 'face'),
+                         None if rt is None else rt.get('drop', 0.0))
+        fits = route_fits(fr, links, stops)
+        gaps = dict(((p[0], p[1]), p[2]) for p in module_pairs(fr, order, {}))
+        return fr, fam, fits, gaps
+
+    for name, a, b, pad_r, width in links:
+        fr, fam, fits, gaps = state(slides)
+        kind, drop = fam[name]
+        if kind != 'step':
+            continue
+        R_ab, _t = g.relative_frame(fr[a][0], fr[a][1], fr[b][0], fr[b][1])
+        zz = R_ab[2][2]                          # B's own axis . A's axis = +/- 1 (parallel)
+        cands = []
+        for lab, sl in ((b, -drop / zz), (a, drop)):
+            trial = dict(slides)
+            trial[lab] = trial[lab] + sl
+            _f2, fam2, fits2, gaps2 = state(trial)
+            why = ''
+            if fam2[name][0] != 'flat':
+                why = 'the link is still a %s (%+.3f mm)' % (fam2[name][0], fam2[name][1] or 0.0)
+            for nm, (k0, _d0) in fam.items():
+                if not why and k0 == 'flat' and fam2[nm][0] != 'flat':
+                    why = '%s was flat and gets a %s' % (nm, fam2[nm][0])
+            per0, per2 = fits[3], fits2[3]
+            for key, st in per2.items():
+                if not why and per0.get(key, (False, ''))[0] and not st[0]:
+                    why = '%s <-> %s stops fitting: %s' % (key[0], key[1], st[1])
+            spoilt = [k for k in gaps2 if gaps2[k] < min(target, gaps[k]) - 1e-9]
+            if not why and spoilt:
+                why = 'it closes %s <-> %s to %.3f mm (it was %.3f)' % (
+                    spoilt[0][0], spoilt[0][1], gaps2[spoilt[0]], gaps[spoilt[0]])
+            pair_gap_after = gaps2.get((a, b), gaps2.get((b, a)))
+            cands.append({'module': lab, 'sign': 1 if sl >= 0 else -1, 'slide': abs(sl),
+                          'gap': pair_gap_after, 'why': why, 'value': sl})
+            if not why:
+                break
+        ok = [c for c in cands if not c['why']]
+        take = ok[0] if ok else None
+        if take is not None:
+            slides[take['module']] += take['value']
+        rows.append({'pair': (a, b), 'gap0': gaps.get((a, b), gaps.get((b, a))),
+                     'taken': take, 'candidates': cands, 'why': '' if take else
+                     'no slide flattens %s without a cost elsewhere: it keeps its step' % name,
+                     'trigger': ('EXO-481: %s joins %s by an edge entry with a %+.3f mm step '
+                                 'between the two parallel planes; the slide that makes them '
+                                 'one plane is offered' % (name, b, drop))})
+    return slides, rows
+
+
 def solve_spins(frames, links, stops=None, **kw):
     """Fix the whole chain's spins by the EXO-150 rule and check each link at its own.
 
@@ -2148,14 +2289,21 @@ def solve_spins(frames, links, stops=None, **kw):
         # turns its module and the chain walks on; the refusal is carried on the row and
         # reported by name. A link nobody can draw is still a link nobody builds (EXO-82) -
         # `sweep_route` is the thing that raised, and the caller decides what to do about it.
+        general = not is_square(R_ab, t_ab)
         try:
-            spin, info = encoder_spin(R_ab, t_ab)
+            if general:
+                # EXO-481: not square - the general pair solver fixes the spin together with
+                # the route (`spin_check` below dispatches to it); there is no route-free
+                # spin to read first, so a refused general pair keeps its seed spin (0).
+                spin, info = 0.0, {'residual_deg': None, 'why': (
+                    'EXO-481: not square, so the spin is the general route\'s own')}
+            else:
+                spin, info = encoder_spin(R_ab, t_ab)
         except ValueError as e:
-            # EXO-471: a pair whose stator axis is NOT in the rotor pad plane (YAM's parallel
-            # pitch axes) has no landing this router can draw (EXO-88). Refused by name; module
-            # B keeps its seed spin and the chain walks on. No slide can change it (a slide moves
-            # a module along its own axis, never its direction), so `route_fits` does not ask
-            # one to. Never reached on G1 or Luna: every pair of both is square.
+            # EXO-471's refusal, kept as a guard. Since EXO-481 it is unreachable: `is_square`
+            # passes only |z_B . z_A| <= sin(AXIS_SQUARE_MAX), inside `encoder_spin`'s own
+            # bound, and every other pair takes the general branch above. Module B keeps its
+            # seed spin and the chain walks on.
             frames[b] = (RB, tB)
             table[b] = {'spin': 0.0, 'margin': None, 'residual_deg': None,
                         'encoder_link_deg': None, 'route': None, 'unslidable': True,
@@ -2382,6 +2530,13 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
             return route_fits(trial, links, _stops)
 
         slides, srows = solve_slides(frames, order, fits=fits)
+        # EXO-481: a stepped edge entry between parallel planes is offered the slide that
+        # makes it one flat plate. Returns at once on an arm whose pairs are all square.
+        slides, frows = flatten_steps(
+            lambda sl, _combo=combo: seed_frames(spec, joints, by_child, shift, signs=_combo,
+                                                 slides=sl)[0],
+            links, order, slides, stops)
+        srows = srows + frows
         frames, _labels, _tbl = seed_frames(spec, joints, by_child, shift, signs=combo,
                                             slides=slides)
         ok, total, why = 0, 0.0, []
@@ -2404,8 +2559,8 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
                 try:
                     spin, _info = encoder_spin(R_ab, t_ab)
                 except ValueError:
-                    # EXO-471: not square (see `solve_spins`); keep the seed pose and walk
-                    # on, as `solve_spins` does. Never reached on G1 or Luna.
+                    # not square and the general route refused it too (EXO-471/481): keep the
+                    # seed pose and walk on, as `solve_spins` does. Never reached on G1 or Luna.
                     continue
                 spun[b] = (g.frame_spun(RB, spin), tB)
         # EXO-444: the wrist side rule (G1 right arm only, `spec['wrist_side']`): a TIE-BREAK
@@ -2639,7 +2794,12 @@ def elbow_radii(route, r_in=None, r_out=None):
     inserts = g.insert_slab_points(num, [R_s[i][0] for i in range(3)],
                                    [R_s[i][1] for i in range(3)],
                                    [R_s[i][2] for i in range(3)])
-    d_rib = min(g._rect_point_dist(i['slab'], *route['foot_box']) for i in inserts)
+    if route['foot_box'] is None:
+        # EXO-481: an edge entry has no footprint on the plate's faces; its inside round is
+        # where the strip meets the rim, held to the inserts' rings by the outline itself
+        d_rib = min(g.outline_point_dist(i['slab'], route['flange']) for i in inserts)
+    else:
+        d_rib = min(g._rect_point_dist(i['slab'], *route['foot_box']) for i in inserts)
     cap_seat = d_rib - g.HOLE_R - g.HOLE_FLAT_RING
     out = {'r_in_asked': ri, 'r_out_asked': ro,
            'r_in': min(ri, cap_seat), 'r_out': min(ro, cap_rim),
@@ -2659,6 +2819,8 @@ def elbow_radii(route, r_in=None, r_out=None):
 
 def describe(route):
     n = route
+    if n.get('general'):
+        return _pairgen().describe(n)                # EXO-481: its own report
     out = ['ribbon %.0f x %.1f mm, %d path segments' % (n['width'], n['thickness'],
                                                         len(n['path']))]
     if n['plan_alpha_deg']:

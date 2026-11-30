@@ -34,9 +34,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
 import armgen                      # noqa: E402
 import sweepgen                    # noqa: E402
+import pairgen                     # noqa: E402  (EXO-481: the general pair solver)
 import BuildArm                    # noqa: E402
 importlib.reload(armgen)
 importlib.reload(sweepgen)
+importlib.reload(pairgen)
 importlib.reload(BuildArm)
 
 ARM_NAME = 'generated_R_arm_general'
@@ -379,10 +381,13 @@ def report_slides(rep, frames, order, slides, rows):
             '' if abs(v) > 1e-9 else '  (its neighbours already clear: nothing moves)'))
     for r in rows:
         a, b = r['pair']
-        rep('  %s <-> %s: %s. Four candidates, each the smallest slide of ONE module in '
-            'ONE direction that makes the pair fit:'
+        rep('  %s <-> %s: %s. %s'
             % (a, b, r.get('trigger') or 'the two module bodies are %.3f mm apart, under '
-               'MIN_CLEARANCE %.1f' % (r['gap0'], armgen.MIN_CLEARANCE)))
+               'MIN_CLEARANCE %.1f' % (r['gap0'], armgen.MIN_CLEARANCE),
+               'The two candidates (module B, then module A), each the slide that makes the '
+               'planes one:' if str(r.get('trigger', '')).startswith('EXO-481') else
+               'Four candidates, each the smallest slide of ONE module in ONE direction that '
+               'makes the pair fit:'))
         for c in r['candidates']:
             if c['slide'] is None:
                 rep('      %-3s %+d: refused - %s' % (c['module'], c['sign'], c['why']))
@@ -567,6 +572,38 @@ def elbow_edges(body, arm, route, tol=5e-3):
     pad_r = route['pad_r']
     sets = {'inside': [], 'pad': [], 'outside': []}
     rows = []
+    general = bool(route.get('general'))
+
+    def _general_where(c, s, ww, z, z0, z1):
+        """EXO-481, NEVER EXECUTED. FACE entry: `inside` = concave edges in the plane of the
+        face the link enters, `outside` = convex edges in the opposite face on the tongue end.
+        EDGE entry: the link joins the disk in its own plane, so its concave corners are
+        where the strip's walls meet the disk rim; they span the plate's thickness, like the
+        rotor pad's `pad` set, and take the inside round. `pad` is unchanged."""
+        loc = [u_r[i] * s + w_r[i] * ww + (z if i == 2 else 0.0) for i in range(3)]
+        zp = [route['R_t'][i][2] for i in range(3)]
+        d = [loc[i] - num['t_ab'][i] for i in range(3)]
+        zeta = armgen.dot(d, zp)
+        if (c == 'concave' and abs(math.hypot(s, ww) - pad_r) < tol
+                and -tol <= z <= armgen.PAD_T + tol and abs(z1 - z0) > armgen.PAD_T / 2.0):
+            return 'pad'
+        if route['attach'] == 'edge':
+            x_t = [route['R_t'][i][0] for i in range(3)]
+            y_t = [route['R_t'][i][1] for i in range(3)]
+            rho = math.hypot(armgen.dot(d, x_t), armgen.dot(d, y_t))
+            in_slab = (armgen.STATOR_UNDERSIDE_Z - armgen.PAD_T - tol <= zeta
+                       <= armgen.STATOR_UNDERSIDE_Z + tol)
+            if c == 'concave' and in_slab and abs(rho - route['land_r']) < 0.5:
+                return 'inside'
+            return None
+        t1 = route['t1']
+        dn = armgen.dot([loc[i] - route['near_pt'][i] for i in range(3)], t1)
+        df = armgen.dot([loc[i] - route['far_pt'][i] for i in range(3)], t1)
+        if c == 'concave' and abs(dn) < tol:
+            return 'inside'
+        if c == 'convex' and abs(df) < tol and _on_tongue_end(s, ww, z) < tol:
+            return 'outside'
+        return None
     for i in range(body.edges.count):
         e = body.edges.item(i)
         s, w, z = arm.swz(e.pointOnEdge)
@@ -575,7 +612,11 @@ def elbow_edges(body, arm, route, tol=5e-3):
         z0 = arm.swz(e.startVertex.geometry)[2] if e.startVertex else z
         z1 = arm.swz(e.endVertex.geometry)[2] if e.endVertex else z
         where = None
-        if c == 'concave' and abs(s - route['s_near']) < tol:
+        if general:
+            # EXO-481 (NEVER EXECUTED - written without Fusion): the plate is not square to s,
+            # so the faces are found by their distance along the plate normal
+            where = _general_where(c, s, w, z, z0, z1)
+        elif c == 'concave' and abs(s - route['s_near']) < tol:
             where = 'inside'
         elif (c == 'concave' and abs(math.hypot(s, w) - pad_r) < tol
               and -tol <= z <= armgen.PAD_T + tol
@@ -1414,6 +1455,15 @@ def build_arm(spec, app, ui, design, log=None, interactive=False):
                else '%.3f mm' % route['clearance_plate'], sweepgen.CLEAR_Z,
                armgen.MIN_CLEARANCE, sweepgen.CLEAR_R))
         rep('      rotor pad vs module B (EXO-181): %s' % route['pad_trim_why'])
+        if route.get('general'):
+            # EXO-481: measured as the true distance to module B's keep-out solid
+            rep('      link vs module B (EXO-481, distance to its stator, rotor face and the next '
+                'link\'s rotor join): %s bare, %s with the EXO-183 collar (need %.1f and 0.0)'
+                % ('never near it' if route['clearance_b'] is None
+                   else '%.3f mm' % route['clearance_b'],
+                   'n/a' if route['clearance_b_collar'] is None
+                   else '%.3f mm' % route['clearance_b_collar'], armgen.MIN_CLEARANCE))
+            continue
         rep('      ribbon vs module B: %s bare, %s with the EXO-183 collar the EXO-151 '
             'fillet puts on it where it enters the plate (need %.1f and %.1f)'
             % ('never alongside it' if route['clearance_b'] is None
@@ -1682,11 +1732,17 @@ def build_arm(spec, app, ui, design, log=None, interactive=False):
             '(EXO-370/394: the fused rotor top\'s joint face is z %.1f, inside module A; '
             'the link stop block %.1f mm deep; no blend is below the pad plane '
             'by construction)' % (armgen.STATOR_PAD_R, zmin, armgen.TOP_Z_MIN, armgen.STOP_H))
-        rep('    guard 2 (EXO-79): the outer round starts %.3f mm from the plate axis, '
-            'need >= %.1f + %.1f = %.1f -> %s'
-            % (start, armgen.STATOR_PAD_R, sweepgen.RIM_MARGIN,
-               armgen.STATOR_PAD_R + sweepgen.RIM_MARGIN,
-               'OK' if start >= armgen.STATOR_PAD_R + sweepgen.RIM_MARGIN - 1e-9 else 'FAIL'))
+        if route.get('attach') == 'edge':
+            # EXO-481 (never executed): an edge entry has no outer round on the far face
+            rep('    guard 2 (EXO-79): n/a - an edge entry joins the plate in its own plane, '
+                'the far face carries no round')
+        else:
+            rep('    guard 2 (EXO-79): the outer round starts %.3f mm from the plate axis, '
+                'need >= %.1f + %.1f = %.1f -> %s'
+                % (start, armgen.STATOR_PAD_R, sweepgen.RIM_MARGIN,
+                   armgen.STATOR_PAD_R + sweepgen.RIM_MARGIN,
+                   'OK' if start >= armgen.STATOR_PAD_R + sweepgen.RIM_MARGIN - 1e-9
+                   else 'FAIL'))
         rep('    guard 3 (EXO-124/128): %d openings measured on the filleted body; smallest '
             'rotor-pad ring %.3f mm (nan: every M3 opening is a counterbore floor, held to '
             'the M3 head, EXO-383), smallest landing-plate ring %.3f mm, need %.2f -> %s'
