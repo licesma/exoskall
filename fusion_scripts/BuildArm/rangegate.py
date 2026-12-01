@@ -380,6 +380,24 @@ def bodies(plan):
         if r is not None:
             B[k] += _ribbon_pieces(L['name'], F, r)
             B[k] += _plate_wedges(L['name'], F, r)
+    E = plan.get('end_link')
+    if E is not None and not E.get('refused'):
+        # EXO-578: the end link on the last rotor - pad, fused top, stop, mount block
+        a = E['a']
+        k = order.index(a) + 1
+        F = _frame_mm(plan, a)
+        B[k].append(_module_cyl('%s.pad' % a, F, (E['pad_z'][0], E['pad_z'][1], E['pad_r'])))
+        B[k].append(_module_cyl('%s.fusedtop' % a, F, FUSED_TOP))
+        st = E.get('stop')
+        if st:
+            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], E['pad_r'],
+                                 st.get('stop_h', g.STOP_H))
+        z0, z1 = E['mount_z']
+        for pc in E['mount_pieces']:
+            pts = [_to_world(F, (x, y, z)) for (x, y) in pc for z in (z0, z1)]
+            # the lobes' outer arcs are sampled every 5 deg: their sagitta is the pad
+            B[k].append(Hull('%s.mount' % E['name'], pts,
+                             E['pad_r'] * (1.0 - math.cos(math.radians(2.5)))))
     return B
 
 
@@ -620,7 +638,7 @@ REPAIR_SLIDES = (-30.0, -20.0, -10.0, 10.0, 20.0, 30.0)
 REPAIR_ROUNDS = 3
 
 
-def range_repair(make, slides, rep=None, step=5.0):
+def range_repair(make, slides, rep=None, step=5.0, slide_max=None):
     """Try to FREE lost joint range by sliding one module along its own axis (the kinematics
     are untouched: the axis line stays the URDF's), the degree of freedom the planner already
     has. `make(slides)` returns the plan at those slides. Each round: gate the plan (single
@@ -658,6 +676,8 @@ def range_repair(make, slides, rep=None, step=5.0):
             for ds in REPAIR_SLIDES:
                 sl = dict(cur_sl)
                 sl[lab] = sl.get(lab, 0.0) + ds
+                if slide_max and lab in slide_max and sl[lab] > slide_max[lab] + 1e-9:
+                    continue
                 trial = make(sl)
                 if (sum(L['route'] is None for L in trial['links'])
                         > sum(L['route'] is None for L in cur['links'])):

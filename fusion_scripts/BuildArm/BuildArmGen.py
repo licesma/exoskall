@@ -280,6 +280,8 @@ YAM_SPEC = {
     'limited': tuple(j['label'] for j in YAM_JOINTS),
     'report': YAM_REPORT_PATH,
     'solved': YAM_SOLVED,
+    # EXO-578: the end link on joint6's rotor holds the URDF tip frame (arms/corpus.json)
+    'tip_link': 'gripper',
     # EXO-472: link_Y12's plate stands on its own rotor pad (tongue end = the pad underside), so
     # the EXO-151 OUTER round's edge set is two 1.759 mm stubs where the plate's far face leaves
     # the pad rim, and Fusion refuses every radius on them down to 0.05 mm. On this arm that

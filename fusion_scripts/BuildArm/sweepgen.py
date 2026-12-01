@@ -2103,7 +2103,8 @@ def route_fits(frames, links, stops=None, target=None):
     return False, per[first][1], first, per
 
 
-def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
+def solve_slides(frames, order, target=None, max_rounds=8, fits=None, init=None,
+                 slide_max=None):
     """EXO-170, generalised by EXO-214: solve every module's position along its own axis.
 
     **The rule.**
@@ -2134,6 +2135,10 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
     pair the solve had to fix, carrying every candidate it sized."""
     target = g.MIN_CLEARANCE + SLIDE_MARGIN if target is None else target
     slides = dict((lab, 0.0) for lab in order)
+    # EXO-578: a module may start off 0 (the last one, under its end link) and may have a
+    # most positive slide it can take (the end link's mount face must stay over the pad)
+    slides.update(init or {})
+    slide_max = slide_max or {}
     rows = []
     for _round in range(max_rounds):
         pairs = module_pairs(frames, order, slides)
@@ -2172,6 +2177,12 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
         cands = []
         for lab, which in ((a, 'a'), (b, 'b')):
             for sign in (+1, -1):
+                if sign > 0 and lab in slide_max and slides[lab] >= slide_max[lab] - SLIDE_TOL:
+                    cands.append({'module': lab, 'sign': sign, 'slide': None, 'gap': None,
+                                  'why': 'its end link needs it at %+.3f mm or below (EXO-578)'
+                                         % slide_max[lab]})
+                    continue
+
                 def _fits_s(_lab=lab, _sign=sign, _a=a, _b=b, _before=per_before):
                     if fits is None:
                         return None
@@ -2203,6 +2214,11 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
                     continue
                 trial = dict(slides)
                 trial[lab] = trial[lab] + sign * s
+                if lab in slide_max and trial[lab] > slide_max[lab] + 1e-9:
+                    cands.append({'module': lab, 'sign': sign, 'slide': None, 'gap': None,
+                                  'why': 'its end link needs it at %+.3f mm or below (EXO-578)'
+                                         % slide_max[lab]})
+                    continue
                 after = dict(((p[0], p[1]), p[2])
                              for p in module_pairs(frames, order, trial))
                 worst = min(after.values())
@@ -2239,7 +2255,7 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None):
     return slides, rows
 
 
-def flatten_steps(remake, links, order, slides, stops=None, target=None):
+def flatten_steps(remake, links, order, slides, stops=None, target=None, slide_max=None):
     """EXO-481 (Esteban, 2026-11-30): a link that joins the next stator by an EDGE entry between
     PARALLEL planes is one flat plate when the rotor pad plane and the landing plate plane
     coincide, and a STEP (a level change) when they do not. A module's slide along its own
@@ -2292,6 +2308,12 @@ def flatten_steps(remake, links, order, slides, stops=None, target=None):
         for lab, sl in ((b, -drop / zz), (a, drop)):
             trial = dict(slides)
             trial[lab] = trial[lab] + sl
+            if slide_max and lab in slide_max and trial[lab] > slide_max[lab] + 1e-9:
+                cands.append({'module': lab, 'sign': 1 if sl >= 0 else -1, 'slide': abs(sl),
+                              'gap': None, 'value': sl,
+                              'why': 'its end link needs it at %+.3f mm or below (EXO-578)'
+                                     % slide_max[lab]})
+                continue
             _f2, fam2, fits2, gaps2 = state(trial)
             why = ''
             if fam2[name][0] != 'flat':
@@ -2514,6 +2536,10 @@ def joint_stops(spec, joints, links, signs):
     axis sign, the only other thing the rule reads."""
     by_label = dict((j['label'], j) for j in spec_joints(spec))
     out = {}
+    if spec.get('tip_link'):
+        # EXO-578: the end link carries the last joint's stop like any link
+        links = list(links) + [('end', spec_joints(spec)[-1]['label'], None, g.ROTOR_PAD_R,
+                                None)]
     for name, a, b, pad_r, width in links:
         if a not in spec['limited'] or a not in by_label:
             continue
@@ -2598,17 +2624,20 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
                                         slides=slides)
             return route_fits(trial, links, _stops)
 
-        slides, srows = solve_slides(frames, order, fits=fits)
+        # EXO-578: an arm with an end link starts its last module where the mount face holds
+        # the tip frame, and never lets it slide past that
+        smax = end_slide_max(spec, joints, by_child, axis_signs_of(spec, combo, table)) or {}
+        slides, srows = solve_slides(frames, order, fits=fits, init=smax, slide_max=smax)
         # EXO-481: a stepped edge entry between parallel planes is offered the slide that
         # makes it one flat plate. Returns at once on an arm whose pairs are all square.
         slides, frows = flatten_steps(
             lambda sl, _combo=combo: seed_frames(spec, joints, by_child, shift, signs=_combo,
                                                  slides=sl)[0],
-            links, order, slides, stops)
+            links, order, slides, stops, slide_max=smax)
         srows = srows + frows
         # EXO-526: the RANGE GATE - a slide that frees lost joint range is taken (rangegate)
         slides, rrows, lost = range_repair_slides(spec, joints, by_child, shift, links, order,
-                                                  slides, stops, combo, rep)
+                                                  slides, stops, combo, rep, slide_max=smax)
         srows = srows + rrows
         frames, _labels, _tbl = seed_frames(spec, joints, by_child, shift, signs=combo,
                                             slides=slides)
@@ -2963,6 +2992,142 @@ def describe(route):
     return out
 
 
+# ---------------- EXO-578: the END LINK ----------------
+# Every arm ends in a generated end link on the LAST joint's rotor: the same rotor pad as
+# every link (r ROTOR_PAD_R, ROTOR_PAD_T thick, bolted by the four rotor M3s), carrying that
+# joint's link stop sized from its URDF limits (so the joint has a stop and an encoder zero
+# reference like every other), and a MOUNT BLOCK on top of the pad whose top face holds the
+# URDF tip frame (the corpus entry's `tip_link`). The block is a disk of END_MOUNT_R with four
+# open slots over the rotor screws (their heads and a straight driver path stay clear), so it
+# is a hub square of half side END_HUB plus four convex lobes. The tool's bolt pattern is
+# per-tool data: the face is BLANK unless `spec['end_mount_pattern']` lists holes.
+END_MOUNT_T = 8.0           # mm; the least height of the mount block over the pad top
+END_SLOT_CLEAR = 0.4        # mm; radial clearance round a rotor screw head in its slot
+END_MOUNT_R = g.ROTOR_PAD_R
+END_SLOT_HALF = g.ROTOR_CBORE_R + END_SLOT_CLEAR                      # 3.5
+END_HUB = g.ROTOR_HOLE_RADIUS - g.ROTOR_CBORE_R - END_SLOT_CLEAR      # 7.5
+END_H_MIN = g.ROTOR_PAD_T + END_MOUNT_T                                # 16: face over the rotor face
+
+
+def link_world_frame(link, joints, by_child):
+    """World (R, t m) of a URDF link at q = 0: its parent joints' origins composed from the root
+    (fixed and moving joints alike; the joint angles are 0)."""
+    chain, lk = [], link
+    while lk in by_child:
+        j = joints[by_child[lk]]
+        chain.append(j)
+        lk = j['parent']
+    chain.reverse()
+    R = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    t = [0.0, 0.0, 0.0]
+    for j in chain:
+        t = [t[i] + sum(R[i][k] * j['xyz'][k] for k in range(3)) for i in range(3)]
+        R = g.matmul(R, g._rpy_to_R(*j['rpy']))
+    return R, t
+
+
+def end_slide_max(spec, joints, by_child, signs):
+    """{last label: the most positive slide its module may take} for an arm with an end link
+    (None otherwise): the tip frame's origin must lie END_H_MIN or more above the rotor face
+    along the module's own +Z. The slide solvers start the module there."""
+    tip = spec.get('tip_link')
+    if not tip:
+        return None
+    last = spec_joints(spec)[-1]
+    t_j, ax = g.joint_world_pose(last['name'], joints, by_child)
+    _R, t_tip = link_world_frame(tip, joints, by_child)
+    z = [signs.get(last['label'], 1) * v for v in ax]
+    along = g.dot([(t_tip[i] - t_j[i]) * 1000.0 for i in range(3)], z)
+    return {last['label']: along - END_H_MIN}
+
+
+def end_mount_outline(step_deg=5.0):
+    """The mount block's outline in the module frame: (ring [(x, y)] counter-clockwise, convex
+    pieces [[(x, y)], ...]). Slots of half width END_SLOT_HALF run from END_HUB out through the
+    rim on each rotor screw angle."""
+    R, a, hub = END_MOUNT_R, END_SLOT_HALF, END_HUB
+    e = math.asin(a / R)
+    ring, pieces = [], [[(-hub, -hub), (hub, -hub), (hub, hub), (-hub, hub)]]
+    angs = sorted(g.ROTOR_HOLE_ANGLES)
+    for k, s0 in enumerate(angs):
+        s1 = angs[(k + 1) % len(angs)] + (360.0 if k + 1 == len(angs) else 0.0)
+        c0, c1 = math.radians(s0), math.radians(s1)
+        u0, u1 = (math.cos(c0), math.sin(c0)), (math.cos(c1), math.sin(c1))
+        a0, a1 = c0 + e, c1 - e
+        n = max(2, int(math.ceil(math.degrees(a1 - a0) / step_deg)) + 1)
+        arc = [(R * math.cos(a0 + (a1 - a0) * i / (n - 1)), R * math.sin(a0 + (a1 - a0) * i / (n - 1)))
+               for i in range(n)]
+        # slot s1's near edge inward to the hub, across its inner end, its far edge out
+        v1 = (-u1[1], u1[0])                       # left of the slot direction
+        out_in = math.sqrt(R * R - a * a)
+        edge_in = [(u1[0] * out_in - v1[0] * a, u1[1] * out_in - v1[1] * a),
+                   (u1[0] * hub - v1[0] * a, u1[1] * hub - v1[1] * a),
+                   (u1[0] * hub + v1[0] * a, u1[1] * hub + v1[1] * a),
+                   (u1[0] * out_in + v1[0] * a, u1[1] * out_in + v1[1] * a)]
+        ring += arc + edge_in
+        # the lobe between slot s0 and slot s1: {along s0 side >= a, along s1 side >= a, r <= R}
+        v0 = (-u0[1], u0[0])
+        lobe = [(u0[0] * out_in + v0[0] * a, u0[1] * out_in + v0[1] * a)] + arc[1:-1] + [
+            (u1[0] * out_in - v1[0] * a, u1[1] * out_in - v1[1] * a)]
+        corner = (u0[0] * a + v0[0] * a, u0[1] * a + v0[1] * a)
+        pieces.append(lobe + [corner])
+    # the ring starts on slot angs[0]'s far edge: rotate so it is closed and simple
+    return ring, pieces
+
+
+def _point_in_poly(p, poly):
+    x, y = p
+    inside = False
+    for i in range(len(poly)):
+        (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+        if (y0 > y) != (y1 > y) and x0 + (y - y0) * (x1 - x0) / (y1 - y0) > x:
+            inside = not inside
+    return inside
+
+
+def end_link(spec, joints, by_child, shift, frames, signs, stops):
+    """The end link of a plan (None for a spec without `tip_link`): everything in the last
+    module's frame (mm) except `end_mount`, which is the URDF tip frame in the world (URDF root
+    frame at q = 0, R columns, t mm). `refused` names what cannot be built."""
+    tip = spec.get('tip_link')
+    if not tip:
+        return None
+    last = spec_joints(spec)[-1]
+    lab = last['label']
+    RA, tA = frames[lab]
+    R_tip, t_tip = link_world_frame(tip, joints, by_child)
+    tA_w = [(tA[i] + shift[i]) * 1000.0 for i in range(3)]
+    d = [t_tip[i] * 1000.0 - tA_w[i] for i in range(3)]
+    loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # tip origin, module A
+    ring, pieces = end_mount_outline()
+    st = (stops or {}).get(lab)
+    out = {'name': 'end_%s' % lab, 'a': lab, 'joint': last['name'], 'tip_link': tip,
+           'pad_r': g.ROTOR_PAD_R, 'pad_z': [0.0, g.ROTOR_PAD_T],
+           'stop': None if st is None else {'stop_angle': st['stop_angle'],
+                                            'stop_half': st['stop_half'],
+                                            'stop_h': st['stop_h'], 'stop_why': st['stop_why']},
+           'mount_z': [g.ROTOR_PAD_T, loc[2]], 'mount_ring': ring, 'mount_pieces': pieces,
+           'tip_local': loc, 'face_h': loc[2],
+           'end_mount': {'joint': lab, 'link': tip, 'R': [list(r) for r in R_tip],
+                         't': [t_tip[i] * 1000.0 for i in range(3)],
+                         'face_normal_world': [RA[i][2] for i in range(3)],
+                         'pattern': spec.get('end_mount_pattern'),
+                         'pattern_why': ('blank: the tool\'s bolt pattern is per-tool data '
+                                         '(spec end_mount_pattern)' if not
+                                         spec.get('end_mount_pattern') else 'spec')},
+           'refused': None}
+    if st is None and lab in spec.get('limited', ()):
+        out['refused'] = 'the last joint is limited but no stop was sized for it'
+    elif loc[2] < END_H_MIN - 1e-6:
+        out['refused'] = ('the tip frame lies %.3f mm over the last rotor face; the end link '
+                          'needs %.1f (pad %.1f + mount %.1f)' % (loc[2], END_H_MIN,
+                                                                g.ROTOR_PAD_T, END_MOUNT_T))
+    elif not _point_in_poly((loc[0], loc[1]), ring):
+        out['refused'] = ('the tip frame is %.3f mm off the last axis, outside the mount face'
+                          % math.hypot(loc[0], loc[1]))
+    return out
+
+
 # ---------------- EXO-526: the arm plan as data ----------------
 
 def _joint_rows(spec, joints, by_child, shift):
@@ -2976,8 +3141,17 @@ def _joint_rows(spec, joints, by_child, shift):
     return rows
 
 
+def _signs_of(spec, joints, by_child, seed):
+    """Every module's axis sign read off seeded frames (+1: module Z along the URDF axis)."""
+    out = {}
+    for j in spec_joints(spec):
+        _t, ax = g.joint_world_pose(j['name'], joints, by_child)
+        out[j['label']] = 1 if g.dot([seed[j['label']][0][i][2] for i in range(3)], ax) > 0 else -1
+    return out
+
+
 def range_repair_slides(spec, joints, by_child, shift, links, order, slides, stops, combo,
-                        rep=None):
+                        rep=None, slide_max=None):
     """EXO-526: hand the plan at these slides to `rangegate.range_repair`, which takes a
     module slide that frees lost joint range when one does (every link still routed, no
     module pair closer). Returns (slides, rows in `solve_slides`' shape, degrees still lost).
@@ -2988,11 +3162,14 @@ def range_repair_slides(spec, joints, by_child, shift, links, order, slides, sto
 
     def make(sl):
         seed = seed_frames(spec, joints, by_child, shift, signs=combo, slides=sl)[0]
-        return _plan_links(base, seed, links, sl)
+        pl = _plan_links(base, seed, links, sl)
+        pl['end_link'] = end_link(spec, joints, by_child, shift, pl['frames'],
+                                  _signs_of(spec, joints, by_child, seed), stops)
+        return pl
     if spec.get('range_repair') is False:
         return slides, [], rangegate.lost_total(rangegate.range_gate(make(slides), step=5.0,
                                                                      pairs=False))
-    slides2, rounds, lost = rangegate.range_repair(make, slides, rep=rep)
+    slides2, rounds, lost = rangegate.range_repair(make, slides, rep=rep, slide_max=slide_max)
     rows = [{'pair': (r['module'], r['module']), 'gap0': None, 'why': '', 'candidates': [],
              'taken': {'module': r['module'], 'slide': r['slide']}, 'range': r,
              'trigger': ('EXO-526: the range gate loses %.1f deg of single-joint range; sliding '
@@ -3059,6 +3236,7 @@ def plan_at(spec, combo, slides, gate=False):
                         'names': names, 'shift': shift, 'signs': signs, 'joints': jrows,
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
+    plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
     if gate:
         import rangegate
         plan['range'] = rangegate.range_gate(plan)
