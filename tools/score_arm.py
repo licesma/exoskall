@@ -1993,7 +1993,13 @@ def rule2(dump, model, urdf, entry):
                                                                             2))))}
         L, sb = stop_of(model, i)
         why = None
-        if sb is None:
+        idx = (L or {}).get('index') if (L is not None and L is model.end_link) else None
+        if sb is None and idx:
+            # an index notch on a planned body keyed to this rotor: a physical zero reference
+            # (the encoder offset is read against the stator's mark); no stop is needed for it
+            row['zero_reference'] = 'the index notch of %s at %+.1f deg (%s)' % (
+                L['name'], float(idx.get('angle_deg', 0.0)), idx.get('kind', ''))
+        elif sb is None:
             why = ('no stop on this joint\'s rotor: the link goes on the rotor in any of four '
                    'positions (EXO-370), so nothing physical fixes the encoder offset')
         else:
@@ -2336,9 +2342,25 @@ def rule3(dump, model, urdf):
                         problems.append(('R3 stop block cut by the pad chord',
                                          'the stop block is cut by the rotor pad chord'))
                         break
-            ref = 0.0 if lo is None else (lo + hi) / 2.0      # unwrapped, from mid-range
-            dn, up, _g = stop_contacts(sb['centre_deg'], sb['half_deg'], int(m['axis_sign']),
-                                       js, ref)
+            # the unwrapped branch the contacts are measured from: the planner's own stop
+            # window where it states one inside the URDF limits (gen-v3 places a capped
+            # joint's dead wedge off the midpoint), else mid-range, else zero
+            refs = []
+            win = (dump.get('planner_stop_windows_deg') or {}).get(lab)
+            if win and lo is not None and win[0] >= lo - STOP_TOL_DEG and \
+                    win[1] <= hi + STOP_TOL_DEG:
+                refs.append((win[0] + win[1]) / 2.0)
+                row['planner_window_deg'] = list(win)
+            refs += [0.0 if lo is None else (lo + hi) / 2.0, 0.0]
+            for ref in refs:
+                dn, up, _g = stop_contacts(sb['centre_deg'], sb['half_deg'],
+                                           int(m['axis_sign']), js, ref)
+                if dn is not None:
+                    break
+            row['contacts_measured_from_deg'] = ref
+            if win and dn is not None:
+                row['planner_window_matches'] = (abs(dn - win[0]) <= STOP_TOL_DEG and
+                                                 abs(up - win[1]) <= STOP_TOL_DEG)
             if dn is None:
                 problems.append(('R3 stops overlap inside the range',
                                  'the stop blocks overlap at %.2f deg, inside the URDF range'
@@ -2801,13 +2823,35 @@ def rule5(dump, model):
         for c_ in covered:
             reasons.append('%s: %s' % (nm, c_))
         row['rings'] = rotor_pad_rings(E, model, FA)
+        # the tool's flange holes and dowel pin on the mount face (gen-v3): each one's ring to
+        # the block's outline and to the others, the same 2.0 mm rule
+        mo = E.get('mount') or {}
+        outline = [tuple(p_) for p_ in (mo.get('outline_xy') or [])]
+        feats = [('flange hole', (h['x'], h['y']), h['r']) for h in mo.get('holes') or []]
+        if mo.get('pin'):
+            feats.append(('dowel pin', (mo['pin']['x'], mo['pin']['y']), mo['pin']['r']))
+        for nm_, c_, r_ in feats:
+            bounds = []
+            if len(outline) >= 3:
+                d_ = poly_boundary_dist(c_, outline)
+                bounds.append(('mount block outline', (d_ if point_in_poly(c_, outline)
+                                                       else -d_) - r_))
+            for nm2, c2_, r2_ in feats:
+                if c2_ != c_:
+                    bounds.append((nm2, math.hypot(c_[0] - c2_[0], c_[1] - c2_[1]) - r_ - r2_))
+            if bounds:
+                why_, d_ = min(bounds, key=lambda b_: b_[1])
+                row['rings'].append({'face': 'mount face', 'feature': nm_,
+                                     'hole_deg': math.degrees(math.atan2(c_[1], c_[0])),
+                                     'ring': d_, 'bound': why_})
         worst = min(row['rings'], key=lambda r: r['ring'])
         if worst['ring'] < RING_MIN_MM - MEAS_TOL_MM:
             bad = [r for r in row['rings'] if r['ring'] < RING_MIN_MM - MEAS_TOL_MM]
-            reasons.append('%s: screw ring %.3f mm (need %.1f) at pad hole %.0f deg, %s, bounded '
+            reasons.append('%s: screw ring %.3f mm (need %.1f) at %s %.0f deg, %s, bounded '
                            'by the %s (%d holes under %.1f)'
-                           % (nm, worst['ring'], RING_MIN_MM, worst['hole_deg'], worst['face'],
-                              worst['bound'], len(bad), RING_MIN_MM))
+                           % (nm, worst['ring'], RING_MIN_MM, worst.get('feature', 'pad hole'),
+                              worst['hole_deg'], worst['face'], worst['bound'], len(bad),
+                              RING_MIN_MM))
         links.append(row)
     codes = []
     for r in reasons:

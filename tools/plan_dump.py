@@ -616,7 +616,7 @@ class GenV2Adapter(GenV1Adapter):
         write_atomic(out_path, base_dump)
         failures = []
         try:
-            plan = s.plan_arm(spec, budget_s=budget, gate=True)
+            plan = self.plan(spec, budget)
         except Exception as e:
             base_dump['status'] = 'crash'
             base_dump['failures'] = [{'kind': 'crash', 'where': 'sweepgen.plan_arm',
@@ -627,13 +627,12 @@ class GenV2Adapter(GenV1Adapter):
             write_atomic(out_path, base_dump)
             return base_dump
         se = plan.get('search') or {}
+        rec, finished = self.search_record(se, budget)
         full = se.get('full') or []
         total = se.get('combos_total')
         solve = base_dump['solve']
+        solve.update(rec)
         solve.update({
-            'combos_total': total, 'combos_tried': len(full),
-            'combos_quick': len(se.get('quick') or []),
-            'stopped_by_budget': bool(se.get('stopped_by_budget')),
             'taken': {'k': se.get('taken_k'), 'from': se.get('taken_from'),
                       'key': _f(se.get('taken_key')), 'combo': plan.get('combo'),
                       'slides': _f(dict((k, float(v)) for k, v in
@@ -642,8 +641,7 @@ class GenV2Adapter(GenV1Adapter):
             'phase_cpu_s': _f(dict(se.get('phase_cpu_s') or {})),
             'combos_tried_means': 'sign combinations that got the full solve (plan_arm '
                                   'phase 2); every combination got the quick answer'})
-        status = 'complete' if (total is not None and len(full) >= total and
-                                not se.get('stopped_by_budget')) else 'partial'
+        status = 'complete' if finished else 'partial'
         if status == 'partial':
             failures.append({'kind': 'budget', 'message': '%d of %s sign combinations solved in '
                              'full in %.0f s of CPU (budget %.0f s of CPU)'
@@ -672,6 +670,18 @@ class GenV2Adapter(GenV1Adapter):
         base_dump['cpu_s'] = time.process_time()
         write_atomic(out_path, base_dump)
         return base_dump
+
+    def plan(self, spec, budget):
+        return self.s.plan_arm(spec, budget_s=budget, gate=True)
+
+    def search_record(self, se, budget):
+        full = se.get('full') or []
+        total = se.get('combos_total')
+        finished = (total is not None and len(full) >= total and
+                    not se.get('stopped_by_budget'))
+        return {'combos_total': total, 'combos_tried': len(full),
+                'combos_quick': len(se.get('quick') or []),
+                'stopped_by_budget': bool(se.get('stopped_by_budget'))}, finished
 
     def export(self, spec, joints, shift, plan, slides):
         if joints is None:
@@ -715,7 +725,65 @@ class GenV2Adapter(GenV1Adapter):
         return out
 
 
-ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapter}
+class GenV3Adapter(GenV2Adapter):
+    """Planner at tag gen-v3 (EXO-608, 9d0b5b1): called exactly as gen-v2 (`spec_from_entry`,
+    `plan_arm`, `plan_data`), with three differences.
+
+      * BUDGET: gen-v3's `plan_arm` counts its budget in WORK units, which overcount process
+        CPU about WORK_PER_CPU_S = 1.5 times (EXO-611). To give it the same real CPU allowance
+        as every other version, the adapter passes budget x WORK_PER_CPU_S units (1800 s ->
+        2700 units) and records the real CPU used; the planner's first full sign combination
+        ignores the budget (EXO-611), so the real CPU can exceed it.
+      * STATUS: the dump keeps the adapter's meaning (complete = the search finished, every
+        combination solved in full; partial = the budget stopped it); the planner's own plan
+        status (complete / partial = refused links or joints without a stop) is recorded as
+        `planner_plan_status` with `planner_refused` and `planner_joints_without_stop`.
+      * NEW FIELDS: the end link's flange holes, dowel pin, channels, index notch, outward
+        direction and tool box; the planner's stop windows (`planner_stop_windows_deg`, used by
+        the scorer only as the reference branch for measuring the stop contacts)."""
+
+    name = 'gen-v3'
+    WORK_PER_CPU_S = 1.5
+
+    def plan(self, spec, budget):
+        return self.s.plan_arm(spec, budget_s=budget * self.WORK_PER_CPU_S, gate=True)
+
+    def search_record(self, se, budget):
+        full = se.get('full') or []
+        total = se.get('combos_total')
+        finished = bool(se.get('finished')) or (total is not None and len(full) >= total
+                                                and not se.get('stopped_by_budget'))
+        return {'combos_total': total, 'combos_tried': len(full),
+                'combos_quick': len(se.get('quick') or []),
+                'stopped_by_budget': not finished,
+                'planner_finished': se.get('finished'),
+                'planner_stopped_by_budget': se.get('stopped_by_budget'),
+                'budget_units': budget * self.WORK_PER_CPU_S,
+                'work_per_cpu_s': self.WORK_PER_CPU_S,
+                'planner_work': _f(se.get('work')),
+                'phase_work': _f(dict(se.get('phase_work') or {})),
+                'improved': _f(se.get('improved')), 'setback': _f(se.get('setback')),
+                'wedges': _f(se.get('wedges'))}, finished
+
+    def export_v2(self, plan):
+        out = GenV2Adapter.export_v2(self, plan)
+        pdat = self.s.plan_data(plan)
+        E, E2 = pdat.get('end_link'), out.get('end_link')
+        if E is not None and E2 is not None:
+            mo = E.get('mount') or {}
+            for k in ('holes', 'pin', 'pattern', 'clocking_deg', 'channels'):
+                E2['mount'][k] = _f(mo.get(k)) if not isinstance(mo.get(k), dict) else mo.get(k)
+            for k in ('rings', 'index', 'outward', 'outward_why', 'tool'):
+                E2['planner_' + k if k in ('rings', 'tool') else k] = E.get(k)
+        out['planner_plan_status'] = pdat.get('status')
+        out['planner_refused'] = pdat.get('refused')
+        out['planner_joints_without_stop'] = pdat.get('joints_without_stop')
+        out['planner_stop_windows_deg'] = pdat.get('stop_windows_deg')
+        return out
+
+
+ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapter,
+            'gen-v3': GenV3Adapter}
 
 
 def main(argv=None):

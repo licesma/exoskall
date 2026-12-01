@@ -815,6 +815,19 @@ class EndLink(unittest.TestCase):
         self.assertFalse(S.rule2(d, m, u, e)['end_mount']['pass'])
         self.assertFalse(S.rule2(d, m, u, e)['encoder']['joints'][-1]['pass'])
 
+    def test_index_notch_is_a_zero_reference(self):
+        # gen-v3: a last joint with no stop carries an index notch; rule 2b takes it as the
+        # encoder zero, rule 3a still fails a limited joint without a stop
+        d, e, u = self.make()
+        d['end_link']['stop_block'] = None
+        d['end_link']['index'] = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
+        m = S.Model(d, u, e)
+        enc = S.rule2(d, m, u, e)['encoder']['joints'][-1]
+        self.assertTrue(enc['pass'], enc)
+        self.assertIn('index notch of end_A7', enc['zero_reference'])
+        by = dict((j['module'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+        self.assertFalse(by['A7']['passes'])
+
     def test_flat_ring_to_the_mount_block(self):
         # Codex EXO-596: gen-v2's slots leave 3.5 mm from each hole centre to the block, a flat
         # ring of 3.5 - 1.6 = 1.90 mm on the pad's outer face (armgen.HOLE_FLAT_RING 2.0)
