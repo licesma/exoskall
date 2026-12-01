@@ -528,9 +528,119 @@ def write_summary(out, corpus, meta):
 
 
 HEAD_V1 = ('| rank | arm | candidate | verdict v1 | R1 plans | R2 all | R2 without end mount | '
-           'R3a limits | R4 C_pose cf (unresolved) | C_pos cf | R5 | 3b robot also reaches | '
+           'R3a limits | R4 C_pose cf [95 % interval] (unresolved) | C_pos cf | R5 | '
+           '3b robot also reaches | '
            'passes 1, 2 (no end), 3a, 5 | reasons (first three codes) |\n'
            '|---:|---|---|---|---|---|---|---|---:|---:|---|---:|---|---|')
+
+
+def _r4(r4):
+    """Rule 4 as printed everywhere: the value with its 95 % interval, or why there is none."""
+    v, ci = r4.get('value'), r4.get('ci95')
+    if r4.get('home_in_collision'):
+        txt = '0 (home clash)'
+    elif v is None:
+        txt = 'not evaluated'
+    else:
+        txt = '%.3f [%.3f, %.3f]' % (v, ci[0], ci[1]) if ci else '%.3f' % v
+    if r4.get('scoreable') is False:
+        txt = 'not scoreable (placeholder limits; %s)' % txt
+    return txt
+
+
+def _budgets(cards):
+    """The planner budgets of a set of scorecards (s of process CPU time per arm)."""
+    return sorted(set(c.get('solve', {}).get('budget_s') for c in cards
+                      if c and not c.get('scorer_failed') and c.get('solve')), key=str)
+
+
+def _budget_txt(b):
+    b = [x for x in b if x is not None]
+    if not b:
+        return 'planner budget: not recorded'
+    return 'planner budget %s s of process CPU time per arm' % ' / '.join('%.0f' % x for x in b)
+
+
+def glance(c):
+    """Fable's per-arm reading (EXO-592): runs as shipped; links planned; axes; stops on the
+    other joints; rule 4 with interval; rule 5; end link."""
+    r = c['rules']
+    prov = c.get('provenance') or {}
+    shipped = bool(prov.get('counts_in_headline'))
+    if shipped:
+        why = 'yes'
+    else:
+        bits = []
+        if prov.get('rescued'):
+            bits.append('seed crash')
+        if prov.get('crashed'):
+            bits.append('crash')
+        if prov.get('cut_short'):
+            bits.append('budget %s/%s' % (prov.get('combos_tried'), prov.get('combos_total')))
+        if prov.get('label') == 'no plan':
+            bits = ['no plan']
+        why = 'no: ' + ', '.join(bits or [prov.get('label', '?')])
+    rows = r['1'].get('links') or []
+    planned = sum(1 for x in rows if x.get('status') == 'planned')
+    valid = sum(1 for x in rows if x.get('status') == 'planned' and x.get('connected')
+                and not x.get('problems'))
+    need = r['1'].get('links_needed', 0)
+    links_ok = planned == need and valid == need
+    j3 = r['3']['3a']['joints']
+    others = j3[:-1]
+    other_ok = bool(j3) and all(j['passes'] for j in others)
+    last = j3[-1] if j3 else None
+    enc = (r['2'].get('encoder') or {}).get('joints') or []
+    enc_last = bool(enc and enc[-1].get('pass'))
+    end_ok = bool((r['2'].get('end_mount') or {}).get('pass') and last and last['passes']
+                  and enc_last)
+    return {'shipped': shipped, 'shipped_txt': why, 'links_ok': links_ok,
+            'links_txt': '%d of %d planned, %d valid' % (planned, need, valid),
+            'axes': bool((r['2'].get('axes') or {}).get('pass')),
+            'other_stops': other_ok,
+            'other_stops_txt': 'pass' if other_ok else 'FAIL (%s)' % ', '.join(
+                j['joint'] for j in others if not j['passes']),
+            'r4': bool(r['4'].get('pass')), 'r4_txt': _r4(r['4']),
+            'r5': bool(r['5']['pass']), 'end': end_ok}
+
+
+def write_glance(w, cards, groups, budget):
+    w('## At a glance: one row per arm (Fable\'s reading, EXO-592, re-scored)')
+    w('')
+    w('Columns: the unmodified generator runs as shipped (no seed rescue, its search finished '
+      'within the budget); links planned and valid under rule 1; axes on the URDF axes (2a); '
+      'every joint but the last held inside its URDF limits by an engaging stop (3a); rule 4 '
+      'with its 95 %% interval; rule 5; an end link (the end mount, a stop and an encoder zero '
+      'on the last joint). %s.' % (budget[0].upper() + budget[1:]))
+    w('')
+    for title, group in groups:
+        sc = [cards.get(e['key']) for e in group if e.get('in_scope')]
+        sc = [c for c in sc if c and not c.get('scorer_failed')]
+        gl = [glance(c) for c in sc]
+        w('**%s**: runs as shipped %d; links planned and valid %d; axes %d; stops on the other '
+          'joints %d; rule 4 >= 95 %% %d; rule 5 %d; end link %d (of %d scored).'
+          % (title, sum(g['shipped'] for g in gl), sum(g['links_ok'] for g in gl),
+             sum(g['axes'] for g in gl), sum(g['other_stops'] for g in gl),
+             sum(g['r4'] for g in gl), sum(g['r5'] for g in gl), sum(g['end'] for g in gl),
+             len(gl)))
+        w('')
+        w('| rank | arm | runs as shipped | links | axes | stops on the other joints | '
+          'rule 4 [95 % interval] | rule 5 | end link |')
+        w('|---:|---|---|---|---|---|---|---|---|')
+        for e in group:
+            if not e.get('in_scope'):
+                continue
+            c = cards.get(e['key'])
+            if c is None or c.get('scorer_failed'):
+                w('| %s | %s | not scored | | | | | | |' % (e.get('popularity_rank') or '-',
+                                                       e['key']))
+                continue
+            g = glance(c)
+            w('| %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
+                e.get('popularity_rank') or '-', e['key'], g['shipped_txt'], g['links_txt'],
+                'pass' if g['axes'] else 'FAIL', g['other_stops_txt'], g['r4_txt'],
+                'pass' if g['r5'] else 'FAIL', 'yes' if g['end'] else 'no'))
+        w('')
 
 
 def _row_v1(e, c):
@@ -543,6 +653,7 @@ def _row_v1(e, c):
     r = c['rules']
     prov = (c.get('provenance') or {}).get('label', '?')
     unres = (r['4'].get('unresolved_share'))
+    r4txt = '%s (%s)' % (_r4(r['4']), _f(unres))
 
     def pf(x):
         return 'pass' if x else 'FAIL'
@@ -553,7 +664,7 @@ def _row_v1(e, c):
     return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
             % (e.get('popularity_rank') or '-', e['key'], prov, c['verdict'],
                pf(r['1']['pass']), pf(r['2']['pass']), pf(r['2']['pass_without_end_mount']),
-               pf(r['3']['pass']), '%s (%s)' % (_f(r['4']['value']), _f(unres)),
+               pf(r['3']['pass']), r4txt,
                _f(r['4'].get('C_pos_cf')), pf(r['5']['pass']),
                _f(b3.get('share_robot_also_reaches')) if b3.get('computed') else
                'not computed', 'yes' if c.get('passes_1_2noend_3a_5') else 'no',
@@ -599,6 +710,21 @@ def compare_v1(w, out, v0_dir, cards, corpus, other_v1, other_v0, label_this, la
     def good(c):
         return c is not None and not c.get('scorer_failed')
     w('## %s against %s (criteria v1, headline %d)' % (label_this, label_other, len(head)))
+    w('')
+    b_other = _budgets([other.get(e['key']) for e in corpus['arms']])
+    b_this = _budgets([cards.get(e['key']) for e in corpus['arms']])
+    w('%s: %s; %s: %s.' % (label_other, _budget_txt(b_other), label_this, _budget_txt(b_this)))
+    w('')
+    if b_other != b_this or len(b_this) != 1:
+        w('Not compared: the two runs do not share one planner budget (Fable EXO-588: a '
+          'comparison at unequal budgets mixes the generator with the time it was given).')
+        w('')
+        return
+    scorers = sorted(set(str(c.get('scorer') or 'scorer-1') for c in
+                         list(other.values()) + list(cards.values()) if good(c)))
+    w('Both scored by %s, the same seeds (paired samples). Arms present in both: %d.'
+      % (', '.join(scorers), sum(1 for e in corpus['arms'] if good(other.get(e['key'])) and
+                                 good(cards.get(e['key'])))))
     w('')
     w('| rule | %s | %s |' % (label_other, label_this))
     w('|---|---:|---:|')
@@ -684,15 +810,29 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       'stops" (its collisions now lower rule 4) and "full range with a stop at each limit" '
       '(information).' % (meta.get('v0_dirname') or '%s__criteria-v0' % meta['planner_tag']))
     w('')
+    budget = _budget_txt(_budgets(list(cards.values())))
+    srcs = {}
+    for c in cards.values():
+        if c and not c.get('scorer_failed'):
+            em = c['rules']['2'].get('end_mount') or {}
+            s_ = em.get('flange_source') or 'pinned rule (no corpus flange_link)'
+            srcs.setdefault(s_, []).append('%s %s' % (c['arm'], em.get('flange_link', '?')))
+    w('Robot flange frame (rule 2c\'s mount check and rule 4\'s target): %s.' % '; '.join(
+        '%s for %d arms (%s)' % (k, len(v), ', '.join(sorted(v))) for k, v in sorted(srcs.items())))
+    w('')
+    write_glance(w, cards, (('Headline (%d)' % len(head), head),
+                            ('Extended', ext), ('Development arm', dev)), budget)
     w('**%d of %d reproduced under v1** (headline set, plan-level: the planner\'s geometry, '
-      'no CAD, no print). Scorer %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
-                                                              else '?')))
+      'no CAD, no print). Scorer %s; %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
+                                                                 else '?'), budget))
     w('')
     w('Only candidates the unmodified generator returned with its axis-sign search finished '
       '("native, finished": %d of %d headline arms) count as passes below; a plan the adapter '
       'rescued with its first-joint seed or one whose search the budget cut short is scored '
       'and shown, labelled, but never counted as a pass of anything.'
       % (len(ok), len(head)))
+    w('')
+    w('By candidate (%s):' % budget)
     w('')
     w('| candidate | arms | R1 | R2 | R2 without end mount | R3a | R4 >= 95 % | R5 | '
       'rule 4 mean |')
@@ -728,6 +868,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       % (sum(1 for c in ok if c.get('passes_1_2noend_3a_5')), len(head)))
     w('')
     w('## Pass count per rule (headline %d)' % len(head))
+    w('')
+    w('%s; native finished candidates only.' % (budget[0].upper() + budget[1:]))
     w('')
 
     def cnt(f):
@@ -777,6 +919,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
     for title, group in (('Headline set (%d)' % len(head), head), ('Extended set', ext),
                          ('Development arm', dev)):
         w('## ' + title)
+        w('')
+        w('%s.' % (budget[0].upper() + budget[1:]))
         w('')
         w(HEAD_V1)
         for e in group:

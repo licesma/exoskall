@@ -508,8 +508,12 @@ class GenV1Adapter(GenV0Adapter):
         return n
 
     def build_plan(self, spec, joints, by_child, shift, links, order, best):
+        plan = self.s.plan_at(spec, best['combo'], best['slides'], gate=True)
+        return self.export(spec, joints, shift, plan, best['slides'])
+
+    def export(self, spec, joints, shift, plan, slides):
+        """A planner plan dict (`plan_at` / `plan_arm`) as neutral geometry."""
         g, s = self.g, self.s
-        plan = s.plan_at(spec, best['combo'], best['slides'], gate=True)
         frames, signs, stops = plan['frames'], plan['signs'], plan['stops']
         spins = plan.get('spins') or {}
 
@@ -524,7 +528,7 @@ class GenV1Adapter(GenV0Adapter):
                 lj = g.limited_joint(dict(jd, name=j['name']), signs[lab], g.ROTOR_PAD_R)
             mods.append({
                 'label': lab, 'joint': j['name'], 'axis_sign': signs[lab],
-                'slide': _f(float(best['slides'].get(lab, 0.0))),
+                'slide': _f(float(slides.get(lab, 0.0))),
                 'spin': _f(float(spins.get(lab) or 0.0)),
                 'R': _f(frames[lab][0]), 't': _f(world_t(lab)),
                 'planner_limits_rad': None if lj is None else _f([lj['lower'], lj['upper']]),
@@ -562,7 +566,156 @@ class GenV1Adapter(GenV0Adapter):
                 'planner_range_gate_note': 'recorded for comparison; the scorer never reads it'}
 
 
-ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter}
+class GenV2Adapter(GenV1Adapter):
+    """Planner at tag gen-v2 (EXO-578): the planner's own spec builder and its own any-time
+    search, called as shipped.
+
+      * spec: `sweepgen.spec_from_entry(entry, corpus)` (modules on the corpus arm joints,
+        derived 52 mm links on the r 26 pad, limited joints, an end link on the last rotor
+        whose mount face holds the link the planner chooses: the corpus `flange_link` from
+        50532db on, the `tip_link` before); no adapter spec, NO adapter seed (the
+        first-joint crash is fixed in the planner: a crash is now a crash);
+      * plan: `sweepgen.plan_arm(spec, budget_s=BUDGET, gate=True)`: quick answers for every
+        sign combination, full solves in rank order, one coverage improvement, within BUDGET
+        s of process CPU time (the same clock and the same number as every other version);
+        it returns its best complete plan. The dump is `partial` (rule 1: budget) unless
+        every combination got its full solve and the budget did not stop it, the same test
+        as for gen-v0 and gen-v1;
+      * export: modules and links as for gen-v1; the END LINK (pad, the last joint's stop,
+        the mount block in the last module's frame) as `end_link`, which the scorer models
+        as a body; the planner's own claims are recorded and never scored: `end_mount` (the
+        frame it says the face holds), and as `planner_*` the modules' `stop_carrier` and
+        `zero_reference`, its coverage estimate, its range gate, its search record."""
+
+    name = 'gen-v2'
+    corpus_path = None
+
+    def _install_seed_rule(self):
+        self._orig_hint = self.s.first_hint          # the planner seeds itself (EXO-578 item 2)
+
+    def run(self, entry, urdf_path, budget, out_path, base_dump):
+        g, s = self.g, self.s
+        t0 = time.time()
+        spec = s.spec_from_entry(entry, self.corpus_path)
+        if os.path.normpath(spec['urdf']) != os.path.normpath(urdf_path):
+            raise SystemExit('spec_from_entry read %s, the dump names %s'
+                             % (spec['urdf'], urdf_path))
+        base_dump['spec'] = {'builder': 'sweepgen.spec_from_entry (as shipped)',
+                             'labels': [j['label'] for j in spec['derived']],
+                             'links': [L['name'] for L in spec['links']],
+                             'limited': list(spec['limited']), 'tip_link': spec.get('tip_link'),
+                             'mount_link': spec.get('mount_link', spec.get('tip_link')),
+                             'mount_link_why': spec.get('mount_link_why'),
+                             'base_link': spec.get('base_link'),
+                             'width': s.RIBBON_W_DERIVED, 'pad_r': g.ROTOR_PAD_R}
+        base_dump['seed'] = {'crash_without_seed': None, 'events': [],
+                             'note': 'gen-v2 seeds the first module itself (sweepgen.first_hint, '
+                                     'EXO-578 item 2); the adapter seeds nothing'}
+        base_dump['solve'] = {'budget_s': budget, 'budget_clock': 'process CPU time',
+                              'entry_point': 'sweepgen.plan_arm(spec, budget_s, gate=True)'}
+        write_atomic(out_path, base_dump)
+        failures = []
+        try:
+            plan = s.plan_arm(spec, budget_s=budget, gate=True)
+        except Exception as e:
+            base_dump['status'] = 'crash'
+            base_dump['failures'] = [{'kind': 'crash', 'where': 'sweepgen.plan_arm',
+                                      'message': '%s: %s' % (type(e).__name__, e),
+                                      'trace': traceback.format_exc()[-2000:]}]
+            base_dump['time_s'] = time.time() - t0
+            base_dump['cpu_s'] = time.process_time()
+            write_atomic(out_path, base_dump)
+            return base_dump
+        se = plan.get('search') or {}
+        full = se.get('full') or []
+        total = se.get('combos_total')
+        solve = base_dump['solve']
+        solve.update({
+            'combos_total': total, 'combos_tried': len(full),
+            'combos_quick': len(se.get('quick') or []),
+            'stopped_by_budget': bool(se.get('stopped_by_budget')),
+            'taken': {'k': se.get('taken_k'), 'from': se.get('taken_from'),
+                      'key': _f(se.get('taken_key')), 'combo': plan.get('combo'),
+                      'slides': _f(dict((k, float(v)) for k, v in
+                                        (plan.get('slides') or {}).items()))},
+            'planner_cpu_s': _f(se.get('cpu_s')),
+            'phase_cpu_s': _f(dict(se.get('phase_cpu_s') or {})),
+            'combos_tried_means': 'sign combinations that got the full solve (plan_arm '
+                                  'phase 2); every combination got the quick answer'})
+        status = 'complete' if (total is not None and len(full) >= total and
+                                not se.get('stopped_by_budget')) else 'partial'
+        if status == 'partial':
+            failures.append({'kind': 'budget', 'message': '%d of %s sign combinations solved in '
+                             'full in %.0f s of CPU (budget %.0f s of CPU)'
+                             % (len(full), total, se.get('cpu_s') or 0.0, budget)})
+        try:
+            out = self.export(spec, None, plan['shift'], plan, plan.get('slides') or {})
+            out.update(self.export_v2(plan))
+        except Exception as e:
+            base_dump['status'] = 'crash'
+            base_dump['failures'] = failures + [{'kind': 'crash', 'where': 'adapter export',
+                                                 'message': '%s: %s' % (type(e).__name__, e),
+                                                 'trace': traceback.format_exc()[-2000:]}]
+            base_dump['time_s'] = time.time() - t0
+            write_atomic(out_path, base_dump)
+            return base_dump
+        base_dump.update(out)
+        for L in out['links']:
+            if L['status'] == 'refused':
+                failures.append({'kind': 'refusal', 'where': L['name'], 'message': L['reason']})
+        E = out.get('end_link')
+        if E is not None and E['status'] == 'refused':
+            failures.append({'kind': 'refusal', 'where': E['name'], 'message': E['reason']})
+        base_dump['status'] = status
+        base_dump['failures'] = failures
+        base_dump['time_s'] = time.time() - t0
+        base_dump['cpu_s'] = time.process_time()
+        write_atomic(out_path, base_dump)
+        return base_dump
+
+    def export(self, spec, joints, shift, plan, slides):
+        if joints is None:
+            joints, _bc = self.g.parse_urdf(spec['urdf'])
+        return GenV1Adapter.export(self, spec, joints, shift, plan, slides)
+
+    def export_v2(self, plan):
+        """The end link and the planner's own records, from `sweepgen.plan_data`."""
+        s = self.s
+        pdat = s.plan_data(plan)
+        out = {'end_mount_why': None}
+        E = pdat.get('end_link')
+        if E is None:
+            out['end_link'] = None
+            out['end_mount_why'] = 'the spec has no tip_link: no end link planned'
+        else:
+            raw = plan.get('end_link') or {}
+            out['end_link'] = {
+                'name': E['name'], 'a': E['a'], 'joint': E['joint'], 'status': E['status'],
+                'reason': E['reason'], 'tip_link': raw.get('tip_link'),
+                'mount_link': raw.get('mount_link', raw.get('tip_link')),
+                'frame_a': {'R': _f(E['frame_a']['R']), 't': _f(E['frame_a']['t'])},
+                'pad': {'r': _f(E['pad']['r']), 'z': _f(E['pad']['z']), 'frame': 'module a'},
+                'stop_block': _f(E['stop_block']) if E['stop_block'] is None else dict(
+                    (k, _f(v)) for k, v in E['stop_block'].items()),
+                'mount': {'outline_xy': _f(E['mount']['outline_xy']),
+                          'pieces_xy': _f(E['mount']['pieces_xy']),
+                          'z': _f(E['mount']['z']), 'frame': 'module a'},
+                'face_h': _f(raw.get('face_h')), 'tip_local': _f(raw.get('tip_local'))}
+        out['end_mount'] = pdat.get('end_mount')
+        out['planner_modules'] = [{'label': m['label'], 'stop_carrier': m.get('stop_carrier'),
+                                   'zero_reference': m.get('zero_reference')}
+                                  for m in pdat.get('modules') or []]
+        out['planner_coverage'] = pdat.get('coverage')
+        out['planner_coverage_note'] = 'the planner\'s own estimate: recorded, never scored'
+        out['planner_search'] = pdat.get('search')
+        out['planner_interference'] = pdat.get('interference')
+        out['planner_reference_pose_deg'] = pdat.get('reference_pose_deg')
+        out['planner_range_gate'] = pdat.get('range')
+        out['planner_range_gate_note'] = 'recorded for comparison; the scorer never reads it'
+        return out
+
+
+ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapter}
 
 
 def main(argv=None):
@@ -587,6 +740,7 @@ def main(argv=None):
             'world': 'the URDF root frame at q = 0',
             'status': 'running', 'failures': []}
     adapter = ADAPTERS[a.planner_tag](a.planner_root)
+    adapter.corpus_path = os.path.abspath(a.corpus)
     dump['module'] = adapter.module_dims()
     write_atomic(a.out, dump)
     try:

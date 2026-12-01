@@ -586,5 +586,240 @@ class CodexAudit(unittest.TestCase):
         self.assertEqual(ws.pose_test(q, T)['status'], 'covered')
 
 
+
+def add_strut(model, q0_deg, dump):
+    """Fable's tunnel.py strut (EXO-590): a 30 x 4 x 4 mm box fixed to the body carrying module
+    A2's stator, parallel to joint 2's axis, 270 mm along link_23's first straight, turned
+    q0_deg about joint 2 from link_23's home direction."""
+    L23 = [L for L in dump['links'] if L['name'] == 'link_23'][0]
+    sg = L23['centre_line'][0]
+    p0, p1 = tuple(sg['p0']), tuple(sg['p1'])
+    t = S.unit(S.sub(p1, p0))
+    axis, pt = model.axis[1], model.frames[1][1]
+    T = S.rot_about_line(axis, pt, math.radians(q0_deg))
+    c = S.xf(T, S.add(p0, S.mul(t, 270.0)))
+    tq = S.mv(T[0], t)
+    R = S.from_cols(axis, tq, S.cross(axis, tq))
+    model._add(S.Part('strut', 1, [S.Prim('box', (15.0, 2.0, 2.0), R, c)], 1, 'strut'))
+    model.body_sphere = []
+    for parts in model.body_parts:
+        if not parts:
+            model.body_sphere.append(None)
+            continue
+        cc = tuple(sum(p.c[k] for p in parts) / len(parts) for k in range(3))
+        model.body_sphere.append((cc, max(S.norm(S.sub(p.c, cc)) + p.r for p in parts)))
+
+
+class FableAudit(unittest.TestCase):
+    """Planted faults of the Fable audit (EXO-580, EXO-590) the scorer missed at 59fabb6,
+    built the way /tmp/exo580/work/fp_run*.py, tunnel.py and r4_always.py build them."""
+
+    def test_stop_that_does_not_engage_fails_3a_and_encoder(self):
+        # fp_run2 C3 (stop block ends at r 20.5, the joint stop starts at 21.05) and C4
+        # (stop block 0.3 mm tall, passes over the joint stop)
+        for change in ({'r_out': 20.5}, {'z': [-0.3, 0.0]}):
+            d = copy.deepcopy(BASE)
+            link(d, 'link_45')['stop_block'].update(change)
+            m, u = model_of(d)
+            by = dict((j['module'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+            self.assertFalse(by['A4']['passes'], change)
+            enc = [j for j in S.rule2(d, m, u, ENTRY)['encoder']['joints']
+                   if j['module'] == 'A4'][0]
+            self.assertFalse(enc['pass'], change)
+
+    def test_ur5e_without_any_stop_fails_3a(self):
+        # fp_run7 G4b
+        d, e, u = corpus_dump('ur5e')
+        for L in d['links']:
+            L['stop_block'] = None
+        m = S.Model(d, u, e)
+        r3a = S.rule3a(S.rule3(d, m, u))
+        self.assertFalse(r3a['pass'])
+        self.assertEqual([j['passes'] for j in r3a['joints']], [False] * 6)
+
+    def test_module_dimensions_that_lie_fail_rule1(self):
+        # fp_run2 C6 (a 25 deg joint stop claimed) and fp_run3 E2 (a smaller opening claimed)
+        d = copy.deepcopy(BASE)
+        d['module']['joint_stop']['lo_deg'] -= 5.0
+        d['module']['joint_stop']['hi_deg'] += 5.0
+        link(d, 'link_45')['stop_block']['half_deg'] -= 5.0
+        m, u = model_of(d)
+        self.assertIn('R1 module dimensions differ from the doc', S.rule1(d, m, None)['codes'])
+        self.assertFalse([j for j in S.rule3a(S.rule3(d, m, u))['joints']
+                          if j['module'] == 'A4'][0]['passes'])
+        d = copy.deepcopy(BASE)
+        d['module']['actuator_box']['x'] = [-9.0, 9.0]
+        m, u = model_of(d)
+        self.assertIn('R1 module dimensions differ from the doc', S.rule1(d, m, None)['codes'])
+
+    def test_link_through_its_own_landing_module(self):
+        # fp_run6 B3b: link_56 down the axis of A6, through rotor seat, stator and actuator
+        d = copy.deepcopy(BASE)
+        L = link(d, 'link_56')
+        F = (tuple(tuple(r) for r in mod(d, 'A6')['R']), tuple(mod(d, 'A6')['t']))
+        n0 = L['centre_line'][0]['n0']
+        pts = [(0.0, 64.5, -64.0), (0.0, 64.5, -60.0), (0.0, 110.0, -60.0), (0.0, 110.0, 60.0),
+               (0.0, 0.0, 60.0), (0.0, 0.0, -28.5)]
+        L['centre_line'] = [{'type': 'line', 'p0': list(S.xf(F, pts[i])),
+                             'p1': list(S.xf(F, pts[i + 1])), 'n0': n0, 'n1': n0}
+                            for i in range(len(pts) - 1)]
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertTrue(any('link_56.ribbon runs into A6.stator' in r for r in r1['reasons']),
+                        r1['reasons'])
+
+    def test_sharp_corner_fails_rule1(self):
+        # fp_run3 B4: link_45's bend replaced by the corner where its two straights meet
+        d = copy.deepcopy(BASE)
+        cl = link(d, 'link_45')['centre_line']
+        a, b = cl[0], cl[2]
+        da = S.unit(S.sub(tuple(a['p1']), tuple(a['p0'])))
+        db = S.unit(S.sub(tuple(b['p1']), tuple(b['p0'])))
+        w = S.sub(tuple(a['p1']), tuple(b['p0']))
+        a12 = -S.dot(da, db)
+        b1, b2 = -S.dot(w, da), S.dot(w, db)
+        s = (b1 - a12 * b2) / (1.0 - a12 * a12)
+        corner = list(S.add(tuple(a['p1']), S.mul(da, s)))
+        a['p1'] = corner
+        b['p0'] = corner
+        del cl[1]
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertTrue(any('link_45' in r and 'sharp corner' in r for r in r1['reasons']),
+                        r1['reasons'])
+
+    def test_planned_section_rolled_against_the_swept_one(self):
+        # fp_run4 F1: the planner's section rolled 30 deg at the plate, no roll recorded
+        d = copy.deepcopy(BASE)
+        sg = link(d, 'link_23')['centre_line'][-1]
+        tt = S.unit(S.sub(tuple(sg['p1']), tuple(sg['p0'])))
+        sg['n1'] = list(S.mv(S.rod(tt, math.radians(30.0)), tuple(sg['n1'])))
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertFalse(r1['pass'])
+        self.assertTrue(any('link_23' in r and ('no recorded roll' in r or 'swept section' in r)
+                            for r in r1['reasons']), r1['reasons'])
+
+    def test_section_under_the_smallest_printed_link(self):
+        # fp_run3 E5 (52 x 1) and E6 (6 x 2)
+        for w, th in ((52.0, 1.0), (6.0, 2.0)):
+            d = copy.deepcopy(BASE)
+            for L in d['links']:
+                L['section'].update(width=w, thickness=th)
+            m, u = model_of(d)
+            self.assertIn('R5 section under the smallest printed link', S.rule5(d, m)['codes'])
+
+    def test_urdf_hash_mismatch_is_no_plan(self):
+        d = copy.deepcopy(BASE)
+        d['urdf_sha256'] = '0' * 64
+        card, v1 = S.score(d, YAM_URDF, ENTRY, coverage=False)
+        self.assertIn('R1 plan made for another URDF', v1['rules']['1']['codes'])
+        self.assertEqual(v1['verdict'], 'FAILED')
+
+    def test_placeholder_limits_are_not_scoreable(self):
+        d, e, u = corpus_dump('koch_v11')
+        card, v1 = S.score(d, os.path.join(REPO, e['urdf']), e, coverage=False)
+        self.assertFalse(v1['rules']['4']['scoreable'])
+        self.assertFalse(v1['rules']['4']['pass'])
+        self.assertIn('R4 not scoreable: placeholder URDF limits', v1['reason_codes'])
+
+    def test_clash_at_home_scores_zero(self):
+        # r4_always.py: link_34 40 mm thick cuts into module A3's stator at every angle
+        d, e, u = corpus_dump('piper')
+        [L for L in d['links'] if L['name'] == 'link_34'][0]['section']['thickness'] = 40.0
+        m = S.Model(d, u, e)
+        ws = S.Workspace(m, u, e, S.rule3(d, m, u)).run(with_collisions=True)
+        self.assertTrue(ws['home_in_collision'])
+        self.assertEqual(ws['C_pose_cf'], 0.0)
+        # tunnel.py P1: the strut through link_23 at home
+        d, e, u = corpus_dump('piper')
+        m = S.Model(d, u, e)
+        add_strut(m, 0.0, d)
+        ws = S.Workspace(m, u, e, S.rule3(d, m, u)).run(with_collisions=True)
+        self.assertTrue(ws['home_in_collision'])
+
+    def test_shapes_behind_a_blockage_are_not_counted(self):
+        # tunnel.py P2: the strut 20 deg along joint 2 from home; joint 2 reaches 0 to about
+        # 13 deg (Fable: real coverage 0.077, scored 0.962 at 59fabb6)
+        d, e, u = corpus_dump('piper')
+        m = S.Model(d, u, e)
+        add_strut(m, 20.0, d)
+        ws = S.Workspace(m, u, e, S.rule3(d, m, u))
+        ws.home = ws.clamp([0.0] * ws.n)
+        ivs, narrowed = ws.reach_from_home()
+        j2 = [x for x in narrowed if x['joint'] == e['arm_joints'][1]]
+        self.assertTrue(j2 and j2[0]['blocked_above'], narrowed)
+        self.assertLess(j2[0]['reach_deg'][1], 20.0)
+        saved = (S.C_POSE_SAMPLES, S.C_POSE_MAX, S.C_TASK_SAMPLES, S.C_POS_ROBOT_SAMPLES,
+                 S.C_DEVICE_SAMPLES)
+        S.C_POSE_SAMPLES, S.C_POSE_MAX, S.C_TASK_SAMPLES = 60, 60, 0
+        S.C_POS_ROBOT_SAMPLES, S.C_DEVICE_SAMPLES = 30, 4000
+        try:
+            ws = S.Workspace(m, u, e, S.rule3(d, m, u)).run(with_collisions=True)
+        finally:
+            (S.C_POSE_SAMPLES, S.C_POSE_MAX, S.C_TASK_SAMPLES, S.C_POS_ROBOT_SAMPLES,
+             S.C_DEVICE_SAMPLES) = saved
+        self.assertLess(ws['C_pose_cf'], 0.3)
+
+
+
+class EndLink(unittest.TestCase):
+    """gen-v2's end link (EXO-578): the scorer models it as a body on the last rotor, takes
+    the last joint's stop from it, and checks the mount face against the robot's own flange
+    frame (Panda: link8, 107 mm out along the last axis)."""
+
+    def make(self, face=107.0, solid=False, status='planned'):
+        d, e, u = corpus_dump('franka_panda')
+        m0 = S.Model(d, u, e)
+        F = m0.frames[-1]
+        hub = [[-7.5, -7.5], [7.5, -7.5], [7.5, 7.5], [-7.5, 7.5]]
+        corners = [[[sx * x, sy * y] for x, y in ((10.5, 10.5), (20.0, 10.5), (20.0, 20.0),
+                                                  (10.5, 20.0))] for sx in (1, -1)
+                   for sy in (1, -1)]
+        corners = [pc if (pc[1][0] - pc[0][0]) * (pc[2][1] - pc[1][1]) > 0 else pc[::-1]
+                   for pc in corners]
+        big = [[-22.0, -22.0], [22.0, -22.0], [22.0, 22.0], [-22.0, 22.0]]
+        d['end_link'] = {
+            'name': 'end_A7', 'a': 'A7', 'joint': 'panda_joint7', 'status': status,
+            'reason': None if status == 'planned' else 'planted refusal',
+            'frame_a': {'R': [list(r) for r in F[0]], 't': list(F[1])},
+            'pad': {'r': 26.0, 'z': [0.0, 8.0]},
+            'stop_block': {'centre_deg': -10.0, 'half_deg': 5.0, 'r_in': 20.0, 'r_out': 26.0,
+                           'z': [-3.6, 0.0]},
+            'mount': {'outline_xy': big if solid else hub,
+                      'pieces_xy': [big] if solid else [hub] + corners, 'z': [8.0, face]}}
+        return d, e, u
+
+    def test_mount_face_on_the_flange(self):
+        d, e, u = self.make()
+        m = S.Model(d, u, e)
+        r2 = S.rule2(d, m, u, e)
+        self.assertTrue(r2['end_mount']['pass'], r2['end_mount'])
+        self.assertEqual(r2['end_mount']['flange_link'], 'panda_link8')
+        enc = r2['encoder']['joints'][-1]
+        self.assertTrue(enc['pass'], enc)
+        self.assertAlmostEqual(enc['engagement_mm']['radial'], 4.95, places=6)
+        self.assertAlmostEqual(enc['engagement_mm']['axial'], 3.2, places=6)
+        self.assertEqual([x for x in S.rule5(d, m)['reasons'] if 'end_A7' in x], [])
+
+    def test_mount_face_off_the_flange_or_refused(self):
+        d, e, u = self.make(face=106.0)
+        m = S.Model(d, u, e)
+        r = S.rule2(d, m, u, e)['end_mount']
+        self.assertFalse(r['pass'])
+        self.assertTrue(any('1.000 mm above the mount face' in x for x in r['reasons']), r)
+        d, e, u = self.make(status='refused')
+        m = S.Model(d, u, e)
+        self.assertFalse(S.rule2(d, m, u, e)['end_mount']['pass'])
+        self.assertFalse(S.rule2(d, m, u, e)['encoder']['joints'][-1]['pass'])
+
+    def test_solid_block_over_the_rotor_screws(self):
+        d, e, u = self.make(solid=True)
+        m = S.Model(d, u, e)
+        bad = [x for x in S.rule5(d, m)['reasons'] if 'end_A7' in x]
+        self.assertEqual(len(bad), 4, bad)
+        self.assertTrue(all('end_A7.mount' in x for x in bad))
+
+
 if __name__ == '__main__':
     unittest.main()
