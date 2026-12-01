@@ -1651,10 +1651,11 @@ def end_link_problem(dump, model):
 
 
 def rederive_rule1(card, v1, dump, urdf_path, entry, timeout=None):
-    """Stored cards (criteria v0 and v1 of one run) brought to the owner's rule 1 of
-    2026-12-01 without re-scoring: rule 1 is recomputed from the dump (seconds; the budget
-    clause is gone, the end link is required), then the verdicts, the rule 1 reasons and codes
-    and the provenance; nothing else is re-run. Changes both cards in place."""
+    """Stored cards (criteria v0 and v1 of one run) brought to the current rules 1, 2 and 5
+    without re-running rules 3 and 4: rules 1 (owner, 2026-12-01), 2 (the end link's full
+    mount pose) and 5 (flat rings on both rotor pad faces, end link included) are recomputed
+    from the dump in seconds, then the verdicts, those rules' reasons and codes and the
+    provenance. Changes both cards in place."""
     urdf = Urdf(urdf_path)
     dump.setdefault('arm_joints', list(entry['arm_joints']))
     with open(urdf_path, 'rb') as fh:
@@ -1667,21 +1668,50 @@ def rederive_rule1(card, v1, dump, urdf_path, entry, timeout=None):
     elif dump.get('modules') and dump.get('links') is not None:
         model = Model(dump, urdf, entry)
     r1 = rule1(dump, model, timeout)
+    r2 = rule2(dump, model, urdf, entry)
+    r5 = rule5(dump, model)
+    new_reasons, new_codes = ['rule 1: ' + w for w in r1['reasons']], list(r1['codes'])
+    if model is None:
+        new_reasons.append('rule 2: no plan')
+        new_codes.append('R2 no plan')
+    else:
+        for sk, code in (('axes', 'R2 axis off the URDF axis'),
+                         ('encoder', 'R2 encoder zero undefined (joint without a stop)'),
+                         ('end_mount', 'R2 no end mount')):
+            for why in r2[sk]['reasons']:
+                new_reasons.append('rule 2 %s: %s' % (sk, why))
+                new_codes.append(code)
+    r5_reasons = ['rule 5: ' + w for w in r5['reasons']]
     for c in (card, v1):
         if c is None or c.get('scorer_failed'):
             continue
         c['rules']['1'] = r1
+        if c is v1:
+            c['rules']['2'] = {'pass': r2['pass'],
+                               'pass_without_end_mount': bool(r2.get('axes', {}).get('pass') and
+                                                              r2.get('encoder', {}).get('pass')),
+                               'axes': r2.get('axes'), 'encoder': r2.get('encoder'),
+                               'end_mount': r2.get('end_mount')}
+        else:
+            c['rules']['2'] = r2
+        c['rules']['5'] = r5
         c['provenance'] = r1['provenance']
-        rest = [x for x in c['reasons'] if not x.startswith('rule 1: ')]
-        c['reasons'] = ['rule 1: ' + w for w in r1['reasons']] + rest
+        rest = [x for x in c['reasons'] if not (x.startswith('rule 1: ') or
+                                                x.startswith('rule 2') or
+                                                x.startswith('rule 5: '))]
+        r3_ = [x for x in rest if x.startswith('rule 3')]
+        r4_ = [x for x in rest if x.startswith('rule 4')]
+        other = [x for x in rest if x not in r3_ and x not in r4_]
+        c['reasons'] = new_reasons + r3_ + r4_ + r5_reasons + other
         cnt = dict((k, v) for k, v in c.get('reason_code_counts', {}).items()
-                   if not k.startswith('R1'))
-        for code in r1['codes']:
+                   if not k[:2] in ('R1', 'R2', 'R5'))
+        for code in new_codes + list(r5.get('codes', [])):
             cnt[code] = cnt.get(code, 0) + 1
         c['reason_code_counts'] = dict(sorted(cnt.items()))
         c['reason_codes'] = sorted(cnt)
-        c['rule1_rederived'] = ('rule 1 recomputed from the dump under the owner rule of '
-                                '2026-12-01; nothing else re-run')
+        c['rederived'] = ('rules 1, 2 and 5 recomputed from the dump by %s (owner rule 1 of '
+                          '2026-12-01, end link pose and rings); rules 3 and 4 as scored'
+                          % SCORER_VERSION)
     if card is not None and not card.get('scorer_failed'):
         card['verdict'] = 'REPRODUCED' if all(card['rules'][k]['pass'] for k in '12345') \
             else 'FAILED'
@@ -1694,7 +1724,6 @@ def rederive_rule1(card, v1, dump, urdf_path, entry, timeout=None):
         v1['passes_1_2noend_3a_5'] = bool(r['1']['pass'] and r['2']['pass_without_end_mount']
                                           and r['3']['pass'] and r['5']['pass'])
     return card, v1
-
 
 
 def link_material(L, model, ia, ib):
@@ -2085,7 +2114,7 @@ def end_mount_check(dump, model, urdf, entry):
            'flange_source': flange_source(urdf, entry)}
     E = dump.get('end_link')
     if E:
-        return end_link_mount(E, dump, model, Tf, out)
+        return end_link_mount(E, dump, model, Tf, out, urdf, entry)
     e = dump.get('end_mount')
     if not e:
         out['reasons'].append('no end mount: no body on the last joint\'s rotor carries the '
@@ -2131,13 +2160,47 @@ def end_mount_check(dump, model, urdf, entry):
 END_FACE_TOL_MM = 0.1          # rule 2c: the robot flange origin on the mount face plane
 
 
-def end_link_mount(E, dump, model, Tf, out):
-    """Rule 2c for an end link with a mount block. The robot's flange frame (the scorer's own
-    URDF FK at zero, `flange_link`) must lie on the block's top face: on its plane within
-    END_FACE_TOL_MM and inside its outline. The face is square to the last joint's axis by
-    construction (the module's +z, rule 2a); no axis of the flange frame is compared with it,
-    since the URDFs disagree on which one leaves the flange (UR's `flange` has x out, Panda's
-    `link8` z). The planner's claimed frame is recorded, not trusted."""
+TOOL_PROBE_R_MM = 20.0         # rule 2c: the tool side of the face, a cylinder this wide ...
+TOOL_PROBE_MM = 20.0           # ... and this long out of the face, must be free of the device
+TOOL_BOX_MM = (60.0, 80.0, 100.0)   # rule 4 information: a gripper-sized box on the flange
+                                    # (Codex EXO-596), the 60 x 80 face on the flange
+
+
+def tool_direction(urdf, entry, model):
+    """The robot's tool direction at home: along the last joint's axis, the way from the
+    joint before it to the flange (the flange lies out along the last axis on every corpus
+    arm). (unit vector, signed distance mm) or (None, distance) when the flange sits within
+    1 mm of that joint's plane and the direction cannot be read."""
+    names = list(entry['arm_joints'])
+    ua = unit(model.axis[-1])
+    Tf = urdf.link_frame(flange_link(urdf, entry), {})
+    p_prev = urdf.joint_frame(names[-2], {})[0][1] if len(names) >= 2 else (0.0, 0.0, 0.0)
+    s = dot(sub(Tf[1], p_prev), ua)
+    if abs(s) < 1.0:
+        return None, s
+    return (ua if s > 0 else mul(ua, -1.0)), s
+
+
+def frame_along(z, hint=(1.0, 0.0, 0.0)):
+    """A rotation whose third column is z."""
+    z = unit(z)
+    x = sub(hint, mul(z, dot(hint, z)))
+    if norm(x) < 1e-6:
+        x = sub((0.0, 1.0, 0.0), mul(z, z[1]))
+    x = unit(x)
+    return from_cols(x, cross(z, x), z)
+
+
+def end_link_mount(E, dump, model, Tf, out, urdf=None, entry=None):
+    """Rule 2c for an end link with a mount block: its full pose against the robot's flange
+    frame (the scorer's own URDF FK at zero, `flange_link`). Position: the flange origin on
+    the block's top face, on its plane within END_FACE_TOL_MM and inside its outline.
+    Orientation: the face's outward normal (the module's +z) along the robot's tool direction
+    (`tool_direction`), within END_MOUNT_TOL_RAD: a face turned back toward the arm fails
+    (the tool would enter its own block). Tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM
+    cylinder out of the face along the tool direction is free of every device part at home.
+    The clocking about the axis is free (the face is blank). The planner's claimed frame is
+    recorded, not trusted."""
     probs = []
     if E.get('status') != 'planned':
         probs.append('the planner refused the end link: %s' % (E.get('reason') or '?'))
@@ -2165,6 +2228,31 @@ def end_link_mount(E, dump, model, Tf, out):
         if not inside:
             probs.append('the robot flange lies %.3f mm off the last axis, outside the mount '
                          'face' % math.hypot(loc[0], loc[1]))
+        nz = col(FA[0], 2)
+        td = None
+        if urdf is not None and entry is not None:
+            td, s_out = tool_direction(urdf, entry, model)
+            out['tool_direction'] = None if td is None else list(td)
+            out['flange_beyond_previous_joint_mm'] = s_out
+        if td is not None:
+            ang = math.acos(max(-1.0, min(1.0, dot(nz, td))))
+            out['face_to_tool_direction_deg'] = math.degrees(ang)
+            if ang > END_MOUNT_TOL_RAD:
+                probs.append('the mount face points %s: its outward normal is %.1f deg from the '
+                             'tool direction%s' % (
+                                 'back into the arm' if ang > math.pi / 2 else 'askew',
+                                 math.degrees(ang), ' (the tool would enter its own block)'
+                                 if ang > math.pi / 2 else ''))
+        probe_dir = td if td is not None else nz
+        probe = Prim('cyl', (TOOL_PROBE_R_MM, 0.1, 0.1 + TOOL_PROBE_MM), frame_along(probe_dir),
+                     Tf[1], erode=False)
+        I_ = (I3, (0.0, 0.0, 0.0))
+        Ts0 = model.body_T([0.0] * model.n)
+        hit = envelope_hits(model, probe, I_, skip=set(), Ts=Ts0)
+        out['tool_side_hits'] = hit
+        if hit:
+            probs.append('the tool side of the mount face is not free: %s within %.0f mm of '
+                         'the face' % (', '.join(hit), TOOL_PROBE_MM))
         em = dump.get('end_mount') or {}
         if em.get('t') is not None:
             out['planner_claim_off_mm'] = norm(sub(tuple(em['t']), Tf[1]))
@@ -2589,25 +2677,8 @@ def rule5(dump, model):
                            % (L['name'], wm, WEB_MIN_MM, webs['free'], webs['mating'],
                               ''.join(', to the ribbon on the %s face %.3f' % (f, v)
                                       for f, v in sorted(to_ribbon.items()))))
-        # rotor pad rings (outer face)
-        pad_poly = L['pad'].get('outline_xy')
-        rr = []
-        hc = [(a, (rh['radius'] * math.cos(math.radians(a)),
-                   rh['radius'] * math.sin(math.radians(a)))) for a in rh['angles_deg']]
-        for a, c2 in hc:
-            if pad_poly:
-                pp = [tuple(p) for p in pad_poly]
-                ps = L['pad'].get('outline')
-                rim = outline_dist(c2, ps, pp) if point_in_poly(c2, pp) else \
-                    -outline_dist(c2, ps, pp)
-            else:
-                rim = float(L['pad']['r']) - math.hypot(*c2)
-            bounds = [('pad rim', rim)] + [('hole at %.0f' % a2, math.hypot(c3[0] - c2[0],
-                                                                         c3[1] - c2[1])
-                                            - rh['hole_r']) for a2, c3 in hc if a2 != a]
-            why, d = min(bounds, key=lambda t: t[1])
-            rr.append({'face': 'pad outer', 'hole_deg': a, 'ring': d - rh['hole_r'],
-                       'bound': why})
+        # rotor pad rings, both faces (the planner's own rule, armgen.hole_flat_rings)
+        rr = rotor_pad_rings(L, model, FA)
         row['rings'] = rr + rings_p
         rmin = min(r['ring'] for r in row['rings'])
         if rmin < RING_MIN_MM - MEAS_TOL_MM:
@@ -2652,6 +2723,8 @@ def rule5(dump, model):
         T = Ts[body]
         covered = []
         own = set(p.name for p in model.parts if p.name.split('.')[0] == L['name'])
+        hc = [(a, (rh['radius'] * math.cos(math.radians(a)),
+                   rh['radius'] * math.sin(math.radians(a)))) for a in rh['angles_deg']]
         for a, c2 in hc:
             # the whole head, seat to top, against every other part of the arm; against the
             # link's own ribbon, plate and stop only above the pad face (below it the
@@ -2707,6 +2780,14 @@ def rule5(dump, model):
         row['screws_covered'] = covered
         for c_ in covered:
             reasons.append('%s: %s' % (nm, c_))
+        row['rings'] = rotor_pad_rings(E, model, FA)
+        worst = min(row['rings'], key=lambda r: r['ring'])
+        if worst['ring'] < RING_MIN_MM - MEAS_TOL_MM:
+            bad = [r for r in row['rings'] if r['ring'] < RING_MIN_MM - MEAS_TOL_MM]
+            reasons.append('%s: screw ring %.3f mm (need %.1f) at pad hole %.0f deg, %s, bounded '
+                           'by the %s (%d holes under %.1f)'
+                           % (nm, worst['ring'], RING_MIN_MM, worst['hole_deg'], worst['face'],
+                              worst['bound'], len(bad), RING_MIN_MM))
         links.append(row)
     codes = []
     for r in reasons:
@@ -2717,6 +2798,63 @@ def rule5(dump, model):
                      'R5 plate or wall on a screw head')
     return {'pass': not reasons, 'reasons': reasons, 'codes': codes, 'links': links,
             'bed_fit_all': all(bed) if bed else None}
+
+
+def rotor_pad_rings(L, model, FA):
+    """The flat seating ring round each rotor M3 hole, mm beyond the hole edge, on both faces
+    of the rotor pad, as armgen.hole_flat_rings measures it for every link: on the outer face
+    to the pad rim, the other holes and whatever of the part's own material rises from that
+    face (a ribbon leaving the plane, an end link's mount block); on the rotor-side face to the
+    rim, the other holes and the part's own stop block."""
+    rh = model.M['rotor_holes']
+    hr = rh['hole_r']
+    pz0, pz1 = min(L['pad']['z']), max(L['pad']['z'])
+    hc = [(a, (rh['radius'] * math.cos(math.radians(a)),
+               rh['radius'] * math.sin(math.radians(a)))) for a in rh['angles_deg']]
+    pad_poly = L['pad'].get('outline_xy')
+    foot = []
+    if L.get('centre_line'):
+        foot = [sg for sg in ribbon_footprint(L, FA[0], FA[1], pz1)
+                if max(math.hypot(*sg[0]), math.hypot(*sg[1])) > DOC_BORE_R]
+    mount = [tuple(p) for p in ((L.get('mount') or {}).get('outline_xy') or [])]
+    sb = L.get('stop_block')
+    sector = []
+    if sb:
+        n = max(2, int(2.0 * sb['half_deg']) + 1)
+        for k in range(n):
+            ang = math.radians(sb['centre_deg'] - sb['half_deg'] + 2.0 * sb['half_deg'] * k /
+                               (n - 1))
+            for r in (sb['r_in'], sb['r_out']):
+                sector.append((r * math.cos(ang), r * math.sin(ang)))
+        for k in range(21):
+            r = sb['r_in'] + (sb['r_out'] - sb['r_in']) * k / 20.0
+            for ang in (sb['centre_deg'] - sb['half_deg'], sb['centre_deg'] + sb['half_deg']):
+                sector.append((r * math.cos(math.radians(ang)), r * math.sin(math.radians(ang))))
+    out = []
+    for face in ('pad outer', 'pad rotor side'):
+        for a, c2 in hc:
+            if pad_poly:
+                pp = [tuple(p) for p in pad_poly]
+                ps = L['pad'].get('outline')
+                rim = outline_dist(c2, ps, pp) if point_in_poly(c2, pp) else \
+                    -outline_dist(c2, ps, pp)
+            else:
+                rim = float(L['pad']['r']) - math.hypot(*c2)
+            bounds = [('pad rim', rim)] + [('hole at %.0f' % a2, math.hypot(c3[0] - c2[0],
+                                                                         c3[1] - c2[1]) - hr)
+                                           for a2, c3 in hc if a2 != a]
+            if face == 'pad outer':
+                if foot:
+                    bounds.append(('ribbon leaving the pad face', footprint_dist(c2, foot)))
+                if len(mount) >= 3:
+                    dm = poly_boundary_dist(c2, mount)
+                    bounds.append(('mount block', -dm if point_in_poly(c2, mount) else dm))
+            elif sector:
+                bounds.append(('own stop block', min(math.hypot(c2[0] - x, c2[1] - y)
+                                                     for x, y in sector)))
+            why, d = min(bounds, key=lambda t_: t_[1])
+            out.append({'face': face, 'hole_deg': a, 'ring': d - hr, 'bound': why})
+    return out
 
 
 def face_point(FB, PR, PO, xy_b, fz):
@@ -3074,7 +3212,7 @@ class Workspace(object):
     unresolved share is published beside it. C_pos_cf is pointwise (no path check)."""
 
     def __init__(self, model, urdf, entry, r3, robot=None):
-        self.model, self.urdf = model, urdf
+        self.model, self.urdf, self.entry = model, urdf, entry
         self.names = list(entry['arm_joints'])
         self.flange = flange_link(urdf, entry)
         self.T_tip0 = urdf.link_frame(self.flange, {})
@@ -3482,6 +3620,15 @@ class Workspace(object):
         base_o = self.T_base[1]
         Rb = self.T_base[0]
         counts = {'covered': 0, 'blocked': 0, 'colliding': 0, 'unresolved': 0, 'proven': 0}
+        # information beside rule 4 (not the verdict): a gripper-sized box on the flange
+        tool = None
+        if with_collisions:
+            td, _s = tool_direction(self.urdf, self.entry, self.model)
+            if td is not None:
+                hx, hy, hz = TOOL_BOX_MM[0] / 2.0, TOOL_BOX_MM[1] / 2.0, TOOL_BOX_MM[2] / 2.0
+                tool = Prim('box', (hx, hy, hz), frame_along(td, col(self.T_tip0[0], 0)),
+                            add(self.T_tip0[1], mul(td, hz + 0.1)), erode=False)
+        n_tool = 0
         n_conf = n_conf_cf = 0
         trng = random.Random(C_SEED + 2)
         rng = random.Random(C_SEED + 4)
@@ -3492,6 +3639,10 @@ class Workspace(object):
             for qd, T, _ax in batch:
                 res = self.pose_test(qd, T, with_collisions, rng)
                 counts[res['status']] += 1
+                if tool is not None and res['status'] == 'covered':
+                    Ts_ = self.model.body_T([math.radians(v) for v in res['q']])
+                    if not envelope_hits(self.model, tool, Ts_[-1], skip=set(), Ts=Ts_):
+                        n_tool += 1
                 box = self.to_box(qd, self.stop_iv)
                 if box is not None and self.confirm(box, T, C_POSE_TOL_MM, C_POSE_TOL_DEG)[0]:
                     n_conf += 1
@@ -3606,6 +3757,15 @@ class Workspace(object):
                                       for iv in self.stop_iv]}
         if with_collisions:
             ci = wilson(counts['covered'], int(N))
+            out['C_pose_cf_tool_box'] = (n_tool / N) if tool is not None else None
+            out['C_pose_cf_tool_box_note'] = (
+                'information, not the rule 4 verdict: the share of targets whose covered witness '
+                'is also free with a %g x %g x %g mm box on the flange (its %g x %g face on the '
+                'flange, %g mm out along the tool direction); a lower bound: only the witness '
+                'found without the box is checked' % (TOOL_BOX_MM + TOOL_BOX_MM[:2] +
+                                                      TOOL_BOX_MM[2:]) if tool is not None else
+                'not computed: the tool direction is not defined (flange within 1 mm of the '
+                'previous joint\'s plane)')
             out.update({'C_conf_cf': n_conf_cf / N, 'C_pose_cf': counts['covered'] / N,
                         'C_pose_cf_ci95': [ci[0], ci[1]],
                         'C_pose_cf_upper': (N - counts['proven']) / N,
@@ -3969,6 +4129,8 @@ def card_v1(card, r3a, r3b):
              'ci95': cov.get('C_pose_cf_ci95'),
              'proven_not_covered_share': cov.get('proven_not_covered_share'),
              'outcomes': cov.get('outcomes'), 'targets': cov.get('targets'),
+             'C_pose_cf_tool_box': cov.get('C_pose_cf_tool_box'),
+             'C_pose_cf_tool_box_note': cov.get('C_pose_cf_tool_box_note'),
              'flange_link': cov.get('flange_link')}
     rules = {'1': r['1'], '2': rule2, '3': {'pass': r3a['pass'], '3a': r3a, '3b': r3b},
              '4': rule4, '5': r['5']}
@@ -4154,7 +4316,7 @@ def parameters():
             'OVERTRAVEL_TOL_DEG', 'CONNECT_OVERLAP_MM', 'SECTION_TOL_DEG', 'END_MOUNT_TOL_MM',
             'END_MOUNT_TOL_RAD', 'END_MOUNT_MATERIAL_MM', 'DOC_BORE_R', 'PAD_PIECE_DEG',
             'TANGENT_TOL_DEG', 'SECTION_MIN_W_MM', 'SECTION_MIN_T_MM', 'FLUSH_TOL_MM',
-            'END_FACE_TOL_MM']
+            'END_FACE_TOL_MM', 'TOOL_PROBE_R_MM', 'TOOL_PROBE_MM', 'TOOL_BOX_MM']
     out = dict((k, g[k]) for k in keys)
     out['proxies'] = PROXIES
     out['SCORER'] = SCORER_VERSION

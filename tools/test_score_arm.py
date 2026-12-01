@@ -769,11 +769,12 @@ class EndLink(unittest.TestCase):
     the last joint's stop from it, and checks the mount face against the robot's own flange
     frame (Panda: link8, 107 mm out along the last axis)."""
 
-    def make(self, face=107.0, solid=False, status='planned'):
+    def make(self, face=107.0, solid=False, status='planned', hub_half=7.0):
         d, e, u = corpus_dump('franka_panda')
         m0 = S.Model(d, u, e)
         F = m0.frames[-1]
-        hub = [[-7.5, -7.5], [7.5, -7.5], [7.5, 7.5], [-7.5, 7.5]]
+        h = hub_half
+        hub = [[-h, -h], [h, -h], [h, h], [-h, h]]
         corners = [[[sx * x, sy * y] for x, y in ((10.5, 10.5), (20.0, 10.5), (20.0, 20.0),
                                                   (10.5, 20.0))] for sx in (1, -1)
                    for sy in (1, -1)]
@@ -814,12 +815,47 @@ class EndLink(unittest.TestCase):
         self.assertFalse(S.rule2(d, m, u, e)['end_mount']['pass'])
         self.assertFalse(S.rule2(d, m, u, e)['encoder']['joints'][-1]['pass'])
 
+    def test_flat_ring_to_the_mount_block(self):
+        # Codex EXO-596: gen-v2's slots leave 3.5 mm from each hole centre to the block, a flat
+        # ring of 3.5 - 1.6 = 1.90 mm on the pad's outer face (armgen.HOLE_FLAT_RING 2.0)
+        d, e, u = self.make(hub_half=7.5)
+        m = S.Model(d, u, e)
+        bad = [x for x in S.rule5(d, m)['reasons'] if 'end_A7' in x]
+        self.assertEqual(len(bad), 1, bad)
+        self.assertIn('screw ring 1.900 mm', bad[0])
+        self.assertIn('bounded by the mount block (4 holes under 2.0)', bad[0])
+
+    def test_mount_face_turned_back_into_the_arm(self):
+        # Codex EXO-596: a legal axis sign turns the last module over; slid 123 mm out along
+        # the tool direction its face still holds the flange origin, but faces the arm
+        d, e, u = self.make()
+        m0 = S.Model(d, u, e)
+        mod7 = d['modules'][-1]
+        F = m0.frames[-1]
+        R = S.mm(F[0], ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0)))
+        tool = S.unit(m0.axis[-1])
+        t_new = S.add(F[1], S.mul(tool, 123.0))
+        mod7['R'] = [list(r) for r in R]
+        mod7['t'] = list(t_new)
+        mod7['axis_sign'] = -mod7['axis_sign']            # the legal opposite sign
+        d['end_link']['frame_a'] = {'R': [list(r) for r in R], 't': list(t_new)}
+        d['end_link']['mount']['z'] = [8.0, 16.0]
+        m = S.Model(d, u, e)
+        r = S.rule2(d, m, u, e)
+        self.assertTrue(r['axes']['pass'], r['axes']['reasons'])
+        em = r['end_mount']
+        self.assertFalse(em['pass'])
+        self.assertTrue(any('points back into the arm' in x for x in em['reasons']), em)
+        self.assertTrue(any('tool side of the mount face is not free' in x
+                            for x in em['reasons']), em)
+
     def test_solid_block_over_the_rotor_screws(self):
         d, e, u = self.make(solid=True)
         m = S.Model(d, u, e)
-        bad = [x for x in S.rule5(d, m)['reasons'] if 'end_A7' in x]
+        bad = [x for x in S.rule5(d, m)['reasons'] if 'end_A7: rotor pad M3' in x]
         self.assertEqual(len(bad), 4, bad)
         self.assertTrue(all('end_A7.mount' in x for x in bad))
+        self.assertTrue(any('end_A7: screw ring' in x for x in S.rule5(d, m)['reasons']))
 
 
 
