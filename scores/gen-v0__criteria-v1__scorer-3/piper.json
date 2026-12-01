@@ -1,0 +1,14 @@
+{
+ "arm": "piper",
+ "verdict": "FAILED",
+ "scorer_failed": true,
+ "reasons": [
+  "scorer exit 1 (see logs/piper.score.log)"
+ ],
+ "reason_codes": [
+  "scorer failure"
+ ],
+ "popularity_rank": 11,
+ "headline": true,
+ "set": "test"
+}

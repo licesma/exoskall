@@ -1,0 +1,2 @@
+| 19 | arx_l5 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 0/6 | FAIL | pass | 5/5 | 0.896 | 0.830 | 0.648 | 0.094 | 0.241 | 978 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.424, 1+2(no end)+3a+5 False

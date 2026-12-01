@@ -1,0 +1,2 @@
+| 28 | doosan_m1013 | FAILED | pass | FAIL (p/F/F) | FAIL | 1/6 | FAIL | FAIL | 5/5 | 0.999 | 0.892 | 0.734 | 0.438 | 0.611 | 1248 | R2 encoder zero undefined (joint without a stop) |
+v1: FAILED, rule 4 0.746, 1+2(no end)+3a+5 False

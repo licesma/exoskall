@@ -1,0 +1,2 @@
+| 27 | abb_irb120 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 5/6 | FAIL | pass | 5/5 | 1.000 | 1.000 | 1.000 | 0.988 | 0.989 | 1092 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.988, 1+2(no end)+3a+5 False

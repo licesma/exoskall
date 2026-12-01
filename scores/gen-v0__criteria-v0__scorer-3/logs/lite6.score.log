@@ -1,0 +1,2 @@
+| 23 | lite6 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/6 | FAIL | FAIL | 5/5 | 0.911 | 0.968 | 0.870 | 0.464 | 0.531 | 856 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.712, 1+2(no end)+3a+5 False

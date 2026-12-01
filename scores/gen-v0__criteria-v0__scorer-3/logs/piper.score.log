@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4390, in <module>
+    ap.add_argument('--timeout-s', type=float, default=None,
+  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4374, in main
+    
+  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4217, in score
+    # ---------------- the scorecard ----------------
+  File "/Users/esteban/repos/exo/tools/score_arm.py", line 3597, in run
+    out.append((qd, T, ax))
+AttributeError: 'Workspace' object has no attribute 'entry'

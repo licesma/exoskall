@@ -678,6 +678,78 @@ def glance(c):
             'r5': bool(r['5']['pass']), 'end': end_ok}
 
 
+FOCUS = ('yam', 'franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14')
+
+
+def _first_failure(c):
+    """The one measurement that fails, from the first failing rule's first reason."""
+    if c.get('verdict') == 'REPRODUCED':
+        return '-'
+    for k, pre in (('1', 'rule 1'), ('2', 'rule 2'), ('3', 'rule 3a'), ('4', 'rule 4'),
+                   ('5', 'rule 5')):
+        if not c['rules'][k]['pass']:
+            for x in c.get('reasons', []):
+                if x.startswith(pre):
+                    x = x.replace('|', '/')
+                    return x if len(x) <= 150 else x[:147] + '...'
+            return 'rule %s' % k
+    return '?'
+
+
+def write_focus(w, corpus, versions):
+    """The focus set (Esteban, 2026-12-01: the six best ranked arms and YAM): one row per arm,
+    one column group per generator version."""
+    ents = dict((e['key'], e) for e in corpus['arms'])
+    vcards = []
+    for lab, d in versions:
+        cs = {}
+        for k in FOCUS:
+            pth = os.path.join(d, k + '.json')
+            if os.path.isfile(pth):
+                with open(pth) as fh:
+                    cs[k] = json.load(fh)
+        vcards.append((lab, cs))
+    w('## Focus set: the six best ranked arms and YAM, every generator version')
+    w('')
+    w('PLAN LEVEL ONLY (nothing here is built). Per version: verdict under criteria v1; rules '
+      '1 / 2 / 3a / 5; rule 4 = C_pose over collision-free device shapes reachable from home '
+      'with its 95 % interval, and the stop-only bound beside it (the stops alone, no links: '
+      'information); the budget and the search status (sign combinations solved in full, CPU, '
+      'stopped by budget); and, where the arm is not reproduced, the one measurement that '
+      'fails first. One run per arm: a repeat run can give another plan.')
+    w('')
+    head = '| arm |' + ''.join(' %s verdict | %s rules 1/2/3a/5 | %s rule 4 [95 %%] (stops only) | '
+                                '%s budget, search | %s fails |' % ((lab,) * 5)
+                                for lab, _c in vcards)
+    w(head)
+    w('|---|' + '---|---|---|---|---|' * len(vcards))
+
+    def pf(x):
+        return 'pass' if x else 'FAIL'
+    for k in FOCUS:
+        cells = ['%s (%s)' % (k, ents[k].get('popularity_rank') or 'dev')]
+        for lab, cs in vcards:
+            c = cs.get(k)
+            if c is None or c.get('scorer_failed'):
+                cells += ['not run' if c is None else 'scorer failed', '', '', '', '']
+                continue
+            r = c['rules']
+            so = r['4'].get('stops_only')
+            pv = c.get('provenance') or {}
+            se = pv.get('search') or {}
+            cells += [c['verdict'],
+                      '/'.join(pf(r[x]['pass']) for x in ('1', '2', '3', '5')),
+                      '%s (%s)' % (_r4(r['4']), '%.3f' % so['C_pose'] if so else '-'),
+                      '%s s; %s of %s in full%s%s' % (
+                          '%.0f' % se['budget_s'] if se.get('budget_s') else '?',
+                          pv.get('combos_tried'), pv.get('combos_total'),
+                          ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
+                          ', stopped by budget' if pv.get('cut_short') else ', finished'),
+                      _first_failure(c)]
+        w('| ' + ' | '.join(cells) + ' |')
+    w('')
+
+
 def write_glance(w, cards, groups, budget):
     w('## At a glance: one row per arm (Fable\'s reading, EXO-592, re-scored)')
     w('')
@@ -908,6 +980,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       '(information).' % (meta.get('v0_dirname') or '%s__criteria-v0' % meta['planner_tag']))
     w('')
     budget = _budget_txt(_budgets(list(cards.values())))
+    if meta.get('focus_dirs'):
+        write_focus(w, corpus, meta['focus_dirs'])
     srcs = {}
     for c in cards.values():
         if c and not c.get('scorer_failed'):
@@ -1113,6 +1187,8 @@ def main(argv=None):
                     help='OTHER_V1_DIR,OTHER_V0_DIR,LABEL: add a comparison table to the v1 '
                          'summary')
     ap.add_argument('--note', default='', help='a sentence for the v1 summary header')
+    ap.add_argument('--focus', default='', help='LABEL=V1_DIR,...: the focus-set table at the top '
+                    'of the v1 summary, one column group per generator version')
     ap.add_argument('--robot-meshes', action='append', default=[],
                     help='ARM=DIR: the robot\'s own mesh files for rule 3b of v1 (data only)')
     a = ap.parse_args(argv)
@@ -1151,6 +1227,8 @@ def main(argv=None):
         old['v0_dirname'] = os.path.basename(a.out)
         old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''
         old['note'] = a.note
+        old['focus_dirs'] = [(x.split('=', 1)[0], os.path.abspath(x.split('=', 1)[1]))
+                             for x in a.focus.split(',') if x]
         write_summary(a.out, corpus, old)
         if a.out_v1:
             cmp_ = None

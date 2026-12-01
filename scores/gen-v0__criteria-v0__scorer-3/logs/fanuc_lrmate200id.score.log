@@ -1,0 +1,2 @@
+| 22 | fanuc_lrmate200id | FAILED | pass | FAIL (p/F/F) | FAIL | 3/6 | FAIL | FAIL | 5/5 | - | - | - | 0.000 | 0.000 | 1028 | R2 encoder zero undefined (joint without a stop) |
+v1: FAILED, rule 4 0.0, 1+2(no end)+3a+5 False

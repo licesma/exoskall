@@ -1,0 +1,2 @@
+| 17 | xarm6 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/6 | FAIL | FAIL | 5/5 | 0.967 | 0.960 | 0.870 | 0.532 | 0.597 | 981 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.85, 1+2(no end)+3a+5 False

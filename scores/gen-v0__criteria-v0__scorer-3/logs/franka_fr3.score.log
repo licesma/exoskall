@@ -1,0 +1,2 @@
+| 10 | franka_fr3 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 4/7 | FAIL | pass | 6/6 | 0.975 | 0.996 | 0.992 | 0.290 | 0.273 | 1124 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.676, 1+2(no end)+3a+5 False

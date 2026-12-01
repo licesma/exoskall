@@ -1,0 +1,2 @@
+| 1 | franka_panda | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | FAIL | pass | 6/6 | 0.970 | 0.700 | 0.992 | 0.446 | 0.450 | 1125 | R1 budget: axis-sign enumeration not finished |
+v1: FAILED, rule 4 0.7, 1+2(no end)+3a+5 False

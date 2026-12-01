@@ -1,0 +1,1911 @@
+{
+ "arm": "franka_panda",
+ "criteria": "criteria-v1",
+ "details": "the v0 scorecard of the same run holds every rule 1, 2, 4 and 5 detail",
+ "format": "exo-scorecard/1",
+ "headline": true,
+ "in_scope": true,
+ "information": {
+  "flags": {
+   "joints_range_excludes_zero": [
+    "panda_joint4"
+   ],
+   "module_dims_vs_doc": [],
+   "placeholder_limits": false
+  },
+  "graded": {
+   "C_conf": 0.992,
+   "C_conf_cf": 0.446,
+   "C_conf_closed_form": 0.9819820204549674,
+   "C_pos": 0.9695483870967742,
+   "C_pos_cf": 0.9695483870967742,
+   "C_pose": 0.7,
+   "C_pose_cf": 0.7,
+   "C_task": 0.7244897959183674,
+   "C_task_cf": 0.7244897959183674,
+   "bed_H2S_all_fit": true,
+   "bed_H2S_all_straight": false,
+   "bed_H2S_fit_neither": [],
+   "bed_P1S_all_fit": false,
+   "bed_P1S_all_straight": false,
+   "bed_P1S_fit_neither": [
+    "link_23",
+    "link_45"
+   ],
+   "collision_free_share": 0.4495,
+   "degrees_lost": 6.018371899520969,
+   "free_range_alone": 0.9198353628503002,
+   "joints_full_range_share": 0.42857142857142855,
+   "links_mass_g": 636.2,
+   "links_needed": 6,
+   "links_planned": 6,
+   "links_share": 1.0,
+   "longest_link": "link_45",
+   "longest_link_mm": 364.9,
+   "moving_mass_g": 1124.8,
+   "parts_total": 34,
+   "printed_parts": 20,
+   "range_coverage": 0.9974103868809842,
+   "screws": 42
+  },
+  "v0_rule3_full_range": {
+   "classes": {
+    "over_cap": 4,
+    "stop": 3,
+    "turns": 0
+   },
+   "degrees_lost": 6.018371899520969,
+   "joints": [
+    {
+     "class": "over_cap",
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        -166.00306198325342,
+        -164.99999999999997
+       ],
+       [
+        164.99999999999991,
+        166.00306198325342
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint1",
+     "module": "A1",
+     "problems": [
+      "over the 330 deg cap but under 360 (332.006 deg): stops at -165.000 / +165.000, URDF -166.003 / +166.003, 2.006 deg lost"
+     ],
+     "range_lost_deg": 2.006123966506943,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "urdf_lower_deg": -166.00306198325342,
+     "urdf_upper_deg": 166.00306198325342
+    },
+    {
+     "class": "stop",
+     "dead_wedge": {
+      "lost_intervals_deg": [],
+      "stop_interval_centre_deg": 0.0,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint2",
+     "module": "A2",
+     "problems": [],
+     "range_lost_deg": 0.0,
+     "stop_contacts_deg": [
+      -101.00100012566152,
+      101.00100012566152
+     ],
+     "urdf_lower_deg": -101.00100012566152,
+     "urdf_upper_deg": 101.00100012566152
+    },
+    {
+     "class": "over_cap",
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        -166.00306198325342,
+        -164.99999999999997
+       ],
+       [
+        164.99999999999991,
+        166.00306198325342
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint3",
+     "module": "A3",
+     "problems": [
+      "over the 330 deg cap but under 360 (332.006 deg): stops at -165.000 / +165.000, URDF -166.003 / +166.003, 2.006 deg lost"
+     ],
+     "range_lost_deg": 2.006123966506943,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "urdf_lower_deg": -166.00306198325342,
+     "urdf_upper_deg": 166.00306198325342
+    },
+    {
+     "class": "stop",
+     "dead_wedge": {
+      "lost_intervals_deg": [],
+      "stop_interval_centre_deg": -90.00021045914974,
+      "urdf_midpoint_deg": -90.00021045914971,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint4",
+     "module": "A4",
+     "problems": [],
+     "range_lost_deg": 1.9096050307506955e-14,
+     "stop_contacts_deg": [
+      -176.0011755082863,
+      -3.9992454100131667
+     ],
+     "urdf_lower_deg": -176.00117550828628,
+     "urdf_upper_deg": -3.9992454100131463
+    },
+    {
+     "class": "over_cap",
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        -166.00306198325342,
+        -164.99999999999997
+       ],
+       [
+        164.99999999999991,
+        166.00306198325342
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint5",
+     "module": "A5",
+     "problems": [
+      "over the 330 deg cap but under 360 (332.006 deg): stops at -165.000 / +165.000, URDF -166.003 / +166.003, 2.006 deg lost"
+     ],
+     "range_lost_deg": 2.006123966506943,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "urdf_lower_deg": -166.00306198325342,
+     "urdf_upper_deg": 166.00306198325342
+    },
+    {
+     "class": "stop",
+     "dead_wedge": {
+      "lost_intervals_deg": [],
+      "stop_interval_centre_deg": 106.99986824068118,
+      "urdf_midpoint_deg": 106.99986824068124,
+      "wedge_centre_deg": null
+     },
+     "joint": "panda_joint6",
+     "module": "A6",
+     "problems": [],
+     "range_lost_deg": 1.1990691149117458e-13,
+     "stop_contacts_deg": [
+      -1.0026761414789715,
+      215.00241262284132
+     ],
+     "urdf_lower_deg": -1.0026761414789407,
+     "urdf_upper_deg": 215.0024126228414
+    },
+    {
+     "class": "over_cap",
+     "dead_wedge": null,
+     "joint": "panda_joint7",
+     "module": "A7",
+     "problems": [
+      "no link carries its stop (last joint, no end mount)"
+     ],
+     "range_lost_deg": 0.0,
+     "stop_contacts_deg": null,
+     "urdf_lower_deg": -166.00306198325342,
+     "urdf_upper_deg": 166.00306198325342
+    }
+   ],
+   "joints_full_range": 3,
+   "joints_total": 7,
+   "pass": false,
+   "would_pass_at_cap": {
+    "340": false,
+    "350": false
+   }
+  },
+  "v0_rule4_touch": {
+   "alone": {
+    "panda_joint1": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "panda_joint2": {
+     "blocked_deg": [
+      [
+       -100.5,
+       -98.5
+      ],
+      [
+       99.5,
+       100.5
+      ]
+     ],
+     "first_contact": {
+      "down": {
+       "by": [
+        "link_12.pad x link_23.ribbon"
+       ],
+       "deg": -98.38
+      },
+      "up": {
+       "by": [
+        "link_12.pad x link_23.ribbon"
+       ],
+       "deg": 98.37
+      }
+     },
+     "free_share": 0.9788459804081225,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 103,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -100.50100012566152,
+      100.50100012566152
+     ]
+    },
+    "panda_joint3": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "panda_joint4": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": -4.499245410013167,
+     "samples": 87,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -175.50117550828628,
+      -4.499245410013167
+     ]
+    },
+    "panda_joint5": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "panda_joint6": {
+     "blocked_deg": [
+      [
+       99.5,
+       214.5
+      ]
+     ],
+     "first_contact": {
+      "down": null,
+      "up": {
+       "by": [
+        "link_56.pad x link_67.plate"
+       ],
+       "deg": 98.4
+      }
+     },
+     "free_share": 0.460001559543979,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 110,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -0.5026761414789407,
+      214.50241262284132
+     ]
+    },
+    "panda_joint7": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 168,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -165.50306198325342,
+      165.50306198325342
+     ]
+    }
+   },
+   "collision_free_share_random": 0.4495,
+   "first_witnesses": [
+    {
+     "depth_mm": 0.42,
+     "kind": "single",
+     "pair": "A5.stator x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      197.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "single",
+     "pair": "link_12.pad x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -98.501,
+      0.0,
+      -4.499,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.65,
+     "kind": "single",
+     "pair": "link_56.pad x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      99.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.32,
+     "kind": "single",
+     "pair": "link_56.pad x link_67.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      99.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.75,
+     "kind": "single",
+     "pair": "link_56.rotor_heads x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      113.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.3,
+     "kind": "single",
+     "pair": "link_56.rotor_heads x link_67.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      101.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.39,
+     "kind": "single",
+     "pair": "link_56.stop x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      191.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.54,
+     "kind": "single",
+     "pair": "link_56.top x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      119.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.16,
+     "kind": "single",
+     "pair": "link_56.top x link_67.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      0.0,
+      129.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.65,
+     "kind": "pair",
+     "pair": "A5.joint_stop x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      155.5,
+      199.497,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.2,
+     "kind": "pair",
+     "pair": "A5.xl330 x link_67.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      -144.5,
+      214.502,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.29,
+     "kind": "pair",
+     "pair": "A7.xl330 x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -4.499,
+      25.5,
+      214.502,
+      0.0
+     ]
+    }
+   ],
+   "pass": false,
+   "robot_self_collision": {
+    "could_tell": false,
+    "scope": "robot base-to-tip chain links, non-adjacent pairs, own GJK",
+    "why_not": "link panda_link0 has mesh collision geometry"
+   },
+   "statement": "15 colliding part pairs found in 7345 poses",
+   "witness_pairs": 15
+  }
+ },
+ "level": "plan-level (planner geometry, no CAD)",
+ "name": "Panda (FER)",
+ "parameters": {
+  "ARC_PIECE_DEG": 3.0,
+  "AXIS_ANG_TOL_RAD": 1e-06,
+  "AXIS_POS_TOL_MM": 0.001,
+  "BEARING_G": 26.0,
+  "BEDS": {
+   "H2S": [
+    340.0,
+    320.0,
+    340.0
+   ],
+   "P1S": [
+    256.0,
+    256.0,
+    256.0
+   ]
+  },
+  "BEND_R_MIN_MM": 15.0,
+  "BEND_WALL_MIN_MM": 5.0,
+  "CAP_DEG": 330.0,
+  "COLLISION_TOL_MM": 0.1,
+  "CONNECT_OVERLAP_MM": 0.5,
+  "CONNECT_TOL_MM": 0.001,
+  "C_CF_TRIES": 40,
+  "C_DEDUPE_DEG": 0.5,
+  "C_DEVICE_SAMPLES": 60000,
+  "C_HASH_MM": 20.0,
+  "C_IK_ITERS": 40,
+  "C_IK_ITERS2": 80,
+  "C_IK_SEEDS": 20,
+  "C_IK_SEEDS2": 20,
+  "C_PATH_STEP_DEG": 5.0,
+  "C_POSE_MAX": 4000,
+  "C_POSE_SAMPLES": 500,
+  "C_POSE_TOL_DEG": 0.5,
+  "C_POSE_TOL_MM": 1.0,
+  "C_POSE_Z": 1.96,
+  "C_POS_IK_SEEDS": 3,
+  "C_POS_ROBOT_SAMPLES": 4000,
+  "C_POS_VOXEL_DIV": 40.0,
+  "C_REACH_STEP_DEG": 0.25,
+  "C_ROADMAP_TRIES": 3,
+  "C_ROT_SCALE_MM": 100.0,
+  "C_SEED": 5352,
+  "C_TASK_MAX_DRAWS": 60000,
+  "C_TASK_SAMPLES": 300,
+  "DOC_BORE_R": 6.9,
+  "END_FACE_TOL_MM": 0.1,
+  "END_MOUNT_MATERIAL_MM": 1.0,
+  "END_MOUNT_TOL_MM": 0.1,
+  "END_MOUNT_TOL_RAD": 0.001,
+  "FK_CHECK_POSES": 25,
+  "FLUSH_TOL_MM": 0.01,
+  "HYPOTHETICAL_CAPS": [
+   340.0,
+   350.0
+  ],
+  "INSERT_HEAD_CLEAR": 0.25,
+  "LINE_PIECE_MM": 40.0,
+  "M3_HEAD_H": 3.0,
+  "M3_HEAD_R": 2.75,
+  "MEAS_TOL_MM": 1e-06,
+  "OUTLINE_TOL_MM": 0.05,
+  "OVERTRAVEL_TOL_DEG": 1e-06,
+  "PAD_PIECE_DEG": 15.0,
+  "PAIR_STEP_DEG": 10.0,
+  "PLATE_SEAT_TOL_MM": 0.1,
+  "PLA_G_CM3": 1.24,
+  "R3B_SAMPLES": 1000,
+  "R3B_SEED": 5353,
+  "RANDOM_POSES": 2000,
+  "RANDOM_SEED": 535,
+  "RING_MIN_MM": 2.0,
+  "RULE4_PASS": 0.95,
+  "SCORER": "scorer-3",
+  "SECTION_MIN_T_MM": 7.8,
+  "SECTION_MIN_W_MM": 25.0,
+  "SECTION_TOL_DEG": 0.1,
+  "SECTOR_PIECE_DEG": 10.0,
+  "SINGLE_STEP_DEG": 2.0,
+  "STOP_ENGAGE_MIN_MM": 1.0,
+  "STOP_TOL_DEG": 0.01,
+  "SWEEP_MARGIN_DEG": 0.5,
+  "TANGENT_TOL_DEG": 0.5,
+  "WEB_MIN_MM": 3.0,
+  "XL330_G": 18.0,
+  "proxies": "module stator: solid cylinder r 27, z -24.5..-4 (module frame; its bearing seat and actuator pocket are inside it); actuator: the XL330 box x -10..10, y -9.5..24.5, z -36.5..-10.5; joint stop: annular sector r 21.05..27, z -4..-0.4, 15 deg; link rotor pad: annular pieces r 6.9 (the O13.8 through bore) to pad_r, z 0..8, cut by the pad chord where there is one; fused rotor top: annular pieces r 6.9..18 z -5.001..0 and r 8..15.05 z -8..-5.001 (bore and recess open); link stop: annular sector r 20..pad_r, z -3.6..0, convex pieces of <= 10 deg; rotor M3 heads: cylinders r 2.75 from the seat z 6 to the head top z 9; ribbon: the W x T section swept along the dumped centre line (transported from the path start, turned by any recorded roll) as boxes (straights <= 40 mm, bends <= 3 deg, rolls <= 1 deg, lengthened to close the outer wedge), starting where its centre line leaves the pad bore; landing plate: the dumped outline simplified to 0.05 mm with the actuator opening (XL330 + 0.1 mm) cut out, convex pieces, over the plate z range; insert M3 heads: cylinders r 2.75, 3.0 under the free face; end link (gen-v2): the rotor side of a link (pad, top, stop, heads) plus its mount block, prisms of its dumped pieces over its z range. Still approximate: fillets, rounds, labels and the counterbores are not modelled (the heads fill the counterbores to within 0.35 mm); an edge-entry ribbon's end inside its own plate stays solid across the opening (the XL330 fills it to within 0.1 mm); the stator is solid; overlaps under 0.1 mm are not counted."
+ },
+ "passes_1_2noend_3a_5": false,
+ "plan_status": "partial",
+ "planner": {
+  "adapter": "gen-v0",
+  "root": "/tmp/exo535/gen-v0",
+  "tag": "gen-v0"
+ },
+ "popularity_rank": 1,
+ "provenance": {
+  "combos_total": 32,
+  "combos_tried": 1,
+  "counts_in_headline": false,
+  "crashed": false,
+  "cut_short": true,
+  "label": "rescued, stopped by budget",
+  "rescued": true,
+  "search": {
+   "budget_s": 1800.0,
+   "combos_fully_solved": 1,
+   "combos_total": 32,
+   "cpu_s": 1247.414873,
+   "stopped_by_budget": true
+  }
+ },
+ "reason_code_counts": {
+  "R1 crash: first-joint seed (first_hint, EXO-524)": 1,
+  "R1 link not one connected body": 1,
+  "R2 encoder zero undefined (joint without a stop)": 1,
+  "R2 no end mount": 1,
+  "R3a no stop: the device passes a URDF limit (last joint)": 1,
+  "R4 C_pose (collision-free) under 95 percent": 1
+ },
+ "reason_codes": [
+  "R1 crash: first-joint seed (first_hint, EXO-524)",
+  "R1 link not one connected body",
+  "R2 encoder zero undefined (joint without a stop)",
+  "R2 no end mount",
+  "R3a no stop: the device passes a URDF limit (last joint)",
+  "R4 C_pose (collision-free) under 95 percent"
+ ],
+ "reasons": [
+  "rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed",
+  "rule 1: link_45 not one connected body reaching both pads: arc 1: the swept section stands 14.74 deg from the planned one at its end (the planner checked a section the builder does not make); arc 2: the swept section stands 14.74 deg from the planned one at its start (the planner checked a section the builder does not make)",
+  "rule 2 encoder: A7 (panda_joint7): no stop on this joint's rotor: the link goes on the rotor in any of four positions (EXO-370), so nothing physical fixes the encoder offset",
+  "rule 2 end_mount: no end mount: no body on the last joint's rotor carries the robot flange (panda_link8); gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none",
+  "rule 3a: A7 (panda_joint7): no stop: the device turns freely past the URDF limits -166.0 / +166.0 deg",
+  "rule 4: C_pose over collision-free device shapes reachable from home 0.700 (95 % interval 0.658 to 0.739) (pass mark 95 percent)"
+ ],
+ "rederived": "rules 1, 2 and 5 recomputed from the dump by scorer-3 (owner rule 1 of 2026-12-01, end link pose and rings); rules 3 and 4 as scored",
+ "rules": {
+  "1": {
+   "codes": [
+    "R1 crash: first-joint seed (first_hint, EXO-524)",
+    "R1 link not one connected body"
+   ],
+   "end_link": "none planned (rule 2c)",
+   "links": [
+    {
+     "connected": true,
+     "modules": [
+      0,
+      1
+     ],
+     "name": "link_12",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "modules": [
+      1,
+      2
+     ],
+     "name": "link_23",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "modules": [
+      2,
+      3
+     ],
+     "name": "link_34",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": false,
+     "modules": [
+      3,
+      4
+     ],
+     "name": "link_45",
+     "problems": [
+      "arc 1: the swept section stands 14.74 deg from the planned one at its end (the planner checked a section the builder does not make)",
+      "arc 2: the swept section stands 14.74 deg from the planned one at its start (the planner checked a section the builder does not make)"
+     ],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "modules": [
+      4,
+      5
+     ],
+     "name": "link_56",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "modules": [
+      5,
+      6
+     ],
+     "name": "link_67",
+     "problems": [],
+     "status": "planned"
+    }
+   ],
+   "links_needed": 6,
+   "links_planned": 6,
+   "pass": false,
+   "provenance": {
+    "combos_total": 32,
+    "combos_tried": 1,
+    "counts_in_headline": false,
+    "crashed": false,
+    "cut_short": true,
+    "label": "rescued, stopped by budget",
+    "rescued": true,
+    "search": {
+     "budget_s": 1800.0,
+     "combos_fully_solved": 1,
+     "combos_total": 32,
+     "cpu_s": 1247.414873,
+     "stopped_by_budget": true
+    }
+   },
+   "reasons": [
+    "crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed",
+    "link_45 not one connected body reaching both pads: arc 1: the swept section stands 14.74 deg from the planned one at its end (the planner checked a section the builder does not make); arc 2: the swept section stands 14.74 deg from the planned one at its start (the planner checked a section the builder does not make)"
+   ],
+   "rule": "rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget must be complete and valid: every link between joints present, each one connected body reaching its interfaces, none refused; a crash (the unmodified generator, so an adapter-rescued plan fails), a refusal, a missing or disconnected link, or no complete plan within the budget fails it; an end link a version plans must be valid too (refused, disconnected or off its rotor fails rule 1), a version that plans none fails only rule 2c and what follows from the missing stop (2b, 3a); the search status is information"
+  },
+  "2": {
+   "axes": {
+    "fk_poses": 25,
+    "fk_worst_angle_rad": 2.9802322387695312e-08,
+    "fk_worst_off_line_mm": 3.617712601200121e-13,
+    "joints": [
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint1",
+      "module": "A1",
+      "off_line_mm": 0.0,
+      "slide_mm": -37.99999999999994
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint2",
+      "module": "A2",
+      "off_line_mm": 0.0,
+      "slide_mm": 0.0
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint3",
+      "module": "A3",
+      "off_line_mm": 0.0,
+      "slide_mm": -3.1875
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint4",
+      "module": "A4",
+      "off_line_mm": 0.0,
+      "slide_mm": 0.0
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint5",
+      "module": "A5",
+      "off_line_mm": 2.3665827156630354e-30,
+      "slide_mm": -38.000000000000114
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint6",
+      "module": "A6",
+      "off_line_mm": 1.9224802047161818e-16,
+      "slide_mm": -3.1396484375
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "panda_joint7",
+      "module": "A7",
+      "off_line_mm": 2.3665827156630354e-30,
+      "slide_mm": -2.898227947654187e-46
+     }
+    ],
+    "pass": true,
+    "reasons": []
+   },
+   "encoder": {
+    "joints": [
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A1",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_12 at -165.000 deg"
+     },
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A2",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_23 at -101.001 deg"
+     },
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A3",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_34 at -165.000 deg"
+     },
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A4",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_45 at -176.001 deg"
+     },
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A5",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_56 at -165.000 deg"
+     },
+     {
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "module": "A6",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the stop contact of link_67 at -1.003 deg"
+     },
+     {
+      "module": "A7",
+      "pass": false,
+      "sign": 1,
+      "why": "no stop on this joint's rotor: the link goes on the rotor in any of four positions (EXO-370), so nothing physical fixes the encoder offset"
+     }
+    ],
+    "pass": false,
+    "reasons": [
+     "A7 (panda_joint7): no stop on this joint's rotor: the link goes on the rotor in any of four positions (EXO-370), so nothing physical fixes the encoder offset"
+    ]
+   },
+   "end_mount": {
+    "flange_link": "panda_link8",
+    "flange_source": "corpus flange_link",
+    "pass": false,
+    "reasons": [
+     "no end mount: no body on the last joint's rotor carries the robot flange (panda_link8); gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none"
+    ]
+   },
+   "pass": false,
+   "pass_without_end_mount": false
+  },
+  "3": {
+   "3a": {
+    "codes": [
+     "R3a no stop: the device passes a URDF limit (last joint)"
+    ],
+    "joints": [
+     {
+      "class": "over_cap",
+      "joint": "panda_joint1",
+      "module": "A1",
+      "overtravel_deg": 0.0,
+      "overtravel_lower_deg": 0.0,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -165.000 / +165.000 deg, URDF -166.003 / +166.003"
+     },
+     {
+      "class": "stop",
+      "joint": "panda_joint2",
+      "module": "A2",
+      "overtravel_deg": 0.0,
+      "overtravel_lower_deg": 0.0,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -101.001 / +101.001 deg, URDF -101.001 / +101.001"
+     },
+     {
+      "class": "over_cap",
+      "joint": "panda_joint3",
+      "module": "A3",
+      "overtravel_deg": 0.0,
+      "overtravel_lower_deg": 0.0,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -165.000 / +165.000 deg, URDF -166.003 / +166.003"
+     },
+     {
+      "class": "stop",
+      "joint": "panda_joint4",
+      "module": "A4",
+      "overtravel_deg": 2.842170943040401e-14,
+      "overtravel_lower_deg": 2.842170943040401e-14,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -176.001 / -3.999 deg, URDF -176.001 / -3.999"
+     },
+     {
+      "class": "over_cap",
+      "joint": "panda_joint5",
+      "module": "A5",
+      "overtravel_deg": 0.0,
+      "overtravel_lower_deg": 0.0,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -165.000 / +165.000 deg, URDF -166.003 / +166.003"
+     },
+     {
+      "class": "stop",
+      "joint": "panda_joint6",
+      "module": "A6",
+      "overtravel_deg": 3.086420008457935e-14,
+      "overtravel_lower_deg": 3.086420008457935e-14,
+      "overtravel_upper_deg": 0.0,
+      "passes": true,
+      "why": "stops at -1.003 / +215.002 deg, URDF -1.003 / +215.002"
+     },
+     {
+      "class": "over_cap",
+      "joint": "panda_joint7",
+      "module": "A7",
+      "overtravel_deg": null,
+      "passes": false,
+      "why": "no stop: the device turns freely past the URDF limits -166.0 / +166.0 deg"
+     }
+    ],
+    "pass": false,
+    "reasons": [
+     "A7 (panda_joint7): no stop: the device turns freely past the URDF limits -166.0 / +166.0 deg"
+    ],
+    "tolerance_deg": 1e-06
+   },
+   "3b": {
+    "computed": false,
+    "why": "not computed, needs robot meshes"
+   },
+   "pass": false
+  },
+  "4": {
+   "C_conf": 0.992,
+   "C_conf_cf": 0.446,
+   "C_pos": 0.9695483870967742,
+   "C_pos_cf": 0.9695483870967742,
+   "C_pose": 0.7,
+   "C_task": 0.7244897959183674,
+   "C_task_cf": 0.7244897959183674,
+   "at": {
+    "90": false,
+    "95": false,
+    "99": false
+   },
+   "ci95": [
+    0.6584314090816449,
+    0.7385187435059938
+   ],
+   "flange_link": "panda_link8",
+   "home_in_collision": false,
+   "joints_cut_off_from_home": [
+    {
+     "blocked_above": true,
+     "blocked_below": true,
+     "joint": "panda_joint2",
+     "reach_deg": [
+      -98.25,
+      98.25
+     ],
+     "stop_interval_deg": [
+      -101.001,
+      101.001
+     ]
+    },
+    {
+     "blocked_above": true,
+     "blocked_below": false,
+     "joint": "panda_joint6",
+     "reach_deg": [
+      -1.003,
+      98.25
+     ],
+     "stop_interval_deg": [
+      -1.003,
+      215.002
+     ]
+    }
+   ],
+   "measure": "C_pose over collision-free device shapes (C_pose_cf)",
+   "not_scoreable_why": null,
+   "outcomes": {
+    "blocked": 0,
+    "colliding": 0,
+    "covered": 350,
+    "proven": 0,
+    "unresolved": 150
+   },
+   "pass": false,
+   "pass_mark": 0.95,
+   "proven_not_covered_share": 0.0,
+   "scoreable": true,
+   "stops_only": {
+    "C_pose": 1.0,
+    "ci95": [
+     0.9923753814690964,
+     0.9999999999999999
+    ],
+    "evaluated": true,
+    "flange_link": "panda_link8",
+    "outcomes": {
+     "blocked": 0,
+     "colliding": 0,
+     "covered": 500,
+     "proven": 0,
+     "unresolved": 0
+    },
+    "stop_intervals_deg": [
+     [
+      -165.0,
+      165.0
+     ],
+     [
+      -101.001,
+      101.001
+     ],
+     [
+      -165.0,
+      165.0
+     ],
+     [
+      -176.001,
+      -3.999
+     ],
+     [
+      -165.0,
+      165.0
+     ],
+     [
+      -1.003,
+      215.002
+     ],
+     [
+      -180.0,
+      180.0
+     ]
+    ],
+    "targets": 500,
+    "time_s": 4.2,
+    "what": "C_pose with the stops alone: no links, no collisions (information beside rule 4)"
+   },
+   "targets": 500,
+   "unresolved_share": 0.3,
+   "value": 0.7
+  },
+  "5": {
+   "bed_fit_all": false,
+   "codes": [],
+   "links": [
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       54.0,
+       58.5,
+       68.6
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_12",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 7.474966546483392
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.150000000000057
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.150000000000057
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 13.06551041480172,
+      "mating": 13.06551041480172
+     },
+     "web_min": 13.06551041480172
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": false,
+       "straight": false
+      },
+      "extent_mm": [
+       54.0,
+       62.6,
+       314.3
+      ],
+      "fits": false
+     },
+     "bends": [
+      {
+       "inside_wall_r": 11.0,
+       "r": 15.0,
+       "segment": 1,
+       "turn_deg": 85.41143426421421
+      },
+      {
+       "inside_wall_r": 11.0,
+       "r": 15.0,
+       "segment": 2,
+       "turn_deg": 85.41143426421412
+      }
+     ],
+     "name": "link_23",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 7.400027913843623
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 10.311267689342795
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 7.555938491727167
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.149999999999997
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.15
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 11.0,
+      "mating": 11.0
+     },
+     "web_min": 11.0
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       58.5,
+       59.0,
+       135.9
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_34",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 7.474966546483392
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 3.0004151511409596,
+      "mating": 3.0004151511409596
+     },
+     "web_min": 3.0004151511409596
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": false
+      },
+      "P1S": {
+       "diagonal": false,
+       "straight": false
+      },
+      "extent_mm": [
+       62.6,
+       55.6,
+       364.9
+      ],
+      "fits": false
+     },
+     "bends": [
+      {
+       "inside_wall_r": 11.0,
+       "r": 15.0,
+       "segment": 1,
+       "turn_deg": 85.41143426421411
+      },
+      {
+       "inside_wall_r": 10.999999999999986,
+       "r": 15.0,
+       "segment": 2,
+       "turn_deg": 85.4114342642142
+      },
+      {
+       "inside_wall_r": 4.9999999999999964,
+       "r": 31.0,
+       "segment": 4,
+       "turn_deg": 14.789735327062806
+      }
+     ],
+     "name": "link_45",
+     "opening_to_ribbon": {
+      "free": 3.000001810899617
+     },
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 7.400754404152684
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 7.400019350558784
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 8.24883403186829
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.149999999999997
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.15
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 14.744400539295242,
+     "web": {
+      "free": 11.0,
+      "mating": 11.0
+     },
+     "web_min": 3.000001810899617
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       54.0,
+       61.6,
+       68.6
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_56",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 7.474966546483392
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.15
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 13.06551041480176,
+      "mating": 13.06551041480176
+     },
+     "web_min": 13.06551041480176
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       58.5,
+       59.0,
+       141.5
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_67",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad rotor side",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad rotor side",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 180.0,
+       "ring": 7.400828546036529
+      },
+      {
+       "bound": "own stop block",
+       "face": "pad rotor side",
+       "hole_deg": 270.0,
+       "ring": 7.4001931853023155
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      }
+     ],
+     "screws_covered": [],
+     "section_mm": [
+      52.0,
+      8.0
+     ],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 3.0003727307201267,
+      "mating": 3.0003727307201267
+     },
+     "web_min": 3.0003727307201267
+    }
+   ],
+   "pass": true,
+   "reasons": []
+  }
+ },
+ "score_time_s": 5810.3,
+ "scorer": "scorer-3",
+ "seed_rule_applied": true,
+ "set": "test",
+ "solve": {
+  "budget_clock": "process CPU time",
+  "budget_s": 1800.0,
+  "combos_total": 32,
+  "combos_tried": 1,
+  "free_signs": [
+   "A1",
+   "A2",
+   "A4",
+   "A6",
+   "A7"
+  ],
+  "stopped_by_budget": true
+ },
+ "urdf": "arms/franka_panda/panda.urdf",
+ "verdict": "FAILED"
+}

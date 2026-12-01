@@ -1,0 +1,2 @@
+| 9 | kinova_gen3 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | FAIL | pass | 6/6 | 0.985 | 1.000 | 1.000 | 0.774 | 0.755 | 1188 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.832, 1+2(no end)+3a+5 False

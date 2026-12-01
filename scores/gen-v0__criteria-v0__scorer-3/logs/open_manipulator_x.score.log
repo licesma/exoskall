@@ -1,0 +1,2 @@
+| 26 | open_manipulator_x | FAILED | FAIL | FAIL (p/F/F) | FAIL | 2/4 | FAIL | pass | 3/3 | 0.947 | 0.922 | 0.922 | 0.870 | 0.954 | 495 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.87, 1+2(no end)+3a+5 False

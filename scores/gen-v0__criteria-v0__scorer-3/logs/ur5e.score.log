@@ -1,0 +1,2 @@
+| 3 | ur5e | FAILED | pass | FAIL (p/F/F) | FAIL | 0/6 | FAIL | pass | 5/5 | 0.872 | 0.902 | 0.664 | 0.310 | 0.479 | 1106 | R2 encoder zero undefined (joint without a stop) |
+v1: FAILED, rule 4 0.746, 1+2(no end)+3a+5 False

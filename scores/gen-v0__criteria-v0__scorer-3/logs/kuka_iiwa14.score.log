@@ -1,0 +1,2 @@
+| 6 | kuka_iiwa14 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | pass | pass | 6/6 | 1.000 | 1.000 | 0.930 | 0.930 | 1.000 | 1262 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 1.0, 1+2(no end)+3a+5 False
