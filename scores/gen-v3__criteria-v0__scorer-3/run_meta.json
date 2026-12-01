@@ -1,0 +1,71 @@
+{
+ "planner_tag": "gen-v3",
+ "planner_root": "/tmp/exo535/gen-v3",
+ "budget_s": 1800.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "plan",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 11:51:01"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 12:57:07"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 13:12:07"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 13:12:23"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 13:28:17"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 13:34:05"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-01 13:34:10"
+  },
+  {
+   "phase": "rederive",
+   "arms": "all",
+   "started": "2026-12-01 13:35:44"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 13:35:49"
+  }
+ ]
+}

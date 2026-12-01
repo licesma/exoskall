@@ -1,0 +1,115 @@
+{
+ "planner_tag": "gen-v2",
+ "planner_root": "/tmp/exo535/gen-v2",
+ "budget_s": 1800.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "plan",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 02:21:23"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 02:49:31"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "arx_l5",
+    "franka_panda",
+    "kinova_gen3",
+    "koch_v11",
+    "piper",
+    "sawyer",
+    "ur10e",
+    "ur5e",
+    "vx300s",
+    "xarm6"
+   ],
+   "started": "2026-12-01 04:29:19"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 10:41:22"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 10:54:47"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 10:55:02"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 11:00:53"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 11:34:55"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 11:38:14"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 11:41:57"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-01 11:42:01"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 11:50:57"
+  },
+  {
+   "phase": "rederive",
+   "arms": "all",
+   "started": "2026-12-01 13:35:36"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 13:35:49"
+  }
+ ]
+}

@@ -1,0 +1,2 @@
+| 1 | franka_panda | FAILED | pass | pass (p/p/p) | FAIL | 3/7 | pass | FAIL | 6/6 | 1.000 | 1.000 | 0.982 | 0.982 | 1.000 | 1182 | R3 over the 330 deg cap, under 360 |
+v1: FAILED, rule 4 1.0, 1+2(no end)+3a+5 False
