@@ -29,11 +29,21 @@ sys.path.insert(0, os.path.join(HERE, '..', 'fusion_scripts', 'BuildArm'))
 ARM = 'luna'
 
 
+def _planner(spec):
+    """EXO-526: the planner modules the spec names - Luna's is the frozen legacy one."""
+    if spec.get('planner') == 'legacy':
+        import legacy_g1luna.armgen as armgen
+        import legacy_g1luna.sweepgen as sweepgen
+    else:
+        import armgen
+        import sweepgen
+    return armgen, sweepgen
+
+
 def _spec():
     import BuildArmGen
-    import armgen
-    import sweepgen
     spec = {'luna': BuildArmGen.LUNA_SPEC, 'yam': BuildArmGen.YAM_SPEC}[ARM]
+    armgen, sweepgen = _planner(spec)
     joints, by_child = armgen.parse_urdf(spec['urdf'])
     origin, _a = armgen.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -45,8 +55,8 @@ def _spec():
 
 
 def run(only, out):
-    import sweepgen
     spec, joints, by_child, shift, links, order, table = _spec()
+    _armgen, sweepgen = _planner(spec)
     scores = []
     t0 = time.time()
     try:
@@ -80,7 +90,8 @@ def merge(files):
     best = rows[0]
     print()
     print('TAKEN k=%d, %d links route, total centre line %.3f mm, total slide %.3f mm'
-          % (best['k'], best['ok'], best['total'], best['key'][2]))
+          % (best['k'], best['ok'], best['total'],
+             sum(abs(v) for v in best['slides'].values())))
     print(json.dumps({'signs': best['combo'],
                       'slides': dict((l, round(v, 6)) for l, v in best['slides'].items())},
                      sort_keys=True))

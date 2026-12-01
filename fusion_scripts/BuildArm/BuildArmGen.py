@@ -35,11 +35,41 @@ import importlib
 import armgen                      # noqa: E402
 import sweepgen                    # noqa: E402
 import pairgen                     # noqa: E402  (EXO-481: the general pair solver)
+import rangegate                   # noqa: E402  (EXO-526: the range gate)
 import BuildArm                    # noqa: E402
+import contextlib                  # noqa: E402
+# EXO-526: G1 and Luna are planned by the FROZEN, DEPRECATED planner (Esteban, 2026-11-30)
+import legacy_g1luna.armgen as legacy_armgen         # noqa: E402
+import legacy_g1luna.sweepgen as legacy_sweepgen     # noqa: E402
+import legacy_g1luna.pairgen as legacy_pairgen       # noqa: E402
 importlib.reload(armgen)
 importlib.reload(sweepgen)
 importlib.reload(pairgen)
+importlib.reload(rangegate)
+importlib.reload(legacy_armgen)
+importlib.reload(legacy_sweepgen)
+importlib.reload(legacy_pairgen)
 importlib.reload(BuildArm)
+
+
+@contextlib.contextmanager
+def planner(spec):
+    """EXO-526: run the body with the planner the spec names. A spec with `'planner':
+    'legacy'` (G1_SPEC, LUNA_SPEC) is planned by `legacy_g1luna`, the DEPRECATED copy of the
+    planner at 210c84b (tag `legacy-g1-luna-planner`) that produced the built G1 and Luna arms,
+    so they stay reproducible byte for byte. Every other spec (YAM, every new robot) uses the
+    current `armgen` / `sweepgen` / `pairgen`. The swap is of this module's three planner names
+    for the duration only; the Fusion code in this file is shared."""
+    if spec.get('planner') != 'legacy':
+        yield
+        return
+    G = globals()
+    saved = (G['armgen'], G['sweepgen'], G['pairgen'])
+    G['armgen'], G['sweepgen'], G['pairgen'] = legacy_armgen, legacy_sweepgen, legacy_pairgen
+    try:
+        yield
+    finally:
+        G['armgen'], G['sweepgen'], G['pairgen'] = saved
 
 ARM_NAME = 'generated_R_arm_general'
 REPORT_PATH = os.path.join(BuildArm.REPO_DIR, 'gento_luna', 'exo', 'exports',
@@ -153,6 +183,7 @@ G1_SPEC = {
     # the outer side), carrying J7's link stop at the END_STOP_RANGE_DEG override. THIS ARM ONLY.
     'end_link': {'name': armgen.END_LINK_NAME, 'joint': 'J7',
                  'range_deg': armgen.END_STOP_RANGE_DEG},
+    'planner': 'legacy',        # EXO-526: frozen, deprecated (see `planner`)
 }
 
 # Gento Luna, right arm (EXO-15/EXO-95). Seven revolute joints Arm_R1..R7_Joint; R1/R2 share
@@ -215,6 +246,7 @@ LUNA_SPEC = {
     'limited': tuple(j['label'] for j in LUNA_JOINTS),
     'report': LUNA_REPORT_PATH,
     'solved': LUNA_SOLVED,
+    'planner': 'legacy',        # EXO-526: frozen, deprecated (see `planner`)
 }
 
 # I2RT YAM (EXO-471): a TABLE-MOUNTED leader arm, base fixed to the table, six revolute joints
@@ -387,6 +419,9 @@ def report_slides(rep, frames, order, slides, rows):
             '' if abs(v) > 1e-9 else '  (its neighbours already clear: nothing moves)'))
     for r in rows:
         a, b = r['pair']
+        if str(r.get('trigger', '')).startswith('EXO-526'):
+            rep('  %s: %s.' % (a, r['trigger']))
+            continue
         rep('  %s <-> %s: %s. %s'
             % (a, b, r.get('trigger') or 'the two module bodies are %.3f mm apart, under '
                'MIN_CLEARANCE %.1f' % (r['gap0'], armgen.MIN_CLEARANCE),
@@ -454,19 +489,12 @@ class Arm:
         return (armgen.dot(loc, self.u), armgen.dot(loc, self.w), loc[2])
 
 
-def build_ribbon(comp, arm, route, name):
-    """The one body primitive: the ribbon swept along the route's 3D centre line."""
-    # Fusion only lets a sketch hold off-plane geometry when this preference is on
-    # (measured: `Sketch` has no `is3D` in this build, and without the preference every
-    # point is silently projected onto the sketch plane).
-    pref = adsk.core.Application.get().preferences.productPreferences.itemByName('Design')
-    if not pref.is3DSketchingAllowed:
-        pref.is3DSketchingAllowed = True
+def _ribbon_path(comp, arm, segs, name):
     sk = comp.sketches.add(comp.xYConstructionPlane)
-    sk.name = name + ' centre line'
+    sk.name = name
     curves = adsk.core.ObjectCollection.create()
     lines, arcs = sk.sketchCurves.sketchLines, sk.sketchCurves.sketchArcs
-    for sg in route['path']:
+    for sg in segs:
         if sg[0] == 'line':
             c = lines.addByTwoPoints(_p(arm.xyz(sg[1])), _p(arm.xyz(sg[2])))
         else:
@@ -474,20 +502,19 @@ def build_ribbon(comp, arm, route, name):
                                       _p(arm.xyz(sg[3])))
         curves.add(c)
     path = comp.features.createPath(curves, False)
-    if path is None or path.count != len(route['path']):
+    if path is None or path.count != len(segs):
         raise RuntimeError('%s: the sweep path took %s of %d curves'
-                           % (name, 'None' if path is None else path.count,
-                              len(route['path'])))
+                           % (name, 'None' if path is None else path.count, len(segs)))
+    return sk, path
 
-    sg0 = route['path'][0]
-    p0 = sg0[1]
-    d = _unit([sg0[2][i] - sg0[1][i] for i in range(3)])         # in (s, w, z)
-    wd = _unit([-d[1], d[0], 0.0]) if abs(d[0]) + abs(d[1]) > 1e-9 else [0.0, 1.0, 0.0]
-    td = [0.0, 0.0, 1.0]
-    origin = _p(arm.xyz(p0))
-    e1 = adsk.core.Vector3D.create(*arm.dir(wd))
-    e2 = adsk.core.Vector3D.create(*arm.dir(td))
-    ps = BuildArm.PlaneSketch(comp, name + ' ribbon', origin, e1, e2)
+
+def _ribbon_sweep(comp, arm, route, segs, name, p0, e1, e2, twist=0.0):
+    """One sweep of the ribbon section (width along e1, depth along e2, both (s, w, z)) from
+    p0 along `segs`, turned by `twist` rad over them (EXO-526)."""
+    sk, path = _ribbon_path(comp, arm, segs, name + ' centre line')
+    ps = BuildArm.PlaneSketch(comp, name + ' ribbon', _p(arm.xyz(p0)),
+                              adsk.core.Vector3D.create(*arm.dir(e1)),
+                              adsk.core.Vector3D.create(*arm.dir(e2)))
     hw, ht = route['width'] / 2.0, route['thickness'] / 2.0
     ps.loop(armgen.rect_outline(-hw, -ht, hw, ht))
     if ps.sketch.profiles.count != 1:
@@ -497,6 +524,8 @@ def build_ribbon(comp, arm, route, name):
     inp = sweeps.createInput(ps.sketch.profiles.item(0), path,
                              adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
     inp.orientation = adsk.fusion.SweepOrientationTypes.PerpendicularOrientationType
+    if twist:
+        inp.twistAngle = adsk.core.ValueInput.createByReal(twist)
     feat = sweeps.add(inp)
     if feat is None or feat.bodies.count != 1:
         raise RuntimeError('%s: sweep produced %s bodies' % (name, None if feat is None
@@ -504,7 +533,94 @@ def build_ribbon(comp, arm, route, name):
     ps.sketch.isVisible = False
     ps.cplane.isLightBulbOn = False
     sk.isVisible = False
-    return feat.bodies.item(0)
+    return feat, feat.bodies.item(0)
+
+
+def _end_width_dir(body, arm, p_end, step):
+    """The unit direction of the longest edge of the body's planar face nearest `p_end`
+    ((s, w, z)) - the section's width at that end - in world, or None."""
+    want = arm.xyz(p_end)
+    best, bd = None, None
+    for f in body.faces:
+        if f.geometry.surfaceType != adsk.core.SurfaceTypes.PlaneSurfaceType:
+            continue
+        c = f.centroid
+        d = math.sqrt((c.x * 10.0 - want[0]) ** 2 + (c.y * 10.0 - want[1]) ** 2
+                      + (c.z * 10.0 - want[2]) ** 2)
+        if d < step and (best is None or d < bd):
+            best, bd = f, d
+    if best is None:
+        return None
+    e = max(best.edges, key=lambda ed: ed.length)
+    a, b = e.startVertex.geometry, e.endVertex.geometry
+    v = [b.x - a.x, b.y - a.y, b.z - a.z]
+    n = math.sqrt(sum(x * x for x in v))
+    return [x / n for x in v]
+
+
+def build_ribbon(comp, arm, route, name):
+    """The one body primitive: the ribbon swept along the route's 3D centre line.
+
+    EXO-526: a route with a TWIST (`route['roll']`, one (r0, r1) per segment: 0 up to the
+    twist zone, r0 -> r1 linearly along that one straight, then constant) is three sweeps
+    joined: the untwisted part, the twist zone with the sweep's own twist angle, and the rest
+    with its section turned by the roll. The twist angle's sign is read back off the body
+    (the width direction of its end face) and the sweep redone with the other sign if it
+    came out mirrored. NEVER EXECUTED IN FUSION (EXO-526 was pure Python)."""
+    # Fusion only lets a sketch hold off-plane geometry when this preference is on
+    # (measured: `Sketch` has no `is3D` in this build, and without the preference every
+    # point is silently projected onto the sketch plane).
+    pref = adsk.core.Application.get().preferences.productPreferences.itemByName('Design')
+    if not pref.is3DSketchingAllowed:
+        pref.is3DSketchingAllowed = True
+    segs = route['path']
+    rolls = route.get('roll') or [(0.0, 0.0)] * len(segs)
+    k_tw = [k for k, r in enumerate(rolls) if r[0] != 0.0 or r[1] != 0.0]
+    sg0 = segs[0]
+    d = _unit([sg0[2][i] - sg0[1][i] for i in range(3)])         # in (s, w, z)
+    wd = _unit([-d[1], d[0], 0.0]) if abs(d[0]) + abs(d[1]) > 1e-9 else [0.0, 1.0, 0.0]
+    if not k_tw:
+        return _ribbon_sweep(comp, arm, route, segs, name, sg0[1], wd, [0.0, 0.0, 1.0])[1]
+    k = k_tw[0]
+    if segs[k][0] != 'line' or rolls[k][0] != 0.0 or any(
+            rolls[m][0] != rolls[k][1] or rolls[m][1] != rolls[k][1] for m in k_tw[1:]):
+        raise RuntimeError('%s: the route\'s roll is not one twist zone on a straight: %s'
+                           % (name, rolls))
+    roll = rolls[k][1]
+    bodies = []
+    if k > 0:
+        bodies.append(_ribbon_sweep(comp, arm, route, segs[:k], name + ' a', sg0[1], wd,
+                                    [0.0, 0.0, 1.0])[1])
+    _d, n0, w0 = pairgen.rolled_frame(segs[k], segs[k][1], (0.0, 0.0))
+    _d, n1, w1 = pairgen.rolled_frame(segs[k], segs[k][2], (roll, roll))
+    _d, n1m, w1m = pairgen.rolled_frame(segs[k], segs[k][2], (-roll, -roll))
+    feat, body = None, None
+    for sgn in (1.0, -1.0):
+        feat, body = _ribbon_sweep(comp, arm, route, [segs[k]], name + ' twist', segs[k][1],
+                                   w0, n0, twist=sgn * roll)
+        got = _end_width_dir(body, arm, segs[k][2], 0.5 * route['thickness'])
+        want, wrong = arm.dir(w1), arm.dir(w1m)
+        if got is not None and abs(sum(got[i] * want[i] for i in range(3))) >= abs(
+                sum(got[i] * wrong[i] for i in range(3))):
+            break
+        if sgn < 0.0:
+            raise RuntimeError('%s: the twist sweep\'s end face matches neither sign of the '
+                               '%.3f deg roll' % (name, math.degrees(roll)))
+        feat.deleteMe()
+    bodies.append(body)
+    if k + 1 < len(segs):
+        bodies.append(_ribbon_sweep(comp, arm, route, segs[k + 1:], name + ' b', segs[k + 1][1],
+                                    w1, n1)[1])
+    target = bodies[0]
+    if len(bodies) > 1:
+        tools = adsk.core.ObjectCollection.create()
+        for b in bodies[1:]:
+            tools.add(b)
+        cin = comp.features.combineFeatures.createInput(target, tools)
+        cin.operation = adsk.fusion.FeatureOperations.JoinFeatureOperation
+        cin.isKeepToolBodies = False
+        comp.features.combineFeatures.add(cin)
+    return target
 
 
 # ---------------- EXO-151: the default rounding ----------------
@@ -1352,7 +1468,13 @@ def deviation(design, new_body, old_body):
 
 def build_arm(spec, app, ui, design, log=None, interactive=False):
     """Build one ARM SPEC (EXO-218). `build_general` is this with G1_SPEC and
-    `build_luna` is this with LUNA_SPEC; nothing below reads a joint or a link name."""
+    `build_luna` is this with LUNA_SPEC; nothing below reads a joint or a link name.
+    EXO-526: planned by the spec's planner (`planner`): G1 and Luna by the frozen legacy one."""
+    with planner(spec):
+        return _build_arm(spec, app, ui, design, log, interactive)
+
+
+def _build_arm(spec, app, ui, design, log=None, interactive=False):
     report = []
 
     def rep(line):
@@ -1515,6 +1637,18 @@ def build_arm(spec, app, ui, design, log=None, interactive=False):
             % (name, a, b, width, pad_r, why))
     rep('')
     report_limits(rep, spec, limits, order, unbuilt)
+    if spec.get('planner') != 'legacy':
+        # EXO-526: the range gate on the arm as sized (the legacy G1 / Luna planner predates it)
+        by_name = dict((L[0], L) for L in links)
+        routed = dict((nm, rt) for nm, _a, _b, _R, _t, rt in specs)
+        plan = {'key': spec.get('key'), 'order': order, 'stops': stops, 'frames': frames,
+                'joints': sweepgen._joint_rows(spec, joints, by_child, shift),
+                'links': [{'name': nm, 'a': a, 'b': b, 'pad_r': by_name[nm][3],
+                           'width': by_name[nm][4], 'route': routed.get(nm)}
+                          for nm, a, b, _p, _w in links]}
+        for line in rangegate.describe(rangegate.range_gate(plan)):
+            rep(line)
+        rep('')
     end_lj = None
     if end is not None:
         jd = by_label[end['joint']]

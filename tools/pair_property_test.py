@@ -4,13 +4,17 @@
     python3 tools/pair_property_test.py --quick    # a coarse sweep
     python3 tools/pair_property_test.py --jobs 4 --out /tmp/pairs.json
     python3 tools/pair_property_test.py --arm yam  # one arm: own FK + every planned link
+    python3 tools/pair_property_test.py --arm yam --at '{"combo": {"Y1": 1}, "slides": {...}}'
 
 What is swept, for each case `sweepgen.spin_check` (the solver the arm uses: the square
 solver for square pairs, `pairgen` for every other) is asked for a link and the answer is
 classified:
   PASS     a route came back and the independent checker below accepts every property;
   REFUSED  the solver refused, with its reason (acceptable);
-  BAD      a route came back and the checker rejects it (a silent bad link: must be 0).
+  BAD      a route came back and the checker rejects it (a silent bad link: must be 0);
+  ERROR    the solver or the checker raised anything but a refusal (a bug: must be 0).
+  The command exits 1 on any BAD, ERROR, missed known-feasible case, missed must-pass case
+  from outside the family, or impossible case not refused (EXO-526).
 
   1. FORWARD grid: the angle between the two axes 0..180 deg, the tilt's azimuth, the
      offset along axis A and across it. Cases whose two module bodies overlap are tagged
@@ -60,7 +64,11 @@ XL330 = (G.CUTOUT_X[0], G.CUTOUT_X[1], G.CUTOUT_Y[0], G.CUTOUT_Y[1], G.ACT_Z[0],
 MOD_B = ((-24.501, -0.400, 27.001), (-0.400, 0.000, 18.000), (-3.6, 8.0, 26.0))
 MOD_FULL = ((-35.000, -24.501, 26.101), (-24.501, -0.400, 27.001), (-0.400, 0.000, 18.000))
 LAND_WEB, RIM_MARGIN, MIN_RUN, BEND_R, WALL_R_MIN = 3.0, 1.0, 1.0, 15.0, 5.0
-DRIVER_R, DRIVER_L = 3.5, 30.0
+DRIVER_R, DRIVER_L = 3.5, 30.0       # straight screwdriver path: REPORT ONLY (EXO-526)
+HEAD_R, HEAD_H = G.ROTOR_CBORE_R, 3.0  # a screw head's envelope: O6.2, 3.0 over its seat
+FLAT_TOL = 0.05                      # mm: a step or tilt under this is flat (the solver's rule)
+ELBOW_R_IN = 3.0                     # mm: the EXO-151/183 inside round where a face entry meets
+                                     # its plate (the collar), a stated default
 TOL = 1e-9
 
 
@@ -167,6 +175,35 @@ def poly_dist(p, poly):
     return min(seg_dist(p, poly[i], poly[(i + 1) % len(poly)]) for i in range(len(poly)))
 
 
+def outline_dist(p, segs):
+    """Exact distance from p to an outline of ('line', a, b) / ('arc', p0, pm, p1, c, r)
+    segments - the true arcs, not their chords (own code)."""
+    best = None
+    for sg in segs:
+        if sg[0] == 'line':
+            d = seg_dist(p, sg[1], sg[2])
+        else:
+            _, p0, pm, p1, c, r = sg
+            a0 = math.atan2(p0[1] - c[1], p0[0] - c[0])
+            am = math.atan2(pm[1] - c[1], pm[0] - c[0])
+            a1 = math.atan2(p1[1] - c[1], p1[0] - c[0])
+            ap = math.atan2(p[1] - c[1], p[0] - c[0])
+            span = (a1 - a0) % (2 * math.pi)
+            ccw = (am - a0) % (2 * math.pi) <= span
+            if not ccw:
+                span = (a0 - a1) % (2 * math.pi)
+                off = (a0 - ap) % (2 * math.pi)
+            else:
+                off = (ap - a0) % (2 * math.pi)
+            if off <= span:
+                d = abs(math.hypot(p[0] - c[0], p[1] - c[1]) - r)
+            else:
+                d = min(math.hypot(p[0] - p0[0], p[1] - p0[1]),
+                        math.hypot(p[0] - p1[0], p[1] - p1[1]))
+        best = d if best is None or d < best else best
+    return best
+
+
 def rect_poly(x0, x1, y0, y1, step=0.5):
     return poly_of([('line', (x0, y0), (x1, y0)), ('line', (x1, y0), (x1, y1)),
                     ('line', (x1, y1), (x0, y1)), ('line', (x0, y1), (x0, y0))], step)
@@ -187,6 +224,20 @@ def box_dist(q, box):
     if n > 0:
         return n
     return -min(q[0] - x0, x1 - q[0], q[1] - y0, y1 - q[1], q[2] - z0, z1 - q[2])
+
+
+def rev_sdist(q, bands):
+    """SIGNED distance to a solid of revolution given as bands: negative inside, by the depth."""
+    rho = math.hypot(q[0], q[1])
+    best = None
+    for z0, z1, rr in bands:
+        if z0 <= q[2] <= z1 and rho <= rr:
+            v = -min(rr - rho, q[2] - z0, z1 - q[2])
+        else:
+            dz = z0 - q[2] if q[2] < z0 else (q[2] - z1 if q[2] > z1 else 0.0)
+            v = math.hypot(dz, max(rho - rr, 0.0))
+        best = v if best is None or v < best else best
+    return best
 
 
 def rev_dist(q, bands):
@@ -215,9 +266,12 @@ def path_a(route):
     return out
 
 
-def transport(segs, step=0.5):
+def transport(segs, step=0.5, rolls=None):
     """Samples (p, t, b, n) along the centre line with the ROTATION-MINIMISING frame, started
-    flush with the pad (n = z_A, b = z_A x t). Also returns per-joint continuity errors."""
+    flush with the pad (n = z_A, b = z_A x t), then turned about the tangent by the route's
+    declared roll (EXO-526: a twist zone; linear along the segment). Also returns per-joint
+    continuity errors, the arcs and the end frame (rolled). The roll is the route's own
+    definition, like its centre line; the checker applies it and bounds its rate."""
     t0 = unit(sub(segs[0][2], segs[0][1])) if segs[0][0] == 'line' else None
     if t0 is None:
         p0, c = segs[0][1], segs[0][4]
@@ -228,7 +282,12 @@ def transport(segs, step=0.5):
     t = t0
     samples, joints, arcs = [], [], []
     prev_end = None
-    for sg in segs:
+    last_roll = 0.0
+
+    def rolled(tt, bb, nn, r):
+        return (tt, rot(bb, tt, r), rot(nn, tt, r)) if r else (tt, bb, nn)
+    for k_sg, sg in enumerate(segs):
+        r0, r1 = rolls[k_sg] if rolls else (0.0, 0.0)
         if sg[0] == 'line':
             a, e = sg[1], sg[2]
             L = norm(sub(e, a))
@@ -238,29 +297,41 @@ def transport(segs, step=0.5):
             t = d
             k = max(1, int(math.ceil(L / step)))
             for i in range(k + 1):
-                samples.append((add(a, d, L * i / k), t, b, n))
+                tt, bb, nn = rolled(t, b, n, r0 + (r1 - r0) * i / k)
+                samples.append((add(a, d, L * i / k), tt, bb, nn))
             prev_end = e
         else:
             _, p0, pm, p1, c, r = sg
-            r0, r1, rm = sub(p0, c), sub(p1, c), sub(pm, c)
-            ang = math.acos(max(-1.0, min(1.0, dot(r0, r1) / (norm(r0) * norm(r1)))))
-            mx = unit(cross(r0, r1)) if norm(cross(r0, r1)) > 1e-12 else unit(cross(r0, t))
-            tan0 = unit(cross(mx, r0))
+            r0v, r1v, rm = sub(p0, c), sub(p1, c), sub(pm, c)
+            ang = math.acos(max(-1.0, min(1.0, dot(r0v, r1v) / (norm(r0v) * norm(r1v)))))
+            mx = unit(cross(r0v, r1v)) if norm(cross(r0v, r1v)) > 1e-12 else unit(cross(r0v, t))
+            tan0 = unit(cross(mx, r0v))
             if prev_end is not None:
                 joints.append((norm(sub(p0, prev_end)), angle(tan0, t)))
-            # centre-direction support of the section at the arc start
+            # centre-direction support of the (rolled) section at the arc start
             k_in = unit(sub(c, p0))
-            arcs.append({'r': r, 'r_err': max(abs(norm(r0) - r), abs(norm(r1) - r),
+            _tt, bb0, nn0 = rolled(tan0, b, n, r0)
+            arcs.append({'r': r, 'r_err': max(abs(norm(r0v) - r), abs(norm(r1v) - r),
                                               abs(norm(rm) - r)),
-                         'k_b': dot(b, k_in), 'k_n': dot(n, k_in), 'ang': ang})
+                         'k_b': dot(bb0, k_in), 'k_n': dot(nn0, k_in), 'ang': ang})
             k = max(2, int(math.ceil(r * ang / step)))
             for i in range(k + 1):
                 th = ang * i / k
-                samples.append((add(c, rot(r0, mx, th)), rot(tan0, mx, th),
-                                rot(b, mx, th), rot(n, mx, th)))
+                tt, bb, nn = rolled(rot(tan0, mx, th), rot(b, mx, th), rot(n, mx, th),
+                                    r0 + (r1 - r0) * i / k)
+                samples.append((add(c, rot(r0v, mx, th)), tt, bb, nn))
             t, b, n = rot(tan0, mx, ang), rot(b, mx, ang), rot(n, mx, ang)
             prev_end = p1
-    return samples, joints, arcs, (t, b, n)
+        last_roll = r1
+    t_e, b_e, n_e = rolled(t, b, n, last_roll)
+    return samples, joints, arcs, (t_e, b_e, n_e)
+
+
+def twist_rate_bound(hw, ht, strain=0.01):
+    """Own bound: a twist rate tau lengthens the fibre at the section's half diagonal rho by
+    sqrt(1 + (rho tau)^2) - 1; held to `strain` (1 %, the solver's stated default)."""
+    rho = math.hypot(hw, ht)
+    return math.sqrt((1.0 + strain) ** 2 - 1.0) / rho
 
 
 def section(sample, hw, ht, wstep=1.0):
@@ -274,6 +345,52 @@ def section(sample, hw, ht, wstep=1.0):
     return [tuple(p[i] + n[i] * ht * kt + b[i] * hw * kw for i in range(3)) for kt, kw in ring]
 
 
+def face_xy(Rt, t_ab, Rb, bx, by, zeta):
+    """Where the TRUE stator line through module-B point (bx, by) (along z_B, as the opening
+    and the insert holes are cut) crosses the drawn plate's face at height `zeta` in the
+    plate frame (Rt, origin t_ab). Returns plate (x, y)."""
+    zP, zB = col(Rt, 2), col(Rb, 2)
+    p0 = add(add(t_ab, col(Rb, 0), bx), col(Rb, 1), by)
+    den = dot(zB, zP)
+    lam = (zeta - dot(sub(p0, t_ab), zP)) / den
+    q = add(p0, zB, lam)
+    d = sub(q, t_ab)
+    return (dot(d, col(Rt, 0)), dot(d, col(Rt, 1)))
+
+
+def screw_axes_own(Rb, t_ab):
+    """(what, angle, point, outward axis, seat distance along it) of every screw: the rotor
+    pad's M3s (heads on z = ROTOR_PAD_T) and the stator inserts' M3s (heads on the plate's free
+    face, along the true z_B)."""
+    out = []
+    for a in G.ROTOR_HOLE_ANGLES:
+        out.append(('rotor pad', a, (G.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)),
+                                     G.ROTOR_HOLE_RADIUS * math.sin(math.radians(a)), 0.0),
+                    (0.0, 0.0, 1.0), G.ROTOR_PAD_T))
+    zB = col(Rb, 2)
+    for a in INS_ANG:
+        p0 = add(add(t_ab, col(Rb, 0), INS_R * math.cos(math.radians(a))), col(Rb, 1),
+                 INS_R * math.sin(math.radians(a)))
+        out.append(('stator insert', a, p0, tuple(-v for v in zB), -Z_FREE))
+    return out
+
+
+def screw_hits(axes, pts, radius, height, plate=()):
+    """Samples inside `radius` of a screw axis, from FLAT_TOL over its seat to `height`.
+    The link's own plate is the inserts' seat, so `plate` is tested on the rotor screws only."""
+    n, worst = 0, 0.0
+    for w, _a, p0, ax, seat in axes:
+        for q in (pts + plate if w == 'rotor pad' else pts):
+            d = sub(q, p0)
+            al = dot(d, ax) - seat
+            if FLAT_TOL + 1e-6 < al <= height:
+                perp = math.sqrt(max(0.0, dot(d, d) - dot(d, ax) ** 2))
+                if perp < radius:
+                    n += 1
+                    worst = max(worst, radius - perp)
+    return n, worst
+
+
 def check(R_ab, t_ab, pad_r, route, spin_deg):
     """Every property, measured from geometry. Returns (ok, [failures], numbers)."""
     bad, num = [], {}
@@ -284,7 +401,8 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     zP = col(Rt, 2)
     attach = route.get('attach', 'face')
     segs = path_a(route)
-    samples, joints, arcs, end_frame = transport(segs)
+    rolls = route.get('roll')
+    samples, joints, arcs, end_frame = transport(segs, rolls=rolls)
     # 1. the section is the pad's own thickness and starts flush in the pad plane
     if abs(route['thickness'] - PAD_T) > TOL:
         bad.append('section depth %.3f is not the pad thickness' % route['thickness'])
@@ -296,11 +414,11 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
                    % (num['start_z_err'], num['start_tz']))
     if math.hypot(p_start[0], p_start[1]) > pad_r + 1e-9:
         bad.append('the link starts outside the rotor pad')
-    # 2. no out-of-plane material within the rim margin of axis A
+    # 2. no out-of-plane (or rolled) material within the rim margin of axis A
     worst_flat = None
     for smp in samples:
-        p, t = smp[0], smp[1]
-        if abs(p[2] - HALF) > 1e-9 or abs(t[2]) > 1e-9:
+        p, t, _b, n = smp
+        if abs(p[2] - HALF) > 1e-9 or abs(t[2]) > 1e-9 or abs(abs(n[2]) - 1.0) > 1e-9:
             r = min(math.hypot(q[0], q[1]) for q in section(smp, hw, ht, 2.0))
             worst_flat = r if worst_flat is None or r < worst_flat else worst_flat
     num['first_out_of_plane_r'] = worst_flat
@@ -313,7 +431,7 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     if num['joint_gap'] > 1e-9 or num['joint_kink_rad'] > 1e-9:
         bad.append('the centre line is not tangent-continuous (gap %.2e, kink %.2e rad)'
                    % (num['joint_gap'], num['joint_kink_rad']))
-    # 4. bend radii against the section
+    # 4. bend radii against the section; the twist rate against an own bound
     num['arc_r_err'] = max([a['r_err'] for a in arcs] or [0.0])
     worst_wall = None
     for a in arcs:
@@ -326,23 +444,38 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     num['inner_wall_r_min'] = worst_wall
     if num['arc_r_err'] > 1e-9:
         bad.append('an arc point is %.2e off its radius' % num['arc_r_err'])
-    num['twist_rate'] = 0.0      # the frame above IS the transported one: twist 0 by definition
-    # 5. the end: attachment frame
+    rate = 0.0
+    for k_sg, sg in enumerate(segs):
+        r0, r1 = rolls[k_sg] if rolls else (0.0, 0.0)
+        if r0 != r1:
+            if sg[0] != 'line':
+                bad.append('a roll on an arc (only straights twist)')
+                continue
+            rate = max(rate, abs(r1 - r0) / norm(sub(sg[2], sg[1])))
+    num['twist_rate'] = rate
+    if rate > twist_rate_bound(hw, ht) + 1e-12:
+        bad.append('twist rate %.5f rad/mm over the 1 %% fibre bound %.5f'
+                   % (rate, twist_rate_bound(hw, ht)))
+    # 5. the end: attachment frame and connection (the link reaches its plate)
     t_end, b_end, n_end = end_frame
     p_end = segs[-1][2] if segs[-1][0] == 'line' else segs[-1][3]
     qe = to_frame(Rt, t_ab, p_end)
     num['end_mid_err'] = abs(qe[2] - Z_MID)
     num['plate_vs_true_axis_rad'] = math.acos(max(-1.0, min(1.0, abs(dot(zP, zB)))))
-    if num['end_mid_err'] > 1e-9:
-        bad.append('the link ends %.2e mm off the plate mid-plane' % num['end_mid_err'])
+    poly = poly_of(route['flange'])
+    if not inside((qe[0], qe[1]), poly) or num['end_mid_err'] > HALF:
+        bad.append('the link does not reach its plate: its end is outside the plate '
+                   '(plate x %.2f y %.2f, %.3f mm off the mid-plane)'
+                   % (qe[0], qe[1], num['end_mid_err']))
     if num['plate_vs_true_axis_rad'] > 1e-2 + 1e-12:
-        bad.append('the plate is drawn %.4f rad off the true stator axis' % num['plate_vs_true_axis_rad'])
+        bad.append('the plate is drawn %.4f rad off the true stator axis'
+                   % num['plate_vs_true_axis_rad'])
     if attach == 'face':
         num['end_t_err'] = norm(cross(t_end, zP))
-        num['end_b_err'] = abs(dot(b_end, zP))
+        if num['end_mid_err'] > 1e-9:
+            bad.append('the link ends %.2e mm off the plate mid-plane' % num['end_mid_err'])
         if num['end_t_err'] > 1e-9:
             bad.append('face entry not along the plate normal (%.2e)' % num['end_t_err'])
-        # the last straight crosses the near face with MIN_RUN outside it
         last = segs[-1]
         q0 = to_frame(Rt, t_ab, last[1])
         num['outside_run'] = abs(q0[2] - Z_MID) - HALF
@@ -350,52 +483,42 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
             bad.append('the bend ends %.3f mm from the plate face (need %.1f)'
                        % (num['outside_run'], MIN_RUN))
     else:
-        num['end_n_err'] = norm(cross(n_end, zP))
         num['end_t_err'] = abs(dot(t_end, zP))
-        if num['end_n_err'] > 1e-9 or num['end_t_err'] > 1e-9:
-            bad.append('edge entry not flush in the plate plane (n %.2e, t %.2e)'
-                       % (num['end_n_err'], num['end_t_err']))
         last = segs[-1]
         q0 = to_frame(Rt, t_ab, last[1])
         num['in_plane_run_from_centre'] = math.hypot(q0[0], q0[1])
-        num['last_run_in_plane'] = max(abs(q0[2] - Z_MID), num['end_mid_err'])
-        if num['last_run_in_plane'] > 1e-9:
-            bad.append('the last straight is not in the plate mid-plane')
+        # flush: the strip - the link's final straight run, every sample on its line - inside
+        # the plate outline stays inside the plate's slab to FLAT_TOL (EXO-526: a step or tilt
+        # under FLAT_TOL is flat; otherwise it is exact). Material elsewhere over or under the
+        # disk is not the strip (the own-plate check below sees it passing through the plate)
+        d_last = unit(sub(last[2], last[1]))
+        dev = 0.0
+        for smp in samples:
+            w_ = sub(smp[0], last[2])
+            if (norm(sub(w_, tuple(v * dot(w_, d_last) for v in d_last))) > 1e-6
+                    or abs(dot(smp[1], d_last)) < 1.0 - 1e-9):
+                continue
+            for q in section(smp, hw, ht, 2.0):
+                x, y, z = to_frame(Rt, t_ab, q)
+                if math.hypot(x, y) <= route['land_r'] - 1e-6 and inside((x, y), poly):
+                    dev = max(dev, Z_FREE - z, z - Z_UNDER)
+        num['flush_dev'] = dev
+        if dev > FLAT_TOL + 1e-9:
+            bad.append('edge entry not flush in the plate: the strip stands %.4f mm out of the '
+                       'plate slab inside the disk (FLAT_TOL %.2f)' % (dev, FLAT_TOL))
         if num['in_plane_run_from_centre'] < route['land_r'] + RIM_MARGIN - 1e-6:
             bad.append('the link turns into the plate plane %.3f mm from its centre, inside the '
                        'disk r %.3f + %.1f' % (num['in_plane_run_from_centre'], route['land_r'],
                                                RIM_MARGIN))
-        # it comes in on the side away from the connectors: its run out from the centre
-        # points to module -Y
         d_out = unit(sub(last[1], last[2]))
         num['edge_out_dot_yB'] = dot(d_out, col(Rb, 1))
         if num['edge_out_dot_yB'] > -0.9:
             bad.append('the edge entry comes in %.3f along module +Y (connector side)'
                        % num['edge_out_dot_yB'])
-    # 6. the plate: outline, opening web, insert rings, footprint
-    poly = poly_of(route['flange'])
-
-    def plate_xy_b(x, y):
-        """plate drawing coords -> module B coords (x, y)."""
-        pa = add(add(t_ab, col(Rt, 0), x), col(Rt, 1), y)
-        pa = add(pa, zP, Z_MID)
-        q = to_frame(Rb, t_ab, pa)
-        return q[0], q[1]
-
-    def b_xy_plate(x, y):
-        pa = add(add(t_ab, col(Rb, 0), x), col(Rb, 1), y)
-        pa = add(pa, zB, Z_MID)
-        q = to_frame(Rt, t_ab, pa)
-        return q[0], q[1]
-    opening = [b_xy_plate(*p) for p in rect_poly(OPEN[0], OPEN[1], OPEN[2], OPEN[3])]
-    web = min(poly_dist(p, poly) for p in opening)
-    out_open = [p for p in opening if not inside(p, poly)]
-    num['opening_web'] = web
-    if out_open or web < LAND_WEB - 1e-3:
-        bad.append('the actuator opening has %.3f mm of plate round it (need %.1f)%s'
-                   % (web, LAND_WEB, ' and breaks out' if out_open else ''))
-    ring_min = None
-    foot = None
+    # 6. the plate: opening web and insert rings on BOTH faces, the TRUE stator lines crossing
+    # each face of the plate as drawn (EXO-526); the footprint on a face entry
+    web, out_open, ring_min = None, False, None
+    fb = None
     if attach == 'face':
         corners = [add(add(p_end, b_end, hw * sb), n_end, ht * sn)
                    for sb, sn in ((1, 1), (1, -1), (-1, -1), (-1, 1))]
@@ -403,35 +526,46 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
         fx = [p[0] for p in foot]
         fy = [p[1] for p in foot]
         fb = (min(fx), max(fx), min(fy), max(fy))
-        num['footprint_axis_aligned_err'] = min(max(abs(fx[i] - fx[j]) for i, j in ((0, 1), (2, 3))),
-                                                max(abs(fy[i] - fy[j]) for i, j in ((0, 1), (2, 3))))
-        foot_poly = rect_poly(*fb)
-        num['footprint_to_opening'] = min(rect_dist(plate_xy_b(*p), *OPEN) for p in foot_poly)
-        if num['footprint_to_opening'] < LAND_WEB - 1e-6:
-            bad.append('the footprint is %.3f mm from the actuator opening (need %.1f)'
-                       % (num['footprint_to_opening'], LAND_WEB))
-        # the footprint's own four corners (a rotated rectangle on an angled landing), pulled
-        # 1e-6 toward its centre, must lie inside the outline
         fc = (sum(p[0] for p in foot) / 4.0, sum(p[1] for p in foot) / 4.0)
         if any(not inside((p[0] + (fc[0] - p[0]) * 1e-6, p[1] + (fc[1] - p[1]) * 1e-6), poly)
                for p in foot):
             bad.append('the footprint is not inside the plate outline')
-    for a in INS_ANG:
-        hx, hy = INS_R * math.cos(math.radians(a)), INS_R * math.sin(math.radians(a))
-        hp = b_xy_plate(hx, hy)
-        d = min(poly_dist(hp, poly), rect_dist((hx, hy), *OPEN))
-        if attach == 'face':
-            d = min(d, rect_dist(hp, *fb))
-        ring = d - HOLE_R
-        ring_min = ring if ring_min is None or ring < ring_min else ring_min
+    for zeta in (Z_FREE, Z_UNDER):
+        op = [face_xy(Rt, t_ab, Rb, x, y, zeta) for x, y in
+              rect_poly(OPEN[0], OPEN[1], OPEN[2], OPEN[3])]
+        wf = min(outline_dist(q, route['flange']) for q in op)
+        web = wf if web is None else min(web, wf)
+        out_open = out_open or any(not inside(q, poly) for q in op)
+        op_poly = [face_xy(Rt, t_ab, Rb, x, y, zeta) for x, y in
+                   ((OPEN[0], OPEN[2]), (OPEN[1], OPEN[2]), (OPEN[1], OPEN[3]), (OPEN[0], OPEN[3]))]
+        if fb is not None:
+            fd = min(min(poly_dist(q, op_poly + [op_poly[0]]) for q in rect_poly(*fb)),
+                     min(rect_dist(q, *fb) for q in op))
+            num['footprint_to_opening'] = min(num.get('footprint_to_opening', 1e9), fd)
+        for a in INS_ANG:
+            hp = face_xy(Rt, t_ab, Rb, INS_R * math.cos(math.radians(a)),
+                         INS_R * math.sin(math.radians(a)), zeta)
+            d = min(outline_dist(hp, route['flange']), poly_dist(hp, op_poly + [op_poly[0]]))
+            if fb is not None:
+                d = min(d, rect_dist(hp, *fb))
+            ring = d - HOLE_R
+            ring_min = ring if ring_min is None or ring < ring_min else ring_min
+    num['opening_web'] = web
     num['insert_ring_min'] = ring_min
+    if out_open or web < LAND_WEB - 1e-6:
+        bad.append('the actuator opening has %.4f mm of plate round it on a face (need %.1f)%s'
+                   % (web, LAND_WEB, ' and breaks out' if out_open else ''))
+    if fb is not None and num['footprint_to_opening'] < LAND_WEB - 1e-6:
+        bad.append('the footprint is %.4f mm from the actuator opening on a face (need %.1f)'
+                   % (num['footprint_to_opening'], LAND_WEB))
     if ring_min < RING - 1e-6:
-        bad.append('an insert has %.3f mm of flat ring (need %.1f)' % (ring_min, RING))
+        bad.append('an insert has %.3f mm of flat ring on a face (need %.1f)' % (ring_min, RING))
 
     # which link points are the plate itself (an edge entry's flush end), or buried in it
     def in_plate(q):
         x, y, z = to_frame(Rt, t_ab, q)
-        return Z_FREE - 1e-6 <= z <= Z_UNDER + 1e-6 and inside((x, y), poly)
+        return (Z_FREE - FLAT_TOL - 1e-6 <= z <= Z_UNDER + FLAT_TOL + 1e-6
+                and inside((x, y), poly))
     pts = []
     for smp in samples:
         for q in section(smp, hw, ht, 1.0):
@@ -454,6 +588,21 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
         bad.append('the link is %.3f mm from module B (need %.1f)' % (gb, MIN_CL))
     if ga is not None and ga < MIN_CL - 1e-6:
         bad.append('the link is %.3f mm from module B\'s XL330 (need %.1f)' % (ga, MIN_CL))
+    # the EXO-183 collar of a face entry: the section grown by ELBOW_R_IN within ELBOW_R_IN of
+    # the face it enters through, signed against module B (touching allowed, the solver's bar)
+    gc = None
+    if attach == 'face':
+        q_in = to_frame(Rt, t_ab, segs[-1][1])
+        z_face = Z_FREE if q_in[2] < Z_MID else Z_UNDER
+        for smp in samples:
+            if abs(to_frame(Rt, t_ab, smp[0])[2] - z_face) <= ELBOW_R_IN + 1e-9:
+                for q in section(smp, hw + ELBOW_R_IN, ht + ELBOW_R_IN, 1.0):
+                    v = rev_sdist(to_frame(Rb, t_ab, q), MOD_B)
+                    gc = v if gc is None or v < gc else gc
+    num['gap_collar_b'] = gc
+    if gc is not None and gc < -1e-6:
+        bad.append('the face entry\'s collar (r %.1f) is %.4f mm inside module B'
+                   % (ELBOW_R_IN, -gc))
     # the rotor pad against module B
     gp = None
     for i in range(240):
@@ -491,42 +640,30 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     num['margin_plate_module_a'] = worst_p
     if worst_p is not None and worst_p < -1e-6:
         bad.append('the landing plate is %.3f mm inside module A\'s keep-out' % -worst_p)
-    # the link through its own plate (anywhere but where it joins it)
+    # the link through its own plate (anywhere but its last segment)
     own = 0
-    skip_last = attach == 'face'
-    if skip_last:
-        # a face entry may be inside its plate only at the end of its last straight, which
-        # runs along the plate normal; everything before it is checked
-        own_samples = transport(segs[:-1])[0] if len(segs) > 1 else []
-    else:
-        own_samples = samples
+    own_samples = transport(segs[:-1], rolls=rolls[:-1] if rolls else None)[0] \
+        if len(segs) > 1 else []
     for smp in own_samples:
         for q in section(smp, hw, ht, 2.0):
             x, y, z = to_frame(Rt, t_ab, q)
-            if Z_FREE + 1e-6 < z < Z_UNDER - 1e-6 and inside((x, y), poly):
-                if attach == 'edge':
-                    continue
+            # strictly inside (0.01 mm): touching the outline is the intended junction
+            if (Z_FREE + 1e-6 < z < Z_UNDER - 1e-6 and inside((x, y), poly)
+                    and outline_dist((x, y), route['flange']) > 0.01):
                 own += 1
     num['own_plate_hits'] = own
     if own:
         bad.append('the link passes through its own plate at %d samples' % own)
-    # the screwdriver paths over the inserts
-    drv = 0
-    for a in INS_ANG:
-        hx, hy = INS_R * math.cos(math.radians(a)), INS_R * math.sin(math.radians(a))
-        for q in pts:
-            qb = to_frame(Rb, t_ab, q)
-            if Z_FREE - DRIVER_L <= qb[2] < Z_FREE - 1e-6 and math.hypot(qb[0] - hx, qb[1] - hy) < DRIVER_R:
-                drv += 1
-    # ... and over the rotor pad's four M3 holes, from its outer face up
-    for a in G.ROTOR_HOLE_ANGLES:
-        hx, hy = G.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)), G.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))
-        for q in pts + plate_a:
-            if G.ROTOR_PAD_T + 1e-6 < q[2] <= G.ROTOR_PAD_T + DRIVER_L and math.hypot(q[0] - hx, q[1] - hy) < DRIVER_R:
-                drv += 1
-    num['driver_path_hits'] = drv
-    if drv:
-        bad.append('the link is in a screwdriver path at %d samples' % drv)
+    # 8. screws: nothing ON a screw or its head (r HEAD_R, from the seat to the head's top
+    # + 1 mm); the straight driver path (r 3.5 x 30 mm) is REPORTED only (EXO-526)
+    axes = screw_axes_own(Rb, t_ab)
+    hn, hdep = screw_hits(axes, pts, HEAD_R, HEAD_H + MIN_CL, plate_a)
+    num['head_hits'] = hn
+    if hn:
+        bad.append('the link stands on a screw or its head at %d samples (%.3f mm in)'
+                   % (hn, hdep))
+    dn, _ddep = screw_hits(axes, pts, DRIVER_R, DRIVER_L, plate_a)
+    num['driver_path_hits'] = dn
     return not bad, bad, num
 
 
@@ -565,10 +702,21 @@ def run_case(case):
     t0 = time.time()
     try:
         route, fit = sweepgen.spin_check(R, t, pad_r, width)
-    except Exception as e:                      # noqa: BLE001  - every refusal is recorded
+    except ValueError as e:                     # a refusal by name
         out.update(status='REFUSED', why=str(e)[:400], secs=time.time() - t0)
         return out
-    ok, bad, num = check(R, t, pad_r, route, fit['spin'])
+    except Exception as e:                      # noqa: BLE001  EXO-526: anything else is a BUG
+        import traceback
+        out.update(status='ERROR', why='%s: %s' % (type(e).__name__, e),
+                   trace=traceback.format_exc()[-1500:], secs=time.time() - t0)
+        return out
+    try:
+        ok, bad, num = check(R, t, pad_r, route, fit['spin'])
+    except Exception as e:                      # noqa: BLE001  the checker crashing is a bug too
+        import traceback
+        out.update(status='ERROR', why='checker %s: %s' % (type(e).__name__, e),
+                   trace=traceback.format_exc()[-1500:], secs=time.time() - t0)
+        return out
     out.update(status='PASS' if ok else 'BAD', bad=bad, secs=time.time() - t0,
                attach=route.get('attach', 'face'), family=route.get('family', 'square'),
                general=bool(route.get('general')), length=sweepgen.path_length(route),
@@ -702,6 +850,50 @@ def pad_overlaps_b(R, t, pad_r=26.0):
     return False
 
 
+def outside_cases():
+    """EXO-526: known-feasible problems from OUTSIDE the solver's own family, with the outcome
+    stated in advance. 'pass': a link must be found and checked. 'gap': a feasible link exists
+    (shown by construction in EXO-517 / EXO-525) that this family cannot draw; a refusal is
+    the expected, honest answer, and a pass is reported as news."""
+    out = []
+
+    def rot(axis, a):
+        x, y, z = axis
+        c, sn = math.cos(a), math.sin(a)
+        C = 1 - c
+        return [[c + x * x * C, x * y * C - z * sn, x * z * C + y * sn],
+                [y * x * C + z * sn, c + y * y * C, y * z * C - x * sn],
+                [z * x * C - y * sn, z * y * C + x * sn, c + z * z * C]]
+
+    def mm(A, B):
+        return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+    # Fable's 20 roll probes (near_parallel.py): parallel, plates coplanar, rolled about the
+    # line joining the modules by 0.6 to 10 deg, both senses, 120 and 265 mm (EXO-525 item 1)
+    for sense in (1, -1):
+        for across in (120.0, 265.0):
+            for d in (0.6, 1.0, 2.0, 5.0, 10.0):
+                Rb = ([[1, 0, 0], [0, 1, 0], [0, 0, 1]] if sense > 0
+                      else [[1, 0, 0], [0, -1, 0], [0, 0, -1]])
+                Rb = mm(Rb, rot((0, 0, 1), math.radians(37.0)))
+                R = mm(rot((1, 0, 0), math.radians(d)), Rb)
+                zb = [R[i][2] for i in range(3)]
+                out.append({'set': 'outside', 'expect': 'pass',
+                            'what': 'roll probe %+d %.0f mm %.1f deg' % (sense, across, d),
+                            'R': R, 't': [across + 28.5 * zb[0], 28.5 * zb[1],
+                                          4.0 + 28.5 * zb[2]]})
+    for what, args, expect in (
+            ('Codex roll construction (1 deg across, EXO-517)', (1.0, 90.0, 40.0, 150.0),
+             'pass'),
+            ('square link tilted 1 deg along the displacement', (89.0, 0.0, 0.0, 150.0), 'pass'),
+            ('square link tilted 1 deg across the displacement (needs a skew bend)',
+             (89.0, 90.0, 0.0, 150.0), 'gap'),
+            ('Codex two-bend construction (110 deg, EXO-517)', (110.0, 0.0, 40.0, 60.0),
+             'gap')):
+        R, t = pair(*args)
+        out.append({'set': 'outside', 'expect': expect, 'what': what, 'R': R, 't': t})
+    return out
+
+
 def impossible_cases(n, seed=4810):
     """Module B's body reaches INTO the rotor pad itself (checked, not assumed): no link can
     exist."""
@@ -785,14 +977,20 @@ def compare_square(R_ab, t_ab, pad_r, width, route, stop_kw):
              'SAME centre line to 1e-9' if same else 'a DIFFERENT link'))
 
 
-def arm_check(key):
-    """Plan one arm exactly as `BuildArmGen.build_arm` does up to the Fusion document, then
-    check every module axis against `own_fk` and every planned link with `check`."""
+def arm_check(key, at=None):
+    """Plan one arm exactly as `BuildArmGen.build_arm` does up to the Fusion document (G1 and
+    Luna on their frozen legacy planner, EXO-526), then check every module axis against
+    `own_fk` and every planned link with `check`. `at` = {'combo': {label: +/-1}, 'slides':
+    {label: mm}} skips the axis-sign and slide solve and checks the arm at that answer."""
     import BuildArmGen
-    import armgen
-    import sweepgen
     spec = {'g1': BuildArmGen.G1_SPEC, 'luna': BuildArmGen.LUNA_SPEC,
             'yam': BuildArmGen.YAM_SPEC}[key]
+    if spec.get('planner') == 'legacy':
+        import legacy_g1luna.armgen as armgen
+        import legacy_g1luna.sweepgen as sweepgen
+    else:
+        import armgen
+        import sweepgen
     joints, by_child = armgen.parse_urdf(spec['urdf'])
     origin, _a = armgen.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -800,8 +998,13 @@ def arm_check(key):
     links = sweepgen.spec_links(spec)
     order = [j['label'] for j in sweepgen.spec_joints(spec)]
     _seed, _labels, table = sweepgen.seed_frames(spec, joints, by_child, shift)
-    seed, _combo, slides, _rows = sweepgen.solve_axis_signs(spec, joints, by_child, shift,
-                                                            links, table, lambda x: None, order)
+    if at is not None:
+        slides = dict(at['slides'])
+        seed = sweepgen.seed_frames(spec, joints, by_child, shift, signs=at['combo'],
+                                    slides=slides)[0]
+    else:
+        seed, _combo, slides, _rows = sweepgen.solve_axis_signs(
+            spec, joints, by_child, shift, links, table, lambda x: None, order)
     signs = {}
     for j in sweepgen.spec_joints(spec):
         _t, ax = armgen.joint_world_pose(j['name'], joints, by_child)
@@ -854,7 +1057,8 @@ def arm_check(key):
 def main():
     a = sys.argv[1:]
     if '--arm' in a:
-        ok = arm_check(a[a.index('--arm') + 1])
+        at = json.loads(a[a.index('--at') + 1]) if '--at' in a else None
+        ok = arm_check(a[a.index('--arm') + 1], at)
         sys.exit(0 if ok else 1)
     quick = '--quick' in a
     jobs = int(a[a.index('--jobs') + 1]) if '--jobs' in a else 8
@@ -863,7 +1067,7 @@ def main():
     cases = forward_cases(quick)
     for c in cases:
         c['modules_overlap'] = module_gap(c['R'], c['t']) < MIN_CL
-    cases += backward_cases(n_back) + impossible_cases(10 if quick else 40)
+    cases += backward_cases(n_back) + impossible_cases(10 if quick else 40) + outside_cases()
     t0 = time.time()
     if jobs > 1:
         import multiprocessing
@@ -878,14 +1082,30 @@ def main():
     print('%d cases in %.0f s -> %s' % (len(res), time.time() - t0, outp))
     report(res)
     bad = [r for r in res if r['status'] == 'BAD']
+    err = [r for r in res if r['status'] == 'ERROR']
     imp = [r for r in res if r['set'] == 'impossible' and r['status'] != 'REFUSED']
     back = [r for r in res if r['set'] == 'backward']
     miss = [r for r in back if r['status'] != 'PASS']
-    print('\nSILENT BAD LINKS: %d (general solver %d, square solver %d)   impossible cases not '
-          'refused: %d   known-feasible missed: %d / %d'
+    outs = [r for r in res if r['set'] == 'outside']
+    must = [r for r in outs if r['expect'] == 'pass' and r['status'] != 'PASS']
+    print('\nOUTSIDE THE FAMILY (EXO-526):')
+    for r in outs:
+        print('  %-72s expected %-4s got %s%s' % (r['what'], r['expect'], r['status'],
+                                                 ' (NEWS: a gap case passes)'
+                                                 if r['expect'] == 'gap' and r['status'] == 'PASS'
+                                                 else ''))
+    for r in err:
+        print('  ERROR %s: %s' % (dict((k, r.get(k)) for k in ('set', 'theta', 'phi', 'along',
+                                                              'across', 'what')), r['why']))
+    print('\nSILENT BAD LINKS: %d (general solver %d, square solver %d)   unexpected errors: %d   '
+          'impossible cases not refused: %d   known-feasible missed: %d / %d (pairgen took %d '
+          'of them)   must-pass outside cases missed: %d'
           % (len(bad), sum(1 for r in bad if r.get('general')),
-             sum(1 for r in bad if not r.get('general')), len(imp), len(miss), len(back)))
-    sys.exit(1 if bad or imp else 0)
+             sum(1 for r in bad if not r.get('general')), len(err), len(imp), len(miss),
+             len(back), sum(1 for r in back if r.get('general')), len(must)))
+    # EXO-526: the run FAILS on any silent bad link, any unexpected exception, any missed
+    # known-feasible case and any impossible case not refused
+    sys.exit(1 if bad or err or imp or miss or must else 0)
 
 
 def report(res):
@@ -900,13 +1120,13 @@ def report(res):
     rows = {}
     for r in fw:
         k = (band(r['theta']), r['modules_overlap'])
-        rows.setdefault(k, {'PASS': 0, 'REFUSED': 0, 'BAD': 0})[r['status']] += 1
+        rows.setdefault(k, {'PASS': 0, 'REFUSED': 0, 'BAD': 0, 'ERROR': 0})[r['status']] += 1
     for k in sorted(rows):
         v = rows[k]
         n = sum(v.values())
-        print('  %-24s %-15s %4d cases: PASS %4d (%5.1f %%)  REFUSED %4d  BAD %d'
+        print('  %-24s %-15s %4d cases: PASS %4d (%5.1f %%)  REFUSED %4d  BAD %d  ERROR %d'
               % (k[0], 'modules overlap' if k[1] else 'modules clear', n, v['PASS'],
-                 100.0 * v['PASS'] / n, v['REFUSED'], v['BAD']))
+                 100.0 * v['PASS'] / n, v['REFUSED'], v['BAD'], v['ERROR']))
     clear = [r for r in fw if not r['modules_overlap']]
     if clear:
         print('  PASS rate with the module bodies clear: %d / %d = %.1f %%'

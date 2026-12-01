@@ -1,5 +1,11 @@
-"""EXO-481: the GENERAL PAIR SOLVER. One link route for ANY angle between two consecutive
-joint axes, 0 to 180 deg, any offset. Pure Python, no Fusion.
+"""EXO-481 / EXO-526: the GENERAL PAIR SOLVER of the current planner. Pure Python, no Fusion.
+
+TWO SOLVERS, ONE SWITCH. `sweepgen.sweep_route` keeps its own SQUARE solver for every pair whose
+stator axis lies within AXIS_SQUARE_MAX (0.01 rad = 0.573 deg) of the rotor pad plane - the
+plate drawn on that snapped axis, with its tongue, level-change orders and angled landing - and
+hands every other pair to this module (axes 0.573 deg or more off square, parallel included).
+Merging the two is a recorded follow-up (EXO-526), not done. G1 and Luna use neither: they run
+on the frozen legacy copy in `legacy_g1luna` (EXO-526, deprecated).
 
 ATTACHMENT FRAMES (the joint module fixes them; the joint-axis angle only enters through them)
   rotor end   the link leaves the rotor pad of joint N IN THE PAD PLANE, flush with both pad
@@ -7,58 +13,56 @@ ATTACHMENT FRAMES (the joint module fixes them; the joint-axis angle only enters
   stator end, one of two (Esteban, 2026-11-30: both allowed, the solver picks by rule):
     FACE      it enters the landing plate under the stator of joint N+1 ALONG THE PLATE
               NORMAL and dies BURY inside it; its footprint lies on a tongue outside the
-              actuator opening by LAND_WEB (EXO-144, what every G1 / Luna link does).
-    EDGE      it enters the plate disk FROM ITS RIM IN THE PLATE'S OWN PLANE, flush, the way
-              it leaves the rotor pad, and runs to the plate centre; it comes in on the side
-              away from the connectors (module +Y faces away from it), so the actuator
-              opening, the connector side and the three insert seats stay plate.
+              actuator opening by LAND_WEB.
+    EDGE      it enters the plate disk FROM ITS RIM IN THE PLATE'S OWN PLANE, flush, and runs
+              to the plate centre, from module -Y (the connectors and the inserts stay plate).
+  The plate is drawn on the TRUE stator axis (EXO-526: no snap), so it mates the stator and the
+  opening and the inserts sit exactly where its web and rings are measured, on both faces.
 
-CONSTRUCTION. The pad plane and the plate plane meet along a line of direction w ~ z_A x z_B.
-A flat link turns from lying in the pad plane to EITHER attachment with ONE bend about an axis
-parallel to that line, and no twist: the width axis is w all the way, so the section frame is
-the parallel-transported one and the twist rate is 0. So the route is:
-  plan  in the pad plane, the existing single plan turn onto the SIDE PLANE w = w_route (or,
-        face entry only, the plate's tongue takes the lateral offset), unchanged;
-  side  in the side plane (u, z_A): an optional level change S (the existing primitive, net
-        turn 0), ONE bend about w and the straight into the plate. The bend is e (the
-        elevation of the plate normal over the pad plane) for FACE entry and e -/+ 90 deg for
-        EDGE entry. Square pair: face 0, edge 90. Parallel pair: face 90, edge 0 - a flat
-        plate, with a step S when the two planes are not coincident.
-For parallel axes w is not fixed by the pair; u is taken along the line from axis A to axis B
-in plan, which makes the lateral offset 0. Otherwise u is fixed up to its sense, and both
-senses are sized; a link never ends behind axis A along u (it departs toward where it
-lands). The bend may exceed
-90 deg (a pair a degree off parallel needs 91), up to BEND_MAX_DEG, but the link may never
-come back over its own rotor pad.
+CONSTRUCTION. The pad plane and the plate plane meet along the common line w ~ z_A x z_B.
+  plan  in the pad plane, at most one plan turn onto the side plane (or, face entry only, the
+        tongue takes the lateral offset);
+  side  in the side plane (u, z_A): at most one level change S (two opposite bends), ONE bend
+        about w, and the straight into the plate;
+  roll  EDGE entry only (EXO-526): when u points at the plate (the 'toward' candidates) rather
+        than square to the common line, the plate's tilt splits into a pitch (the bend) and a
+        ROLL about the tangent, taken by a TWIST ZONE: a straight on which the section turns
+        linearly, at most the section's twist rate (1 % fibre strain), at least TWIST_MIN_L
+        long, just outside the flush strip the plate carries. Every other candidate has twist 0.
+Square pair: face 0 / edge 90. Parallel: face 90 / edge 0 (a flat plate or one step).
+Near parallel with a roll (Fable's probes): a flat plate with a twist.
+FLAT_TOL (0.05 mm): a level step, or what is left of a tilt inside the plate, that moves the
+strip less than this is absorbed: the link is drawn flat (EXO-526).
 
-SOLVE (closed form in the side plane; C = the plate centre, p = -sin(e) u + cos(e) z_A the
-plate's trace, V = (a, z0 + delta) the bend vertex):
-  face  y = kappa [(C_s - a) sin e + (z0 + delta - C_z) cos e]  >= y_min   (tongue reach)
-        b = (C_s - a) cos e + (C_z - z0 - delta) sin e           >= b_min   (leg into plate)
-        both linear in a: the feasible vertices are an interval; the link takes the end with
-        the shortest spine (centre line + tongue reach, also linear in a), which for
-        |e| <= 90 deg is the shortest tongue (|sin e| >= 1 - cos e).
-  edge  V is where the line z = z0 + delta meets the plate's mid line, so a and b follow from
-        delta; the arc must start past the pad flat and end RIM_MARGIN outside the disk.
-RULE (deterministic): first the shortest feasible link (proposals checked IN FULL in order of
-spine, centre line plus tongue reach); then, among the proposals whose spine is within
-SPINE_SLACK of it, lexicographically: the smallest bend angle (this is what picks face for
-near-square and edge for near-parallel pairs), the fewest bends (no level change when the lone
-bend lands), the smallest |delta|, the shortest spine, the candidate order - checked in full
-in that order, the first that passes is the link. Every refusal is carried by name.
+SOLVE. Closed form where it can be, a 1-D search where it cannot. Face entry: the bend vertex
+interval from two linear relations (landing along the tongue >= y_min, straight into the plate
+>= b_min), its shorter-spine end taken. Edge entry: the vertex where the pad-level line meets
+the plate's mid line. When that does not land, the level change delta is SCANNED at DELTA_STEP
+to DELTA_MAX both ways and its first crossing BISECTED to DELTA_TOL; a station that leaves the
+ribbon too close to module A is pushed out PUSH_STEP at a time (as `sweepgen._flat_station`);
+the plan turn's limit and the landing disk radius are bisected.
 
-SECTION. `Section` is a setting (Esteban, 2026-11-30): the route, the bend radius rule, the
-twist bound and every clearance read its width and depth; the default stays the flat
-52 x 8 ribbon (RIBBON_W_DERIVED x RIBBON_T).
+RULE. Candidates (attachment, plate-normal sense, tongue side or travel sense, departure sense,
+departure mode) are proposed, the shortest feasible link is found by full checks in order of
+spine (centre line + tongue reach), then EVERY complete route within SPINE_SLACK of it is
+checked and ranked on its own numbers: the LARGEST ACTUAL BEND (every arc: plan turn, level
+change and the bend), the net bend, the number of bends, the roll, the spine, the candidate
+order (EXO-526; the terminal bend alone used to decide). A spine over DETOUR_FACTOR x the
+pad-to-plate distance + DETOUR_ADD is refused as a detour. With module B already placed
+(`spin_free` False) only candidates its spin allows are proposed.
+
+REFUSED, BY NAME (never drawn): every candidate failing; a rotor pad fouling module B (the
+EXO-181 chord is square-solver only); a section not PAD_T deep or a pad whose link stop misses
+the joint stop (EXO-526); link material ON a screw or its head; a bend over BEND_MAX_DEG; a link
+ending behind axis A or coming back over its own pad. Not in this family (recorded follow-ups):
+two bends in different planes, a finite keep-out under module A (the r 28 cylinder under it is
+endless), the angled landing and the lateral / split level change. The straight screwdriver
+path over each screw is REPORTED only (Esteban: an L-shaped hex key).
 
 Module B's spin is the EXO-150 encoder rule in this frame: face entry +Y along the tongue,
-edge entry +Y away from the link; both lie in the side plane, so EXO-186's quarter-turn snap
-is 0 by construction.
-
-NOT done here (refused by name, never drawn): a rotor pad that fouls module B (the EXO-181
-chord is solved for square pairs only), the angled landing (EXO-176), the lateral / split
-level change (EXO-158), an edge entry with a lateral offset the plan turn cannot take.
+edge entry +Y away from the link; both in the side plane, so EXO-186's quarter-turn snap is 0.
 """
+import bisect
 import math
 
 import armgen as g
@@ -66,14 +70,25 @@ import sweepgen as s
 
 
 # ---------------- defaults (stated, not measured) ----------------
-AXIS_TOL = s.AXIS_SQUARE_MAX    # rad; within this of parallel the plate normal is SNAPPED onto
-                                # +/- z_A, the same tolerance and EXO-63 rule as the square snap
+PARALLEL_EPS = 1e-9             # |z_A x z_B| below this IS parallel: the bend line is free and
+                                # u points at the plate. EXO-526: no other snap - the plate is
+                                # drawn on the TRUE stator axis, so it mates the stator exactly
+FLAT_TOL = 0.05                 # mm; EXO-526: a deviation from flush under this is flush - a
+                                # level step, or a residual tilt or roll of the plate measured
+                                # as the most it moves the strip inside the plate (defaults)
+TWIST_MIN_L = 5.0               # mm; the shortest twist zone drawn (EXO-526)
+STOP_OVERLAP_MIN = 1.0          # mm; the link stop must reach this far radially into the
+                                # module's joint stop annulus (EXO-526: or the pair is refused)
+HEAD_R = g.ROTOR_CBORE_R        # mm; a screw head's envelope (the O6.2 counterbore, M3 O5.5)
+HEAD_H = 3.0                    # mm; ISO 4762 M3 head height above its seat
 ROUTE_REACH_MAX = 1000.0        # mm; no bend vertex further out along u than this
 DELTA_STEP = 0.25               # mm; a level change is scanned at this step ...
 DELTA_MAX = 300.0               # ... up to this ...
 DELTA_TOL = 1e-4                # ... and the first crossing bisected to this
 PUSH_STEP = 0.1                 # mm; as sweepgen._flat_station pushes the level change out
 PUSH_MAX = 600                  # pushes before refusing (60 mm)
+RETREAT_STEPS = (1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0)  # mm into the face vertex interval
+RETREAT_ON = ('module B', 'collar')  # EXO-526: the failures a step into the interval can cure
 WIDTH_STEP = 2.0                # mm between samples across the section for the module B check
 Z0 = g.PAD_T / 2.0              # the link's centre plane in the pad
 Z_MID = g.STATOR_UNDERSIDE_Z - g.PAD_T / 2.0     # -28.5: the plate mid-plane
@@ -86,8 +101,8 @@ KEEP_B_TOP = max(g.PAD_T, g.ROTOR_PAD_T)         # module B's keep-out runs up t
 KEEP_B = (g.MODULE_PROFILE[1], g.MODULE_PROFILE[2], (-g.STOP_H, KEEP_B_TOP, g.ROTOR_PAD_R))
 EDGE_TONGUE = 10.0              # mm; how far past RIM_MARGIN the edge entry's plate outline
                                 # carries the strip before the swept link takes over
-DRIVER_R = 3.5                  # mm; the screwdriver path over each insert, from the free face
-DRIVER_L = 30.0                 # mm; ... this far out (plan check only, see EXO-481)
+DRIVER_R = 3.5                  # mm; the straight screwdriver path over each screw, REPORT
+DRIVER_L = 30.0                 # mm; ONLY (Esteban, 2026-11-30: an L-shaped hex key is used)
 TWIST_STRAIN_MAX = 0.01         # a twisted section's outer fibre may lengthen 1 % at most
 SPIN_TOL = 1e-5                 # deg; a route sized for a placed module must need no spin
 SPINE_SLACK = 100.0             # mm; the rule prefers the smaller bend only among links whose
@@ -95,7 +110,6 @@ SPINE_SLACK = 100.0             # mm; the rule prefers the smaller bend only amo
                                 # it, a smaller bend could cost an 11x detour, EXO-481 sweep)
 DETOUR_FACTOR, DETOUR_ADD = 3.0, 150.0   # a spine longer than 3 x the pad-to-plate distance
                                 # + 150 mm is refused as a detour, not drawn (defaults)
-SNAP_RHO = 100.0                # mm; how far out the snap's tilt is bounded for the web and rings
 
 ATTACH = ('face', 'edge')
 SIGMAS = (1, -1)                # the plate normal's sense (face: which face it enters)
@@ -161,30 +175,35 @@ def _swz_a(u, w, p):
 
 
 def plate_axis(R_ab):
-    """The plate normal the route is built on: the true z_B, or z_B SNAPPED onto +/- z_A when
-    the two axes are within AXIS_TOL of parallel. Returns (z_plate, parallel, snap_rad,
-    axis_angle_deg)."""
+    """The plate normal the route is built on: the TRUE z_B (EXO-526: no snap), except that
+    within PARALLEL_EPS of parallel it is taken as exactly +/- z_A. Returns (z_plate,
+    parallel, residual_rad, axis_angle_deg)."""
     zb = [R_ab[i][2] for i in range(3)]
     ip = math.hypot(zb[0], zb[1])
     ang = math.degrees(math.acos(max(-1.0, min(1.0, zb[2]))))
-    if ip <= math.sin(AXIS_TOL):
+    if ip <= PARALLEL_EPS:
         return [0.0, 0.0, 1.0 if zb[2] > 0 else -1.0], True, math.asin(min(1.0, ip)), ang
     return list(zb), False, 0.0, ang
 
 
-def side_frame(t_ab, zp, parallel, sigma, usign=1):
+def side_frame(t_ab, zp, parallel, sigma, usign=1, mode='common'):
     """u, w, e and the plate trace p for the plate normal sense `sigma` (t1 = sigma * zp) and
-    the departure sense `usign` along the side plane's own line. e is the signed bend from u
-    to t1 in the side plane, anywhere in (-180, 180) deg."""
+    the departure sense `usign`. `mode` 'common': u square to the plates' common line z_A x z_B
+    (the twist-free bend axis; for parallel axes, at the plate). 'toward': u at the plate
+    centre in plan (EXO-526, edge entry only: a bend plus a roll reaches the plate from there).
+    e is the signed bend from u to t1 in the side plane, anywhere in (-180, 180) deg; it means
+    something only for face entry in 'common' mode."""
     t1 = _v(zp, sigma)
-    if parallel:
-        h = math.hypot(t_ab[0], t_ab[1])
+    C = _add(t_ab, _v(zp, Z_MID))
+    if parallel or mode == 'toward':
+        h = math.hypot(C[0], C[1])
         if h < 1e-6:
-            u, why = [1.0, 0.0, 0.0], ('DEFAULT +x_A: axis B stands on axis A, so no in-plane '
-                                       'direction is preferred')
+            u, why = [1.0, 0.0, 0.0], ('DEFAULT +x_A: the plate centre stands on axis A, so no '
+                                       'in-plane direction is preferred')
         else:
-            u, why = [t_ab[0] / h, t_ab[1] / h, 0.0], ('parallel axes leave the bend line '
-                                                       'free: u points at axis B in plan')
+            u, why = [C[0] / h, C[1] / h, 0.0], ('%s: u points at the plate centre in plan'
+                                                 % ('parallel axes leave the bend line free'
+                                                    if parallel else 'bend plus roll'))
     else:
         h = math.hypot(zp[0], zp[1])
         u, why = [zp[0] / h, zp[1] / h, 0.0], ('square to the plates\' common line, z_A x z_B '
@@ -235,32 +254,57 @@ def leg_b(e, C_s, C_z, z_lev, a):
 # ---------------- frame-true clearances ----------------
 
 def solid_dist(q, bands):
-    """Distance (mm) from a point in a module's own frame to its solid of revolution."""
+    """SIGNED distance (mm) from a point in a module's own frame to its solid of revolution:
+    the distance outside it, minus the depth inside it (EXO-526: it used to be a norm, >= 0,
+    so a check asking for >= 0 could never fail)."""
     rho = math.hypot(q[0], q[1])
     best = None
     for z0, z1, rr in bands:
         dz = z0 - q[2] if q[2] < z0 else (q[2] - z1 if q[2] > z1 else 0.0)
-        v = math.hypot(dz, max(rho - rr, 0.0))
+        if dz == 0.0 and rho <= rr:
+            v = -min(rr - rho, q[2] - z0, z1 - q[2])
+        else:
+            v = math.hypot(dz, max(rho - rr, 0.0))
         if best is None or v < best:
             best = v
     return best
 
 
-def section_points(segs, sec, step=0.5, wstep=WIDTH_STEP, grow_fn=None, skip_fn=None):
-    """The section PERIMETER walked along the centre line, as (grown, (s, w, z)). The frame is
-    sweepgen's `_seg_frame` (width axis kept square to the side plane), which for these routes
-    IS the transported frame. `grow_fn(p)` > 0 grows the section there; `skip_fn(q)` drops a
-    point (the part of an edge-entry link that is the plate)."""
+def rolled_frame(sg, p, roll=(0.0, 0.0)):
+    """The section frame (tangent d, depth axis n, width axis wd) at a point of a segment:
+    sweepgen's `_seg_frame` (the transported frame of these routes) turned about the tangent
+    by the segment's roll, linear along a straight (EXO-526)."""
+    d, n = s._seg_frame(sg, p)
+    r0, r1 = roll
+    if r0 == 0.0 and r1 == 0.0:
+        return d, n, g.cross(d, n)
+    f = 0.0
+    if sg[0] == 'line':
+        L2 = sum((sg[2][k] - sg[1][k]) ** 2 for k in range(3))
+        if L2 > 0.0:
+            f = sum((p[k] - sg[1][k]) * (sg[2][k] - sg[1][k]) for k in range(3)) / L2
+    a = r0 + (r1 - r0) * min(1.0, max(0.0, f))
+    wd = g.cross(d, n)
+    c, sn = math.cos(a), math.sin(a)
+    n2 = [c * n[k] + sn * wd[k] for k in range(3)]
+    return d, n2, g.cross(d, n2)
+
+
+def section_points(segs, sec, step=0.5, wstep=WIDTH_STEP, grow_fn=None, skip_fn=None,
+                   rolls=None):
+    """The section PERIMETER walked along the centre line, as (grown, (s, w, z)), in the
+    rolled frame of `rolled_frame`. `grow_fn(p)` > 0 grows the section there; `skip_fn(q)`
+    drops a point (the part of an edge-entry link that is the plate)."""
     out = []
     ring = sec.perimeter(wstep)
-    for sg in segs:
+    for i, sg in enumerate(segs):
+        rr = rolls[i] if rolls else (0.0, 0.0)
         for p in s._sample(sg, step):
-            d, n = s._seg_frame(sg, p)
-            wd = g.cross(d, n)
+            d, n, wd = rolled_frame(sg, p, rr)
             gr = grow_fn(p) if grow_fn else 0.0
             h_t, h_w = sec.half_t + gr, sec.half_w + gr
             for kt, kw in ring:
-                q = tuple(p[i] + n[i] * h_t * kt + wd[i] * h_w * kw for i in range(3))
+                q = tuple(p[i2] + n[i2] * h_t * kt + wd[i2] * h_w * kw for i2 in range(3))
                 if skip_fn is None or not skip_fn(q):
                     out.append((gr > 0.0, q))
     return out
@@ -312,13 +356,23 @@ def plate_points(num, R_t, flange, step=1.0, grid=2.0):
     poly = _poly(flange, step)
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]
     flat = list(poly)
-    x = min(xs)
-    while x <= max(xs):
-        y = min(ys)
-        while y <= max(ys):
-            if s._inside_poly((x, y), poly):
+    # `sweepgen._inside_poly`'s even-odd rule, one row at a time: the edges' crossings of the
+    # row are found once and a lattice point is inside when an odd number lie beyond it
+    rows, y, y_hi = [], min(ys), max(ys)
+    while y <= y_hi:
+        cr = []
+        for i in range(len(poly)):
+            (x0, y0), (x1, y1) = poly[i], poly[(i + 1) % len(poly)]
+            if (y0 > y) != (y1 > y):
+                cr.append(x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        cr.sort()
+        rows.append((y, cr))
+        y += grid
+    x, x_hi = min(xs), max(xs)
+    while x <= x_hi:
+        for y, cr in rows:
+            if (len(cr) - bisect.bisect_right(cr, x)) % 2 == 1:
                 flat.append((x, y))
-            y += grid
         x += grid
     return [[t[i] + R_t[i][0] * x + R_t[i][1] * y + R_t[i][2] * z for i in range(3)]
             for (x, y) in flat for z in (ZETA_FREE, g.STATOR_UNDERSIDE_Z)]
@@ -340,30 +394,13 @@ def plate_vs_a(num, R_t, flange, pad_r):
     return (worst if worst is not None else (None, None, None)), pts
 
 
-def rotor_driver_access(pts_a):
-    """EXO-481 plan check: the screwdriver path over each rotor pad M3 hole - a DRIVER_R
-    cylinder on the hole axis from the pad's outer face DRIVER_L up - holds none of these
-    points (frame A). Returns (worst intrusion, hole angle) or (None, None)."""
-    worst = None
-    z0 = g.ROTOR_PAD_T + 1e-6
-    for a in g.ROTOR_HOLE_ANGLES:
-        hx = g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a))
-        hy = g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))
-        for p in pts_a:
-            if z0 < p[2] <= g.ROTOR_PAD_T + DRIVER_L:
-                r = math.hypot(p[0] - hx, p[1] - hy)
-                if r < DRIVER_R and (worst is None or DRIVER_R - r > worst[0]):
-                    worst = (DRIVER_R - r, a)
-    return worst if worst is not None else (None, None)
-
-
 def _plate_frame_pt(num, R_t, p_swz):
     pa = _swz_a(num['u'], num['w'], p_swz)
     d = [pa[i] - num['t_ab'][i] for i in range(3)]
     return tuple(g.dot(d, [R_t[i][k] for i in range(3)]) for k in range(3))
 
 
-def in_plate_fn(num, R_t, flange, eps=1e-6):
+def in_plate_fn(num, R_t, flange, eps=FLAT_TOL + 1e-6):
     """Predicate: is an (s, w, z) point inside the landing plate's slab and outline?"""
     poly = _poly(flange)
     r_max = max(math.hypot(x, y) for x, y in poly) + 1e-6
@@ -378,40 +415,96 @@ def in_plate_fn(num, R_t, flange, eps=1e-6):
     return inside
 
 
-def ribbon_vs_own_plate(num, R_t, flange, segs, sec, skip_last):
-    """Does the link run through its OWN landing plate anywhere but where it joins it? For a
-    face entry the last segment (the straight into the plate) is skipped; for an edge entry
-    the points inside the outline AT the plate's own level are the plate. Returns (depth,
-    point) or (None, None)."""
+def ribbon_vs_own_plate(num, R_t, flange, segs, sec, rolls=None):
+    """Does the link run through its OWN landing plate anywhere but where it joins it? Only
+    the LAST segment may be inside the plate (a face entry's straight along the normal, an
+    edge entry's flush run in the plate's plane); every other segment is checked, for both
+    attachments (EXO-526: the edge entry used to skip every hit). Returns (depth, point) or
+    (None, None)."""
     poly = _poly(flange)
     worst = None
-    for _g, p in section_points(segs[:-1] if skip_last else segs, sec, step=1.0, wstep=4.0):
+    for _g, p in section_points(segs[:-1], sec, step=1.0, wstep=4.0,
+                                rolls=rolls[:-1] if rolls else None):
         x, y, z = _plate_frame_pt(num, R_t, p)
-        if ZETA_FREE + 1e-6 < z < g.STATOR_UNDERSIDE_Z - 1e-6 and s._inside_poly((x, y), poly):
-            if not skip_last:
-                continue        # edge entry: coplanar with the plate IS the plate
+        # strictly inside (0.01 mm from the outline): where the link meets the outline is the
+        # intended junction, not a crossing (EXO-526: rounding flipped it at 0.01 rad)
+        if (ZETA_FREE + 1e-6 < z < g.STATOR_UNDERSIDE_Z - 1e-6 and s._inside_poly((x, y), poly)
+                and g.outline_point_dist((x, y), flange) > 0.01):
             dep = min(z - ZETA_FREE, g.STATOR_UNDERSIDE_Z - z)
             if worst is None or dep > worst[0]:
                 worst = (dep, p)
     return worst if worst is not None else (None, None)
 
 
-def driver_access(num, pts):
-    """EXO-481 plan check: the screwdriver path over each stator insert - a DRIVER_R cylinder
-    on the hole axis from the plate's free face DRIVER_L out - holds none of the link's
-    points. Returns (worst intrusion depth, insert angle) or (None, None)."""
-    worst = None
-    qs = [q for q in (s._to_b(num, _swz_a(num['u'], num['w'], p)) for p in pts)
-          if ZETA_FREE - DRIVER_L <= q[2] < ZETA_FREE - 1e-6
-          and math.hypot(q[0], q[1]) < g.INSERT_RADIUS + DRIVER_R]
+def screw_axes(num, pad_r=None):
+    """Every screw the link's two ends carry, as (what, angle, point on the axis in A, unit
+    axis pointing OUT of the seat (the way the head and the key come), seat height along it):
+    the rotor pad's M3s (heads on the pad's outer face) and the stator inserts' M3s (heads on
+    the plate's free face, along the TRUE stator axis)."""
+    out = []
+    for a in g.ROTOR_HOLE_ANGLES:
+        x = g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a))
+        y = g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))
+        out.append(('rotor pad', a, [x, y, 0.0], [0.0, 0.0, 1.0], g.ROTOR_PAD_T))
+    t, xb, yb, zb = num['t_ab'], num['x_b'], num['y_b'], num['z_b']
     for a in g.INSERT_ANGLES:
-        hx = g.INSERT_RADIUS * math.cos(math.radians(a))
-        hy = g.INSERT_RADIUS * math.sin(math.radians(a))
-        for q in qs:
-            r = math.hypot(q[0] - hx, q[1] - hy)
-            if r < DRIVER_R and (worst is None or DRIVER_R - r > worst[0]):
-                worst = (DRIVER_R - r, a)
-    return worst if worst is not None else (None, None)
+        bx = g.INSERT_RADIUS * math.cos(math.radians(a))
+        by = g.INSERT_RADIUS * math.sin(math.radians(a))
+        pa = [t[i] + xb[i] * bx + yb[i] * by for i in range(3)]
+        out.append(('stator insert', a, pa, [-v for v in zb], -ZETA_FREE))
+    return out
+
+
+def screw_clash(num, pts_a, radius, height, base=0.0, plate_a=()):
+    """The deepest intrusion of points (frame A) into a cylinder of `radius` about each screw
+    axis, from `base` above its seat face out to `height` above it. Returns (depth, what,
+    angle) or (None, None, None). Points are first culled to the band a screw can be in.
+    `plate_a`, the link's own landing plate, is tested against the rotor pad screws only: it
+    IS the stator insert screws' seat (their holes are cut through it in the true frame B), and
+    a plate drawn square to a snapped axis stands up to 0.01 rad off that seat."""
+    worst = (None, None, None)
+    axes = screw_axes(num)
+    t, xb, yb, zb = num['t_ab'], num['x_b'], num['y_b'], num['z_b']
+    rot_lo, rot_hi = g.ROTOR_PAD_T + base, g.ROTOR_PAD_T + height
+    r_lo, r_hi = g.ROTOR_HOLE_RADIUS - radius, g.ROTOR_HOLE_RADIUS + radius
+    i_lo, i_hi = g.INSERT_RADIUS - radius, g.INSERT_RADIUS + radius
+    near_rot, near_ins = [], []
+    for q in plate_a:
+        if rot_lo < q[2] <= rot_hi and r_lo <= math.hypot(q[0], q[1]) <= r_hi:
+            near_rot.append(q)
+    for q in pts_a:
+        if rot_lo < q[2] <= rot_hi and r_lo <= math.hypot(q[0], q[1]) <= r_hi:
+            near_rot.append(q)
+        d = (q[0] - t[0], q[1] - t[1], q[2] - t[2])
+        bx = d[0] * xb[0] + d[1] * xb[1] + d[2] * xb[2]
+        by = d[0] * yb[0] + d[1] * yb[1] + d[2] * yb[2]
+        bz = d[0] * zb[0] + d[1] * zb[1] + d[2] * zb[2]
+        if ZETA_FREE - height <= bz < ZETA_FREE - base and i_lo <= math.hypot(bx, by) <= i_hi:
+            near_ins.append(q)
+    for what, ang, p0, ax, seat in axes:
+        for q in (near_rot if what == 'rotor pad' else near_ins):
+            d = [q[i] - p0[i] for i in range(3)]
+            along = g.dot(d, ax) - seat
+            if not (base < along <= height):
+                continue
+            perp = math.sqrt(max(0.0, g.dot(d, d) - g.dot(d, ax) ** 2))
+            if perp < radius and (worst[0] is None or radius - perp > worst[0]):
+                worst = (radius - perp, what, ang)
+    return worst
+
+
+def head_clash(num, pts_a, plate_a=()):
+    """EXO-526: link material ON a screw or its head - inside HEAD_R of its axis, from
+    FLAT_TOL above its seat face (a level step under it is flat) to the head's top plus
+    MIN_CLEARANCE. A refusal (YAM link_Y12's plate
+    stood on two rotor pad screws). `plate_a` as in `screw_clash`."""
+    return screw_clash(num, pts_a, HEAD_R, HEAD_H + g.MIN_CLEARANCE, FLAT_TOL + 1e-6, plate_a)
+
+
+def driver_path(num, pts_a, plate_a=()):
+    """The straight screwdriver path over each screw, DRIVER_R x DRIVER_L: REPORT ONLY
+    (Esteban, 2026-11-30: an L-shaped hex key is used). Returns (depth, what, angle)."""
+    return screw_clash(num, pts_a, DRIVER_R, DRIVER_L, FLAT_TOL + 1e-6, plate_a)
 
 
 # ---------------- the landing plate's own radius (EXO-186's solve, frame-general) ----------
@@ -476,22 +569,52 @@ class _Cand(object):
     """One attachment, one plate-normal sense, one tongue side (face) or travel sense (edge):
     everything fixed before the route is chosen."""
 
-    def __init__(self, R_ab, t_ab, pad_r, sec, web, attach, sigma, kappa, usign=1):
+    def __init__(self, R_ab, t_ab, pad_r, sec, web, attach, sigma, kappa, usign=1,
+                 mode='common'):
         self.attach, self.sigma, self.kappa, self.usign = attach, sigma, kappa, usign
+        self.mode = mode
         self.pad_r, self.sec, self.web = pad_r, sec, web
         zp, self.parallel, self.snap, self.axis_deg = plate_axis(R_ab)
         self.zp = zp
         t1, self.u, self.w, e_face, p, self.u_why = side_frame(t_ab, zp, self.parallel, sigma,
-                                                               usign)
+                                                               usign, mode)
         self.p = p
+        self.roll, self.L_tw, self.absorbed = 0.0, 0.0, 0.0
         if attach == 'face':
             self.t_end = t1                         # along the plate normal
             self.y_t = _v(p, kappa)                 # the tongue
             self.e = e_face
         else:
-            self.t_end = _v(p, kappa)               # in the plate plane, toward the centre
-            self.y_t = _v(self.t_end, -1.0)         # the strip runs out toward the link
+            # EDGE: the end tangent is the side plane's own direction in the plate plane; the
+            # bend about w turns the section normal z_A to n1, and a ROLL about the tangent
+            # takes n1 onto the plate normal (0 when u is square to the common line, EXO-526)
+            zA = [0.0, 0.0, 1.0]
+            tv = [g.dot(zp, zA) * self.u[i] - g.dot(zp, self.u) * zA[i] for i in range(3)]
+            n_tv = math.sqrt(g.dot(tv, tv))
+            tv = [v / n_tv for v in tv] if n_tv > 1e-9 else list(self.u)
+            self.t_end = _v(tv, kappa)              # in the plate plane, toward the centre
             self.e = math.atan2(self.t_end[2], g.dot(self.t_end, self.u))
+            n1 = [-math.sin(self.e) * self.u[i] + (math.cos(self.e) if i == 2 else 0.0)
+                  for i in range(3)]
+            zt = zp if g.dot(n1, zp) >= 0.0 else _v(zp, -1.0)
+            rho = math.atan2(g.dot(g.cross(n1, zt), self.t_end), g.dot(n1, zt))
+            # EXO-526 (FLAT_TOL): what is left of the plate's tilt inside the plate - the
+            # pitch over the disk and the strip it carries, the roll across the strip - is
+            # absorbed when it moves the strip less than FLAT_TOL; otherwise the pitch is the
+            # bend and the roll is a twist zone of at most the section's twist rate
+            r_in = g.STATOR_PAD_R + s.RIM_MARGIN + EDGE_TONGUE
+            if abs(self.e) * r_in + abs(rho) * sec.half_w <= FLAT_TOL:
+                self.absorbed = abs(self.e) * r_in + abs(rho) * sec.half_w
+                self.e, rho = 0.0, 0.0
+                fwd = 1.0 if g.dot(self.t_end, self.u) >= 0.0 else -1.0
+                self.t_end = [fwd * self.u[i] for i in range(3)]   # the same travel sense
+            elif abs(rho) * sec.half_w <= FLAT_TOL:
+                self.absorbed = abs(rho) * sec.half_w
+                rho = 0.0
+            self.roll = rho
+            if abs(rho) > 0.0:
+                self.L_tw = max(TWIST_MIN_L, abs(rho) / sec.twist_rate_max())
+            self.y_t = _v(self.t_end, -1.0)         # the strip runs out toward the link
         self.x_t = g.cross(self.y_t, zp)
         self.R_t = [[self.x_t[i], self.y_t[i], zp[i]] for i in range(3)]
         # EXO-150 in this frame: face entry +Y along the tongue (toward the link), edge entry
@@ -527,14 +650,12 @@ class _Cand(object):
         self.cut_raw = g._cutout_reach(xs, ys, self.y_t)
         self.num.update({'cut_reach': self.cut_raw, 'cut_reach_clear': self.cut_clear})
         ht = sec.half_t
-        # EXO-63's snap draws the plate square to the SNAPPED axis while the opening and the
-        # inserts are cut in the true frame B: at the plate's mid-plane the two are offset by
-        # |Z_MID| |z_B - z_plate| (0.149 mm at 0.3 deg). Every web and ring bar is held that
-        # much higher, so what is built keeps its full LAND_WEB and HOLE_FLAT_RING.
+        # EXO-526: the plate is drawn on the true axis (no snap), so the opening and the inserts
+        # project onto both of its faces exactly where the web and the rings are measured; the
+        # only residual is the PARALLEL_EPS tolerance, bounded here (<= 4e-8 mm)
         zb_true = [R_ab[i][2] for i in range(3)]
         dz = math.sqrt(sum((zb_true[i] - zp[i]) ** 2 for i in range(3)))
-        # the shift of the centre, plus the tilt's second-order shift out to SNAP_RHO
-        self.snap_off = abs(Z_MID) * dz + SNAP_RHO * (dz * dz / 2.0)
+        self.snap_off = (abs(ZETA_FREE) + 100.0) * dz
         self.web_eff = web + self.snap_off
         self.y_min = self.cut_clear + self.web_eff + ht
         self.y_why = ('the actuator opening reaches %.3f mm along the tongue, + LAND_WEB %.1f '
@@ -554,10 +675,12 @@ class _Cand(object):
         self.b_min = s.BURY + s.MIN_RUN + self.r_side * self.tan_h
         self.s_flat = max(pad_r + s.RIM_MARGIN, g.rotor_flat_needed(self.u))
         self.back = max(0.0, math.sqrt(max(0.0, pad_r ** 2 - sec.half_w ** 2)) - 1.0)
-        self.label = '%s %s%s/%s' % (attach, 'u+ ' if usign > 0 else 'u- ',
-                                     ('free' if sigma > 0 else 'stator')
-                                     if attach == 'face' else ('n+' if sigma > 0 else 'n-'),
-                                     '+' if kappa > 0 else '-')
+        self.label = '%s %s%s%s/%s' % (attach, 'u+ ' if usign > 0 else 'u- ',
+                                       'at plate ' if mode == 'toward' and not self.parallel
+                                       else '',
+                                       ('free' if sigma > 0 else 'stator')
+                                       if attach == 'face' else ('n+' if sigma > 0 else 'n-'),
+                                       '+' if kappa > 0 else '-')
 
     def usable(self):
         """None, or why this candidate is not a route at all (a half turn has no arc)."""
@@ -567,8 +690,9 @@ class _Cand(object):
         return None
 
     def key(self):
-        """A duplicate of another candidate has the same u, end direction and tongue."""
-        return tuple(round(v, 9) for v in (self.u + self.t_end + self.y_t)) + (self.attach,)
+        """A duplicate of another candidate has the same u, end direction, tongue and roll."""
+        return tuple(round(v, 9) for v in (self.u + self.t_end + self.y_t + [self.roll])) + (
+            self.attach,)
 
     # -- plan: who takes the lateral offset --
     def plan(self, w_route, s_limit):
@@ -644,12 +768,24 @@ class _Cand(object):
             return self._side_face(s_lo)
         return self._side_edge(s_lo, in_r)
 
+    def _retreat(self, lo, hi):
+        """The vertex `pick` takes, moved `self.retreat` mm into the interval (EXO-526: when
+        the shortest end fails a solid check, the solver steps in); refused past its far end."""
+        a = self.pick(lo, hi)
+        r = getattr(self, 'retreat', 0.0)
+        if r <= 0.0:
+            return a
+        if r > hi - lo + 1e-9:
+            raise ValueError('the vertex interval is %.3f mm long, no room to step %.1f mm in'
+                             % (hi - lo, r))
+        return lo + r if a == lo else hi - r
+
     def _side_face(self, s_lo):
         th = self.r_side * self.tan_h
         lo, hi, why = station(self.e, self.C_s, self.C_z, self.kappa, self.y_min, self.b_min,
                               Z0, s_lo + th)
         if lo <= hi:
-            a = self.pick(lo, hi)
+            a = self._retreat(lo, hi)
             return 'bend', a, 0.0, None, a == lo, why
         f1 = ('a lone bend cannot land: %s bound the vertex to %.3f .. %.3f mm'
               % (' and '.join(why) or 'nothing', lo, hi))
@@ -661,7 +797,7 @@ class _Cand(object):
             return l2 <= h2, l2, h2, w2
         d = self._scan_delta(f2, f1)
         _ok, l3, h3, w3 = f2(d)
-        return 'level+bend', self.pick(l3, h3), d, s_lo, True, w3
+        return 'level+bend', self._retreat(l3, h3), d, s_lo, True, w3
 
     def _edge_vertex(self, z_lev):
         """EDGE entry: where the line z = z_lev meets the plate's mid line. (a, b)."""
@@ -671,12 +807,19 @@ class _Cand(object):
 
     def _side_edge(self, s_lo, in_r):
         th = self.r_side * self.tan_h
+        # EXO-526: a twist zone sits on the straight into the plate, outside the flush strip the
+        # plate outline carries (EDGE_TONGUE past the rim): everything else must end before it
+        self.in_r_cur = in_r
+        if self.L_tw > 0.0:
+            in_r = in_r + EDGE_TONGUE + self.L_tw
+        self.step_absorbed = 0.0
         if abs(self.e) < 1e-9:
             # the link already runs in the plate's plane direction: a flat plate if the two
-            # planes coincide, else ONE step (the level change) between the pad and the rim
+            # planes coincide (to FLAT_TOL), else ONE step (the level change) before the rim
             delta = self.C_z - Z0
             room = (self.C_s - in_r) - s_lo
-            if abs(delta) < 1e-9:
+            if abs(delta) <= FLAT_TOL:
+                self.step_absorbed = delta
                 if room < s.MIN_RUN - 1e-9:
                     raise ValueError('the plate rim (r %.2f + %.1f) reaches back past the rotor '
                                      'pad flat at s %.2f' % (in_r - s.RIM_MARGIN, s.RIM_MARGIN,
@@ -714,9 +857,42 @@ class _Cand(object):
 
 
 def _segments(c, alpha, w_route, s_b, delta, a, fam):
-    """The centre line: sweepgen's `centre_line` for the plan turn and the level change (the
-    existing primitives, unchanged) up to the bend's arc, then the bend about w and the
-    straight into the plate. Returns (segs, nums, end point (s, w, z))."""
+    """The centre line, and the ROLL of the section on each segment (EXO-526): sweepgen's
+    `centre_line` for the plan turn and the level change, then the bend about w and the
+    straight into the plate, split for a twist zone when the candidate has a roll.
+    Returns (segs, nums, end point (s, w, z), rolls) - rolls[i] = (roll at the start, roll at
+    the end) of segment i, radians, linear along it."""
+    segs, nums, E = _segments_bare(c, alpha, w_route, s_b, delta, a, fam)
+    rolls = [(0.0, 0.0)] * len(segs)
+    if c.attach != 'edge' or c.L_tw <= 0.0:
+        return segs, nums, E, rolls
+    # the twist zone: [in_r + EDGE_TONGUE + L_tw, in_r + EDGE_TONGUE] from the plate centre,
+    # on the last straight (which runs along t_end into the centre)
+    last = segs[-1]
+    p0, p1 = last[1], last[2]
+    L = math.sqrt(sum((p1[k] - p0[k]) ** 2 for k in range(3)))
+    d_end = c.in_r_cur + EDGE_TONGUE
+    d_start = d_end + c.L_tw
+    if L < d_start - 1e-9:
+        raise ValueError('internal: the last straight (%.3f mm) cannot hold the %.3f mm twist'
+                         % (L, c.L_tw))
+    def at(dist):                                  # the point `dist` before the end
+        return tuple(p1[k] + (p0[k] - p1[k]) * dist / L for k in range(3))
+    q0, q1 = at(d_start), at(d_end)
+    new = []
+    if L - d_start > 1e-9:
+        new.append(('line', p0, q0))
+    new += [('line', q0, q1), ('line', q1, p1)]
+    segs = segs[:-1] + new
+    rolls = ([(0.0, 0.0)] * (len(segs) - 2) + [(0.0, c.roll), (c.roll, c.roll)])
+    nums['twist'] = {'roll_deg': math.degrees(c.roll), 'length': c.L_tw,
+                     'from_centre': (d_start, d_end),
+                     'rate': abs(c.roll) / c.L_tw}
+    return segs, nums, E, rolls
+
+
+def _segments_bare(c, alpha, w_route, s_b, delta, a, fam):
+    """The centre line without the twist split. Returns (segs, nums, end point)."""
     r = c.r_side
     th = c.tan_h * r
     if fam in ('flat', 'step'):
@@ -753,6 +929,20 @@ def _segments(c, alpha, w_route, s_b, delta, a, fam):
     return segs, nums, E
 
 
+def arc_angles(segs):
+    """The angle of every arc of a centre line, degrees."""
+    out = []
+    for sg in segs:
+        if sg[0] == 'arc':
+            _, p0, _pm, p1, c, r = sg
+            a0 = [p0[k] - c[k] for k in range(3)]
+            a1 = [p1[k] - c[k] for k in range(3)]
+            out.append(math.degrees(math.atan2(math.sqrt(g.dot(g.cross(a0, a1),
+                                                               g.cross(a0, a1))),
+                                               g.dot(a0, a1))))
+    return out
+
+
 def _n_bends(fam):
     return {'flat': 0, 'step': 2, 'bend': 1, 'level+bend': 3}[fam]
 
@@ -787,7 +977,8 @@ def _propose(c, in_r):
             for _push in range(PUSH_MAX):
                 fam, a, delta, s_b, at_lo, bind = c.side(s_lo, in_r)
                 if fam in ('flat', 'step'):
-                    first_out = s_b if fam == 'step' else c.C_s - in_r
+                    first_out = (s_b if fam == 'step' else
+                                 c.C_s - in_r - (EDGE_TONGUE + c.L_tw if c.L_tw > 0.0 else 0.0))
                 elif fam == 'level+bend':
                     first_out = s_b
                 else:
@@ -803,7 +994,7 @@ def _propose(c, in_r):
                                % w_off)
                 else:
                     why_off = 'no lateral offset (%s)' % c.u_why
-                segs, nums, E = _segments(c, alpha, w_route, s_b, delta, a, fam)
+                segs, nums, E, rolls = _segments(c, alpha, w_route, s_b, delta, a, fam)
                 clear, _at = s._body_radial_clearance(segs, w_route, c.sec.half_w,
                                                       c.sec.half_t)
                 if clear is None or clear >= s.CLEAR_R + g.MIN_CLEARANCE:
@@ -829,11 +1020,16 @@ def _propose(c, in_r):
             if L + y_land > DETOUR_FACTOR * reach + DETOUR_ADD:
                 raise ValueError('a %.0f mm detour for plates %.0f mm apart (more than %.0f x + '
                                  '%.0f mm)' % (L + y_land, reach, DETOUR_FACTOR, DETOUR_ADD))
+            bends = arc_angles(segs)
             return {'cand': c, 'fam': fam, 'a': a, 'delta': delta, 's_b': s_b, 'alpha': alpha,
                     'w_route': w_route, 'why_off': why_off, 'bind': bind, 'segs': segs,
-                    'nums': nums, 'E': E, 'L': L, 'spine': L + y_land,
-                    'rank': (round(net, 6), _n_bends(fam), round(abs(delta), 6),
-                             round(L + y_land, 6))}
+                    'nums': nums, 'E': E, 'L': L, 'spine': L + y_land, 'rolls': rolls,
+                    'bends': bends,
+                    # EXO-526: the rule ranks the LARGEST ACTUAL bend (every arc, the plan turn
+                    # and a level change's included), then the net bend, the number of bends,
+                    # the roll and the spine
+                    'rank': (round(max(bends or [0.0]), 6), round(net, 6), len(bends),
+                             round(abs(math.degrees(c.roll)), 6), round(L + y_land, 6))}
         except ValueError as e:
             attempts.append('%s: %s' % ('no lateral offset' if who == 'nobody'
                                         else who + ' takes the offset', e))
@@ -853,11 +1049,12 @@ def _finish(pr, stop_kw, plate_check, land):
             if L < s.MIN_RUN - 1e-9:
                 raise ValueError('route run %d is only %.3f mm long (need %.1f)'
                                  % (i, L, s.MIN_RUN))
+    rolls = pr.get('rolls') or [(0.0, 0.0)] * len(segs)
     E_a = _swz_a(c.u, c.w, E)
     dE = [E_a[i] - c.C[i] for i in range(3)]
-    if abs(g.dot(dE, c.zp)) > 1e-6:
-        raise ValueError('internal: the route ends %.3e mm off the plate mid-plane'
-                         % g.dot(dE, c.zp))
+    off_mid = g.dot(dE, c.zp)
+    if abs(off_mid) > abs(getattr(c, 'step_absorbed', 0.0)) + 1e-6:
+        raise ValueError('internal: the route ends %.3e mm off the plate mid-plane' % off_mid)
     x_off = g.dot(dE, c.x_t)
     land_r, walk, edges, flange, y_blend = land
     if c.attach == 'face':
@@ -875,19 +1072,30 @@ def _finish(pr, stop_kw, plate_check, land):
     else:
         y_land, y_end, foot_box, cut_web = 0.0, pr['y_wall'], None, None
         tongue_why = ('EXO-481 EDGE entry: the link enters the plate disk from its rim in the '
-                      'plate\'s own plane, flush, %s, and runs to the plate centre; module +Y '
-                      'faces away from it' % ('with no bend' if pr['fam'] in ('flat', 'step')
-                                              else 'after one %+.3f deg bend'
-                                              % math.degrees(c.e)))
+                      'plate\'s own plane, flush, %s%s, and runs to the plate centre; module +Y '
+                      'faces away from it'
+                      % ('with no bend' if pr['fam'] in ('flat', 'step')
+                         else 'after one %+.3f deg bend' % math.degrees(c.e),
+                         '' if not c.roll else ', rolled %+.3f deg over %.1f mm (EXO-526)'
+                         % (math.degrees(c.roll), c.L_tw)))
     in_plate = in_plate_fn(num, c.R_t, flange) if c.attach == 'edge' else None
-    clear_a, at_a = s._body_radial_clearance(segs, pr['w_route'], half_w, half_t)
+    allp = section_points(segs, sec, rolls=rolls)
+    pts = [q for _g, q in allp if in_plate is None or not in_plate(q)]
+    pts_a = [_swz_a(c.u, c.w, q) for q in pts]
+    # module A (and the previous link's plate): the r CLEAR_R + MIN_CLEARANCE cylinder below
+    # CLEAR_Z, measured on the rolled section (EXO-526)
+    clear_a, at_a = None, None
+    for q in pts_a:
+        if q[2] < s.CLEAR_Z:
+            r = math.hypot(q[0], q[1])
+            if clear_a is None or r < clear_a:
+                clear_a, at_a = r, q
     if clear_a is not None and clear_a < s.CLEAR_R + g.MIN_CLEARANCE - 1e-9:
         raise ValueError('the link comes %.2f mm from axis A below the pad' % clear_a)
     (m_p, at_p, what_p), plate_pa = plate_vs_a(num, c.R_t, flange, c.pad_r)
     if m_p is not None and m_p < -1e-9:
         raise ValueError('the landing plate comes %.3f mm inside %s (+%.1f) at A (%.2f, %.2f, '
                          '%.2f)' % (-m_p, what_p, g.MIN_CLEARANCE, at_p[0], at_p[1], at_p[2]))
-    pts = [q for _g, q in section_points(segs, sec, skip_fn=in_plate)]
     clear_b, at_b = module_b_gap(num, pts)
     if clear_b is not None and clear_b < g.MIN_CLEARANCE - 1e-9:
         raise ValueError('the link comes %.3f mm from module B\'s body (need %.1f)'
@@ -897,7 +1105,7 @@ def _finish(pr, stop_kw, plate_check, land):
         def depth(p):
             pa = _swz_a(c.u, c.w, p)
             return g.dot([pa[i] - c.near_pt[i] for i in range(3)], c.t_end)
-        cpts = section_points(segs, sec, grow_fn=lambda p: s.ELBOW_R_IN
+        cpts = section_points(segs, sec, rolls=rolls, grow_fn=lambda p: s.ELBOW_R_IN
                               if abs(depth(p)) <= s.ELBOW_R_IN else 0.0)
         clear_c, at_c = module_b_gap(num, [q for gr, q in cpts if gr])
         if clear_c is not None and clear_c < -1e-9:
@@ -908,33 +1116,31 @@ def _finish(pr, stop_kw, plate_check, land):
         raise ValueError('the rotor pad comes %.3f mm from module B\'s body (need %.1f); the '
                          'EXO-181 chord is solved for square pairs only'
                          % (gap_j, g.MIN_CLEARANCE))
-    own, _at_own = ribbon_vs_own_plate(num, c.R_t, flange, segs, sec, c.attach == 'face')
+    own, _at_own = ribbon_vs_own_plate(num, c.R_t, flange, segs, sec, rolls)
     if own is not None:
         raise ValueError('the link runs %.3f mm into its own landing plate before it joins it'
                          % own)
     # the link never comes back over its own rotor pad: off the pad plane, nothing of it is
     # within the rim margin of axis A in plan (the pad's top stays open, EXO-481)
     back = None
-    for sg in segs:
+    for k, sg in enumerate(segs):
         ends = (sg[1], sg[2]) if sg[0] == 'line' else (sg[1], sg[2], sg[3])
-        if all(abs(q[2] - Z0) < 1e-9 for q in ends):
+        if all(abs(q[2] - Z0) < 1e-9 for q in ends) and rolls[k] == (0.0, 0.0):
             continue                      # in the pad plane: the departure and the plan turn
-        for _g, q in section_points([sg], sec, step=1.0, wstep=4.0):
+        for _g, q in section_points([sg], sec, step=1.0, wstep=4.0, rolls=[rolls[k]]):
             r = math.hypot(*_swz_a(c.u, c.w, q)[:2])
             if back is None or r < back:
                 back = r
     if back is not None and back < c.pad_r + s.RIM_MARGIN - 1e-6:
         raise ValueError('the link comes back over its own rotor pad, %.3f mm from axis A in '
                          'plan (need %.1f + %.1f)' % (back, c.pad_r, s.RIM_MARGIN))
-    rdrv, rdrv_at = rotor_driver_access(plate_pa + [_swz_a(c.u, c.w, q) for q in pts])
-    if rdrv is not None:
-        raise ValueError('the link stands %.3f mm inside the screwdriver path (r %.1f, %.0f mm '
-                         'up) over the rotor pad hole at %.0f deg' % (rdrv, DRIVER_R, DRIVER_L,
-                                                                     rdrv_at))
-    drv, drv_at = driver_access(num, pts)
-    if drv is not None:
-        raise ValueError('the link stands %.3f mm inside the screwdriver path (r %.1f, %.0f mm '
-                         'out) over the insert at %.0f deg' % (drv, DRIVER_R, DRIVER_L, drv_at))
+    # EXO-526: nothing ON a screw or its head (refusal); the straight driver path is reported
+    hd, hd_what, hd_ang = head_clash(num, pts_a, plate_pa)
+    if hd is not None:
+        raise ValueError('the link stands on the %s screw at %.0f deg, %.3f mm inside its head '
+                         '(r %.1f, %.1f mm over the seat)'
+                         % (hd_what, hd_ang, hd, HEAD_R, HEAD_H + g.MIN_CLEARANCE))
+    drv = driver_path(num, pts_a, plate_pa)
     stop_angle = stop_kw.get('stop_angle')
     route = {
         'general': True, 'attach': c.attach, 'path': segs, 'width': sec.width,
@@ -977,8 +1183,14 @@ def _finish(pr, stop_kw, plate_check, land):
         'plate_centre': c.C, 'end_point': E, 'spin_deg': c.spin,
         'spin_residual_deg': c.spin_residual, 'candidate': c.label, 'y_min': c.y_min,
         'y_min_why': c.y_why, 'station_bound': pr['bind'], 'spine': pr['spine'],
-        'rank': pr['rank'], 'twist_rate': 0.0, 'twist_rate_max': sec.twist_rate_max(),
+        'rank': pr['rank'], 'twist_rate_max': sec.twist_rate_max(),
         'driver_r': DRIVER_R, 'driver_l': DRIVER_L, 'in_plate': in_plate,
+        # EXO-526: report-only driver path; the roll; what FLAT_TOL absorbed
+        'driver_path': drv, 'roll': rolls, 'roll_deg': math.degrees(c.roll),
+        'twist_len': c.L_tw, 'twist_rate': (abs(c.roll) / c.L_tw) if c.L_tw else 0.0,
+        'absorbed_tilt_mm': c.absorbed, 'absorbed_step_mm': getattr(c, 'step_absorbed', 0.0),
+        'max_bend_deg': max(pr.get('bends') or [0.0]), 'n_bends': len(pr.get('bends') or []),
+        'u_mode': c.mode,
         'snap_offset': c.snap_off,
     }
     route.update(nums)
@@ -1042,6 +1254,8 @@ def _land(pr, web):
 def _edge_leave(pr):
     """How far from the plate centre an edge-entry link leaves the plate's plane."""
     c, n = pr['cand'], pr['nums']
+    if n.get('twist'):
+        return n['twist']['from_centre'][1]          # the flush strip ends where the roll does
     if pr['fam'] == 'flat':
         return c.C_s - (c.s_flat if not n.get('plan_s_out') else n['plan_s_out'])
     if pr['fam'] == 'step':
@@ -1070,44 +1284,96 @@ def general_route(R_ab, t_ab, pad_r, width, thickness=None, web=None, stop_angle
     candidate's refusal."""
     sec = section if section is not None else Section(width, s.RIBBON_T if thickness is None
                                                       else thickness)
+    attachment_check(pad_r, sec)
     web = s.LAND_WEB if web is None else web
     stop_kw = {'stop_angle': stop_angle, 'stop_half': stop_half, 'stop_h': stop_h,
                'stop_why': stop_why}
     mk = _memo_key(R_ab, t_ab, pad_r, sec, web, dict(stop_kw, plate_check=plate_check,
-                                                     attach=tuple(attach)))
+                                                     attach=tuple(attach),
+                                                     spin_free=bool(spin_free)))
     hit = _MEMO.get(mk)
     if hit is None:
-        hit = _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach)
+        hit = _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach,
+                     fixed_spin=not spin_free)
         if len(_MEMO) >= MEMO_MAX:
             _MEMO.clear()
         _MEMO[mk] = hit
     route, err = hit
     if route is None:
         raise ValueError(err)
-    route = dict(route)
-    if not spin_free:
-        off = ((route['spin_deg'] + 180.0) % 360.0) - 180.0
-        if abs(off) > SPIN_TOL:
-            raise ValueError('EXO-481: module B sits %.6f deg off the spin this route needs '
-                             '(%s); size it through spin_check' % (off, route['candidate']))
-    return route
+    return dict(route)
 
 
-def _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach):
+def attachment_check(pad_r, sec):
+    """EXO-526: what the two attachments need of the pad radius and the section, or a refusal
+    by name. The section must be the pads' own thickness (flush with the rotor pad and the
+    landing plate, both PAD_T); the link stop, r STOP_R_IN..pad_r under the pad, must reach
+    STOP_OVERLAP_MIN into the module's joint stop annulus, r JOINT_STOP_R_IN..MODULE_R, or the
+    joint has no stop."""
+    if abs(sec.depth - g.PAD_T) > 1e-9:
+        raise ValueError('the section is %.3f mm deep and both pads are %.1f: the link would not '
+                         'be flush with the rotor pad or the landing plate (EXO-526)'
+                         % (sec.depth, g.PAD_T))
+    ov = min(pad_r, g.MODULE_R) - max(g.STOP_R_IN, g.JOINT_STOP_R_IN)
+    if ov < STOP_OVERLAP_MIN - 1e-9:
+        raise ValueError('the r %.2f rotor pad carries a link stop that reaches %.3f mm into the '
+                         'joint stop (r %.2f..%.1f), need %.1f: the joint would have no stop '
+                         '(EXO-526)' % (pad_r, ov, g.JOINT_STOP_R_IN, g.MODULE_R,
+                                        STOP_OVERLAP_MIN))
+
+
+def _retreat_face(pr, stop_kw, plate_check, web, why0):
+    """EXO-526: a FACE proposal whose shortest-spine vertex fails against module B (the link or
+    its collar) is stepped into its vertex interval, RETREAT_STEPS mm at a time, and the first
+    vertex that passes every check is taken (the interval's other end is the last). None if
+    none does. The pick at the interval's end is the closed form; this is a 1-D search."""
+    c = pr['cand']
+    in_r = s.RIM_MARGIN
+    try:
+        for step in RETREAT_STEPS:
+            c.retreat = step
+            try:
+                q = _propose(c, in_r)
+            except ValueError:
+                return None
+            q['order'] = pr['order']
+            try:
+                r = _finish(q, stop_kw, plate_check, _land(q, web))
+            except ValueError:
+                continue
+            r['_order'] = pr['order']
+            r['retreat'] = step
+            r['retreat_why'] = why0
+            return r
+        return None
+    finally:
+        c.retreat = 0.0
+
+
+def _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach, fixed_spin=False):
     """Propose every candidate in closed form, rank, check in rank order. (route, None) or
-    (None, why)."""
+    (None, why). `fixed_spin`: module B is already placed, so only candidates whose encoder
+    rule needs no further spin are proposed - before ranking (EXO-526)."""
     tried, props, seen = [], [], set()
     order = 0
+    parallel = plate_axis(R_ab)[1]
     for att in ATTACH:
         if att not in attach:
             continue
-        for usign, sigma, kappa in ((us, sg, kp) for us in USIGNS for sg in SIGMAS
-                                    for kp in KAPPAS):
-            c = _Cand(R_ab, t_ab, pad_r, sec, web, att, sigma, kappa, usign)
+        modes = ('common',) if att == 'face' or parallel else ('common', 'toward')
+        for mode, usign, sigma, kappa in ((md, us, sg, kp) for md in modes for us in USIGNS
+                                          for sg in SIGMAS for kp in KAPPAS):
+            c = _Cand(R_ab, t_ab, pad_r, sec, web, att, sigma, kappa, usign, mode)
             k = c.key()
             if k in seen:
                 continue
             seen.add(k)
+            if fixed_spin:
+                off = ((c.spin + 180.0) % 360.0) - 180.0
+                if abs(off) > SPIN_TOL:
+                    tried.append((c.label, '-', None, 'not proposed: module B is placed %.6f '
+                                  'deg off the spin this candidate needs' % off))
+                    continue
             in_r = (g.STATOR_PAD_R if att == 'edge' else 0.0) + s.RIM_MARGIN
             try:
                 pr = _propose(c, in_r)
@@ -1138,9 +1404,15 @@ def _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach):
                 land = _land(q, web)
             else:
                 land = _land(q, web)
-            done[id(pr)] = (_finish(q, stop_kw, plate_check, land), None)
+            r = _finish(q, stop_kw, plate_check, land)
+            r['_order'] = pr['order']
+            done[id(pr)] = (r, None)
         except ValueError as e:
             done[id(pr)] = (None, str(e))
+            if c.attach == 'face' and any(k in str(e) for k in RETREAT_ON):
+                r = _retreat_face(pr, stop_kw, plate_check, web, str(e))
+                if r is not None:
+                    done[id(pr)] = (r, None)
         return done[id(pr)]
 
     # 1. the SHORTEST feasible link: proposals in spine order, checked in full until one passes
@@ -1148,33 +1420,35 @@ def _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach):
     shortest = None
     for pr in by_spine:
         if full(pr)[0] is not None:
-            shortest = pr
+            shortest = full(pr)[0]['spine']
             break
-    route = None
+    route, taken = None, None
     if shortest is not None:
-        # 2. the RULE among the links within SPINE_SLACK of it: smallest bend, fewest bends,
-        # smallest level change, shortest spine. The shortest one is in the set and passes,
-        # so this always ends with a link.
-        limit = shortest['spine'] + SPINE_SLACK
-        allowed = sorted([pr for pr in props if pr['spine'] <= limit + 1e-9],
-                         key=lambda pr: pr['rank'] + (pr['order'],))
-        for pr in allowed:
-            r, _why = full(pr)
-            if r is not None:
-                route, taken = r, pr
-                break
+        # 2. EXO-526: the COMPLETE routes within SPINE_SLACK of it are all checked and ranked
+        # on their own numbers: largest actual bend, net bend, number of bends, roll, spine
+        limit = shortest + SPINE_SLACK
+        done_ok = []
+        for pr in props:
+            if pr['spine'] <= limit + 1e-9:
+                r, _why = full(pr)
+                if r is not None and r['spine'] <= limit + 1e-9:
+                    done_ok.append((r['rank'] + (pr['order'],), pr, r))
+        done_ok.sort(key=lambda x: x[0])
+        route, taken = done_ok[0][2], done_ok[0][1]
     for pr in sorted(props, key=lambda pr: pr['rank'] + (pr['order'],)):
         c = pr['cand']
         if route is not None and pr is taken:
             tried.append((c.label, pr['fam'], pr['L'], None))
         elif id(pr) in done and done[id(pr)][0] is None:
             tried.append((c.label, pr['fam'], pr['L'], 'refused: %s' % done[id(pr)][1]))
-        elif route is not None and pr['spine'] > shortest['spine'] + SPINE_SLACK + 1e-9:
+        elif route is not None and pr['spine'] > shortest + SPINE_SLACK + 1e-9:
             tried.append((c.label, pr['fam'], pr['L'], 'not taken: its spine %.1f mm is more than '
                           '%.0f mm over the shortest feasible link\'s %.1f'
-                          % (pr['spine'], SPINE_SLACK, shortest['spine'])))
+                          % (pr['spine'], SPINE_SLACK, shortest)))
+        elif id(pr) in done:
+            tried.append((c.label, pr['fam'], pr['L'], 'passes, ranked below the link taken'))
         else:
-            tried.append((c.label, pr['fam'], pr['L'], 'not checked: ranked below the link taken'))
+            tried.append((c.label, pr['fam'], pr['L'], 'not checked: longer than the slack'))
     if route is None:
         return None, ('EXO-481 general pair (axes %.3f deg apart): no candidate routes: %s'
                       % (plate_axis(R_ab)[3], '; '.join('%s: %s' % (lb, e)

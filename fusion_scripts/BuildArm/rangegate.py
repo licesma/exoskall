@@ -1,0 +1,683 @@
+"""EXO-526: the RANGE GATE. Takes an arm plan (`sweepgen.plan_arm`) and says, per joint, which
+part of its URDF range the planned arm can actually reach: only a STOP may touch.
+
+    gate = range_gate(plan)        # {joint label: {'free', 'lost', 'witnesses'}, ...}
+    hits = pose_contacts(plan, {'Y4': math.radians(-25)})
+
+Pure Python, no Fusion, nothing arm-specific: a later scoring tool can call it for any plan.
+
+BODIES. Body 0 is the base (module 1's stator side); body k is everything that turns with URDF
+joint k's child: module k's rotor face, the link leaving joint k (its rotor pad with the fused
+top and the link stop, its ribbon and its landing plate) and module k+1's stator side (the
+stator shell and the XL330). Each body is a set of TIGHT CONVEX PROXIES:
+  stator shell   the exact cylinder r 27.001, z -24.501..-0.4 (MODULE_PROFILE)
+  XL330          the box CUTOUT_X x CUTOUT_Y x ACT_Z (the actuator itself)
+  rotor face     the exact cylinder r 18, z -0.4..0
+  rotor pad      the exact cylinder r pad_r, z 0..ROTOR_PAD_T (chord ignored: conservative)
+  fused top      the exact cylinder r 18, z -5.001..0
+  link stop      its sector, r STOP_R_IN..pad_r, z -STOP_H..0, in convex pieces of <= 30 deg
+  ribbon         convex hulls of the section's corners at both ends of pieces <= 25 mm (twist
+                 zones <= 5 mm, arcs <= 10 deg), inflated by the arc's sagitta and the twist's
+  landing plate  the plate outline in fan wedges about its centre, hulls, z -32.5..-24.5
+INTENDED CONTACT (never counted): at each joint, module k's stator side against module k's
+rotor face, the rotor pad, the fused top and the link stop - the bearing and the stop.
+
+POSES. The URDF product of exponentials about the joints' axes at q = 0 (screw axes through
+their origins): body k moves by exp(xi_1 q_1) ... exp(xi_k q_k).
+
+CONTACT. Gilbert-Johnson-Keerthi on support functions (exact for the cylinders and the hulls);
+two proxies touching or overlapping is a contact. Bounding spheres cull first.
+
+SAMPLING. Each joint alone through its URDF range at `step` deg (others at 0), every body
+pair across it, non-adjacent bodies included; the edges of every lost interval bisected to
+`refine` deg. Then every pair of NEIGHBOURING joints jointly on a `pair_step` grid and every
+three consecutive joints on a `triple_step` grid. A lost interval is the contact set at the
+step resolution: a contact narrower than `step` between two samples can be missed, and a fold
+needing four or more joints at once is not sampled (stated with every result).
+"""
+import math
+
+import armgen as g
+
+
+STEP_DEG = 2.0
+PAIR_STEP_DEG = 15.0
+TRIPLE_STEP_DEG = 30.0
+REFINE_DEG = 0.1
+RIBBON_PIECE = 25.0
+TWIST_PIECE = 5.0
+ARC_PIECE_DEG = 10.0
+PLATE_WEDGE_DEG = 20.0
+STATOR = (-24.501, -0.4, 27.001)
+ROTOR_FACE = (-0.4, 0.0, 18.0)
+FUSED_TOP = (g.TOP_SHOULDER_Z, 0.0, g.TOP_DISK_R)
+XL330 = (g.CUTOUT_X[0], g.CUTOUT_X[1], g.CUTOUT_Y[0], g.CUTOUT_Y[1], g.ACT_Z[0], g.ACT_Z[1])
+PLATE_Z = (g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z)
+
+
+# ---------------- small vector algebra ----------------
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _add(a, b, k=1.0):
+    return (a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2])
+
+
+def _neg(a):
+    return (-a[0], -a[1], -a[2])
+
+
+def _norm(a):
+    return math.sqrt(_dot(a, a))
+
+
+def _mv(R, v):
+    return (R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2],
+            R[1][0] * v[0] + R[1][1] * v[1] + R[1][2] * v[2],
+            R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2])
+
+
+def _mtv(R, v):
+    return (R[0][0] * v[0] + R[1][0] * v[1] + R[2][0] * v[2],
+            R[0][1] * v[0] + R[1][1] * v[1] + R[2][1] * v[2],
+            R[0][2] * v[0] + R[1][2] * v[1] + R[2][2] * v[2])
+
+
+def _mm(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _rot(axis, ang):
+    x, y, z = axis
+    c, s = math.cos(ang), math.sin(ang)
+    C = 1.0 - c
+    return [[c + x * x * C, x * y * C - z * s, x * z * C + y * s],
+            [y * x * C + z * s, c + y * y * C, y * z * C - x * s],
+            [z * x * C - y * s, z * y * C + x * s, c + z * z * C]]
+
+
+IDENT = ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], (0.0, 0.0, 0.0))
+
+
+def _tmul(A, B):
+    """(R, t) o (R, t)."""
+    return _mm(A[0], B[0]), _add(_mv(A[0], B[1]), A[1])
+
+
+# ---------------- proxies ----------------
+class Hull(object):
+    """A convex hull of points (home world coordinates, mm), inflated by `pad`."""
+
+    def __init__(self, name, pts, pad=0.0):
+        self.name, self.pts, self.pad = name, [tuple(p) for p in pts], pad
+        c = tuple(sum(p[i] for p in self.pts) / len(self.pts) for i in range(3))
+        self.c, self.r = c, max(_norm(_sub(p, c)) for p in self.pts) + pad
+
+    def support(self, d):
+        best, bp = None, None
+        for p in self.pts:
+            v = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]
+            if best is None or v > best:
+                best, bp = v, p
+        if self.pad:
+            n = _norm(d)
+            if n > 0.0:
+                return _add(bp, d, self.pad / n)
+        return bp
+
+
+class Cyl(object):
+    """A solid cylinder: axis point p0, unit axis k, from h0 to h1 along it, radius r."""
+
+    def __init__(self, name, p0, k, h0, h1, r):
+        self.name, self.p0, self.k, self.h0, self.h1, self.rad = name, p0, k, h0, h1, r
+        self.c = _add(p0, k, (h0 + h1) / 2.0)
+        self.r = math.hypot(r, (h1 - h0) / 2.0)
+
+    def support(self, d):
+        a = _dot(d, self.k)
+        p = _add(self.p0, self.k, self.h1 if a > 0.0 else self.h0)
+        perp = _sub(d, (self.k[0] * a, self.k[1] * a, self.k[2] * a))
+        # d (nearly) along the axis: the radial part is rounding noise, and normalising it
+        # would push the point off the cap (found by the point-in-cylinder test)
+        b = _dot(perp, self.k)
+        perp = _sub(perp, (self.k[0] * b, self.k[1] * b, self.k[2] * b))
+        n = _norm(perp)
+        if n > 1e-9 * _norm(d):
+            p = _add(p, perp, self.rad / n)
+        return p
+
+
+def _moved_support(shape, M, d):
+    """Support of `shape` moved by the rigid motion M = (R, t), in world."""
+    return _add(_mv(M[0], shape.support(_mtv(M[0], d))), M[1])
+
+
+# ---------------- GJK (boolean) ----------------
+def _same(a, b):
+    return _dot(a, b) > 0.0
+
+
+def _triple(a, b, c):
+    return _cross(_cross(a, b), c)
+
+
+def _line(s):
+    a, b = s[0], s[1]
+    ab, ao = _sub(b, a), _neg(a)
+    if _same(ab, ao):
+        return [a, b], _triple(ab, ao, ab)
+    return [a], ao
+
+
+def _triangle(s):
+    a, b, c = s[0], s[1], s[2]
+    ab, ac, ao = _sub(b, a), _sub(c, a), _neg(a)
+    abc = _cross(ab, ac)
+    if _same(_cross(abc, ac), ao):
+        if _same(ac, ao):
+            return [a, c], _triple(ac, ao, ac)
+        return _line([a, b])
+    if _same(_cross(ab, abc), ao):
+        return _line([a, b])
+    if _same(abc, ao):
+        return [a, b, c], abc
+    return [a, c, b], _neg(abc)
+
+
+def _tetra(s):
+    a, b, c, d = s[0], s[1], s[2], s[3]
+    ab, ac, ad, ao = _sub(b, a), _sub(c, a), _sub(d, a), _neg(a)
+    abc, acd, adb = _cross(ab, ac), _cross(ac, ad), _cross(ad, ab)
+    if _same(abc, ao):
+        return _triangle([a, b, c]), False
+    if _same(acd, ao):
+        return _triangle([a, c, d]), False
+    if _same(adb, ao):
+        return _triangle([a, d, b]), False
+    return None, True
+
+
+def intersect(A, MA, B, MB, max_iter=80):
+    """Do proxies A (moved by MA) and B (moved by MB) touch or overlap? GJK, newest point
+    first (the textbook formulation); a degenerate direction counts as touching."""
+    def sup(d):
+        return _sub(_moved_support(A, MA, d), _moved_support(B, MB, _neg(d)))
+    d = _sub(_add(_mv(MA[0], A.c), MA[1]), _add(_mv(MB[0], B.c), MB[1]))
+    if _norm(d) < 1e-12:
+        d = (1.0, 0.0, 0.0)
+    p = sup(d)
+    simplex = [p]
+    d = _neg(p)
+    for _ in range(max_iter):
+        if _dot(d, d) < 1e-20:
+            return True
+        p = sup(d)
+        if _dot(p, d) < 0.0:
+            return False
+        simplex = [p] + simplex
+        if len(simplex) == 2:
+            simplex, d = _line(simplex)
+        elif len(simplex) == 3:
+            simplex, d = _triangle(simplex)
+        else:
+            res, inside = _tetra(simplex)
+            if inside:
+                return True
+            simplex, d = res
+    return True
+
+
+# ---------------- the bodies of a plan ----------------
+def _frame_mm(plan, lab):
+    R, t = plan['frames'][lab]
+    return R, (t[0] * 1000.0, t[1] * 1000.0, t[2] * 1000.0)
+
+
+def _to_world(F, p):
+    return _add(_mv(F[0], p), F[1])
+
+
+def _module_cyl(name, F, band):
+    z0, z1, r = band
+    return Cyl(name, F[1], (F[0][0][2], F[0][1][2], F[0][2][2]), z0, z1, r)
+
+
+def _box(name, F, box):
+    x0, x1, y0, y1, z0, z1 = box
+    return Hull(name, [_to_world(F, (x, y, z)) for x in (x0, x1) for y in (y0, y1)
+                       for z in (z0, z1)])
+
+
+def _stop_pieces(name, F, ang, half, pad_r, h):
+    out = []
+    lo, hi = ang - half, ang + half
+    n = max(1, int(math.ceil((hi - lo) / 30.0)))
+    for k in range(n):
+        a0 = math.radians(lo + (hi - lo) * k / n)
+        a1 = math.radians(lo + (hi - lo) * (k + 1) / n)
+        pts = []
+        for a in (a0, (a0 + a1) / 2.0, a1):
+            for r in (g.STOP_R_IN, pad_r):
+                for z in (-h, 0.0):
+                    pts.append(_to_world(F, (r * math.cos(a), r * math.sin(a), z)))
+        # the outer arc bulges past its chord by r (1 - cos(span/4)) between the samples
+        out.append(Hull('%s.stop' % name, pts, pad_r * (1.0 - math.cos((a1 - a0) / 4.0))))
+    return out
+
+
+def _section_corners(p, d, n, wd, hw, ht):
+    return [tuple(p[i] + n[i] * ht * a + wd[i] * hw * b for i in range(3))
+            for a in (-1.0, 1.0) for b in (-1.0, 1.0)]
+
+
+def _ribbon_pieces(name, F, route):
+    """The swept section in convex pieces, frame A -> world."""
+    import pairgen
+    import sweepgen as s
+    u, w = route['u'], route['w']
+    hw, ht = route['width'] / 2.0, route['thickness'] / 2.0
+    rolls = route.get('roll') or [(0.0, 0.0)] * len(route['path'])
+
+    def A(q):
+        return _to_world(F, (u[0] * q[0] + w[0] * q[1], u[1] * q[0] + w[1] * q[1], q[2]))
+    out = []
+    for i, sg in enumerate(route['path']):
+        rr = rolls[i]
+        if sg[0] == 'line':
+            L = math.sqrt(sum((sg[2][k] - sg[1][k]) ** 2 for k in range(3)))
+            if L < 1e-9:
+                continue
+            twist = abs(rr[1] - rr[0])
+            piece = TWIST_PIECE if twist > 0.0 else RIBBON_PIECE
+            n = max(1, int(math.ceil(L / piece)))
+            pts_at = [tuple(sg[1][k] + (sg[2][k] - sg[1][k]) * j / n for k in range(3))
+                      for j in range(n + 1)]
+            for j in range(n):
+                corners = []
+                for p in (pts_at[j], pts_at[j + 1]):
+                    d, nn, wd = pairgen.rolled_frame(sg, p, rr)
+                    corners += [A(c) for c in _section_corners(p, d, nn, wd, hw, ht)]
+                dtw = twist / n
+                pad = math.hypot(hw, ht) * (1.0 - math.cos(dtw / 2.0)) + 1e-6
+                out.append(Hull('%s.ribbon' % name, corners, pad))
+        else:
+            _, p0, pm, p1, c, r = sg
+            pts = s._sample(sg, 0.05)
+            ang = math.atan2(
+                _norm(_cross(_sub(p0, c), _sub(p1, c))), _dot(_sub(p0, c), _sub(p1, c)))
+            n = max(1, int(math.ceil(math.degrees(ang) / ARC_PIECE_DEG)))
+            idx = [int(round(j * (len(pts) - 1) / n)) for j in range(n + 1)]
+            for j in range(n):
+                corners = []
+                for p in (pts[idx[j]], pts[idx[j + 1]]):
+                    d, nn, wd = pairgen.rolled_frame(sg, p, rr)
+                    corners += [A(cc) for cc in _section_corners(p, d, nn, wd, hw, ht)]
+                da = ang / n
+                pad = (r + math.hypot(hw, ht)) * (1.0 - math.cos(da / 2.0)) + 1e-6
+                out.append(Hull('%s.ribbon' % name, corners, pad))
+    return out
+
+
+def _plate_wedges(name, F, route):
+    Rt = route.get('R_t') or route['R_b']
+    t_ab = route['numbers']['t_ab']
+    poly = []
+    for sg in route['flange']:
+        poly += g._seg_points(sg, 0.5)
+    angs = [math.atan2(p[1], p[0]) for p in poly]
+    order = sorted(range(len(poly)), key=lambda i: angs[i])
+    out = []
+    step = math.radians(PLATE_WEDGE_DEG)
+    a = -math.pi
+    while a < math.pi:
+        sel = [poly[i] for i in order if a - 1e-9 <= angs[i] <= a + step + 1e-9]
+        if sel:
+            pts2 = [(0.0, 0.0)] + sel
+            pts = []
+            for (x, y) in pts2:
+                for z in PLATE_Z:
+                    pa = [t_ab[k] + Rt[k][0] * x + Rt[k][1] * y + Rt[k][2] * z for k in range(3)]
+                    pts.append(_to_world(F, pa))
+            out.append(Hull('%s.plate' % name, pts, 0.0))
+        a += step
+    # the rim between two neighbouring sample points bulges past the chord: covered by
+    # 0.5 mm sampling (sagitta < 0.002 mm at r 15)
+    return out
+
+
+def bodies(plan):
+    """[[proxy, ...] per body], body 0 = base. Proxy names carry the module / link label and
+    the part, so the exclusions and the witnesses can name them."""
+    order = plan['order']
+    B = [[] for _ in range(len(order) + 1)]
+    for k, lab in enumerate(order):
+        F = _frame_mm(plan, lab)
+        # module k+1 (1-based k+1 = lab) stator side lives in body k; its rotor parts in k+1
+        B[k].append(_module_cyl('%s.stator' % lab, F, STATOR))
+        B[k].append(_box('%s.xl330' % lab, F, XL330))
+        B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
+    for L in plan['links']:
+        a = L['a']
+        k = order.index(a) + 1
+        F = _frame_mm(plan, a)
+        B[k].append(_module_cyl('%s.pad' % a, F, (0.0, g.ROTOR_PAD_T, L['pad_r'])))
+        B[k].append(_module_cyl('%s.fusedtop' % a, F, FUSED_TOP))
+        r = L.get('route')
+        st = (plan.get('stops') or {}).get(a)
+        if st:
+            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], L['pad_r'],
+                                 st.get('stop_h', g.STOP_H))
+        if r is not None:
+            B[k] += _ribbon_pieces(L['name'], F, r)
+            B[k] += _plate_wedges(L['name'], F, r)
+    return B
+
+
+def _intended(a, b):
+    """Module k's stator side against module k's own rotor parts: the bearing and the stop."""
+    la, pa = a.name.split('.', 1)
+    lb, pb = b.name.split('.', 1)
+    if la != lb:
+        return False
+    stat, rot = {'stator', 'xl330'}, {'rotorface', 'pad', 'fusedtop', 'stop'}
+    return (pa in stat and pb in rot) or (pb in stat and pa in rot)
+
+
+# ---------------- kinematics ----------------
+def motions(plan, q):
+    """Rigid motion of every body at joint angles q {label: rad}: the product of exponentials
+    about the joint axes at q = 0. M[0] = identity (the base)."""
+    out = [IDENT]
+    M = IDENT
+    for j in plan['joints']:
+        a = q.get(j['label'], 0.0)
+        o = tuple(j['origin'])
+        R = _rot(tuple(j['axis']), a)
+        step = (R, _sub(o, _mv(R, o)))           # rotation by a about the axis through o
+        M = _tmul(M, step)
+        out.append(M)
+    return out
+
+
+def _pairs_across(n_bodies, moving):
+    """Body pairs whose relative motion depends on the joints in `moving` (0-based)."""
+    lo, hi = min(moving), max(moving)
+    out = []
+    for i in range(n_bodies):
+        for j in range(i + 1, n_bodies):
+            # bodies i < j move apart if some moving joint lies between them: i <= m < j
+            if any(i <= m < j for m in moving):
+                out.append((i, j))
+    return out
+
+
+def contacts(Bs, M, pairs, home=None):
+    """The proxy pairs in contact under motions M, excluding the intended ones (and, when
+    `home` is given, the pairs already in contact at q = 0, reported apart)."""
+    hits = []
+    for i, j in pairs:
+        for a in Bs[i]:
+            ca = _add(_mv(M[i][0], a.c), M[i][1])
+            for b in Bs[j]:
+                if _intended(a, b):
+                    continue
+                cb = _add(_mv(M[j][0], b.c), M[j][1])
+                if _norm(_sub(ca, cb)) > a.r + b.r:
+                    continue
+                if home is not None and (a.name, b.name) in home:
+                    continue
+                if intersect(a, M[i], b, M[j]):
+                    hits.append((a.name, b.name))
+    return hits
+
+
+def pose_contacts(plan, q, Bs=None):
+    """Every non-intended proxy contact of the plan at joint angles q {label: rad}."""
+    Bs = Bs or bodies(plan)
+    M = motions(plan, q)
+    n = len(Bs)
+    return sorted(set(contacts(Bs, M, [(i, j) for i in range(n) for j in range(i + 1, n)])))
+
+
+def _intervals(samples):
+    """[(q, hit)] sorted -> lists of (lo, hi) of the hit runs and the free runs."""
+    lost, free = [], []
+    cur, start = None, None
+    for q, h in samples:
+        if cur is None or h != cur:
+            if cur is not None:
+                (lost if cur else free).append((start, prev))
+            cur, start = h, q
+        prev = q
+    if cur is not None:
+        (lost if cur else free).append((start, prev))
+    return lost, free
+
+
+def range_gate(plan, step=STEP_DEG, pair_step=PAIR_STEP_DEG, refine=REFINE_DEG, pairs=True,
+               triple_step=TRIPLE_STEP_DEG, poses=()):
+    """Per joint: the FREE and LOST parts of its URDF range with the planned arm, and a witness
+    pose and the touching proxies for each lost interval; then every pair of neighbouring
+    joints on a `pair_step` grid and (`triple_step`, None to skip) every three consecutive
+    joints on a coarser one; then any explicit `poses` ({label: deg}) the caller names.
+    Returns {'home': [...], 'joints': {label: {...}}, 'pairs': [...], 'triples': [...],
+    'poses': [...], 'resolution': ...}."""
+    Bs = bodies(plan)
+    n = len(Bs)
+    J = plan['joints']
+    order = [j['label'] for j in J]
+    M0 = motions(plan, {})
+    home = set(contacts(Bs, M0, [(i, k) for i in range(n) for k in range(i + 1, n)]))
+    out = {'home': sorted(home), 'joints': {}, 'pairs': [], 'triples': [], 'poses': [],
+           'resolution': 'single joints every %.1f deg (edges to %.2f), neighbour pairs every '
+                         '%.0f deg%s; proxies as in rangegate'
+                         % (step, refine, pair_step,
+                            '' if not (pairs and triple_step) else
+                            ', three consecutive joints every %.0f deg' % triple_step)}
+    for k, j in enumerate(J):
+        lo, hi = j['lower'], j['upper']
+        if lo is None:
+            continue
+        pr = _pairs_across(n, [k])
+
+        def hit_at(a):
+            return contacts(Bs, motions(plan, {j['label']: a}), pr, home)
+        m = max(1, int(math.ceil(math.degrees(hi - lo) / step)))
+        qs = [lo + (hi - lo) * i / m for i in range(m + 1)]
+        res = [(a, hit_at(a)) for a in qs]
+        flags = [(a, bool(h)) for a, h in res]
+        lost, free = _intervals(flags)
+
+        def edge(a_in, a_out):
+            """Bisect the boundary between a hit angle and a free one."""
+            for _ in range(40):
+                if abs(a_in - a_out) < math.radians(refine):
+                    break
+                mid = (a_in + a_out) / 2.0
+                if hit_at(mid):
+                    a_in = mid
+                else:
+                    a_out = mid
+            return a_in
+        lost_r = []
+        for a0, a1 in lost:
+            i0, i1 = qs.index(a0), qs.index(a1)
+            e0 = edge(a0, qs[i0 - 1]) if i0 > 0 else a0
+            e1 = edge(a1, qs[i1 + 1]) if i1 < len(qs) - 1 else a1
+            wit = dict(res)[a0] or dict(res)[a1]
+            lost_r.append({'from_deg': math.degrees(e0), 'to_deg': math.degrees(e1),
+                           'witness_deg': math.degrees(a0), 'touching': sorted(set(wit))})
+        lost_deg = sum(r['to_deg'] - r['from_deg'] for r in lost_r)
+        out['joints'][j['label']] = {
+            'range_deg': (math.degrees(lo), math.degrees(hi)), 'lost': lost_r,
+            'lost_deg': lost_deg,
+            'free_deg': math.degrees(hi - lo) - lost_deg,
+            'free': [(math.degrees(a), math.degrees(b)) for a, b in free]}
+    def grid(j, st):
+        m = max(1, int(math.ceil(math.degrees(j['upper'] - j['lower']) / st)))
+        return [j['lower'] + (j['upper'] - j['lower']) * i / m for i in range(m + 1)]
+
+    def alone_lost(lab, a):
+        v = out['joints'].get(lab)
+        return v is not None and any(r['from_deg'] - 1e-9 <= math.degrees(a) <= r['to_deg'] + 1e-9
+                                     for r in v['lost'])
+
+    def joint_grid(js, st):
+        """Every grid pose of the joints `js` (indexes) together, except those where one of
+        them is already in its own single-joint lost interval (counted as `already_lost`):
+        the contact count, the box of the touching poses and the first witness."""
+        labs = [J[i]['label'] for i in js]
+        pr = _pairs_across(n, list(js))
+        hit, total, box, wit, already = 0, 0, None, None, 0
+        poses_ = [[]]
+        for i in js:
+            poses_ = [p + [a] for p in poses_ for a in grid(J[i], st)]
+        for p in poses_:
+            if any(alone_lost(lab, a) for lab, a in zip(labs, p)):
+                already += 1
+                continue
+            total += 1
+            h = contacts(Bs, motions(plan, dict(zip(labs, p))), pr, home)
+            if h:
+                hit += 1
+                dg = [math.degrees(a) for a in p]
+                box = [[min(box[i][0], dg[i]), max(box[i][1], dg[i])] for i in range(len(dg))] \
+                    if box else [[v, v] for v in dg]
+                if wit is None:
+                    wit = {'pose_deg': dict(zip(labs, dg)), 'touching': sorted(set(h))}
+        return {'joints': tuple(labs), 'poses': total, 'contact_poses': hit, 'box_deg': box,
+                'witness': wit, 'already_lost': already}
+    if pairs:
+        for k in range(len(J) - 1):
+            if J[k]['lower'] is None or J[k + 1]['lower'] is None:
+                continue
+            out['pairs'].append(joint_grid((k, k + 1), pair_step))
+        if triple_step:
+            for k in range(len(J) - 2):
+                if any(J[i]['lower'] is None for i in (k, k + 1, k + 2)):
+                    continue
+                out['triples'].append(joint_grid((k, k + 1, k + 2), triple_step))
+    for q in poses:
+        h = contacts(Bs, motions(plan, dict((lab, math.radians(v)) for lab, v in q.items())),
+                     [(i, k) for i in range(n) for k in range(i + 1, n)], home)
+        out['poses'].append({'pose_deg': dict(q), 'touching': sorted(set(h))})
+    return out
+
+
+def lost_total(gate):
+    """Degrees of single-joint range lost, summed over the joints."""
+    return sum(v['lost_deg'] for v in gate['joints'].values())
+
+
+def describe(gate):
+    """Report lines."""
+    out = ['RANGE GATE (EXO-526): only a stop may touch. %s.' % gate['resolution']]
+    if gate['home']:
+        out.append('  CONTACT AT HOME (q = 0): %s' % ', '.join('%s x %s' % p
+                                                             for p in gate['home']))
+    for lab, v in gate['joints'].items():
+        if not v['lost']:
+            out.append('  %-4s FREE through its whole URDF range %.1f .. %.1f deg'
+                       % (lab, v['range_deg'][0], v['range_deg'][1]))
+            continue
+        out.append('  %-4s LOSES %.1f of %.1f deg: %s' % (
+            lab, v['lost_deg'], v['range_deg'][1] - v['range_deg'][0], '; '.join(
+                '%.1f .. %.1f deg (e.g. at %.1f: %s)' % (r['from_deg'], r['to_deg'],
+                                                       r['witness_deg'],
+                                                       ', '.join('%s x %s' % p
+                                                                 for p in r['touching'][:3]))
+                for r in v['lost'])))
+    for p in gate['pairs'] + gate.get('triples', []):
+        if p['contact_poses']:
+            out.append('  %s jointly: %d of %d grid poses touch (beyond the single-joint '
+                       'losses), within %s; e.g. %s: %s'
+                       % (' + '.join(p['joints']), p['contact_poses'], p['poses'],
+                          ' x '.join('%.0f..%.0f' % tuple(b) for b in p['box_deg']),
+                          ', '.join('%s %.0f' % kv for kv in p['witness']['pose_deg'].items()),
+                          ', '.join('%s x %s' % t for t in p['witness']['touching'][:3])))
+        else:
+            out.append('  %s jointly: none of %d grid poses touch (beyond the single-joint '
+                       'losses)' % (' + '.join(p['joints']), p['poses']))
+    for p in gate.get('poses', []):
+        out.append('  at %s: %s' % (', '.join('%s %.1f' % kv for kv in p['pose_deg'].items()),
+                                    'free' if not p['touching'] else 'TOUCHES ' + ', '.join(
+                                        '%s x %s' % t for t in p['touching'][:4])))
+    return out
+
+
+# ---------------- repair: a slide that frees range ----------------
+REPAIR_SLIDES = (-30.0, -20.0, -10.0, 10.0, 20.0, 30.0)
+REPAIR_ROUNDS = 3
+
+
+def range_repair(make, slides, rep=None, step=5.0):
+    """Try to FREE lost joint range by sliding one module along its own axis (the kinematics
+    are untouched: the axis line stays the URDF's), the degree of freedom the planner already
+    has. `make(slides)` returns the plan at those slides. Each round: gate the plan (single
+    joints, `step` deg); for every module named in a lost interval's contacts (a module's own
+    proxies, or the two ends of a link's), try REPAIR_SLIDES; keep the trial that loses the
+    least range with no link refused that routed before, no module pair closer than it was or under
+    MIN_CLEARANCE + SLIDE_MARGIN, and nothing touching at home; repeat while it improves.
+    Deterministic. Returns (slides, rounds, degrees still lost)."""
+    import sweepgen as s
+    rep = rep or (lambda line: None)
+    rounds = []
+    cur_sl = dict(slides)
+    cur = make(cur_sl)
+    cur_g = range_gate(cur, step=step, pairs=False)
+    for _r in range(REPAIR_ROUNDS):
+        lost0 = lost_total(cur_g)
+        if lost0 <= 0.0:
+            break
+        named = []
+        for v in cur_g['joints'].values():
+            for r in v['lost']:
+                for a, b in r['touching']:
+                    for nm in (a, b):
+                        lab = nm.split('.', 1)[0]
+                        if lab in cur['order'] and lab not in named:
+                            named.append(lab)
+                        for L in cur['links']:
+                            if nm.startswith(L['name'] + '.'):
+                                for lb in (L['a'], L['b']):
+                                    if lb not in named:
+                                        named.append(lb)
+        best = None
+        gaps0 = dict(((p[0], p[1]), p[2]) for p in s.module_pairs(cur['frames'], cur['order']))
+        for lab in named:
+            for ds in REPAIR_SLIDES:
+                sl = dict(cur_sl)
+                sl[lab] = sl.get(lab, 0.0) + ds
+                trial = make(sl)
+                if (sum(L['route'] is None for L in trial['links'])
+                        > sum(L['route'] is None for L in cur['links'])):
+                    continue
+                gaps = dict(((p[0], p[1]), p[2])
+                            for p in s.module_pairs(trial['frames'], trial['order']))
+                if any(gaps[k] < min(gaps0[k], g.MIN_CLEARANCE + s.SLIDE_MARGIN) - 1e-9
+                       for k in gaps):
+                    continue
+                tg = range_gate(trial, step=step, pairs=False)
+                if tg['home']:
+                    continue
+                score = (lost_total(tg), abs(ds), cur['order'].index(lab), ds)
+                if best is None or score < best[0]:
+                    best = (score, lab, ds, trial, tg, sl)
+        if best is None or best[0][0] >= lost0 - 1e-9:
+            break
+        rounds.append({'module': best[1], 'slide': best[2], 'lost_before': lost0,
+                       'lost_after': best[0][0]})
+        rep('Range repair (EXO-526): slide %s %+.1f mm frees %.1f deg of joint range (%.1f -> '
+            '%.1f lost)' % (best[1], best[2], lost0 - best[0][0], lost0, best[0][0]))
+        cur, cur_g, cur_sl = best[3], best[4], best[5]
+    return cur_sl, rounds, lost_total(cur_g)

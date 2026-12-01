@@ -408,9 +408,37 @@ def _module_b_clearance(segs, num, half_w, half_t, step=0.5, collar=0.0, s_near=
     return best, at
 
 
+_ROUTE_MEMO = {}
+ROUTE_MEMO_MAX = 512            # square routes kept per process (EXO-526: the slide and range
+                                # solves re-ask the same pairs many times; pairgen has its own)
+
+
 def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
                 landings=LANDINGS, plate_check=True, share=None):
+    """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
+    shallow copy of the same answer, or raises the same refusal (EXO-526)."""
+    key = (tuple(tuple(r) for r in R_ab), tuple(t_ab), pad_r, width, thickness, web,
+           stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
+    hit = _ROUTE_MEMO.get(key)
+    if hit is None:
+        try:
+            hit = (_sweep_route(R_ab, t_ab, pad_r, width, thickness, web, stop_angle,
+                                stop_half, stop_h, stop_why, landings, plate_check, share),
+                   None)
+        except ValueError as e:
+            hit = (None, str(e))
+        if len(_ROUTE_MEMO) >= ROUTE_MEMO_MAX:
+            _ROUTE_MEMO.clear()
+        _ROUTE_MEMO[key] = hit
+    if hit[0] is None:
+        raise ValueError(hit[1])
+    return dict(hit[0])
+
+
+def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
+                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
+                 landings=LANDINGS, plate_check=True, share=None):
     """Size the one route for one joint pair. Raises ValueError naming the number that fails.
 
     `plate_check=False` only REPORTS an actuator opening that breaks out of the plate outline
@@ -434,6 +462,19 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                                         web=web, stop_angle=stop_angle, stop_half=stop_half,
                                         stop_h=stop_h, stop_why=stop_why,
                                         plate_check=plate_check)
+    P = _pairgen()
+    # EXO-526: the section must be flush with both pads and the link stop must overlap the
+    # joint stop, or the pair is refused by name (the same rule as the general solver)
+    P.attachment_check(pad_r, P.Section(width, thickness))
+    # EXO-526 (EXO-513 item 2): the plate is drawn on the SNAPPED axis (up to AXIS_SQUARE_MAX
+    # off) while the opening and the inserts are cut along the true one, so on the plate's
+    # faces they shift by up to |ZETA_FREE| |z_B - z_s| plus the tilt's second order. Every
+    # web and stator ring bar is raised by that bound, so what is built keeps LAND_WEB and
+    # HOLE_FLAT_RING on both faces (the legacy planner keeps the old bars)
+    _zb = num['z_b']
+    _dz = math.sqrt(sum((_zb[i] - num['z_s'][i]) ** 2 for i in range(3)))
+    snap_bound = (abs(g.STATOR_UNDERSIDE_Z - g.PAD_T) + 100.0) * _dz
+    web = web + snap_bound
     half_w, half_t = width / 2.0, thickness / 2.0
     u, w = num['u'], num['w']
     axial, y_sign = num['axial'], num['y_sign']
@@ -643,7 +684,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         # let YAM's link_Y45 plate through module A (20 mm inside it at 13df77e). The same bar,
         # measured frame-true over the plate's whole area, refuses what it misses; the number
         # it reports above is left as it was.
-        (m_true, at_true, _w), _pts = _pairgen().plate_vs_a(num, land['R_t'], flange, pad_r)
+        (m_true, at_true, _w), plate_pa = _pairgen().plate_vs_a(num, land['R_t'], flange, pad_r)
         if m_true is not None and m_true < slack - 1e-9:
             raise ValueError('the landing plate comes %.3f mm inside the r %.1f + %.1f cylinder '
                              'under module A at A (%.2f, %.2f, %.2f), measured frame-true over '
@@ -750,8 +791,20 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                              % (act['part'],
                                 0.0 if act['part'] == COLLAR_PART else act['m'],
                                 -act['clear'], act['at'][0], act['at'][1], act['at'][2]))
+        # EXO-526: nothing of the link may stand ON a screw or its head (YAM link_Y12's plate
+        # stood on two rotor pad screws); the straight driver path is reported only
+        _rib = [p for part, p in link_samples(route) if part in ('ribbon', COLLAR_PART)]
+        hd, hd_what, hd_ang = P.head_clash(num, _rib, plate_pa)
+        if hd is not None:
+            raise ValueError('the link stands on the %s screw at %.0f deg, %.3f mm inside its '
+                             'head (r %.1f, %.1f mm over the seat), EXO-526'
+                             % (hd_what, hd_ang, hd, P.HEAD_R, P.HEAD_H + g.MIN_CLEARANCE))
+        route['driver_path'] = P.driver_path(num, _rib, plate_pa)
         route['rings'] = hole_rings(route)
-        bad = [h for h in route['rings'] if h['ring'] < g.HOLE_FLAT_RING - 1e-9]
+        route['snap_bound'] = snap_bound
+        bad = [h for h in route['rings']
+               if h['ring'] < g.HOLE_FLAT_RING + (snap_bound if h['pad'] == 'stator' else 0.0)
+               - 1e-9]
         if bad:
             raise ValueError('a screw head would not seat flat: %s'
                              % '; '.join('the %s pad hole at %.0f deg has %.3f mm of flat '
@@ -778,7 +831,9 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         if order == 'final':
             s_limit = (s_flat if abs(drop) > 1e-9 else s_near) - PLAN_MARGIN
         else:
-            s_limit = s_end - MIN_RUN
+            # EXO-526 (EXO-513 item 4): finished MIN_RUN before the plate's near face, not up
+            # to BURY - MIN_RUN inside the plate (the G1 / Luna legacy planner keeps the old)
+            s_limit = s_near - MIN_RUN
         alpha, w_route, why_off = 0.0, 0.0, 'no lateral offset'
         if abs(w_off) >= 1e-9:
             try:
@@ -801,7 +856,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 # as it always was: start at the flat limit on the final leg and push the
                 # station out until nothing below the pad plane enters the r CLEAR_R cylinder
                 s_b, clear, at = _flat_station(drop, s_flat)
-                room = s_end - MIN_RUN - s_b
+                room = s_near - MIN_RUN - s_b           # EXO-526: done before the near face
                 if room < need_adv - 1e-9:
                     raise ValueError('the final leg holds %.2f mm of straight between s %.2f '
                                      '(the rotor pad flat) and the plate, and the %.2f mm '
@@ -835,7 +890,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                     if abs(rest) > 1e-9:
                         s_b = (abs(w_route) / math.tan(alpha)
                                + r_plan * math.tan(alpha / 2.0) + MIN_RUN)
-                        room_f = s_end - MIN_RUN - s_b
+                        room_f = s_near - MIN_RUN - s_b     # EXO-526
                         need_f = _level_advance(rest, r_side)
                         if room_f < need_f - 1e-9:
                             raise ValueError('the lateral leg took %.2f mm of the %.2f mm '
@@ -926,7 +981,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         if abs(drop_a) > 1e-9:
             s_b, clear, at = _flat_station(drop_a, s_flat)
             need_a = _level_advance(drop_a, r_side)
-            room = s_end - MIN_RUN - s_b
+            room = s_near - MIN_RUN - s_b               # EXO-526: done before the near face
             if room < need_a - 1e-9:
                 raise ValueError('the angled landing still needs %.2f mm of level change and '
                                  'the final leg holds %.2f mm of straight for the %.2f mm it '
@@ -1314,12 +1369,16 @@ def link_samples(route, step=ACT_STEP, collar=None):
     s_near = route['s_near']
     depth = _plate_depth_fn(route)      # EXO-481: None on a square route
     owned = route.get('in_plate')       # EXO-481: an edge entry's flush end IS the plate
+    rolls = route.get('roll')           # EXO-526: a twist zone rolls the section
     ks = (-1.0, -0.5, 0.0, 0.5, 1.0)
     out = []
-    for sg in route['path']:
+    for i_sg, sg in enumerate(route['path']):
         for p in _sample(sg, step):
-            d, n = _seg_frame(sg, p)
-            wd = g.cross(d, n)
+            if rolls:
+                d, n, wd = _pairgen().rolled_frame(sg, p, rolls[i_sg])
+            else:
+                d, n = _seg_frame(sg, p)
+                wd = g.cross(d, n)
             dep = (p[0] - s_near) if depth is None else depth(p)
             grow = collar if abs(dep) <= collar else 0.0
             h_t, h_w = half_t + grow, half_w + grow
@@ -2215,13 +2274,20 @@ def flatten_steps(remake, links, order, slides, stops=None, target=None):
         gaps = dict(((p[0], p[1]), p[2]) for p in module_pairs(fr, order, {}))
         return fr, fam, fits, gaps
 
+    P = _pairgen()
     for name, a, b, pad_r, width in links:
         fr, fam, fits, gaps = state(slides)
-        kind, drop = fam[name]
-        if kind != 'step':
+        R_ab, t_ab = g.relative_frame(fr[a][0], fr[a][1], fr[b][0], fr[b][1])
+        zz = R_ab[2][2]                          # B's own axis . A's axis, +/- 1 if parallel
+        # EXO-526: offered to EVERY parallel pair whose two planes are apart, whichever
+        # attachment the pair took (a face elbow can become a flat plate too); the step is
+        # read off the geometry: the plate mid-plane's height over the pad's centre plane
+        if abs(zz) < 1.0 - 1e-3:
             continue
-        R_ab, _t = g.relative_frame(fr[a][0], fr[a][1], fr[b][0], fr[b][1])
-        zz = R_ab[2][2]                          # B's own axis . A's axis = +/- 1 (parallel)
+        drop = (t_ab[2] + P.Z_MID * zz) - P.Z0
+        if abs(drop) <= P.FLAT_TOL or fam[name][0] == 'flat':
+            continue
+        kind = fam[name][0]
         cands = []
         for lab, sl in ((b, -drop / zz), (a, drop)):
             trial = dict(slides)
@@ -2253,9 +2319,10 @@ def flatten_steps(remake, links, order, slides, stops=None, target=None):
         rows.append({'pair': (a, b), 'gap0': gaps.get((a, b), gaps.get((b, a))),
                      'taken': take, 'candidates': cands, 'why': '' if take else
                      'no slide flattens %s without a cost elsewhere: it keeps its step' % name,
-                     'trigger': ('EXO-481: %s joins %s by an edge entry with a %+.3f mm step '
-                                 'between the two parallel planes; the slide that makes them '
-                                 'one plane is offered' % (name, b, drop))})
+                     'trigger': ('EXO-481: %s joins %s across a %+.3f mm step between two '
+                                 'parallel planes (it is a %s now); the slide that makes them '
+                                 'one plane is offered (EXO-526: to every parallel pair)'
+                                 % (name, b, drop, kind))})
     return slides, rows
 
 
@@ -2476,11 +2543,13 @@ def axis_signs_of(spec, combo, table):
     return out
 
 
-def axis_sign_key(ok, total, slides, side_rank, k):
+def axis_sign_key(ok, total, slides, side_rank, k, lost=0.0):
     """The order `solve_axis_signs` ranks combinations by, smallest wins: most links routed,
-    shortest total centre line (to 1e-6 mm), least total slide, then (EXO-444, 0 for an arm
-    without the wrist side rule) the wrist side rank, then the lowest combination."""
-    return (-ok, round(total, 6), round(sum(abs(v) for v in slides.values()), 6), side_rank, k)
+    then (EXO-526) the least joint range lost to the range gate (to 0.1 deg), shortest total
+    centre line (to 1e-6 mm), least total slide, then (EXO-444, 0 for an arm without the wrist
+    side rule) the wrist side rank, then the lowest combination."""
+    return (-ok, round(lost, 1), round(total, 6), round(sum(abs(v) for v in slides.values()), 6),
+            side_rank, k)
 
 
 def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
@@ -2537,6 +2606,10 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
                                                  slides=sl)[0],
             links, order, slides, stops)
         srows = srows + frows
+        # EXO-526: the RANGE GATE - a slide that frees lost joint range is taken (rangegate)
+        slides, rrows, lost = range_repair_slides(spec, joints, by_child, shift, links, order,
+                                                  slides, stops, combo, rep)
+        srows = srows + rrows
         frames, _labels, _tbl = seed_frames(spec, joints, by_child, shift, signs=combo,
                                             slides=slides)
         ok, total, why = 0, 0.0, []
@@ -2569,7 +2642,7 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
         side_rank, side_off = 0, None
         if rule is not None:
             side_rank, side_off = g.wrist_side_rank(rule, frames)
-        key = axis_sign_key(ok, total, slides, side_rank, k)
+        key = axis_sign_key(ok, total, slides, side_rank, k, lost)
         if scores is not None:
             scores.append({'k': k, 'key': list(key), 'combo': dict(combo),
                            'slides': dict(slides), 'ok': ok, 'total': total,
@@ -2581,14 +2654,14 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
         raise ValueError('no axis-sign combination was tried')
     key, combo, frames, why, slides, srows = best
     if rule is not None:
-        rep(wrist_side_line(rule, frames, key[3]))
+        rep(wrist_side_line(rule, frames, key[4]))
     rep('Module axis direction, the one thing the URDF does not fix (EXO-158):')
     for lab in sorted(table):
         f = table[lab]
         if f['solved']:
             rep('  %-3s %+d - SOLVED from the link: %s. %d of %d links route at this '
                 'combination, total centre line %.3f mm%s'
-                % (lab, combo[lab], f['why'], -key[0], len(links), key[1],
+                % (lab, combo[lab], f['why'], -key[0], len(links), key[2],
                    '' if not why else '; refused: %s' % why[0].split(':')[0]))
         else:
             rep('  %-3s %+d - %s' % (lab, f['axis_sign'], f['why']))
@@ -2887,4 +2960,125 @@ def describe(route):
     if n['clearance_a'] is not None:
         out.append('nearest approach to axis A below z %.1f: %.2f mm (r %.1f + %.1f needed)'
                    % (CLEAR_Z, n['clearance_a'], CLEAR_R, g.MIN_CLEARANCE))
+    return out
+
+
+# ---------------- EXO-526: the arm plan as data ----------------
+
+def _joint_rows(spec, joints, by_child, shift):
+    rows = []
+    for j in spec_joints(spec):
+        t_w, ax = g.joint_world_pose(j['name'], joints, by_child)
+        jd = joints[j['name']]
+        rows.append({'label': j['label'], 'name': j['name'],
+                     'origin': [(t_w[i] - shift[i]) * 1000.0 for i in range(3)], 'axis': ax,
+                     'lower': jd['lower'], 'upper': jd['upper']})
+    return rows
+
+
+def range_repair_slides(spec, joints, by_child, shift, links, order, slides, stops, combo,
+                        rep=None):
+    """EXO-526: hand the plan at these slides to `rangegate.range_repair`, which takes a
+    module slide that frees lost joint range when one does (every link still routed, no
+    module pair closer). Returns (slides, rows in `solve_slides`' shape, degrees still lost).
+    A spec with 'range_repair': False is planned without it."""
+    import rangegate
+    base = {'key': spec.get('key'), 'order': order, 'stops': stops,
+            'joints': _joint_rows(spec, joints, by_child, shift)}
+
+    def make(sl):
+        seed = seed_frames(spec, joints, by_child, shift, signs=combo, slides=sl)[0]
+        return _plan_links(base, seed, links, sl)
+    if spec.get('range_repair') is False:
+        return slides, [], rangegate.lost_total(rangegate.range_gate(make(slides), step=5.0,
+                                                                     pairs=False))
+    slides2, rounds, lost = rangegate.range_repair(make, slides, rep=rep)
+    rows = [{'pair': (r['module'], r['module']), 'gap0': None, 'why': '', 'candidates': [],
+             'taken': {'module': r['module'], 'slide': r['slide']}, 'range': r,
+             'trigger': ('EXO-526: the range gate loses %.1f deg of single-joint range; sliding '
+                         '%s %+.1f mm more along its own axis frees %.1f deg of it (%.1f deg '
+                         'still lost); every link still routes and no module pair comes closer'
+                         % (r['lost_before'], r['module'], r['slide'],
+                            r['lost_before'] - r['lost_after'], r['lost_after']))}
+            for r in rounds]
+    return slides2, rows, lost
+
+
+def plan_arm(spec, rep=None, gate=True):
+    """THE ENTRY POINT for planning one arm from a spec, without Fusion (EXO-526): exactly what
+    `BuildArmGen.build_arm` computes before it touches the document - axis signs and slides
+    (`solve_axis_signs`), the encoder spins (`solve_spins`), every link's route sized at its
+    joint's own link stop - returned as one dict a checker or a scorer can read:
+
+      key, urdf, order [labels], names {label: URDF joint}, shift [m] (world = plan + shift),
+      signs {label: +/-1}, slides {label: mm}, spins {label: deg},
+      frames {label: (R 3x3 columns = module X, Y, Z in world, t [m])} - module poses at q = 0,
+      joints [{label, name, origin [mm], axis (unit, URDF sense), lower, upper [rad]}],
+      stops {label: link stop kwargs}, links [{name, a, b, pad_r, width, route | None,
+      refused | None}] - a route is `sweep_route`'s dict in module a's frame (its `path`
+      centre line in (s, w, z) through `u`, `w`; `roll` per segment; `flange`, `R_t`, `t_ab`
+      of the plate), range [`rangegate.range_gate` of the result, when `gate`].
+
+    The slides already include the range repair (`solve_axis_signs` -> `range_repair_slides`):
+    a spec with 'range_repair': False is planned without it."""
+    rep = rep or (lambda line: None)
+    joints, by_child = g.parse_urdf(spec['urdf'])
+    origin, _a = g.joint_world_pose(spec['origin_at'], joints, by_child)
+    off = spec.get('offset', (0.0, 0.0, 0.0))
+    shift = [origin[i] - off[i] for i in range(3)]
+    links = spec_links(spec)
+    order = [j['label'] for j in spec_joints(spec)]
+    _seed, _labels, table = seed_frames(spec, joints, by_child, shift)
+    _f, combo, slides, rows = solve_axis_signs(spec, joints, by_child, shift, links, table,
+                                               rep, order)
+    plan = plan_at(spec, combo, slides, gate=gate)
+    plan['slide_rows'] = rows
+    return plan
+
+
+def plan_at(spec, combo, slides, gate=False):
+    """`plan_arm`'s dict for a GIVEN answer - the free axis signs `combo` {label: +/-1} and the
+    `slides` {label: mm} - without solving for them (seconds, not minutes): the spins and every
+    link's route are sized exactly as `plan_arm` sizes them (EXO-526). `slide_rows` is empty."""
+    joints, by_child = g.parse_urdf(spec['urdf'])
+    origin, _a = g.joint_world_pose(spec['origin_at'], joints, by_child)
+    off = spec.get('offset', (0.0, 0.0, 0.0))
+    shift = [origin[i] - off[i] for i in range(3)]
+    links = spec_links(spec)
+    order = [j['label'] for j in spec_joints(spec)]
+    seed = seed_frames(spec, joints, by_child, shift, signs=combo, slides=slides)[0]
+    signs, names = {}, {}
+    for j in spec_joints(spec):
+        t_w, ax = g.joint_world_pose(j['name'], joints, by_child)
+        z = [seed[j['label']][0][i][2] for i in range(3)]
+        signs[j['label']] = 1 if g.dot(z, ax) > 0 else -1
+        names[j['label']] = j['name']
+    jrows = _joint_rows(spec, joints, by_child, shift)
+    stops = joint_stops(spec, joints, links, signs)
+    plan = _plan_links({'key': spec.get('key'), 'urdf': spec['urdf'], 'order': order,
+                        'names': names, 'shift': shift, 'signs': signs, 'joints': jrows,
+                        'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
+                       seed, links, slides)
+    if gate:
+        import rangegate
+        plan['range'] = rangegate.range_gate(plan)
+    return plan
+
+
+def _plan_links(base, seed, links, slides):
+    """The spun frames and the routes of a plan at these seed frames and slides."""
+    frames, spins = solve_spins(seed, links, stops=base['stops'])
+    out = dict(base)
+    out.update({'slides': dict(slides), 'frames': frames,
+                'spins': dict((k, v.get('spin')) for k, v in spins.items()), 'links': []})
+    for name, a, b, pad_r, width in links:
+        R_ab, t_ab = g.relative_frame(frames[a][0], frames[a][1], frames[b][0], frames[b][1])
+        row = {'name': name, 'a': a, 'b': b, 'pad_r': pad_r, 'width': width,
+               'R_ab': R_ab, 't_ab': t_ab, 'route': None, 'refused': None}
+        try:
+            row['route'] = sweep_route(R_ab, t_ab, pad_r, width,
+                                       **dict(base['stops'].get(a, {})))
+        except ValueError as e:
+            row['refused'] = str(e)
+        out['links'].append(row)
     return out
