@@ -3361,6 +3361,9 @@ def range_repair_slides(spec, joints, by_child, shift, links, order, slides, sto
     return slides2, rows, lost
 
 
+IMPROVE_SHARE = 0.25     # EXO-578: the share of plan_arm's budget kept for the coverage repair
+
+
 def quick_answer(spec, joints, by_child, shift, table, combo):
     """EXO-578: a COMPLETE answer for one sign combination in seconds - the body-only slide
     solve (EXO-170, no routing inside the scan) from the end link's start, then one sizing
@@ -3414,6 +3417,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     rep = rep or (lambda line: None)
     c0 = time.process_time()
     deadline = None if budget_s is None else c0 + budget_s
+    # the search phases stop with IMPROVE_SHARE of the budget left for the improvement
+    search_deadline = None if budget_s is None else c0 + budget_s * (1.0 - IMPROVE_SHARE)
     joints, by_child = g.parse_urdf(spec['urdf'])
     origin, _a = g.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -3429,8 +3434,9 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     def combo_of(k):
         return dict((lab, 1 if (k >> i) & 1 == 0 else -1) for i, lab in enumerate(free))
 
-    def spent():
-        return deadline is not None and time.process_time() > deadline
+    def spent(final=False):
+        d = deadline if final else search_deadline
+        return d is not None and time.process_time() > d
     best = None           # (key, k, combo, slides, rows, source)
     quick = []
     for k in range(n):
@@ -3445,7 +3451,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             best = (key, k, combo_of(k), sl, [], 'quick')
     search['phase_cpu_s']['quick'] = time.process_time() - c0
     c1 = time.process_time()
-    _DEADLINE[0] = deadline
+    _DEADLINE[0] = search_deadline
     try:
         for key0, k, _sl in sorted(quick):
             if spent():
@@ -3470,7 +3476,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
     c2 = time.process_time()
     plan = plan_at(spec, combo, slides)
-    if improve and not spent():
+    if improve and not spent(final=True):
         import rangegate
         _DEADLINE[0] = deadline
         try:
