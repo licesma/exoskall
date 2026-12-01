@@ -10,12 +10,30 @@ body only where they share material. Two kinds of join are measured here:
     its pad, both in the module frame) whose z ranges meet within FLUSH_TOL_MM over a shared
     footprint of at least CONTACT_MIN_MM2 (the builder joins bodies that share a face).
 
-What is trusted: the proxies (checker.common.model, checker.common.proxies), which are the
-dumped geometry measured with the checker's own constants. Nothing here reads a label.
+`one_connected_body(model, record, overlap_mm, interfaces)` is the one shared answer to "is
+this printed part one connected body containing these interfaces?" for rules 1 (a link), 2
+(the end link and its mount) and 3 (a stop on its carrier): every convex piece of the part's
+material left after the model's cuts is a node; pieces of one role join where they touch
+(they were cut from one outline, one sweep, one annulus), pieces of two roles join by shared
+material or a stacked face; the part is one body when all its pieces form one component and
+every interface has material. The ribbon's shared material is measured on its sweep core
+(checker.common.ribbon.ribbon_core), so it does not depend on how the centre line is split
+into records.
 
-New in the checker (EXO-653); scorer-3 had only the volumetric join (`_share_material`).
+What is trusted: the proxies (checker.common.model, checker.common.proxies), which are the
+dumped geometry measured with the checker's own constants. Nothing here reads a label. Not
+modelled (as everywhere in the proxies): holes, counterbores, fillets, and the actuator
+opening cut through a ribbon (only the plate is cut).
+
+New in the checker (EXO-653); scorer-3 had only the volumetric join (`_share_material`), per
+convex piece, on the material before the cuts.
 """
-from .geometry2d import convex_intersection_area
+from collections import namedtuple
+
+from .collision import Placed, Prim, erode_dims, gjk, offset_convex
+from .geometry2d import convex_intersection_area, ensure_ccw, poly_area
+from .ribbon import bore_skip, ribbon_core
+from .transforms import IDENTITY, norm, sub
 
 FLUSH_TOL_MM = 0.01           # two faces this close are one face (EXO-616: flush 0.01 mm)
 CONTACT_MIN_MM2 = 1.0         # a stacked join needs at least this much shared footprint: a face
@@ -58,3 +76,152 @@ def stacked_join(A, B, flush_mm=FLUSH_TOL_MM, min_mm2=CONTACT_MIN_MM2):
     """Do two prism groups in one frame share a face (or overlap) over at least min_mm2?"""
     _gap, area = stacked_contact(A, B, flush_mm)
     return area >= min_mm2
+
+
+# ------------------------------------------------------------------ one connected body
+
+PRINTED_ROLES = ('pad', 'top', 'link_stop', 'ribbon', 'plate', 'mount')   # printed pieces of a
+                              # link or end link (checker.common.model roles); screw heads and
+                              # module parts are not printed with it
+TOUCH_TOL_MM = FLUSH_TOL_MM   # two convex pieces of ONE part (cut from one outline, one sweep,
+                              # one annulus) are one solid when they come this close
+
+
+def _grown(prim, d):
+    """The primitive grown by d on every side (box, cyl, prism; others as they are)."""
+    k, dims = prim.kind, prim.dims
+    if k == 'box':
+        nd = tuple(v + d for v in dims)
+    elif k == 'cyl':
+        nd = (dims[0] + d, dims[1] - d, dims[2] + d)
+    elif k == 'prism':
+        poly = offset_convex(ensure_ccw(list(dims[0])), -d) if abs(poly_area(dims[0])) > 1e-12 \
+            else None
+        if poly is None:
+            return None
+        nd = (poly, dims[1] - d, dims[2] + d)
+    else:
+        nd = dims
+    return Prim(k, nd, prim.R, prim.t, erode=False)
+
+
+def _shrunk(prim, e):
+    """The primitive shrunk by e on every side, or None when it vanishes."""
+    nd = erode_dims(prim.kind, prim.dims, e)
+    return None if nd is None else Prim(prim.kind, nd, prim.R, prim.t, erode=False)
+
+
+def _overlap(a, b):
+    """Do two primitives (both at their home poses) overlap? None counts as no."""
+    if a is None or b is None or norm(sub(a.c, b.c)) > a.r + b.r:
+        return False
+    return gjk(Placed(a, IDENTITY), Placed(b, IDENTITY))
+
+
+class Piece(object):
+    """One convex primitive of a printed part: its `role`, the primitive `prim`, its `core`
+    (shrunk by half the join overlap, for shared material; the ribbon's core is the sweep's,
+    checker.common.ribbon.ribbon_core) and `grown` (grown by half TOUCH_TOL_MM, for pieces of
+    one part touching)."""
+    __slots__ = ('role', 'prim', 'core', 'grown')
+
+    def __init__(self, role, prim, core, grown):
+        self.role, self.prim, self.core, self.grown = role, prim, core, grown
+
+
+def printed_pieces(model, record, overlap_mm):
+    """The printed material of a planned link or end link AFTER the cuts the model makes (pad
+    round its bore and under its chord, ribbon from where it leaves the bore, plate less the
+    actuator opening), as Pieces, from the model's own parts. Not modelled: the actuator
+    opening cut through a ribbon, holes and counterbores (stated in the module docstring)."""
+    e = overlap_mm / 2.0
+    out = []
+    for part in model.link_parts.get(id(record), []):
+        if part.role not in PRINTED_ROLES:
+            continue
+        if part.role == 'ribbon':
+            cores = [None if b is None else Prim('box', b[2], b[1], b[0], erode=False)
+                     for b in ribbon_core(record, e, ribbon_skip(model, record))]
+        else:
+            cores = [_shrunk(p, e) for p in part.prims]
+        for p, core in zip(part.prims, cores):
+            out.append(Piece(part.role, p, core, _grown(p, TOUCH_TOL_MM / 2.0)))
+    return out
+
+
+def ribbon_skip(model, record):
+    """How much of the ribbon's first straight the model cut away as the pad's bore."""
+    ia = model.link_module(record)[0]
+    return bore_skip(record, model.frames[ia]) if ia is not None else 0.0
+
+
+def pieces_join(a, b, min_mm2=CONTACT_MIN_MM2):
+    """Are two printed pieces one solid? Pieces of one role: they touch (grown by half
+    TOUCH_TOL_MM each). Pieces of two roles: they share material (their cores overlap: the
+    join overlap of the rule) or are stacked face to face in one frame over at least
+    min_mm2 (material.stacked_contact)."""
+    if a.role == b.role:
+        return _overlap(a.grown, b.grown)
+    if _overlap(a.core, b.core):
+        return True
+    if a.prim.kind == 'prism' and b.prim.kind == 'prism':
+        return stacked_contact([a.prim], [b.prim])[1] >= min_mm2
+    return False
+
+
+def components(pieces):
+    """The connected components of the pieces under `pieces_join`, each a list of indices."""
+    parent = list(range(len(pieces)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for i in range(len(pieces)):
+        for j in range(i + 1, len(pieces)):
+            if find(i) != find(j) and pieces_join(pieces[i], pieces[j]):
+                parent[find(i)] = find(j)
+    groups = {}
+    for i in range(len(pieces)):
+        groups.setdefault(find(i), []).append(i)
+    return sorted(groups.values())
+
+
+BodyReport = namedtuple('BodyReport', 'one_body components missing pieces')
+
+
+def required_interfaces(record):
+    """What a planned record must carry as material: its pad; its plate when it has one; its
+    stop when it has a stop block; its mount when it has one (the end link). The ribbon is no
+    interface: where its centre line lies within the pad's bore the bore cut takes all of it
+    and the plate meets the pad directly (YAM link_12); when it has material, that material
+    must join the rest like any piece."""
+    need = ['pad']
+    if record.get('plate'):
+        need.append('plate')
+    if record.get('stop_block'):
+        need.append('link_stop')
+    if record.get('mount'):
+        need.append('mount')
+    return tuple(need)
+
+
+def one_connected_body(model, record, overlap_mm, interfaces=None):
+    """Is this printed part ONE connected body that contains these interfaces? Measured on the
+    material left after the cuts (`printed_pieces`), every printed piece counted (a piece far
+    from the rest is a second body, whatever the labels say), joins as `pieces_join` (shared
+    material of at least overlap_mm between roles: each rule passes its own constant; stacked
+    faces; touching pieces of one role). `interfaces` defaults to `required_interfaces`.
+    Returns BodyReport(one_body, components: [[roles in one body, sorted]], missing:
+    [interfaces with no material left], pieces: {role: number of convex pieces}).
+    New in the checker (EXO-653; Codex EXO-645: a plate cut away entirely, a ribbon 1,000 mm
+    off and a stop 500 mm off all passed, a straight split into 100 records failed)."""
+    need = tuple(interfaces) if interfaces is not None else required_interfaces(record)
+    pieces = printed_pieces(model, record, overlap_mm)
+    counts = {}
+    for p in pieces:
+        counts[p.role] = counts.get(p.role, 0) + 1
+    missing = [r for r in need if not counts.get(r)]
+    comps = [sorted(set(pieces[i].role for i in c)) for c in components(pieces)]
+    return BodyReport(len(comps) == 1 and not missing, comps, missing, counts)
