@@ -10,12 +10,25 @@ Two models, both used only to ask "would the robot itself collide here":
 Only links that are not neighbours in the chain are tested. `robot_model` picks meshes when a
 directory is given, else URDF primitives, else none (with the reason).
 
+Measured, not assumed (EXO-653, after Codex EXO-642):
+  * each chain link is a RIGID BODY: the geometry of every link joined to it by fixed joints
+    (`rigid_group`: its fixed children, and for the base also its fixed parents and their
+    fixed children, such as a pedestal) is folded into it, placed by the fixed joints'
+    origins, so moving identical geometry from a fixed child to its parent changes nothing;
+  * neighbours are neighbours in the URDF chain (chain positions one apart), whatever links a
+    mesh set leaves out, and a mesh set that leaves chain links out is marked `partial` (the
+    links in `missing`, the absent files in `missing_files`) rather than taken as whole;
+  * a mesh file that cannot be read (not an STL, a vertex that is not three finite numbers,
+    no triangles) makes the mesh model unavailable: `robot_model` returns (None, 'robot model
+    unavailable: ...'), never an exception.
+
 Rule 3's software half (the share of device poses the robot also reaches without hitting
 itself; reported, not a verdict) and rule 4 (robot targets drawn where the robot does not hit
 itself) both use it.
 
-Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): RobotModel, read_stl, ico_dirs,
-RobotMeshModel, robot_model.
+Ported from scorer-3 (tools/score_arm.py at df7949b): RobotModel, read_stl, ico_dirs,
+RobotMeshModel, robot_model; EXO-653: rigid_group (fixed geometry folded), chain adjacency,
+partial mesh sets, unreadable meshes.
 """
 import math
 import os
@@ -23,58 +36,136 @@ import random
 import struct
 
 from .collision import Prim, prims_overlap
-from .transforms import I3, add, dot, mul, norm, rpy, sub, unit, xf
+from .transforms import I3, IDENTITY, add, compose, dot, mm, mt, mtv, mul, norm, rpy, sub, unit, xf
 
 MESH_KMEANS_SEED = 7          # k-means of a link's triangles into convex pieces
 _ICO_DIRS = None
+UNAVAILABLE = 'robot model unavailable'   # how robot_model begins the reason it has no model
+
+
+class MeshError(ValueError):
+    """A mesh file the checker cannot read as triangles of finite numbers."""
+
+
+def chain_links(urdf, entry):
+    """The base-to-tip chain: the corpus base link, then each arm joint's child link."""
+    return [entry['base_link']] + [urdf.joints[jn]['child'] for jn in entry['arm_joints']]
+
+
+def _inverse(T):
+    """The inverse of a rigid transform (R, t)."""
+    R, t = T
+    Rt = mt(R)
+    return Rt, mul(mtv(R, t), -1.0)
+
+
+def rigid_group(urdf, link, follow_parents=False):
+    """[(link, T link-from-group-link)] of every link joined to `link` by fixed joints only:
+    its fixed children (recursively), and with `follow_parents` its fixed parents and their
+    fixed children (the base: a pedestal, a controller box). `link` itself comes first, with
+    the identity. A movable joint is never crossed."""
+    kids = {}
+    for j in urdf.joints.values():
+        kids.setdefault(j['parent'], []).append(j)
+    out, seen, todo = [], set([link]), [(link, IDENTITY)]
+    while todo:
+        ln, T = todo.pop(0)
+        out.append((ln, T))
+        for j in kids.get(ln, []):
+            if j['type'] == 'fixed' and j['child'] not in seen:
+                seen.add(j['child'])
+                todo.append((j['child'], compose(T, j['origin'])))
+        jn = urdf.parent_joint.get(ln)
+        if follow_parents and jn is not None and urdf.joints[jn]['type'] == 'fixed':
+            parent = urdf.joints[jn]['parent']
+            if parent not in seen:
+                seen.add(parent)
+                todo.append((parent, compose(T, _inverse(urdf.joints[jn]['origin']))))
+    return out
+
+
+def _origin(el):
+    """(R, xyz mm) of a <collision> or <visual> element's <origin> (identity when absent)."""
+    o = el.find('origin')
+    xyz, rr = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+    if o is not None:
+        if o.get('xyz'):
+            xyz = tuple(float(v) * 1000.0 for v in o.get('xyz').split())
+        if o.get('rpy'):
+            rr = tuple(float(v) for v in o.get('rpy').split())
+    return rpy(*rr), xyz
+
+
+def _posed(T, R, xyz):
+    """(R, t) of geometry at (R, xyz) in a group link, in the chain link's frame (T)."""
+    if T is IDENTITY:
+        return R, xyz
+    return mm(T[0], R), xf(T, xyz)
 
 
 class RobotModel(object):
     """The robot's own collision geometry from URDF primitives. Usable only when every link of
-    the base-to-tip chain carries <collision> geometry made of boxes, cylinders and spheres; a
-    URDF with meshes (most of the corpus) cannot tell. Source: score_arm.RobotModel."""
+    the base-to-tip chain carries <collision> geometry (its own, or of a link fixed to it:
+    `rigid_group`) made of boxes, cylinders and spheres; a URDF with meshes (most of the
+    corpus) cannot tell. Source: score_arm.RobotModel (EXO-653: fixed geometry folded)."""
 
     def __init__(self, urdf, entry):
         self.urdf = urdf
         self.names = list(entry['arm_joints'])
-        chain = [entry['base_link']] + [urdf.joints[jn]['child'] for jn in self.names]
+        chain = chain_links(urdf, entry)
         self.links = chain
         self.prims = {}
         self.why = None
-        for ln in chain:
-            el = urdf.links.get(ln)
-            cols = [] if el is None else el.findall('collision')
-            if not cols:
-                self.why = 'link %s has no collision geometry' % ln
-                break
-            ps = []
-            for c in cols:
-                o = c.find('origin')
-                xyz, rr = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
-                if o is not None:
-                    if o.get('xyz'):
-                        xyz = tuple(float(v) * 1000.0 for v in o.get('xyz').split())
-                    if o.get('rpy'):
-                        rr = tuple(float(v) for v in o.get('rpy').split())
-                g = c.find('geometry')
-                kind = None if g is None else g[0].tag
-                R = rpy(*rr)
-                if kind == 'box':
-                    s = tuple(float(v) * 500.0 for v in g[0].get('size').split())
-                    ps.append(Prim('box', s, R, xyz))
-                elif kind == 'cylinder':
-                    r = float(g[0].get('radius')) * 1000.0
-                    h = float(g[0].get('length')) * 500.0
-                    ps.append(Prim('cyl', (r, -h, h), R, xyz))
-                elif kind == 'sphere':
-                    ps.append(Prim('sphere', (float(g[0].get('radius')) * 1000.0,), R, xyz))
-                else:
-                    self.why = 'link %s has %s collision geometry' % (ln, kind)
-                    break
+        self.partial, self.missing = False, []
+        for k, ln in enumerate(chain):
+            ps = self._body_prims(urdf, ln, k == 0)
             if self.why:
+                break
+            if not ps:
+                self.why = 'link %s has no collision geometry' % ln
                 break
             self.prims[ln] = ps
         self.usable = self.why is None
+
+    def _body_prims(self, urdf, ln, is_base):
+        """The primitives of chain link ln's rigid body: its own <collision> geometry (a kind
+        other than box, cylinder, sphere makes the model unusable: `why`), then that of every
+        link fixed to it (geometry of another kind there is left out and named in `missing`,
+        the model `partial`)."""
+        ps = []
+        for gl, T in rigid_group(urdf, ln, follow_parents=is_base):
+            el = urdf.links.get(gl)
+            for c in ([] if el is None else el.findall('collision')):
+                p = self._prim(c, T)
+                if p is not None:
+                    ps.append(p)
+                    continue
+                g = c.find('geometry')
+                kind = None if g is None or not len(g) else g[0].tag
+                if gl == ln:
+                    self.why = 'link %s has %s collision geometry' % (ln, kind)
+                    return ps
+                self.missing.append('%s (fixed to %s): %s collision geometry' % (gl, ln, kind))
+                self.partial = True
+        return ps
+
+    @staticmethod
+    def _prim(c, T):
+        """The Prim of one <collision> element (box, cylinder, sphere) posed in the chain
+        link's frame by T, or None for any other geometry."""
+        R, xyz = _origin(c)
+        R, xyz = _posed(T, R, xyz)
+        g = c.find('geometry')
+        kind = None if g is None or not len(g) else g[0].tag
+        if kind == 'box':
+            return Prim('box', tuple(float(v) * 500.0 for v in g[0].get('size').split()), R, xyz)
+        if kind == 'cylinder':
+            r = float(g[0].get('radius')) * 1000.0
+            h = float(g[0].get('length')) * 500.0
+            return Prim('cyl', (r, -h, h), R, xyz)
+        if kind == 'sphere':
+            return Prim('sphere', (float(g[0].get('radius')) * 1000.0,), R, xyz)
+        return None
 
     def collides(self, qdeg):
         """Does the robot hit itself at qdeg (arm joints, degrees)?"""
@@ -124,7 +215,9 @@ def ico_dirs():
 
 def read_stl(path):
     """Triangles [(p0, p1, p2)] of a binary or ASCII STL (data only, in the file's units).
-    Source: score_arm.read_stl."""
+    Raises MeshError when the file is not triangles of three finite numbers per vertex (or
+    has none). Source: score_arm.read_stl (EXO-653: MeshError instead of a ValueError deep in
+    the arithmetic)."""
     with open(path, 'rb') as fh:
         data = fh.read()
     tris = []
@@ -135,64 +228,110 @@ def read_stl(path):
                 o = 84 + 50 * k + 12
                 vals = struct.unpack('<9f', data[o:o + 36])
                 tris.append((vals[0:3], vals[3:6], vals[6:9]))
-            return tris
+            return _checked(tris, path)
     txt = data.decode('ascii', 'replace').split()
     pts = []
     for i, w in enumerate(txt):
         if w == 'vertex':
-            pts.append(tuple(float(x) for x in txt[i + 1:i + 4]))
+            try:
+                pts.append(tuple(float(x) for x in txt[i + 1:i + 4]))
+            except ValueError:
+                raise MeshError('%s: a vertex is not three numbers: %s'
+                                % (os.path.basename(path), ' '.join(txt[i:i + 4])))
     for k in range(0, len(pts) - 2, 3):
         tris.append((pts[k], pts[k + 1], pts[k + 2]))
+    return _checked(tris, path)
+
+
+def _checked(tris, path):
+    """The triangles, when there are some and every vertex is three finite numbers."""
+    if not tris:
+        raise MeshError('%s: no triangles' % os.path.basename(path))
+    for tri in tris:
+        for p in tri:
+            if len(p) != 3 or not all(math.isfinite(v) for v in p):
+                raise MeshError('%s: a vertex is not three finite numbers: %r'
+                                % (os.path.basename(path), p))
     return tris
 
 
 class RobotMeshModel(object):
     """The robot's own links from mesh files (collision, else visual), each cut into convex
     pieces: k-means on triangle centroids, each piece the hull of its vertices kept as its
-    extreme points in 162 directions (an over-approximation of the piece). Only links that
-    are not neighbours in the chain are tested (the usual adjacent-link exclusion: convex
-    pieces of two links sharing a joint sweep into each other as it turns, the real parts do
-    not), and piece pairs already overlapping at the home pose are skipped.
-    Source: score_arm.RobotMeshModel."""
+    extreme points in 162 directions (an over-approximation of the piece). Each chain link is
+    its rigid body (`rigid_group`: the meshes of links fixed to it are folded in). Only links
+    that are not neighbours in the URDF chain are tested (chain positions at least two apart,
+    whatever the mesh set leaves out: the usual adjacent-link exclusion, convex pieces of two
+    links sharing a joint sweep into each other as it turns, the real parts do not), and piece
+    pairs already overlapping at the home pose are skipped. `missing` (chain links without any
+    mesh file), `missing_files` and `partial` say what the mesh set leaves out; `unreadable`
+    names a file that is no mesh (the model is then not usable).
+    Source: score_arm.RobotMeshModel (EXO-653: fixed meshes folded, chain adjacency, partial,
+    unreadable)."""
 
     def __init__(self, urdf, entry, mesh_dir):
         self.urdf = urdf
         self.names = list(entry['arm_joints'])
-        chain = [entry['base_link']] + [urdf.joints[jn]['child'] for jn in self.names]
-        self.links, self.missing, self.pieces = [], [], {}
-        for ln in chain:
-            el = urdf.links.get(ln)
-            meshes = []
+        chain = chain_links(urdf, entry)
+        self.links, self.missing, self.missing_files, self.pieces = [], [], [], {}
+        self.position = {}
+        self.unreadable = None
+        for k, ln in enumerate(chain):
+            meshes = self._body_meshes(urdf, ln, mesh_dir, k == 0)
+            present = [m for m in meshes if os.path.isfile(m[0])]
+            self.missing_files += [os.path.basename(m[0]) for m in meshes if m not in present]
+            if not present:
+                self.missing.append(ln)
+                continue
+            try:
+                tris = self._triangles(present)
+            except (MeshError, OSError, struct.error) as e:
+                self.unreadable = str(e)
+                break
+            self.links.append(ln)
+            self.position[ln] = k
+            self.pieces[ln] = self._pieces(tris)
+        self.partial = bool(self.missing or self.missing_files)
+        self.usable = self.unreadable is None and len(self.links) >= 2
+        self.baseline = self._baseline() if self.usable else set()
+
+    @staticmethod
+    def _body_meshes(urdf, ln, mesh_dir, is_base):
+        """[(file path, T chain-link-from-mesh, scale)] of chain link ln's rigid body: per link
+        of `rigid_group`, its collision meshes, else its visual ones."""
+        out = []
+        for gl, T in rigid_group(urdf, ln, follow_parents=is_base):
+            el = urdf.links.get(gl)
             for tag in ('collision', 'visual'):
+                found = []
                 for g in ([] if el is None else el.findall(tag)):
                     geo = g.find('geometry')
                     m = None if geo is None else geo.find('mesh')
                     if m is None:
                         continue
-                    o = g.find('origin')
-                    xyz, rr = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
-                    if o is not None:
-                        if o.get('xyz'):
-                            xyz = tuple(float(v) * 1000.0 for v in o.get('xyz').split())
-                        if o.get('rpy'):
-                            rr = tuple(float(v) for v in o.get('rpy').split())
+                    R, xyz = _origin(g)
                     sc = tuple(float(v) for v in (m.get('scale') or '1 1 1').split())
                     fn = os.path.basename(m.get('filename'))
-                    meshes.append((os.path.join(mesh_dir, fn), (rpy(*rr), xyz), sc))
-                if meshes:
+                    found.append((os.path.join(mesh_dir, fn), _posed(T, R, xyz), sc))
+                if found:
+                    out += found
                     break
-            if not meshes or not all(os.path.isfile(p) for p, _T, _s in meshes):
-                self.missing.append(ln)
-                continue
-            tris = []
-            for pth, T, sc in meshes:
-                for tri in read_stl(pth):
-                    tris.append(tuple(xf(T, (p[0] * sc[0] * 1000.0, p[1] * sc[1] * 1000.0,
-                                             p[2] * sc[2] * 1000.0)) for p in tri))
-            self.links.append(ln)
-            self.pieces[ln] = self._pieces(tris)
-        self.usable = len(self.links) >= 2
-        self.baseline = self._baseline()
+        return out
+
+    @staticmethod
+    def _triangles(meshes):
+        """Every triangle of the meshes, in the chain link's frame, mm."""
+        tris = []
+        for pth, T, sc in meshes:
+            for tri in read_stl(pth):
+                tris.append(tuple(xf(T, (p[0] * sc[0] * 1000.0, p[1] * sc[1] * 1000.0,
+                                         p[2] * sc[2] * 1000.0)) for p in tri))
+        return tris
+
+    def _pairs(self):
+        """The link pairs tested: chain positions at least two apart."""
+        return [(a, b) for i, a in enumerate(self.links) for b in self.links[i + 1:]
+                if self.position[b] - self.position[a] >= 2]
 
     @staticmethod
     def _pieces(tris):
@@ -230,49 +369,53 @@ class RobotMeshModel(object):
     def _baseline(self):
         T = self._frames([0.0] * len(self.names))
         skip = set()
-        for i in range(len(self.links)):
-            for j in range(i + 2, len(self.links)):
-                a, b = self.links[i], self.links[j]
-                for ia, pa in enumerate(self.pieces[a]):
-                    for ib, pb in enumerate(self.pieces[b]):
-                        if prims_overlap(pa, T[a], pb, T[b]):
-                            skip.add((a, ia, b, ib))
+        for a, b in self._pairs():
+            for ia, pa in enumerate(self.pieces[a]):
+                for ib, pb in enumerate(self.pieces[b]):
+                    if prims_overlap(pa, T[a], pb, T[b]):
+                        skip.add((a, ia, b, ib))
         return skip
 
     def collides(self, qdeg):
         """Does the robot hit itself at qdeg (arm joints, degrees)?"""
         T = self._frames(qdeg)
-        for i in range(len(self.links)):
-            for j in range(i + 2, len(self.links)):
-                a, b = self.links[i], self.links[j]
-                for ia, pa in enumerate(self.pieces[a]):
-                    ca = xf(T[a], pa.c)
-                    for ib, pb in enumerate(self.pieces[b]):
-                        if (a, ia, b, ib) in self.baseline:
-                            continue
-                        if norm(sub(ca, xf(T[b], pb.c))) > pa.r + pb.r:
-                            continue
-                        if prims_overlap(pa, T[a], pb, T[b]):
-                            return True
+        for a, b in self._pairs():
+            for ia, pa in enumerate(self.pieces[a]):
+                ca = xf(T[a], pa.c)
+                for ib, pb in enumerate(self.pieces[b]):
+                    if (a, ia, b, ib) in self.baseline:
+                        continue
+                    if norm(sub(ca, xf(T[b], pb.c))) > pa.r + pb.r:
+                        continue
+                    if prims_overlap(pa, T[a], pb, T[b]):
+                        return True
         return False
 
 
 def robot_model(urdf, entry, mesh_dir=None):
     """(robot collision model, source text) or (None, why): the robot's own meshes when a
-    directory is given, else the URDF's primitive collision geometry, else none.
+    directory is given, else the URDF's primitive collision geometry, else none. A mesh file
+    that cannot be read gives (None, 'robot model unavailable: ...'); a partial mesh set is
+    used and said to be partial (the model's `partial`, and the source text).
     Source: score_arm.robot_model."""
     rm, source = None, None
     if mesh_dir:
         rm = RobotMeshModel(urdf, entry, mesh_dir)
+        if rm.unreadable:
+            return None, '%s: %s' % (UNAVAILABLE, rm.unreadable)
         source = ('robot meshes in %s (convex pieces by k-means, hull extreme points in 162 '
                   'directions); links without a mesh there: %s'
                   % (mesh_dir, ', '.join(rm.missing) or 'none'))
+        if rm.partial:
+            source += '; PARTIAL: files absent: %s' % (', '.join(rm.missing_files) or 'none')
         if not rm.usable:
             rm = None
     if rm is None:
         pm = RobotModel(urdf, entry)
         if pm.usable:
             rm, source = pm, 'the URDF\'s own primitive <collision> geometry (coarse)'
+            if pm.partial:
+                source += '; PARTIAL: left out: %s' % '; '.join(pm.missing)
     if rm is None:
         return None, 'not computed, needs robot meshes'
     return rm, source
