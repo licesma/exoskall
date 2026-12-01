@@ -56,8 +56,8 @@ checker/
   parity.py            each rule against the stored scorer-3 cards, per rule and arm
   common/              code more than one rule needs (one small module each, see its __init__)
     transforms.py urdf.py kinematics.py geometry2d.py collision.py module.py ribbon.py
-    proxies.py model.py stops.py flange.py joint_ranges.py robot_collision.py sampling.py
-    dump.py arm.py results.py testing.py
+    proxies.py model.py material.py stops.py flange.py joint_ranges.py robot_collision.py
+    sampling.py dump.py arm.py results.py testing.py
     tests/             unit tests; fixtures/scorer3_golden.json (scorer-3's own outputs),
                        fixtures/dumps_gen_v2/ (the stored gen-v2 plans), fixtures/audit_scripts/
   rule1_builds/  rule2_matches_robot/  rule3_no_extra_reach/  rule4_coverage/  rule5_printable/

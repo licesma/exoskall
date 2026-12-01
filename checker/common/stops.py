@@ -8,41 +8,172 @@ touch where their angular gap closes; that contact pair is the joint's travel ("
 interval"), which rules 2 (the encoder zero is a stop contact), 3 (no joint passes a URDF
 limit) and 4 (the device's joint box) all need, so it is measured once, here.
 
-Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement,
-stop_contacts, STOP_ENGAGE_MIN_MM, and the measurement part of `rule3` (per joint: carrier,
-engagement, contacts from the planner's stop window, mid-range or zero, device interval) as
-`joint_stops`, whose rows carry the
-same keys scorer-3's rule 3 rows give to rule 4 and rule 3b ('joint', 'device_free',
-'device_interval_deg'). No verdict is made here; `engaged` is the one shared definition two
-rules need (2b: a physical zero; 3a: a stop that holds the limit).
+What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 and EXO-648):
+  * the joint: module i is corpus arm joint i (the corpus order); the dump's `joint` name is
+    the planner's claim, reported (`declared_joint`, `joint_matches_declared`), never used to
+    pick the limits;
+  * the carrier: the planned link (or end link) whose pad the model placed on module i's rotor
+    (checker.common.model, by its measured frame_a), found by module INDEX; a label is read only
+    to name a refused carrier (information); a carrier the model placed by label because the
+    dump has no frame_a is reported as such (`carrier_placement` 'label');
+  * the block: a solid of positive volume (`stop_block_problem`: finite numbers, a positive
+    half width, radial and axial extent) attached to its carrier (`stop_attachment`: its face
+    on the carrier's pad as the model builds it, within material.FLUSH_TOL_MM over at least
+    material.CONTACT_MIN_MM2);
+  * the sign: the MEASURED one (checker.common.model: module z against the URDF axis of the
+    corpus joint); the dump's `axis_sign` is a claim, reported (`declared_sign`,
+    `sign_matches_declared`) for rule 2 to judge;
+  * the travel: the free arc solved from the geometry alone (`free_arc`, closed form), then put
+    on one turn of the joint (`place_turn`: the turn holding the URDF mid-range when that angle
+    is free, else the turn overlapping the URDF range most); the contacts are then walked from
+    inside that turn (`stop_contacts`, scorer-3's search, so stored numbers are unchanged). The
+    planner's stop window (gen-v3 `planner_stop_windows_deg`) is reported and compared
+    (`planner_window_deg`, `planner_window_matches`), never used.
+
+Each row's `travel_state` names what the stop does (TRAVEL_STATES). `engaged` (kept for the
+rules written against scorer-3) is true only for a solid, attached block overlapping the joint
+stop by at least STOP_ENGAGE_MIN_MM radially and axially.
+
+Ported from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement, stop_contacts,
+STOP_ENGAGE_MIN_MM, and the measurement part of `rule3` as `joint_stops`; rows keep scorer-3's
+keys ('joint', 'device_free', 'device_interval_deg', ...). Fixed in EXO-653: carrier by index,
+joint by corpus order, solid and attached blocks, the free arc from geometry (the window and
+the zero reference no longer pick it), the measured sign.
 """
 import math
 
+from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM, stacked_contact
 from .transforms import wrap180
 
 CONTACT_STEP_DEG = 0.25       # stop_contacts walks in these steps, then bisects 60 times
-WINDOW_TOL_DEG = 0.01         # a planner stop window this close inside the URDF limits picks the
-                              # branch the contacts are measured from (scorer-3: STOP_TOL_DEG)
+WINDOW_TOL_DEG = 0.01         # a planner stop window agrees with the measured contacts when both
+                              # ends lie this close (information only since EXO-653)
 STOP_ENGAGE_MIN_MM = 1.0      # a stop ENGAGES when the two blocks overlap by at least this
                               # radially and axially (scorer-3 rules 2b and 3a; Codex EXO-516:
                               # a block ending at r 20.5 misses the joint stop at r 21.05)
 
+# What a joint's stop does, one state per row (`travel_state`), in the order they are decided:
+NOT_A_CORPUS_JOINT = 'not a corpus joint'   # module beyond the corpus arm joints, or a corpus
+                                            # joint the URDF does not have
+FREE = 'free'                               # no stop block on the rotor: it turns freely
+NOT_SOLID = 'not solid'                     # the block record is no solid of positive volume
+DETACHED = 'detached'                       # a solid not attached to its carrier's pad
+NOT_ENGAGED = 'not engaged'                 # attached, but misses the joint stop
+BLOCKED = 'blocked'                         # engaged, the blocks overlap all the way round
+HELD = 'held'                               # engaged, with a free arc: contacts_deg is the travel
+TRAVEL_STATES = (NOT_A_CORPUS_JOINT, FREE, NOT_SOLID, DETACHED, NOT_ENGAGED, BLOCKED, HELD)
+
+STOP_FIELDS = ('centre_deg', 'half_deg', 'r_in', 'r_out')
+
+
+# ------------------------------------------------------------------------------ the carrier
+
+def stop_carrier(model, i):
+    """(record, stop block or None, placement) of what sits on module i's rotor, by module
+    index: the planned link whose pad the model placed there, else the end link placed there,
+    else a refused link naming module i's label (no geometry: information only, and only when
+    that label is not shared), else (None, None, None). `placement` is how the model placed it
+    ('frame_a' measured, 'label' for a dump without frame_a; None for a refused record)."""
+    for L in model.links:
+        if L.get('status') == 'planned' and model.link_module(L)[0] == i:
+            return L, L.get('stop_block'), placement_of(model, L)
+    if getattr(model, 'end_link', None) is not None and model.end_attach == i:
+        return model.end_link, model.end_link.get('stop_block'), 'frame_a'
+    lab = model.mods[i].get('label')
+    if sum(1 for m in model.mods if m.get('label') == lab) == 1:
+        for L in model.links:
+            if L.get('status') != 'planned' and L.get('a') == lab:
+                return L, None, None
+    return None, None, None
+
+
+def placement_of(model, L):
+    """'frame_a' (placed by its measured frame), 'label' (no frame_a: placed by its label a),
+    or None. Reads checker.common.model's record of how it placed the link."""
+    how = getattr(model, 'placement', {}).get(id(L))
+    if how is not None:
+        return how
+    return 'label' if L.get('frame_a') is None else 'frame_a'
+
 
 def stop_of(model, i):
     """(link, stop block) on module i's rotor, found by measured geometry; (refused link or
-    None, None) when there is none. `i` may also be a module label. Source: score_arm.stop_of."""
+    None, None) when there is none. Source: score_arm.stop_of.
+    Deprecated (EXO-653): `i` may still be a module label, which picks the FIRST module of that
+    label (a duplicated label borrows another joint's link); call it with the module index, or
+    use `stop_carrier`, or read the row of `joint_stops`."""
     if not isinstance(i, int):
         i = model._label_index(i)
-    for L in model.links:
-        if L['status'] == 'planned' and model.link_module(L)[0] == i:
-            return L, L.get('stop_block')
-    if getattr(model, 'end_link', None) is not None and model.end_attach == i:
-        return model.end_link, model.end_link.get('stop_block')
-    lab = model.mods[i]['label']
-    for L in model.links:
-        if L['status'] != 'planned' and L.get('a') == lab:
-            return L, None
-    return None, None
+    L, sb, _how = stop_carrier(model, i)
+    return L, sb
+
+
+# ------------------------------------------------------------------------------ the block
+
+def stop_block_problem(sb):
+    """None when the dumped stop block is a solid of positive volume (finite numbers, half
+    width over 0 and at most 180 deg, r_out > r_in >= 0, z[1] > z[0]), else what is wrong.
+    Measured from the record's numbers; nothing else is trusted."""
+    if not isinstance(sb, dict):
+        return 'the stop block is not a record'
+    vals = dict((k, _finite(sb.get(k))) for k in STOP_FIELDS)
+    z = sb.get('z')
+    if not isinstance(z, (list, tuple)) or len(z) != 2:
+        return 'its z range is not [z0, z1]'
+    z0, z1 = _finite(z[0]), _finite(z[1])
+    bad = [k for k, v in vals.items() if v is None] + [k for k, v in (('z0', z0), ('z1', z1))
+                                                       if v is None]
+    if bad:
+        return 'not finite numbers: %s' % ', '.join(bad)
+    if not 0.0 < vals['half_deg'] <= 180.0:
+        return 'half width %.6g deg (need over 0, at most 180)' % vals['half_deg']
+    if not 0.0 <= vals['r_in'] < vals['r_out']:
+        return 'radial extent r %.6g to %.6g mm' % (vals['r_in'], vals['r_out'])
+    if not z0 < z1:
+        return 'axial extent z %.6g to %.6g mm' % (z0, z1)
+    return None
+
+
+def _finite(v):
+    """v as a finite float, or None (bools, strings, NaN and infinities are not numbers)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    v = float(v)
+    return v if math.isfinite(v) else None
+
+
+def has_numbers(sb):
+    """Does the stop block record hold finite numbers for every field (centre, half width,
+    radii, z range of two values), so its position can be measured at all?"""
+    z = sb.get('z') if isinstance(sb, dict) else None
+    return (isinstance(sb, dict) and all(_finite(sb.get(k)) is not None for k in STOP_FIELDS)
+            and isinstance(z, (list, tuple)) and len(z) == 2
+            and all(_finite(v) is not None for v in z))
+
+
+def stop_volume_mm3(sb):
+    """Volume of a valid stop block (an annular sector), mm3."""
+    z0, z1 = sorted(float(v) for v in sb['z'])
+    return (math.pi * (float(sb['r_out']) ** 2 - float(sb['r_in']) ** 2)
+            * 2.0 * float(sb['half_deg']) / 360.0 * (z1 - z0))
+
+
+def stop_attachment(model, carrier):
+    """(axial gap mm, contact mm2) of the carrier's stop block against its pad, both as the
+    model builds them on the rotor (prisms in the module frame; checker.common.material
+    .stacked_contact); (None, 0.0) when the model has no such parts."""
+    parts = model.link_parts.get(id(carrier), [])
+    pad = [p for part in parts if part.role == 'pad' for p in part.prims]
+    stop = [p for part in parts if part.role == 'link_stop' for p in part.prims]
+    if not pad or not stop:
+        return None, 0.0
+    return stacked_contact(stop, pad)
+
+
+def attached(gap_mm, contact_mm2):
+    """Is a block with this (gap, contact) attached: face to face within FLUSH_TOL_MM (or
+    overlapping) over at least CONTACT_MIN_MM2?"""
+    return gap_mm is not None and gap_mm <= FLUSH_TOL_MM and contact_mm2 >= CONTACT_MIN_MM2
 
 
 def stop_engagement(sb, js):
@@ -58,6 +189,61 @@ def engages(radial, axial):
     STOP_ENGAGE_MIN_MM (scorer-3: `rad >= STOP_ENGAGE_MIN_MM and axl >= STOP_ENGAGE_MIN_MM`
     in rule3 and rule3a; rule2's encoder check is its negation)."""
     return radial >= STOP_ENGAGE_MIN_MM and axial >= STOP_ENGAGE_MIN_MM
+
+
+# ------------------------------------------------------------------------------ the travel
+
+def free_arc(c, h, s, js):
+    """(start, end) deg of the arc of joint angles where the link stop (centre c, half h at
+    q = 0, turning by s q) clears the joint stop js, on one turn (end - start = 360 - 2 (half
+    of js + h)); None when the two blocks overlap all the way round. Closed form: the blocks
+    overlap where |wrap180(c + s q - m)| < half sum, m the joint stop's centre, an arc centred
+    on q* = s (m - c); the free arc is the rest of the turn."""
+    m = (js['lo_deg'] + js['hi_deg']) / 2.0
+    half_sum = (js['hi_deg'] - js['lo_deg']) / 2.0 + h
+    if half_sum >= 180.0:
+        return None
+    q_star = s * (m - c)
+    return q_star + half_sum, q_star + 360.0 - half_sum
+
+
+def place_turn(arc, lo, hi):
+    """(start, end, how) of the free arc on the turn of the joint it is judged on: the turn
+    holding the URDF mid-range (0 for a joint without limits) when that angle is free; else
+    the turn overlapping [lo, hi] most (ties: the one centred nearest the mid-range); a joint
+    without limits: the turn centred nearest 0. `how` says which rule chose it."""
+    a, b = arc
+    width = b - a
+    mid = 0.0 if lo is None else (lo + hi) / 2.0
+    k = math.floor((mid - a) / 360.0)
+    if a + 360.0 * k <= mid <= a + 360.0 * k + width:
+        return a + 360.0 * k, a + 360.0 * k + width, 'holds the URDF mid-range'
+    if lo is None:
+        ks = (k, k + 1)
+        how = 'nearest 0 (no limits)'
+    else:
+        ks = range(int(math.floor((lo - b) / 360.0)), int(math.ceil((hi - a) / 360.0)) + 1)
+        how = 'overlaps the URDF range most'
+
+    def score(kk):
+        s0, s1 = a + 360.0 * kk, b + 360.0 * kk
+        over = 0.0 if lo is None else max(0.0, min(s1, hi) - max(s0, lo))
+        return (-over, abs((s0 + s1) / 2.0 - mid))
+    best = min(ks, key=score)
+    return a + 360.0 * best, b + 360.0 * best, how
+
+
+def turns_in_range(arc, lo, hi):
+    """Every turn [start, end] of the free arc that overlaps the URDF range [lo, hi] (None
+    without limits): more than one means the assembly, not the geometry, fixes the turn
+    (information; EXO-642 owner question 2: report the ambiguity)."""
+    if arc is None or lo is None:
+        return None
+    a, b = arc
+    k0 = int(math.floor((lo - b) / 360.0))
+    k1 = int(math.ceil((hi - a) / 360.0))
+    return [[a + 360.0 * k, b + 360.0 * k] for k in range(k0, k1 + 1)
+            if min(b + 360.0 * k, hi) - max(a + 360.0 * k, lo) > 0.0]
 
 
 def stop_contacts(c, h, s, js, ref):
@@ -92,64 +278,139 @@ def stop_contacts(c, h, s, js, ref):
     return walk(-1.0), walk(1.0), gap(ref)
 
 
+def travel(sb, s, js, lo, hi):
+    """The measured travel of a block of finite numbers: {'free_arc_deg': [start, end] or
+    None, 'turn': how the turn was chosen, 'contacts_deg': [down, up] or None,
+    'contacts_measured_from_deg': where the contact search started}. The search starts at the
+    URDF mid-range when it is free on the chosen turn (scorer-3's reference, same numbers),
+    else at the middle of the turn's free arc."""
+    c, h = float(sb['centre_deg']), float(sb['half_deg'])
+    arc = free_arc(c, h, s, js)
+    mid = 0.0 if lo is None else (lo + hi) / 2.0
+    if arc is None:
+        return {'free_arc_deg': None, 'turn': None, 'turns_in_range': None,
+                'contacts_deg': None, 'contacts_measured_from_deg': mid}
+    a, b, how = place_turn(arc, lo, hi)
+    ref = mid if a < mid < b else (a + b) / 2.0
+    dn, up, _g = stop_contacts(c, h, s, js, ref)
+    return {'free_arc_deg': [a, b], 'turn': how, 'turns_in_range': turns_in_range(arc, lo, hi),
+            'contacts_deg': None if dn is None or up is None else [dn, up],
+            'contacts_measured_from_deg': ref}
+
+
+# ------------------------------------------------------------------------------ the rows
+
+def corpus_joint(model, i):
+    """The corpus arm joint module i stands for (corpus order), or None beyond them."""
+    names = list(model.entry['arm_joints'])
+    return names[i] if i < len(names) else None
+
+
+def limits_deg(j):
+    """(lower, upper) deg of a URDF joint, (None, None) without both limits."""
+    if j is None or j.get('lower') is None or j.get('upper') is None:
+        return None, None
+    return math.degrees(j['lower']), math.degrees(j['upper'])
+
+
+def planner_window(model, i):
+    """The planner's stated stop window for module i (gen-v3, keyed by label: a claim), or
+    None."""
+    windows = model.dump.get('planner_stop_windows_deg') or {}
+    win = windows.get(model.mods[i].get('label')) if isinstance(windows, dict) else None
+    return list(win) if isinstance(win, (list, tuple)) and len(win) == 2 else None
+
+
 def joint_stops(model, urdf):
     """One row per module, in module order, of what its stops do (no verdict):
-      module, joint, urdf_lower_deg / urdf_upper_deg (None for a joint without limits),
+      index, module (its label, for reading only), joint (the CORPUS joint of that index, None
+      beyond them), declared_joint, joint_matches_declared,
+      urdf_lower_deg / urdf_upper_deg (None for a joint without limits),
       carrier (the link whose stop block is on this rotor, else None), carrier_status,
-      stop_block (the dumped record or None), engagement_mm {'radial', 'axial'} or None,
-      engaged (both overlaps at least STOP_ENGAGE_MIN_MM; False without a stop block),
-      contacts_deg [down, up] or None (the blocks overlap at every reference: no travel),
-      contacts_measured_from_deg (the reference the contacts were searched from, see below),
+      carrier_placement ('frame_a', 'label' or None),
+      stop_block (the dumped record or None), stop_problem (why it is no solid, else None),
+      stop_volume_mm3, attachment_mm {'gap', 'contact_mm2'} or None, attached,
+      engagement_mm {'radial', 'axial'} or None,
+      engaged (solid, attached, both overlaps at least STOP_ENGAGE_MIN_MM),
+      free_arc_deg [start, end] or None (the turn it was placed on: `turn`), turns_in_range
+      (every turn of the free arc overlapping the URDF range: more than one is ambiguous),
+      contacts_deg [down, up] or None (no free arc), contacts_measured_from_deg,
       planner_window_deg, planner_window_matches (information, when the dump states a window),
       device_free (no stop block: the joint turns freely),
-      device_interval_deg (the stop contacts, None when free or overlapping),
-      sign (the axis sign used: the DUMPED `axis_sign`, as scorer-3's rule 3; rule 2 measures
-      the sign from the frames, and the two agree whenever rule 2's axis check passes).
-    The contacts are unwrapped angles, searched from the first of these references at which the
-    blocks do not overlap: the planner's own stop window (gen-v3 `planner_stop_windows_deg`,
-    its midpoint, only when the window lies inside the URDF limits within WINDOW_TOL_DEG: a
-    capped joint's dead wedge may sit off the midpoint), the URDF mid-range, zero. The window
-    only picks the branch; the contacts themselves are always measured.
-    Source: the measurement lines of score_arm.rule3 at df7949b (same numbers)."""
+      device_interval_deg (the stop contacts, None when free or overlapping; scorer-3's),
+      sign (the MEASURED axis sign), sign_source ('measured', or 'declared' beyond the corpus
+      joints), declared_sign (the dump's raw axis_sign), sign_matches_declared,
+      travel_state (one of TRAVEL_STATES).
+    Contacts are unwrapped angles (see `travel`)."""
+    return [stop_row(model, urdf, i) for i in range(model.n)]
+
+
+def stop_row(model, urdf, i):
+    """The row of module i (see joint_stops)."""
+    m = model.mods[i]
+    jn = corpus_joint(model, i)
+    j = urdf.joints.get(jn) if jn is not None else None
+    lo, hi = limits_deg(j)
+    L, sb, how = stop_carrier(model, i)
+    sign = model.axis_sign[i]
+    declared = m.get('axis_sign')
+    row = {'index': i, 'module': m.get('label'), 'joint': jn,
+           'declared_joint': m.get('joint'), 'joint_matches_declared': m.get('joint') == jn,
+           'urdf_lower_deg': lo, 'urdf_upper_deg': hi,
+           'carrier': L['name'] if sb else None,
+           'carrier_status': None if L is None else L.get('status'),
+           'carrier_placement': how if sb else None,
+           'stop_block': sb, 'stop_problem': None, 'stop_volume_mm3': None,
+           'attachment_mm': None, 'attached': False,
+           'engagement_mm': None, 'engaged': False, 'free_arc_deg': None, 'turn': None,
+           'turns_in_range': None, 'contacts_deg': None, 'contacts_measured_from_deg': None,
+           'sign': sign, 'sign_source': model.axis_sign_source[i], 'declared_sign': declared,
+           'sign_matches_declared': _finite(declared) == float(sign)}
+    win = planner_window(model, i)
+    if win is not None:
+        row['planner_window_deg'] = win
+    if sb is not None:
+        measure_block(row, model, L, sb, lo, hi)
+    row['device_free'] = sb is None
+    row['device_interval_deg'] = None if sb is None else row['contacts_deg']
+    row['travel_state'] = travel_state(row, j)
+    return row
+
+
+def measure_block(row, model, L, sb, lo, hi):
+    """Fill a row's block measurements: solid, attachment, engagement, travel, window match."""
     js = model.M['joint_stop']
-    windows = model.dump.get('planner_stop_windows_deg') or {}
-    rows = []
-    for i, m in enumerate(model.mods):
-        lab, jn = m['label'], m['joint']
-        j = urdf.joints[jn]
-        lo = hi = None
-        if j['lower'] is not None:
-            lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
-        L, sb = stop_of(model, lab)
-        row = {'module': lab, 'joint': jn, 'urdf_lower_deg': lo, 'urdf_upper_deg': hi,
-               'carrier': L['name'] if sb else None,
-               'carrier_status': None if L is None else L.get('status'),
-               'stop_block': sb, 'engagement_mm': None, 'engaged': False,
-               'contacts_deg': None, 'contacts_measured_from_deg': None,
-               'sign': int(m['axis_sign'])}
-        if sb is not None:
-            rad, axl = stop_engagement(sb, js)
-            row['engagement_mm'] = {'radial': rad, 'axial': axl}
-            row['engaged'] = engages(rad, axl)
-            refs = []
-            win = windows.get(lab)
-            if win and lo is not None and win[0] >= lo - WINDOW_TOL_DEG and \
-                    win[1] <= hi + WINDOW_TOL_DEG:
-                refs.append((win[0] + win[1]) / 2.0)
-                row['planner_window_deg'] = list(win)
-            refs += [0.0 if lo is None else (lo + hi) / 2.0, 0.0]
-            for ref in refs:
-                dn, up, _g = stop_contacts(sb['centre_deg'], sb['half_deg'],
-                                           int(m['axis_sign']), js, ref)
-                if dn is not None:
-                    break
-            row['contacts_measured_from_deg'] = ref
-            if dn is not None:
-                row['contacts_deg'] = [dn, up]
-                if win:
-                    row['planner_window_matches'] = (abs(dn - win[0]) <= WINDOW_TOL_DEG and
-                                                     abs(up - win[1]) <= WINDOW_TOL_DEG)
-        row['device_free'] = sb is None
-        row['device_interval_deg'] = None if sb is None else row['contacts_deg']
-        rows.append(row)
-    return rows
+    row['stop_problem'] = stop_block_problem(sb)
+    if not has_numbers(sb):
+        return                                       # nothing to measure
+    if row['stop_problem'] is None:
+        row['stop_volume_mm3'] = stop_volume_mm3(sb)
+    gap, contact = stop_attachment(model, L)
+    row['attachment_mm'] = {'gap': gap, 'contact_mm2': contact}
+    row['attached'] = attached(gap, contact)
+    rad, axl = stop_engagement(sb, js)
+    row['engagement_mm'] = {'radial': rad, 'axial': axl}
+    row['engaged'] = (row['stop_problem'] is None and row['attached'] and engages(rad, axl))
+    row.update(travel(sb, row['sign'], js, lo, hi))
+    win = row.get('planner_window_deg')
+    if win is not None and row['contacts_deg'] is not None:
+        dn, up = row['contacts_deg']
+        row['planner_window_matches'] = (abs(dn - win[0]) <= WINDOW_TOL_DEG and
+                                         abs(up - win[1]) <= WINDOW_TOL_DEG)
+
+
+def travel_state(row, j):
+    """The row's TRAVEL_STATES entry, decided in that order."""
+    if row['joint'] is None or j is None:
+        return NOT_A_CORPUS_JOINT
+    if row['stop_block'] is None:
+        return FREE
+    if row['stop_problem'] is not None:
+        return NOT_SOLID
+    if not row['attached']:
+        return DETACHED
+    if not row['engaged']:
+        return NOT_ENGAGED
+    if row['contacts_deg'] is None:
+        return BLOCKED
+    return HELD

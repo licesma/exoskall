@@ -9,7 +9,8 @@
     ribbon           the link ribbon as the builder sweeps it
     proxies          convex pieces of stops, pads, plates; the Part
     model            the planned arm as bodies of proxies; device collision queries
-    stops            the stops, measured: engagement and contact angles per joint
+    material         where two printed pieces meet (shared material, stacked faces)
+    stops            the stops, measured: carrier, solid, attachment, free arc, contacts
     flange           the robot's flange link and tool direction
     joint_ranges     URDF joint classes, swept intervals and reference poses
     robot_collision  the robot's own collision geometry (URDF primitives or meshes)

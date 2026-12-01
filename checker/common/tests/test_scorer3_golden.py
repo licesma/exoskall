@@ -8,7 +8,7 @@ intervals, flange, tool direction, joint classes and swept intervals, module rec
 differences, ribbons and plate pieces, robot primitive collisions, device collisions at twelve
 poses, and 400 random primitive pairs through GJK and the overlap depth. A digest is a sha256 of
 the repr, so equal digests mean bit-identical numbers. The stops are also compared with planner
-stop windows planted (gen-v3's reference branch, df7949b).
+stop windows planted: since EXO-653 they change no interval (they no longer pick the branch).
 """
 import copy
 import json
@@ -42,10 +42,16 @@ class Scorer3Golden(unittest.TestCase):
                 self.assertEqual(G.digest(G.stops_form(rows)), want['stops'])
                 self.assertEqual([r['device_interval_deg'] for r in rows],
                                  want['stop_intervals'])
+                # EXO-653: a planner window no longer picks the branch the contacts are measured
+                # from (scorer-3's `stops_with_windows` digest is retired); planting windows
+                # changes no interval, and each window is only reported and compared
                 dw = copy.deepcopy(d)
                 dw['planner_stop_windows_deg'] = G.planted_windows(dw, u, e)
-                self.assertEqual(G.digest(G.windows_form(
-                    stops.joint_stops(M.Model(dw, u, e), u))), want['stops_with_windows'])
+                rw = stops.joint_stops(M.Model(dw, u, e), u)
+                self.assertEqual([r['device_interval_deg'] for r in rw], want['stop_intervals'])
+                for r in rw:
+                    if r.get('planner_window_deg') and r['contacts_deg']:
+                        self.assertIn('planner_window_matches', r)
                 self.assertEqual([flange.flange_link(u, e), flange.flange_source(u, e)],
                                  want['flange'])
                 self.assertEqual(G.digest(flange.tool_direction(u, e, m)),

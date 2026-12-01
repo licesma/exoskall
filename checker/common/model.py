@@ -31,6 +31,8 @@ pair_hits, _part_hit), function `envelope_hits`, and `Workspace.collides` as `co
 Added (not in scorer-3): `points`, `add_part` (planted-fault tests add a part, as the scorer's
 tests did by hand) and `LOCATE_TOL_MM` / `PLATE_AXIS_TOL_DEG` naming the two placement
 tolerances (scorer-3 used its rule 1 constant CONNECT_TOL_MM = 1e-3 and an inline 1 deg).
+EXO-653: `axis_sign` (the measured sign per module, `axis_sign_source` 'measured', or
+'declared' for a module beyond the corpus joints).
 """
 import math
 
@@ -66,13 +68,17 @@ class Model(object):
         self.frames = [frame_of(m) for m in self.mods]
         names = list(entry['arm_joints'])
         self.axis = []
+        self.axis_sign, self.axis_sign_source = [], []
         for i, F in enumerate(self.frames):
             zt = col(F[0], 2)
             if i < len(names) and names[i] in urdf.joints:
                 _T, ua = urdf.joint_frame(names[i], {})
                 sgn = 1.0 if dot(zt, ua) >= 0.0 else -1.0
+                self.axis_sign_source.append('measured')
             else:
                 sgn = float(self.mods[i]['axis_sign'])
+                self.axis_sign_source.append('declared')
+            self.axis_sign.append(int(sgn))
             self.axis.append(mul(zt, sgn))
         self.points = [F[1] for F in self.frames]     # a point on each axis line (module origin)
         self.links = dump['links']

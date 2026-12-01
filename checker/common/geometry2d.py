@@ -260,3 +260,26 @@ def clip_halfplane(poly, a, b, c):
     if len(res) > 2 and math.hypot(res[0][0] - res[-1][0], res[0][1] - res[-1][1]) <= 1e-9:
         res.pop()
     return res if len(res) >= 3 and abs(poly_area(res)) > 1e-9 else []
+
+
+def convex_intersection(p, q):
+    """The intersection of two convex polygons (any orientation) as a CCW polygon; [] when it
+    has no area. `p` is clipped by every edge of `q` (Sutherland-Hodgman). New in the checker
+    (EXO-653: the footprint two stacked parts share)."""
+    if len(p) < 3 or len(q) < 3 or abs(poly_area(p)) <= 1e-12 or abs(poly_area(q)) <= 1e-12:
+        return []
+    out = ensure_ccw(list(p))
+    qq = ensure_ccw(list(q))
+    for k in range(len(qq)):
+        a, b = qq[k], qq[(k + 1) % len(qq)]
+        nx, ny = -(b[1] - a[1]), b[0] - a[0]         # inward normal of a CCW polygon's edge
+        out = clip_halfplane(out, nx, ny, nx * a[0] + ny * a[1])
+        if not out:
+            return []
+    return out
+
+
+def convex_intersection_area(p, q):
+    """Area (mm2) two convex polygons share; 0 when they do not overlap. New in the checker."""
+    r = convex_intersection(p, q)
+    return abs(poly_area(r)) if r else 0.0
