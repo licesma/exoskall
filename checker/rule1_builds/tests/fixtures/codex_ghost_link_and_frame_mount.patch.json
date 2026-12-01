@@ -1,0 +1,81 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/fictional_mount.json",
+ "edited_dump_sha256": "f56268df39503bb0d4f2229d714f71078b022b0b89aae05045c2fefbac01bafb",
+ "expected": "rule 1 FAILS: R1 extra link",
+ "patch": {
+  "append_copy": [
+   [
+    [
+     "links"
+    ],
+    [
+     "links",
+     4
+    ],
+    [
+     [
+      [
+       "name"
+      ],
+      "ghost"
+     ],
+     [
+      [
+       "a"
+      ],
+      "A6"
+     ],
+     [
+      [
+       "stop_block",
+       "r_out"
+      ],
+      20.5
+     ]
+    ]
+   ]
+  ],
+  "set": [
+   [
+    [
+     "end_mount"
+    ],
+    {
+     "R": [
+      [
+       7.3463907121807025e-06,
+       3.6732440913480185e-06,
+       0.9999999999662689
+      ],
+      [
+       -0.9999999999589323,
+       -5.30715267866035e-06,
+       7.346410206594023e-06
+      ],
+      [
+       5.307179663639216e-06,
+       -0.9999999999791707,
+       3.67320510278002e-06
+      ]
+     ],
+     "joint": "A6",
+     "t": [
+      110.59751246345502,
+      0.0016309305275361162,
+      173.50140359097054
+     ]
+    }
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_missing_and_extra_links",
+ "source_issue": "EXO-579",
+ "what": "YAM with the URDF tip frame declared as end_mount and a copy of the last link named ghost on A6 to A6, its stop r_out 20.5"
+}

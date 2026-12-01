@@ -1,0 +1,69 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/collide/bore.json",
+ "edited_dump_sha256": "4fd5358f8a198df5b17891a93fac79c3a6d19e00e3711bf7ac833ca643766678",
+ "expected": "no collision between link_12 and link_34 (the proxies keep the bore open)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     2,
+     "centre_line"
+    ],
+    [
+     {
+      "n0": [
+       7.346410206643588e-06,
+       0.9999999999730151,
+       -0.0
+      ],
+      "n1": [
+       7.346410206643588e-06,
+       0.9999999999730151,
+       -0.0
+      ],
+      "p0": [
+       0.0,
+       0.0,
+       87.99999999999999
+      ],
+      "p1": [
+       0.0,
+       0.0,
+       89.99999999999999
+      ],
+      "type": "line"
+     }
+    ]
+   ],
+   [
+    [
+     "links",
+     2,
+     "section",
+     "thickness"
+    ],
+    4.0
+   ],
+   [
+    [
+     "links",
+     2,
+     "section",
+     "width"
+    ],
+    4.0
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/collide/false_pose.py",
+ "scorer3_test": "CodexAudit.test_clear_bore",
+ "source_issue": "EXO-579",
+ "what": "PiPER link_34 replaced by a 4 x 4 mm ribbon down the 13.8 mm through bore of link_12's pad (A1 module z 3 to 5), 4.9 mm radial clearance"
+}

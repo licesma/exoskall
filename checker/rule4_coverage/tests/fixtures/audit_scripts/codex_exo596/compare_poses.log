@@ -1,0 +1,18 @@
+BEGIN results/yam-claim.pkl N 600 disconnected None devdeg [(-150.0, 180.0), (-0.0, 210.0), (-0.0, 180.0), (-97.0, 90.0), (-90.0, 90.0), (-120.0, 120.0)]
+static None
+100 Counter({'same': 91, 'unresolved': 9}) Counter({'same': 88, 'unresolved': 4})
+200 Counter({'same': 184, 'unresolved': 14, 'IK': 2}) Counter({'same': 176, 'unresolved': 8, 'IK': 2})
+300 Counter({'same': 279, 'unresolved': 19, 'IK': 2}) Counter({'same': 270, 'unresolved': 9, 'IK': 2})
+400 Counter({'same': 373, 'unresolved': 24, 'IK': 3}) Counter({'same': 362, 'unresolved': 12, 'IK': 3})
+500 Counter({'same': 466, 'unresolved': 31, 'IK': 3}) Counter({'same': 454, 'unresolved': 16, 'IK': 3})
+600 Counter({'same': 556, 'unresolved': 41, 'IK': 3}) Counter({'same': 540, 'unresolved': 20, 'IK': 3})
+RESULT {"file": "yam-claim.pkl", "n": 600, "split": null, "planner": 0.9266666666666666, "counts": {"same": 556, "unresolved": 41, "IK": 3}, "robot_conditioned": {"same": 540, "unresolved": 20, "IK": 3}, "mesh_links": [8754, 6172, 29914, 30150, 3708, 1136, 0], "commonFKmax": [5.704290895331013e-13, 1.2074182697257333e-06], "top": [[["link_Y12.ribbon", "link_Y23.ribbon"], 26], [["Y2.pad", "Y6.mount"], 4], [["Y1.stator", "link_Y56.plate"], 3], [["Y1.stator", "link_Y45.plate"], 2], [["Y2.pad", "Y6.stator"], 1], [["Y1.stator", "Y5.pad"], 1]]}
+BEGIN results/yam-alt.pkl N 600 disconnected None devdeg [(-150.0, 180.0), (-0.0, 210.0), (-0.0, 180.0), (-97.0, 90.0), (-90.0, 90.0), (-120.0, 120.0)]
+static ('link_Y45.ribbon', 'link_Y56.plate')
+100 Counter({'same': 90, 'unresolved': 10}) Counter({'same': 87, 'unresolved': 5})
+200 Counter({'same': 182, 'unresolved': 18}) Counter({'same': 175, 'unresolved': 11})
+300 Counter({'same': 276, 'unresolved': 24}) Counter({'same': 268, 'unresolved': 13})
+400 Counter({'same': 369, 'unresolved': 30, 'IK': 1}) Counter({'same': 359, 'unresolved': 17, 'IK': 1})
+500 Counter({'same': 462, 'unresolved': 37, 'IK': 1}) Counter({'same': 451, 'unresolved': 21, 'IK': 1})
+600 Counter({'same': 550, 'unresolved': 49, 'IK': 1}) Counter({'same': 535, 'unresolved': 27, 'IK': 1})
+RESULT {"file": "yam-alt.pkl", "n": 600, "split": null, "planner": 0.9133333333333333, "counts": {"same": 550, "unresolved": 49, "IK": 1}, "robot_conditioned": {"same": 535, "unresolved": 27, "IK": 1}, "mesh_links": [8754, 6172, 29914, 30150, 3708, 1136, 0], "commonFKmax": [5.716668478473446e-13, 1.2074182697257333e-06], "top": [[["link_Y12.ribbon", "link_Y23.ribbon"], 25], [["link_Y45.ribbon", "link_Y56.plate"], 5], [["Y2.pad", "Y6.mount"], 4], [["Y1.stator", "Y4.pad"], 2], [["Y1.stator", "link_Y56.plate"], 2], [["Y2.pad", "Y6.stator"], 1]]}

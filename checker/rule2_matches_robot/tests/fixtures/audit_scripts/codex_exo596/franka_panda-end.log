@@ -1,0 +1,17 @@
+measured stator s0,s1 r0,r1 z0,z1 [160.502249, 175.502252, 21.049998, 27.000001, -4, -0.4]
+
+ /private/tmp/codex_exo/scratch_review3/results/franka_panda-120-1.json franka_panda
+nominal mount FK mm,deg; material face normal deg; actual axial height 1.1368683772161603e-13 0.0 0.0 16.000000000000114
+physical centre/declared origin offset mm 1.1368683772161603e-13
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+panda_joint1 missing carrier, use intended cap for box
+panda_joint2 contact deg [-101.000998, 101.000999] URDF deg [-101.001, 101.001] overlap mm 4.950002 3.2
+panda_joint3 missing carrier, use intended cap for box
+panda_joint4 contact deg [-176.001173, -3.999246] URDF deg [-176.001176, -3.999245] overlap mm 4.950002 3.2
+panda_joint5 missing carrier, use intended cap for box
+panda_joint6 contact deg [-1.002674, 215.002412] URDF deg [-1.002676, 215.002413] overlap mm 4.950002 3.2
+panda_joint7 contact deg [-164.999998, 164.999999] URDF deg [-166.003062, 166.003062] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 0.0]
+last-joint only: hit/poses 10 67 example ([0, 0, 0, -3.999256, 0, 0, -164.999988], ('A4', 'straight ribbon', [-26.314289, 183.997522, 31.61], 1.233))
+all-joint: hit/poses 6 512 example ([67.248518, 10.202228, 12.662713, -64.529403, -27.099756, 1.220458, 4.245752], ('A4', 'straight ribbon', [-26.314289, 183.997522, 31.61], 2.407))

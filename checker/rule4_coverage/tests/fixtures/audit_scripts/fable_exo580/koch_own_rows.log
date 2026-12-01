@@ -1,0 +1,8 @@
+  100: C_conf 0.640 C_conf_cf 0.200 C_pose_cf 0.290  {'both': 29, 'neither': 70, 'scorer_only': 1, 'own_only': 0}  (46 s)
+  200: C_conf 0.705 C_conf_cf 0.235 C_pose_cf 0.350  {'both': 69, 'neither': 129, 'scorer_only': 1, 'own_only': 1}  (91 s)
+  300: C_conf 0.697 C_conf_cf 0.240 C_pose_cf 0.347  {'both': 103, 'neither': 193, 'scorer_only': 3, 'own_only': 1}  (136 s)
+  400: C_conf 0.700 C_conf_cf 0.240 C_pose_cf 0.343  {'both': 135, 'neither': 260, 'scorer_only': 3, 'own_only': 2}  (185 s)
+  500: C_conf 0.716 C_conf_cf 0.248 C_pose_cf 0.346  {'both': 171, 'neither': 324, 'scorer_only': 3, 'own_only': 2}  (233 s)
+  600: C_conf 0.715 C_conf_cf 0.243 C_pose_cf 0.337  {'both': 200, 'neither': 395, 'scorer_only': 3, 'own_only': 2}  (282 s)
+koch_v11 own check, 600 samples, seed scorer rows, 40 random seeds: same shape in D 0.715, same shape free 0.243, POSE COVERED BY A FREE SHAPE 0.337 (+- 0.019 one sigma), 874 collision checks, 282 s
+per-sample against the scorer: {'both': 200, 'neither': 395, 'scorer_only': 3, 'own_only': 2} scorer C_pose_cf on these rows 0.338

@@ -1,0 +1,15 @@
+robot limits [(-166.0, 166.0), (-101.0, 101.0), (-166.0, 166.0), (-176.0, -4.0), (-166.0, 166.0), (-1.0, 215.0), (-166.0, 166.0)]
+own stop travel [(-165.0, 165.0), (-101.001, 101.001), (-165.0, 165.0), (-176.001, -3.999), (-165.0, 165.0), (-1.003, 215.002), None]
+device tip vs robot tip over 200 random shapes: 5.12e-13 mm, 4.21e-08 rad
+own collider: 62175 surface points, built in 0.2 s
+    [('A1.stator', 1372), ('A1.xl330', 846), ('A1.joint_stop', 112)]
+    [('A2.stator', 1372), ('A2.xl330', 846), ('A2.joint_stop', 112), ('link_12.pad', 992), ('link_12.top', 554), ('link_12.stop', 112), ('link_12.ribbon', 870)]
+    [('A3.stator', 1372), ('A3.xl330', 846), ('A3.joint_stop', 112), ('link_23.pad', 992), ('link_23.top', 554), ('link_23.stop', 796), ('link_23.ribbon', 8020)]
+    [('A4.stator', 1372), ('A4.xl330', 846), ('A4.joint_stop', 112), ('link_34.pad', 992), ('link_34.top', 554), ('link_34.stop', 112), ('link_34.ribbon', 870)]
+    [('A5.stator', 1372), ('A5.xl330', 846), ('A5.joint_stop', 112), ('link_45.pad', 992), ('link_45.top', 554), ('link_45.stop', 960), ('link_45.ribbon', 9170)]
+    [('A6.stator', 1372), ('A6.xl330', 846), ('A6.joint_stop', 112), ('link_56.pad', 992), ('link_56.top', 554), ('link_56.stop', 112), ('link_56.ribbon', 920)]
+    [('A7.stator', 1372), ('A7.xl330', 846), ('A7.joint_stop', 112), ('link_67.pad', 992), ('link_67.top', 554), ('link_67.stop', 724), ('link_67.ribbon', 870)]
+    []
+scorer stop intervals [[-165.0, 165.0], [-101.001, 101.001], [-165.0, 165.0], [-176.001, -3.999], [-165.0, 165.0], [-1.003, 215.002], None]
+collision verdicts on 200 random device shapes: {'both_hit': 121, 'both_free': 78, 'scorer_only': 0, 'own_only': 1} own 0.30 s/pose, scorer 0.05 s/pose
+   own_only [-110.2, -98.4, -118.1, -59.9, -24.7, 35.8, 106.8] scorer pairs (deepest first): [] own: ('link_12.pad', 'link_23.ribbon')

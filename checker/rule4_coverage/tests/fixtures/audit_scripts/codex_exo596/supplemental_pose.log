@@ -1,0 +1,18 @@
+BEGIN results/ur5e-constructed.pkl N 600 disconnected None devdeg [(-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0)]
+static None
+100 Counter({'unresolved': 58, 'wrapped': 26, 'IK': 16}) Counter({'unresolved': 58, 'wrapped': 26, 'IK': 16})
+200 Counter({'unresolved': 95, 'wrapped': 68, 'IK': 35, 'same': 2}) Counter({'unresolved': 95, 'wrapped': 68, 'IK': 35, 'same': 2})
+300 Counter({'unresolved': 146, 'wrapped': 104, 'IK': 47, 'same': 3}) Counter({'unresolved': 146, 'wrapped': 104, 'IK': 47, 'same': 3})
+400 Counter({'unresolved': 196, 'wrapped': 134, 'IK': 64, 'same': 6}) Counter({'unresolved': 196, 'wrapped': 134, 'IK': 64, 'same': 6})
+500 Counter({'unresolved': 242, 'wrapped': 169, 'IK': 82, 'same': 7}) Counter({'unresolved': 242, 'wrapped': 169, 'IK': 82, 'same': 7})
+600 Counter({'unresolved': 289, 'wrapped': 199, 'IK': 102, 'same': 10}) Counter({'unresolved': 289, 'wrapped': 199, 'IK': 102, 'same': 10})
+RESULT {"file": "ur5e-constructed.pkl", "n": 600, "cpu": 11.698134, "seed": 578, "split": null, "planner": 0.016666666666666666, "counts": {"unresolved": 289, "wrapped": 199, "IK": 102, "same": 10}, "robot_conditioned": {"unresolved": 289, "wrapped": 199, "IK": 102, "same": 10}, "mesh_links": null, "commonFKmax": [8.595217880137421e-13, 2.4148365394514667e-06], "top": [["stops", 230], [["A1.stator", "link_A23.ribbon"], 124], [["A1.pad", "link_A23.ribbon"], 30], [["A1.jstop", "link_A23.ribbon"], 3], [["link_A34.ribbon", "A6.pad"], 3], [["link_A34.ribbon", "A6.mount"], 1]]}
+BEGIN results/franka_panda-constructed.pkl N 600 disconnected None devdeg [(-165.0, 165.0), (-101.001, 101.001), (-165.0, 165.0), (-176.001, -3.999), (-165.0, 165.0), (-1.003, 215.002), (-165.0, 165.0)]
+static None
+100 Counter({'unresolved': 47, 'same': 46, 'IK': 7}) Counter({'same': 45, 'unresolved': 45, 'IK': 7})
+200 Counter({'same': 90, 'unresolved': 85, 'IK': 25}) Counter({'same': 85, 'unresolved': 81, 'IK': 25})
+300 Counter({'same': 143, 'unresolved': 127, 'IK': 30}) Counter({'same': 134, 'unresolved': 123, 'IK': 30})
+400 Counter({'same': 194, 'unresolved': 165, 'IK': 41}) Counter({'same': 181, 'unresolved': 158, 'IK': 41})
+500 Counter({'same': 232, 'unresolved': 215, 'IK': 53}) Counter({'same': 218, 'unresolved': 206, 'IK': 53})
+600 Counter({'same': 272, 'unresolved': 262, 'IK': 66}) Counter({'same': 256, 'unresolved': 253, 'IK': 66})
+RESULT {"file": "franka_panda-constructed.pkl", "n": 600, "cpu": 35.544232, "seed": 578, "split": null, "planner": 0.35333333333333333, "counts": {"same": 272, "unresolved": 262, "IK": 66}, "robot_conditioned": {"same": 256, "unresolved": 253, "IK": 66}, "mesh_links": [200, 300, 300, 300, 300, 300, 200, 200, 200, 48, 48], "commonFKmax": [6.938623537128991e-13, 2.4148365394514667e-06], "top": [[["A5.pad", "link_A67.ribbon"], 240], [["A5.stator", "link_A67.plate"], 38], [["A1.pad", "link_A23.ribbon"], 16], [["A5.head", "link_A67.ribbon"], 12], [["A5.pad", "link_A67.plate"], 11], ["stops", 11]]}

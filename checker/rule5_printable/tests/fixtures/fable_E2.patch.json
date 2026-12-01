@@ -1,0 +1,91 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 5 FAILS by the checker's own actuator opening; rule 1 FAILS: module dimensions differ from the doc",
+ "patch": {
+  "scale": [
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "outline_xy"
+    ],
+    0.98
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "outline"
+    ],
+    0.98
+   ]
+  ],
+  "set": [
+   [
+    [
+     "module",
+     "actuator_box",
+     "x",
+     0
+    ],
+    -9.0
+   ],
+   [
+    [
+     "module",
+     "actuator_box",
+     "x",
+     1
+    ],
+    9.0
+   ],
+   [
+    [
+     "module",
+     "actuator_box",
+     "y",
+     0
+    ],
+    -8.5
+   ],
+   [
+    [
+     "module",
+     "actuator_box",
+     "y",
+     1
+    ],
+    23.5
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run3.py (call 5; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 module dimensions differ from the doc"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 web under 3.0"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "E2 thin web + dump claims a 1 mm smaller opening"
+}

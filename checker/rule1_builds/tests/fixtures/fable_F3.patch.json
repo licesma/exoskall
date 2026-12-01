@@ -1,0 +1,104 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 1 FAILS: swept section off the planned one",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     0
+    ],
+    4.1185050060863645e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     1
+    ],
+    -2.653559537135627e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     2
+    ],
+    -0.9999999999879982
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     0
+    ],
+    4.1185050060863645e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     1
+    ],
+    -2.653559537135627e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     2
+    ],
+    -0.9999999999879982
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run4.py (call 6; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not one connected body"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 web under 3.0",
+   "R5 screw ring under 2.0",
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "F3 link_23 swept section rolled 90 deg: ribbon on edge through its plate and stator"
+}

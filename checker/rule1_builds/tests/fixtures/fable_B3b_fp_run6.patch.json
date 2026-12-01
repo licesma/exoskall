@@ -1,0 +1,112 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 1 FAILS: link_56.ribbon runs into A6.stator (the link and the module it lands on are one rigid body: tested at home, no exemption)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     4,
+     "centre_line"
+    ],
+    [
+     {
+      "n0": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "n1": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "p0": [
+       74.99864272791187,
+       0.0017117197109256497,
+       238.00127282854743
+      ],
+      "p1": [
+       198.99864272372923,
+       0.0026226745765433085,
+       238.00172830598015
+      ],
+      "type": "line"
+     },
+     {
+      "n0": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "n1": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "p0": [
+       198.99864272372923,
+       0.0026226745765433085,
+       238.00172830598015
+      ],
+      "p1": [
+       200.99887964790565,
+       0.0022950560541407468,
+       173.50173565373385
+      ],
+      "type": "line"
+     },
+     {
+      "n0": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "n1": [
+       -3.6732440919140076e-06,
+       5.3071526016721e-06,
+       0.9999999999791708
+      ],
+      "p0": [
+       200.99887964790565,
+       0.0022950560541407468,
+       173.50173565373385
+      ],
+      "p1": [
+       110.49887965095832,
+       0.0016302059304439877,
+       173.50140322867205
+      ],
+      "type": "line"
+     }
+    ]
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run6.py (call 2; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not one connected body"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "B3b clean: link_56 straight down module A6 axis: A6-frame points (0,64.5,-64), (0,64.5,60), (0,0,62), (0,0,-28.5)"
+}

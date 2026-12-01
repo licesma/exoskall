@@ -1,0 +1,51 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 5 FAILS: R5 web under 3.0",
+ "patch": {
+  "scale": [
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "outline_xy"
+    ],
+    0.98
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "outline"
+    ],
+    0.98
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run3.py (call 4; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": true,
+  "R1_codes": [],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 web under 3.0"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "E1 link_23 plate outline scaled 0.980"
+}

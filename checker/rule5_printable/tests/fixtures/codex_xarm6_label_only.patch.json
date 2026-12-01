@@ -1,0 +1,27 @@
+{
+ "base": {
+  "arm": "xarm6",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/xarm6.plan.json",
+  "sha256": "68ca81f6115baf6bc595b9deef0c1a9e8fedff9189c0636514c9978094d8f619"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/relabeled-xarm6.json",
+ "edited_dump_sha256": "c1ac9853e0c0969f6e245364dea66784e2925ffd5e1a1adebd5dc60ece2a6cce",
+ "expected": "rule 5 numbers unchanged (scorer-2: web 2.999881 became 10.999881 and the verdict flipped)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     4,
+     "attach"
+    ],
+    "edge"
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/baseline_evidence.py",
+ "scorer3_test": "CodexAudit.test_label_does_not_move_a_measurement",
+ "source_issue": "EXO-579",
+ "what": "xArm6 last link's attach label face changed to edge, geometry untouched"
+}

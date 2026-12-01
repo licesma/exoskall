@@ -1,0 +1,183 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/collide/offgrid.json",
+ "edited_dump_sha256": "155390c16b1c05d995cd88064b5e7f04599ad77973cae5f716e9a1839df3caeb",
+ "expected": "a contact that exists must not be missed for falling between samples; coverage 63 of 64 may still pass (one collision can coexist with 95 percent)",
+ "patch": {
+  "delete": [
+   [
+    "links",
+    0,
+    "plate",
+    "outline"
+   ],
+   [
+    "links",
+    1,
+    "plate",
+    "outline"
+   ]
+  ],
+  "set": [
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "mating_face_z"
+    ],
+    -32.0
+   ],
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "origin",
+     0
+    ],
+    498.7005045964556
+   ],
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "origin",
+     1
+    ],
+    32.246453403727585
+   ],
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "origin",
+     2
+    ],
+    86.97185820813827
+   ],
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "outline_xy"
+    ],
+    [
+     [
+      -0.25,
+      -0.25
+     ],
+     [
+      0.25,
+      -0.25
+     ],
+     [
+      0.25,
+      0.25
+     ],
+     [
+      -0.25,
+      0.25
+     ]
+    ]
+   ],
+   [
+    [
+     "links",
+     0,
+     "plate",
+     "z",
+     1
+    ],
+    -32.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "mating_face_z"
+    ],
+    -32.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     0
+    ],
+    500.00022086068
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     1
+    ],
+    32.24657562063777
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     2
+    ],
+    122.99988263136845
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "outline_xy"
+    ],
+    [
+     [
+      -0.25,
+      -0.25
+     ],
+     [
+      0.25,
+      -0.25
+     ],
+     [
+      0.25,
+      0.25
+     ],
+     [
+      -0.25,
+      0.25
+     ]
+    ]
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "z",
+     1
+    ],
+    -32.0
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/collide/off_grid.py, mini_gate.py",
+ "scorer3_test": null,
+ "source_issue": "EXO-581",
+ "what": "PiPER plates of links[0] and links[1] made 0.5 mm squares 500 mm off the A2 axis that touch only at A2 = 4.132102 deg, between sampling grid angles"
+}

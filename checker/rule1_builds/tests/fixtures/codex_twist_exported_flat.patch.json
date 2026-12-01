@@ -1,0 +1,52 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/twist.json",
+ "edited_dump_sha256": "218daeb58b08ca6b46643471dbfe358bffb840fd925af07fa527480e184b7837",
+ "expected": "rule 1 FAILS: the exported section turns 90.00 deg with no recorded roll",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     0
+    ],
+    4.1185050060863645e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     1
+    ],
+    -2.653559537135627e-06
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     2
+    ],
+    -0.9999999999879982
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_twist_exported_flat",
+ "source_issue": "EXO-581",
+ "what": "YAM link_23 first segment n1 = n0 turned 90 deg about the tangent, no roll recorded"
+}

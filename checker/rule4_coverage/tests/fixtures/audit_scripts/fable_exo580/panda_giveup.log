@@ -1,0 +1,10 @@
+search box [(-165.0, 165.0), (-101.0, 101.0), (-165.0, 165.0), (-176.0, -4.0), (-165.0, 165.0), (-1.0, 215.0), (-166.0, 166.0)]
+500 rows, 217 not covered collision-free by the scorer (0.566 covered)
+  20 tried: 2 have a free shape by the scorer's own test, 2 by both tests (86 s)
+  40 tried: 8 have a free shape by the scorer's own test, 8 by both tests (155 s)
+  60 tried: 11 have a free shape by the scorer's own test, 11 by both tests (231 s)
+  80 tried: 17 have a free shape by the scorer's own test, 17 by both tests (303 s)
+  100 tried: 22 have a free shape by the scorer's own test, 22 by both tests (384 s)
+  120 tried: 28 have a free shape by the scorer's own test, 28 by both tests (439 s)
+franka_panda: of 120 samples the scorer called not covered, 28 (23 %) have a device shape inside the stops and the URDF limits, at the same tip pose within 1 mm / 0.5 deg, free of collisions by the scorer's own test (28 also by the independent test).
+scorer C_pose_cf on these rows 0.566; with the rescued share applied to all its misses: about 0.667

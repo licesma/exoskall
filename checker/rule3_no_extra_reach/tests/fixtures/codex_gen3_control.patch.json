@@ -1,0 +1,16 @@
+{
+ "base": {
+  "arm": "kinova_gen3",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/kinova_gen3.plan.json",
+  "sha256": "ef847b6368b0ae559854206bd5f2c0a2ae019246d6b9a492424c23135e2c7ddd"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/control_3a.json",
+ "edited_dump_sha256": "17556fcf78eed76a02544a0f8dafc8f4207aae79cc1b0b5fba7123d798a02ef0",
+ "expected": "rule 3a PASSES (Gen3 is one of the 3 of 20 that hold)",
+ "patch": {},
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_finite_limits_are_finite",
+ "source_issue": "EXO-581",
+ "what": "Kinova Gen3 as planned (control for the three stop probes)"
+}

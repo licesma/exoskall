@@ -1,0 +1,39 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/no_links.json",
+ "edited_dump_sha256": "376e6dcf4e64621e61a387143d6596c72f90bae5ed7facdd5f6d6c6b51aaa1e2",
+ "expected": "rule 1 FAILS, links_planned 0 (scorer-2 passed)",
+ "patch": {
+  "delete": [
+   [
+    "links",
+    0
+   ],
+   [
+    "links",
+    1
+   ],
+   [
+    "links",
+    2
+   ],
+   [
+    "links",
+    3
+   ],
+   [
+    "links",
+    4
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_missing_and_extra_links",
+ "source_issue": "EXO-581",
+ "what": "YAM with every link removed (links = [])"
+}

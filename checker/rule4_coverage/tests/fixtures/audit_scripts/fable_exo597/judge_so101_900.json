@@ -1,0 +1,58 @@
+{
+ "key": "so101",
+ "rules": {
+  "1": {
+   "pass": false,
+   "refused": [
+    "link_A45"
+   ],
+   "end_link": "planned"
+  },
+  "2": {
+   "pass": false,
+   "axis_rad": 8.470329472543005e-22,
+   "off_mm": 4.2282590209548535e-14,
+   "no_stop": [
+    "A4"
+   ],
+   "mount": "mount link gripper_link: recorded frame 6.40e-14 mm / 1.21e-06 deg off own FK; flange origin 0.000 mm off the mount face plane, 0.0 mm off the last axis (mount r 26.0); rotor face 16.0 mm under the flange origin; flange axes . face normal ['0.000', '0.000', '1.000']"
+  },
+  "3": {
+   "pass": false,
+   "rows": [
+    "A1 stop -110.000..110.000 vs URDF -110.000..110.000 (overtravel +1.4e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A2 stop -100.000..100.000 vs URDF -100.000..100.000 (overtravel +4.3e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A3 stop -96.830..96.830 vs URDF -96.830..96.830 (overtravel -1.4e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A4 NO STOP (URDF -95.0..95.0)",
+    "A5 stop -157.211..162.789 vs URDF -157.211..162.789 (overtravel +2.8e-14 deg; engages 4.95 mm radially, 3.2 axially)"
+   ]
+  },
+  "5": {
+   "pass": true,
+   "web_min": 3.009906639974394,
+   "ring_min": 6.1497113643502335,
+   "bend_max": 89.99999999999989,
+   "heads": []
+  },
+  "4": {
+   "pass": false,
+   "c_pose": 0.877,
+   "ci": 0.020772192951154674,
+   "c_conf": 0.877,
+   "planner": 0.875,
+   "home": [],
+   "lost_by": {
+    "link_A12.plate x link_A34.ribbon": 70,
+    "A1.stator x A5.stator": 37,
+    "A1.stator x A5.pad": 3,
+    "A1.stator x end.mount": 4,
+    "A1.xl330 x A5.stator": 2,
+    "link_A23.ribbon x link_A34.ribbon": 4,
+    "A1.jstop x A5.stator": 2,
+    "A1.stator x A5.xl330": 1
+   },
+   "n": 1000,
+   "tool": false
+  }
+ }
+}

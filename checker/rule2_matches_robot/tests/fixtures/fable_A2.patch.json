@@ -1,0 +1,97 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 2a FAILS (0.5 deg tilt)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     4,
+     "R",
+     1,
+     0
+    ],
+    7.314076122954397e-06
+   ],
+   [
+    [
+     "modules",
+     4,
+     "R",
+     1,
+     1
+    ],
+    0.9999619693363963
+   ],
+   [
+    [
+     "modules",
+     4,
+     "R",
+     1,
+     2
+    ],
+    -0.008721228547670604
+   ],
+   [
+    [
+     "modules",
+     4,
+     "R",
+     2,
+     0
+    ],
+    3.7371739484039605e-06
+   ],
+   [
+    [
+     "modules",
+     4,
+     "R",
+     2,
+     1
+    ],
+    0.008721228520510042
+   ],
+   [
+    [
+     "modules",
+     4,
+     "R",
+     2,
+     2
+    ],
+    0.9999619693563985
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run1.py (call 4; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not one connected body",
+   "R1 link not between consecutive modules",
+   "R1 link missing"
+  ],
+  "R2_axes": false,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)",
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "A2 axis tilted 0.5 deg"
+}

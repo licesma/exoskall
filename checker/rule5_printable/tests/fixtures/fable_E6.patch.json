@@ -1,0 +1,127 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 5 FAILS: section under the smallest printed link (25 x 7.8)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     0,
+     "section",
+     "thickness"
+    ],
+    2.0
+   ],
+   [
+    [
+     "links",
+     0,
+     "section",
+     "width"
+    ],
+    6.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "section",
+     "thickness"
+    ],
+    2.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "section",
+     "width"
+    ],
+    6.0
+   ],
+   [
+    [
+     "links",
+     2,
+     "section",
+     "thickness"
+    ],
+    2.0
+   ],
+   [
+    [
+     "links",
+     2,
+     "section",
+     "width"
+    ],
+    6.0
+   ],
+   [
+    [
+     "links",
+     3,
+     "section",
+     "thickness"
+    ],
+    2.0
+   ],
+   [
+    [
+     "links",
+     3,
+     "section",
+     "width"
+    ],
+    6.0
+   ],
+   [
+    [
+     "links",
+     4,
+     "section",
+     "thickness"
+    ],
+    2.0
+   ],
+   [
+    [
+     "links",
+     4,
+     "section",
+     "width"
+    ],
+    6.0
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run3.py (call 10; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": true,
+  "R1_codes": [],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 section under the smallest printed link",
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 section under the smallest printed link",
+   "R5 section under the smallest printed link",
+   "R5 section under the smallest printed link",
+   "R5 section under the smallest printed link"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "E6 every ribbon 6 x 2 mm"
+}

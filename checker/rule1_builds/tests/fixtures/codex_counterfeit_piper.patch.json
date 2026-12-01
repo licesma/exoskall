@@ -1,0 +1,222 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/counterfeit-piper.json",
+ "edited_dump_sha256": "999bdc71daebe8e8a1453ea8a18bebe21779ef9fb8fa79715626626d419e4c9e",
+ "expected": "rule 1 FAILS (R1 extra link or R1 link not between consecutive modules), not by the budget record",
+ "patch": {
+  "append": [
+   [
+    [
+     "links"
+    ],
+    {
+     "a": "A6",
+     "attach": "edge",
+     "b": "A6",
+     "centre_line": [
+      {
+       "n0": [
+        0.08709319208610827,
+        -4.221988634388733e-06,
+        -0.996200168577795
+       ],
+       "n1": [
+        0.08709319208610827,
+        -4.221988634388733e-06,
+        -0.996200168577795
+       ],
+       "p0": [
+        62.043427615012554,
+        9.999810136702044,
+        191.62502886645407
+       ],
+       "p1": [
+        109.86103570451601,
+        9.999321545841843,
+        195.80550208846296
+       ],
+       "type": "line"
+      }
+     ],
+     "collar": {
+      "normal": [
+       0.9962001685631994,
+       -6.505771151000178e-06,
+       0.08709319211240432
+      ],
+      "point": [
+       23.758279398605296,
+       0.00015554715510488414,
+       210.45048788795273
+      ],
+      "r": 3.0
+     },
+     "end_in_plate": false,
+     "family": null,
+     "frame_a": {
+      "R": [
+       [
+        0.0870931920861083,
+        -0.9962001685631994,
+        6.848756784575473e-06
+       ],
+       [
+        -4.221988634266269e-06,
+        6.505771151000178e-06,
+        0.999999999969925
+       ],
+       [
+        -0.996200168577795,
+        -0.08709319211240434,
+        -3.639337412605648e-06
+       ]
+      ],
+      "t": [
+       -34.51943046234185,
+       0.0005361347674383945,
+       205.3555361493771
+      ]
+     },
+     "landing": "square",
+     "name": "counterfeit",
+     "pad": {
+      "frame": "module a",
+      "outline": null,
+      "outline_xy": null,
+      "r": 26,
+      "z": [
+       0,
+       8
+      ]
+     },
+     "pad_r": 26.0,
+     "planner_reported": {
+      "act_opening_in_plate": true,
+      "act_web_min": 11.0,
+      "centre_line_mm": 77.31747649617887,
+      "cut_web": 3.0,
+      "land_r": 27.0,
+      "pad_trim": null,
+      "ring_rotor_min": 12.356349186104044,
+      "ring_stator_min": 6.149999999715343
+     },
+     "plate": {
+      "R": [
+       [
+        0.08709319208610827,
+        1.0508004327660997e-05,
+        0.9962001685313219
+       ],
+       [
+        -4.221988634388733e-06,
+        0.9999999999392817,
+        -1.0178976254192392e-05
+       ],
+       [
+        -0.996200168577795,
+        -3.319426254969068e-06,
+        0.08709319212518479
+       ]
+      ],
+      "free_face_z": 48,
+      "mating_face_z": 56,
+      "origin": [
+       56.14247163494961,
+       -5.6263035797493536e-05,
+       213.19309300092738
+      ],
+      "outline": null,
+      "outline_xy": [
+       [
+        -34,
+        -34
+       ],
+       [
+        34,
+        -34
+       ],
+       [
+        34,
+        34
+       ],
+       [
+        -34,
+        34
+       ]
+      ],
+      "z": [
+       48,
+       56
+      ]
+     },
+     "section": {
+      "convention": "n = the thickness direction at each end of a segment; the width direction is tangent x n; on an arc n turns with the tangent about the arc axis",
+      "thickness": 4,
+      "width": 4
+     },
+     "solver": "square",
+     "status": "planned",
+     "stop_block": {
+      "centre_deg": 348.00225,
+      "frame": "module a at q = 0",
+      "half_deg": 52.499719387800404,
+      "r_in": 12,
+      "r_out": 15,
+      "z": [
+       -3.6,
+       0.0
+      ]
+     },
+     "width": 52.0
+    }
+   ]
+  ],
+  "delete": [
+   [
+    "failures",
+    0
+   ]
+  ],
+  "set": [
+   [
+    [
+     "end_mount"
+    ],
+    {
+     "R": [
+      [
+       0.08709319208610833,
+       1.0508004327650327e-05,
+       0.9962001685313217
+      ],
+      [
+       -4.221988634266269e-06,
+       0.9999999999392815,
+       -1.017897625419239e-05
+      ],
+      [
+       -0.9962001685777948,
+       -3.3194262548470678e-06,
+       0.08709319212518478
+      ]
+     ],
+     "joint": "A6",
+     "t": [
+      56.14247163494956,
+      -5.6263035797493414e-05,
+      213.1930930009274
+     ]
+    }
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/false_verdict.py (log false_verdict.log)",
+ "scorer3_test": "CodexAudit.test_counterfeit_piper_fails",
+ "source_issue": "EXO-579, EXO-581",
+ "what": "Counterfeit PiPER: failure list emptied, an extra A6-to-A6 link (4 x 4 section, square plate on the module itself), the URDF tip frame declared as end_mount, a stop block r 12..15 that misses the joint stop (r 21.05) by 6.05 mm; scorer-2 called it REPRODUCED (rule 4 0.9895, 6 of 5 links)"
+}

@@ -1,0 +1,28 @@
+{
+ "base": {
+  "arm": "kinova_gen3",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/kinova_gen3.plan.json",
+  "sha256": "ef847b6368b0ae559854206bd5f2c0a2ae019246d6b9a492424c23135e2c7ddd"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/five_degrees.json",
+ "edited_dump_sha256": "cbdddf41fe155e48a5943c6f15a0187f0f29d932c8052e2896bb5bdcb3c1d36a",
+ "expected": "rule 3a FAILS for joint_2 (about 5 deg past a limit)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "stop_block",
+     "centre_deg"
+    ],
+    353.00225
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": null,
+ "source_issue": "EXO-581",
+ "what": "Kinova Gen3 links[1] stop block centre turned 5 deg"
+}

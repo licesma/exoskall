@@ -1,0 +1,79 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/tilt.json",
+ "edited_dump_sha256": "8e41f5d3a3764a8ece1625bd8d3e3b28c8490c0aa4193dbd1f45faf88c898476",
+ "expected": "rule 2a FAILS (axis 0.5 deg off)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     2,
+     "R",
+     0,
+     1
+    ],
+    -0.9999618589201655
+   ],
+   [
+    [
+     "modules",
+     2,
+     "R",
+     0,
+     2
+    ],
+    0.008733881609048557
+   ],
+   [
+    [
+     "modules",
+     2,
+     "R",
+     1,
+     1
+    ],
+    -0.00873388163085905
+   ],
+   [
+    [
+     "modules",
+     2,
+     "R",
+     1,
+     2
+    ],
+    -0.9999618589143751
+   ],
+   [
+    [
+     "modules",
+     2,
+     "R",
+     2,
+     1
+    ],
+    -4.072506905569539e-06
+   ],
+   [
+    [
+     "modules",
+     2,
+     "R",
+     2,
+     2
+    ],
+    5.342921904824304e-06
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "PlantedFaults.test_axis_tilted",
+ "source_issue": "EXO-581",
+ "what": "YAM module A3 frame turned 0.5 deg about its x"
+}

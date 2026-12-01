@@ -1,0 +1,15 @@
+measured stator s0,s1 r0,r1 z0,z1 [160.502249, 175.502252, 21.049998, 27.000001, -4, -0.4]
+
+ /private/tmp/codex_exo/scratch_review3/results/so101-120-1.json so101
+nominal mount FK mm,deg; material face normal deg; actual axial height 6.396127719509525e-14 1.2074182697257333e-06 1.2074182697257333e-06 15.999999999999988
+physical centre/declared origin offset mm 5.729966329291556e-14
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+shoulder_pan missing carrier, use intended cap for box
+shoulder_lift contact deg [-100.000042, 100.000041] URDF deg [-100.000043, 100.000043] overlap mm 4.950002 3.2
+elbow_flex contact deg [-96.829865, 96.829867] URDF deg [-96.829867, 96.829867] overlap mm 4.950002 3.2
+wrist_flex missing carrier, use intended cap for box
+wrist_roll contact deg [-157.211024, 162.789339] URDF deg [-157.211025, 162.789342] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 1e-06]
+last-joint only: hit/poses 0 66 example None
+all-joint: hit/poses 39 512 example ([53.94444, 80.357349, 79.845106, 86.25755, -130.672719], ('A2', 'stator.3mf', [3.703583, -26.744784, -24.5], 6.791))

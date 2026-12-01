@@ -1,0 +1,117 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 5 FAILS: a wall on link_34's rotor screw at 90 deg",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     2,
+     "centre_line"
+    ],
+    [
+     {
+      "n0": [
+       -4.119016023214605e-06,
+       5.307149326848105e-06,
+       0.9999999999774339
+      ],
+      "n1": [
+       -4.119016023214605e-06,
+       5.307149326848105e-06,
+       0.9999999999774339
+      ],
+      "p0": [
+       -255.00008925046035,
+       -10.601873335514515,
+       113.49911203141428
+      ],
+      "p1": [
+       -255.0001774071489,
+       1.398126663992672,
+       113.49904834525925
+      ],
+      "type": "line"
+     },
+     {
+      "n0": [
+       -4.119016023214605e-06,
+       5.307149326848105e-06,
+       0.9999999999774339
+      ],
+      "n1": [
+       -4.119016023214605e-06,
+       5.307149326848105e-06,
+       0.9999999999774339
+      ],
+      "p0": [
+       -255.0001774071489,
+       1.398126663992672,
+       113.49904834525925
+      ],
+      "p1": [
+       -244.0002067931019,
+       5.398207474366695,
+       113.49907242528829
+      ],
+      "type": "line"
+     },
+     {
+      "n0": [
+       7.346390712180985e-06,
+       -0.9999999999589323,
+       5.30717958665097e-06
+      ],
+      "n1": [
+       7.346390712180985e-06,
+       -0.9999999999589323,
+       5.30717958665097e-06
+      ],
+      "p0": [
+       -244.0002067931019,
+       5.398207474366696,
+       113.49907242528829
+      ],
+      "p1": [
+       0.9985728028865708,
+       5.400325768269148,
+       173.50027235561564
+      ],
+      "type": "line"
+     }
+    ]
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run5.py (call 4; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not one connected body"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 web under 3.0",
+   "R5 screw ring under 2.0",
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "E7 link_34: a wall standing on its pad over the rotor screw at 90 deg"
+}

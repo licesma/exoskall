@@ -1,0 +1,9 @@
+BEGIN /private/tmp/codex_exo/scratch_review3/results/yam-900-1.pkl N 600 disconnected None devdeg [(-150.0, 180.0), (-0.0, 210.0), (-0.0, 180.0), (-97.0, 90.0), (-90.0, 90.0), (-120.0, 120.0)]
+static None
+100 Counter({'same': 97, 'unresolved': 3}) Counter({'same': 92})
+200 Counter({'same': 195, 'unresolved': 5}) Counter({'same': 186})
+300 Counter({'same': 292, 'unresolved': 8}) Counter({'same': 281})
+400 Counter({'same': 391, 'unresolved': 9}) Counter({'same': 377})
+500 Counter({'same': 491, 'unresolved': 9}) Counter({'same': 473})
+600 Counter({'same': 586, 'unresolved': 14}) Counter({'same': 563})
+RESULT {"file": "yam-900-1.pkl", "n": 600, "cpu": 5.001168000000001, "seed": 578, "split": null, "planner": 0.9766666666666667, "counts": {"same": 586, "unresolved": 14}, "robot_conditioned": {"same": 563}, "mesh_links": [8754, 6172, 29914, 30150, 3708, 1136, 0], "commonFKmax": [5.88379155421426e-13, 1.2074182697257333e-06], "top": [[["Y1.stator", "link_Y56.plate"], 5], [["Y1.stator", "Y5.stator"], 1], [["link_Y12.ribbon", "link_Y34.ribbon"], 1], [["Y1.stator", "Y6.mount"], 1], [["Y1.stator", "Y6.pad"], 1], [["link_Y12.ribbon", "link_Y34.plate"], 1]]}

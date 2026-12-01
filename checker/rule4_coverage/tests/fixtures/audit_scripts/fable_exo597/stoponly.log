@@ -1,0 +1,20 @@
+ 1 franka_panda   7 joints, capped 1 (332), 3 (332), 5 (332), 7 (332): stop-only C_pose 1.000 +- 0.000 (same 290, full turn 0, other branch 10 of 300) 0 s
+ 2 wx250s         6 joints, capped 1 (360), 4 (360), 6 (360): stop-only C_pose 0.963 +- 0.022 (same 240, full turn 0, other branch 49 of 300) 14 s
+ 3 ur5e           6 joints, capped 1 (720), 2 (720), 3 (360), 4 (720), 5 (720), 6 (720): stop-only C_pose 0.937 +- 0.028 (same 8, full turn 178, other branch 95 of 300) 25 s
+ 4 so101          5 joints, capped none: stop-only C_pose 1.000 (same 1, full turn 0, other branch 0 of 1) 0 s
+ 5 vx300s         6 joints, capped 1 (360), 4 (360), 6 (360): stop-only C_pose 0.967 +- 0.021 (same 240, full turn 0, other branch 50 of 300) 12 s
+ 6 kuka_iiwa14    7 joints, capped 1 (340), 3 (340), 5 (340), 7 (350): stop-only C_pose 1.000 +- 0.000 (same 260, full turn 0, other branch 40 of 300) 2 s
+ 7 sawyer         7 joints, capped 1 (350), 2 (349), 3 (349), 4 (349), 5 (341), 6 (341), 7 (540): stop-only C_pose 1.000 +- 0.000 (same 114, full turn 71, other branch 115 of 300) 6 s
+ 8 xarm7          7 joints, capped 1 (720), 3 (720), 5 (720), 7 (720): stop-only C_pose 1.000 +- 0.000 (same 9, full turn 201, other branch 90 of 300) 6 s
+ 9 kinova_gen3    7 joints, capped none: stop-only C_pose 1.000 (same 1, full turn 0, other branch 0 of 1) 0 s
+10 franka_fr3     7 joints, capped 1 (332), 3 (332), 7 (350): stop-only C_pose 0.997 +- 0.007 (same 280, full turn 0, other branch 19 of 300) 2 s
+11 piper          6 joints, capped none: stop-only C_pose 1.000 (same 1, full turn 0, other branch 0 of 1) 0 s
+12 kinova_jaco2   6 joints, capped none: stop-only C_pose 1.000 (same 1, full turn 0, other branch 0 of 1) 0 s
+13 koch_v11       5 joints, capped 1 (360), 2 (360), 3 (360), 4 (360), 5 (360): stop-only C_pose 0.807 +- 0.046 (same 193, full turn 0, other branch 49 of 300) 30 s
+14 flexiv_rizon4  7 joints, capped 3 (350), 5 (350), 6 (350), 7 (350): stop-only C_pose 0.997 +- 0.007 (same 237, full turn 0, other branch 62 of 300) 6 s
+15 ur10e          6 joints, capped 1 (720), 2 (720), 3 (360), 4 (720), 5 (720), 6 (720): stop-only C_pose 0.933 +- 0.029 (same 8, full turn 178, other branch 94 of 300) 32 s
+16 ur3e           6 joints, capped 1 (720), 2 (720), 3 (360), 4 (720), 5 (720): stop-only C_pose 0.960 +- 0.023 (same 16, full turn 180, other branch 92 of 300) 958 s
+17 xarm6          6 joints, capped 1 (720), 4 (720), 6 (720): stop-only C_pose 0.940 +- 0.027 (same 34, full turn 191, other branch 57 of 300) 8 s
+18 kuka_iiwa7     7 joints, capped 1 (340), 3 (340), 5 (340), 7 (350): stop-only C_pose 1.000 +- 0.000 (same 260, full turn 0, other branch 40 of 300) 1 s
+19 arx_l5         6 joints, capped 1 (1146), 2 (1146), 3 (1146), 4 (1146), 5 (1146), 6 (1146): stop-only C_pose 0.947 +- 0.026 (same 0, full turn 133, other branch 151 of 300) 14 s
+20 unitree_z1     6 joints, capped none: stop-only C_pose 1.000 (same 1, full turn 0, other branch 0 of 1) 0 s

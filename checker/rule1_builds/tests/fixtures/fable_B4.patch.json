@@ -1,0 +1,89 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "FAILS: sharp corner (scorer-3 reports it under rule 1; Fable counted it under rule 5)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     3,
+     "centre_line"
+    ],
+    [
+     {
+      "n0": [
+       -7.346390712180985e-06,
+       0.9999999999589323,
+       -5.30717958665097e-06
+      ],
+      "n1": [
+       -7.346390712180985e-06,
+       0.9999999999589323,
+       -5.30717958665097e-06
+      ],
+      "p0": [
+       0.9983340451883659,
+       37.900325766778494,
+       173.50009987227907
+      ],
+      "p1": [
+       74.9972340407951,
+       37.90086939579272,
+       173.50088796872035
+      ],
+      "type": "line"
+     },
+     {
+      "n0": [
+       -7.346390712180985e-06,
+       0.9999999999589323,
+       -5.30717958665097e-06
+      ],
+      "n1": [
+       -7.346390712180985e-06,
+       0.9999999999589323,
+       -5.30717958665097e-06
+      ],
+      "p0": [
+       74.9972340407951,
+       37.90086939579272,
+       173.50088796872035
+      ],
+      "p1": [
+       74.99711649777944,
+       37.90103922352813,
+       205.50067168474965
+      ],
+      "type": "line"
+     }
+    ]
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run3.py (call 11; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not one connected body"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "B4 link_45: the bend replaced by a sharp corner"
+}

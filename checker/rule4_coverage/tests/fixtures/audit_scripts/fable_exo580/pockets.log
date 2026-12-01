@@ -1,0 +1,22 @@
+franka_panda       adjacent-body free product 0.440, connected-to-reference product 0.440
+wx250s             adjacent-body free product 0.834, connected-to-reference product 0.834
+ur5e               adjacent-body free product 0.470, connected-to-reference product 0.470
+so101              adjacent-body free product 1.000, connected-to-reference product 1.000
+vx300s             adjacent-body free product 0.953, connected-to-reference product 0.953
+kuka_iiwa14        adjacent-body free product 1.000, connected-to-reference product 1.000
+sawyer             adjacent-body free product 1.000, connected-to-reference product 1.000
+xarm7              adjacent-body free product 0.584, connected-to-reference product 0.584
+kinova_gen3        adjacent-body free product 0.753, connected-to-reference product 0.753
+franka_fr3         adjacent-body free product 0.284, connected-to-reference product 0.284
+piper              adjacent-body free product 1.000, connected-to-reference product 1.000
+kinova_jaco2       adjacent-body free product 1.000, connected-to-reference product 1.000
+koch_v11           adjacent-body free product 0.355, connected-to-reference product 0.355
+flexiv_rizon4      adjacent-body free product 1.000, connected-to-reference product 1.000
+ur10e              adjacent-body free product 0.492, connected-to-reference product 0.492
+ur3e               adjacent-body free product 0.442, connected-to-reference product 0.442
+xarm6              adjacent-body free product 0.587, connected-to-reference product 0.587
+kuka_iiwa7         adjacent-body free product 1.000, connected-to-reference product 1.000
+arx_l5             adjacent-body free product 0.272, connected-to-reference product 0.239
+      joint2: free 0.621, reachable from ref 0.545, ref 0.0 , adjacent-body bands [(-139, -15)]
+unitree_z1         adjacent-body free product 1.000, connected-to-reference product 1.000
+yam                adjacent-body free product 0.564, connected-to-reference product 0.564

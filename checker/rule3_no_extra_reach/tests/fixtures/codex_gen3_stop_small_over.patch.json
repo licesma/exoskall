@@ -1,0 +1,28 @@
+{
+ "base": {
+  "arm": "kinova_gen3",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/kinova_gen3.plan.json",
+  "sha256": "ef847b6368b0ae559854206bd5f2c0a2ae019246d6b9a492424c23135e2c7ddd"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/small_over.json",
+ "edited_dump_sha256": "f17f1b24c735383d4136cb488f7c4bc075b764cb84bc8d19450f6a9c0648a493",
+ "expected": "rule 3a FAILS for joint_2 (0.005 deg overtravel, above the 1e-6 deg numerical tolerance)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "stop_block",
+     "centre_deg"
+    ],
+    348.00725
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": null,
+ "source_issue": "EXO-581",
+ "what": "Kinova Gen3 links[1] stop block centre turned 0.005 deg"
+}

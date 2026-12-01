@@ -1,0 +1,9 @@
+BEGIN results/ur5e-120-1.pkl N 600 disconnected True devdeg [(-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0), (-165.0, 165.0)]
+static ('A1.pad', 'A2.pad')
+100 Counter({'unresolved': 100}) Counter({'unresolved': 100})
+200 Counter({'unresolved': 200}) Counter({'unresolved': 200})
+300 Counter({'unresolved': 300}) Counter({'unresolved': 300})
+400 Counter({'unresolved': 400}) Counter({'unresolved': 400})
+500 Counter({'unresolved': 500}) Counter({'unresolved': 500})
+600 Counter({'unresolved': 600}) Counter({'unresolved': 600})
+RESULT {"file": "ur5e-120-1.pkl", "n": 600, "split": true, "planner": 0.0, "counts": {"unresolved": 600}, "robot_conditioned": {"unresolved": 600}, "mesh_links": null, "commonFKmax": [8.395536756268744e-13, 2.4148365394514667e-06], "top": [["stops", 230], [["A1.pad", "A2.pad"], 216], [["A1.stator", "link_A23.ribbon"], 154]]}

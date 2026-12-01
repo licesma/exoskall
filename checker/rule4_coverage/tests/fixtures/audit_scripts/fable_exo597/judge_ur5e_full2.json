@@ -1,0 +1,49 @@
+{
+ "key": "ur5e",
+ "rules": {
+  "1": {
+   "pass": true,
+   "refused": [],
+   "end_link": "planned"
+  },
+  "2": {
+   "pass": true,
+   "axis_rad": 0.0,
+   "off_mm": 9.956631486815676e-15,
+   "no_stop": [],
+   "mount": "mount link flange: recorded frame 1.15e-13 mm / 0.00e+00 deg off own FK; flange origin 0.000 mm off the mount face plane, 0.0 mm off the last axis (mount r 26.0); rotor face 16.0 mm under the flange origin; flange axes . face normal ['1.000', '0.000', '0.000']"
+  },
+  "3": {
+   "pass": true,
+   "rows": [
+    "A1 stop -165.000..165.000 vs URDF -360.000..360.000 (overtravel -2.0e+02 deg, CAPPED: 390.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)",
+    "A2 stop -165.000..165.000 vs URDF -360.000..360.000 (overtravel -2.0e+02 deg, CAPPED: 390.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)",
+    "A3 stop -165.000..165.000 vs URDF -180.000..180.000 (overtravel -1.5e+01 deg, CAPPED: 30.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)",
+    "A4 stop -165.000..165.000 vs URDF -360.000..360.000 (overtravel -2.0e+02 deg, CAPPED: 390.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)",
+    "A5 stop -165.000..165.000 vs URDF -360.000..360.000 (overtravel -2.0e+02 deg, CAPPED: 390.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)",
+    "A6 stop -165.000..165.000 vs URDF -360.000..360.000 (overtravel -2.0e+02 deg, CAPPED: 390.0 deg of the range given up; engages 4.95 mm radially, 3.2 axially)"
+   ]
+  },
+  "5": {
+   "pass": true,
+   "web_min": 3.009970887288216,
+   "ring_min": 6.149711357684458,
+   "bend_max": 50.35230998696562,
+   "heads": []
+  },
+  "4": {
+   "pass": false,
+   "c_pose": 0.4716666666666667,
+   "ci": 0.04075922981135457,
+   "c_conf": 0.006666666666666667,
+   "planner": 0.016666666666666666,
+   "home": [],
+   "lost_by": {
+    "outside the stops": 314,
+    "A1.stator x link_A23.ribbon": 3
+   },
+   "n": 600,
+   "tool": false
+  }
+ }
+}

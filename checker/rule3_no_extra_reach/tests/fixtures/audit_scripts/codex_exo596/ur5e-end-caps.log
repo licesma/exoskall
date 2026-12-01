@@ -1,0 +1,16 @@
+measured stator s0,s1 r0,r1 z0,z1 [160.502249, 175.502252, 21.049998, 27.000001, -4, -0.4]
+
+ results/ur5e-120-1.json ur5e
+nominal mount FK mm,deg; material face normal deg; actual axial height 1.1457157353758233e-13 0.0 0.0 16.00000000000003
+physical centre/declared origin offset mm 1.139086659085919e-13
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+shoulder_pan_joint missing carrier, use intended cap for box
+shoulder_lift_joint contact deg [-164.999999, 164.999998] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+elbow_joint contact deg [-164.999998, 164.999999] URDF deg [-180.0, 180.0] overlap mm 4.950002 3.2
+wrist_1_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+wrist_2_joint missing carrier, use intended cap for box
+wrist_3_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 0.0]
+last-joint only: hit/poses 0 67 example None
+all-joint: hit/poses 28 512 example ([105.740203, 48.01902, 105.585369, 96.152741, -163.833433, -84.071004], ('A3', 'straight ribbon', [-20.8, -274.088621, 4.0], 7.223))

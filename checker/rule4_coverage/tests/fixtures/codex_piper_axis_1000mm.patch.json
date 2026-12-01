@@ -1,0 +1,28 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/repro/piper_bad_axis.plan.json",
+ "edited_dump_sha256": "ece9af672b7581c3c5f6e7cc4f322f50d512c766e51f621fbfe8b2911b98337a",
+ "expected": "rule 4: the target at q = (90, 45, -80, 0, 0, 0) deg is not covered by the same joint angles",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     0,
+     "t",
+     0
+    ],
+    1000.0
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/repro/false_pose.py",
+ "scorer3_test": "CodexAudit.test_coverage_confirms_every_witness",
+ "source_issue": "EXO-579",
+ "what": "PiPER module A1 moved 1000 mm along world x: a same-angle witness must still be confirmed by forward kinematics"
+}

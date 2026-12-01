@@ -1,0 +1,28 @@
+{
+ "base": {
+  "arm": "kinova_gen3",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/kinova_gen3.plan.json",
+  "sha256": "ef847b6368b0ae559854206bd5f2c0a2ae019246d6b9a492424c23135e2c7ddd"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/no_contact.json",
+ "edited_dump_sha256": "c63a788b1362c4ab49ebde35769d723e6cb01bbae9a4de23f055cf852aac6887",
+ "expected": "rule 3a FAILS for joint_2: the stop does not engage",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "stop_block",
+     "r_out"
+    ],
+    20.5
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_finite_limits_are_finite",
+ "source_issue": "EXO-581",
+ "what": "Kinova Gen3 links[1] stop block r_out 20.5: it ends before the joint stop (r 21.05)"
+}

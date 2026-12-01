@@ -1,0 +1,48 @@
+{
+ "base": {
+  "arm": "franka_panda",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/franka_panda.plan.json",
+  "sha256": "726f487c93f44920491ae0f5e8515e8673c717ce2af0c9f7f9380e896113227d"
+ },
+ "expected": "rule 1 still FAILS on the seed record (the failure list is a claim)",
+ "patch": {
+  "delete": [
+   [
+    "failures",
+    0
+   ],
+   [
+    "failures",
+    1
+   ]
+  ],
+  "set": [
+   [
+    [
+     "status"
+    ],
+    "complete"
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run7.py (call 3; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 crash: first-joint seed (first_hint, EXO-524)",
+   "R1 link not one connected body"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": true,
+  "R5_codes": []
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "G2b Panda with its failure records removed and status complete"
+}

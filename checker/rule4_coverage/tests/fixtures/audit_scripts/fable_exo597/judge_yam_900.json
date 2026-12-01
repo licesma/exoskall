@@ -1,0 +1,65 @@
+{
+ "key": "yam",
+ "rules": {
+  "1": {
+   "pass": true,
+   "refused": [],
+   "end_link": "planned"
+  },
+  "2": {
+   "pass": true,
+   "axis_rad": 3.2311742677852644e-27,
+   "off_mm": 3.869117614283326e-14,
+   "no_stop": [],
+   "mount": "mount link gripper: recorded frame 5.92e-14 mm / 0.00e+00 deg off own FK; flange origin 0.000 mm off the mount face plane, 0.0 mm off the last axis (mount r 26.0); rotor face 27.7 mm under the flange origin; flange axes . face normal ['0.000', '0.000', '1.000']"
+  },
+  "3": {
+   "pass": true,
+   "rows": [
+    "A1 stop -150.000..180.000 vs URDF -150.000..180.000 (overtravel -2.8e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A2 stop -0.000..210.000 vs URDF -0.000..210.000 (overtravel +6.0e-15 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A3 stop -0.000..180.000 vs URDF 0.000..180.000 (overtravel +5.7e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A4 stop -97.000..90.000 vs URDF -97.000..90.000 (overtravel +7.1e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A5 stop -90.000..90.000 vs URDF -90.000..90.000 (overtravel -2.8e-14 deg; engages 4.95 mm radially, 3.2 axially)",
+    "A6 stop -120.000..120.000 vs URDF -120.000..120.000 (overtravel +1.4e-14 deg; engages 4.95 mm radially, 3.2 axially)"
+   ]
+  },
+  "5": {
+   "pass": true,
+   "web_min": 3.0099708869994943,
+   "ring_min": 6.149711364350312,
+   "bend_max": 90.00000000000001,
+   "heads": []
+  },
+  "4": {
+   "pass": true,
+   "c_pose": 0.9585,
+   "ci": 0.008919388992526336,
+   "c_conf": 0.9585,
+   "planner": 0.975,
+   "home": [],
+   "lost_by": {
+    "A2.stator x link_A45.ribbon": 12,
+    "A1.xl330 x A6.stator": 3,
+    "A1.xl330 x link_A56.plate": 5,
+    "link_A12.ribbon x link_A34.ribbon": 7,
+    "A1.stator x A5.stator": 9,
+    "A1.stator x link_A45.plate": 13,
+    "A1.stator x A6.stator": 3,
+    "A1.xl330 x A5.pad": 1,
+    "A1.stator x link_A56.plate": 14,
+    "A1.xl330 x A5.stator": 2,
+    "A1.xl330 x link_A45.plate": 3,
+    "link_A12.ribbon x link_A45.ribbon": 3,
+    "A1.stator x end.mount": 2,
+    "A1.pad x end.mount": 2,
+    "A1.stator x A5.pad": 1,
+    "link_A12.ribbon x link_A34.plate": 1,
+    "link_A12.ribbon x A4.pad": 1,
+    "A1.xl330 x end.mount": 1
+   },
+   "n": 2000,
+   "tool": false
+  }
+ }
+}

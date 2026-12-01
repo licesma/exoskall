@@ -1,0 +1,52 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/connected_off_centre.json",
+ "edited_dump_sha256": "b6f8d3ecff852a153209edd8fc0932cb0d211793b7d242c157ec6d2632e0c44d",
+ "expected": "rule 1 PASSES for link_23 (scorer-2 failed it: a false fail)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     0
+    ],
+    -244.00031375891777
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     1
+    ],
+    37.898122559427826
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     2
+    ],
+    81.49897556964487
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "CodexAudit.test_connected_off_centre_ribbon_passes",
+ "source_issue": "EXO-579",
+ "what": "YAM link_23 first segment end set to plate-frame (32, 0, -28.5): the centre line ends 2.41 mm outside the plate outline while its material overlaps the plate"
+}

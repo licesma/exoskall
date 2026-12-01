@@ -1,0 +1,60 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 1 FAILS: module dimensions differ from the doc; rule 3a FAILS (10 deg overtravel with the true 15 deg joint stop)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     3,
+     "stop_block",
+     "half_deg"
+    ],
+    73.99987684929366
+   ],
+   [
+    [
+     "module",
+     "joint_stop",
+     "hi_deg"
+    ],
+    180.50225
+   ],
+   [
+    [
+     "module",
+     "joint_stop",
+     "lo_deg"
+    ],
+    155.50225
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run2.py (call 8; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 module dimensions differ from the doc"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a overtravel past a URDF limit",
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "C6 dump claims a 25 deg joint stop, link stop 10 deg narrower"
+}

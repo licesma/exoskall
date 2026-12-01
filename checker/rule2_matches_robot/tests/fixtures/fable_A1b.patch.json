@@ -1,0 +1,60 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 2a PASSES (0.0009 mm is under the 1e-3 mm tolerance)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     2,
+     "t",
+     0
+    ],
+    -244.00023618237185
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     1
+    ],
+    9.398207478978861
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     2
+    ],
+    113.49995119656991
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run1.py (call 3; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": true,
+  "R1_codes": [],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head",
+   "R5 web under 3.0"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "A1b axis 0.0009 mm off (under tol)"
+}

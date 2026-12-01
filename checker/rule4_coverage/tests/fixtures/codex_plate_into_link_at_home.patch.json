@@ -1,0 +1,49 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/collide/home.json",
+ "edited_dump_sha256": "0dcec0ca6fdc14577c12c77c7e0a7c4edeae8dcd1a238ba81cd189ffc2059dd6",
+ "expected": "rule 4: the device collides with itself at home, C_pose_cf 0, FAIL",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     0
+    ],
+    -71.64176036426123
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     1
+    ],
+    14.25081795040996
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     2
+    ],
+    178.61559603096555
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/collide/print_probes.py",
+ "scorer3_test": "FableAudit.test_clash_at_home_scores_zero (analogue)",
+ "source_issue": "EXO-581",
+ "what": "PiPER link_23 plate moved so its point (24, 0, -28.5) sits at the middle of link_45's first segment: two links collide at home"
+}

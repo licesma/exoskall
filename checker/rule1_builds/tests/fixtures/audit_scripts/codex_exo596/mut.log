@@ -1,0 +1,9 @@
+reference route [('line', (-0.0, 0.0, 4.0), (150.0, 0.0, 4.0))] [1.0, 0.0, 0.0] [-0.0, 1.0, 0.0] [(0.0, 0.0)] 26 323.0
+control SURVIVED []
+cut75 CAUGHT ['the link does not reach its plate: its end is outside the plate (plate x 0.00 y 75.00, 0.000 mm off the mid-plane)']
+plate displaced transversely 40 CAUGHT ['the link does not reach its plate: its end is outside the plate (plate x -40.00 y -0.00, 0.000 mm off the mid-plane)']
+fitted spin sign reversed CAUGHT ['the edge entry comes in -0.276 along module +Y (connector side)']
+reflect plate local X SURVIVED []
+moving physical rotor radius to 5 SURVIVED []
+returned width 0.2 instead of 52 SURVIVED []
+interior 80 deg orientation jumps SURVIVED []

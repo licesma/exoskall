@@ -1,0 +1,52 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/short.json",
+ "edited_dump_sha256": "cc11ea3fd91f793a5c9b4446923d7bb4f80e640fafe7f51084d9b98006d61d2b",
+ "expected": "rule 1 FAILS: R1 link not one connected body (no material joins pad and plate)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     4,
+     "centre_line",
+     0,
+     "p1",
+     0
+    ],
+    100.49864272852103
+   ],
+   [
+    [
+     "links",
+     4,
+     "centre_line",
+     0,
+     "p1",
+     1
+    ],
+    0.0018990510483248575
+   ],
+   [
+    [
+     "links",
+     4,
+     "centre_line",
+     0,
+     "p1",
+     2
+    ],
+    238.00096649527757
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "PlantedFaults.test_link_cut_short_face_entry",
+ "source_issue": "EXO-581",
+ "what": "YAM link_56 (links[-1]) last segment end moved back 10 mm: the ribbon stops short of its plate"
+}

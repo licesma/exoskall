@@ -1,0 +1,62 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 1 FAILS (plate off its stator); rule 2a PASSES (a slide along the axis is legal)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     1,
+     "t",
+     0
+    ],
+    19.99936343317339
+   ],
+   [
+    [
+     "modules",
+     1,
+     "t",
+     1
+    ],
+    63.900146925146366
+   ],
+   [
+    [
+     "modules",
+     1,
+     "t",
+     2
+    ],
+    113.49999385610131
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run1.py (call 7; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not between consecutive modules",
+   "R1 link not between consecutive modules",
+   "R1 link missing",
+   "R1 link missing"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)",
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": true,
+  "R5_codes": []
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "A5 module slid 30 mm along its axis (links not)"
+}

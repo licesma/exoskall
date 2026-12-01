@@ -1,0 +1,7 @@
+  100: C_conf 0.700 C_conf_cf 0.230 C_pose_cf 0.370    (46 s)
+  200: C_conf 0.710 C_conf_cf 0.230 C_pose_cf 0.350    (93 s)
+  300: C_conf 0.690 C_conf_cf 0.217 C_pose_cf 0.340    (139 s)
+  400: C_conf 0.693 C_conf_cf 0.225 C_pose_cf 0.340    (187 s)
+  500: C_conf 0.686 C_conf_cf 0.232 C_pose_cf 0.348    (235 s)
+  600: C_conf 0.680 C_conf_cf 0.220 C_pose_cf 0.330    (285 s)
+koch_v11 own check, 600 samples, seed 777, 40 random seeds: same shape in D 0.680, same shape free 0.220, POSE COVERED BY A FREE SHAPE 0.330 (+- 0.019 one sigma), 805 collision checks, 285 s

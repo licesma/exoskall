@@ -1,0 +1,17 @@
+measured stator s0,s1 r0,r1 z0,z1 [160.502249, 175.502252, 21.049998, 27.000001, -4, -0.4]
+
+ results/yam-claim.json yam
+nominal mount FK mm,deg; material face normal deg; actual axial height 5.860928757002793e-14 0.0 0.0 27.746999999999996
+physical centre/declared origin offset mm 5.860928757002793e-14
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+joint1 contact deg [-149.999776, 179.999847] URDF deg [-149.999778, 179.999848] overlap mm 4.950002 3.2
+joint2 contact deg [1e-06, 209.999916] URDF deg [-0.0, 209.999918] overlap mm 4.950002 3.2
+joint3 contact deg [1e-06, 179.999846] URDF deg [0.0, 179.999848] overlap mm 4.950002 3.2
+joint4 contact deg [-97.000035, 90.000208] URDF deg [-97.000036, 90.00021] overlap mm 4.950002 3.2
+joint5 contact deg [-90.000208, 90.00021] URDF deg [-90.00021, 90.00021] overlap mm 4.950002 3.2
+joint6 contact deg [-120.000278, 120.00028] URDF deg [-120.000281, 120.000281] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 0.0]
+last-joint only: hit/poses 0 50 example None
+all-joint: hit/poses 18 512 example ([-29.523823, 43.208833, 18.232247, -70.045088, -37.546098, 23.069864], ('Y2', 'stator.3mf', [-0.3, 26.998332, -24.5], 5.722))
+shared samples contacting hypothetical tool within independently accepted same-q / robot proxy free 3 540 example (157, [157.594469, 106.042178, 27.664997, -88.713635, -8.260206, 118.764393], ('Y1', 'stator.3mf', [-17.100464, -20.894358, -4.0], 1.558))

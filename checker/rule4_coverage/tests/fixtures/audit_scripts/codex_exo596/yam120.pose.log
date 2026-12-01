@@ -1,0 +1,9 @@
+BEGIN results/yam-120-1.pkl N 600 disconnected True devdeg [(-150.0, 180.0), (-0.0, 210.0), (0.0, 180.0), (-97.0, 90.0), (-90.0, 90.0), (-120.0, 120.0)]
+static None
+100 Counter({'same': 91, 'unresolved': 9}) Counter({'same': 88, 'unresolved': 4})
+200 Counter({'same': 183, 'unresolved': 17}) Counter({'same': 176, 'unresolved': 10})
+300 Counter({'same': 278, 'unresolved': 22}) Counter({'same': 270, 'unresolved': 11})
+400 Counter({'same': 372, 'unresolved': 28}) Counter({'same': 362, 'unresolved': 15})
+500 Counter({'same': 466, 'unresolved': 34}) Counter({'same': 454, 'unresolved': 19})
+600 Counter({'same': 556, 'unresolved': 44}) Counter({'same': 540, 'unresolved': 23})
+RESULT {"file": "yam-120-1.pkl", "n": 600, "cpu": 36.471565000000005, "seed": 578, "split": true, "planner": 0.9266666666666666, "counts": {"same": 556, "unresolved": 44}, "robot_conditioned": {"same": 540, "unresolved": 23}, "mesh_links": [8754, 6172, 29914, 30150, 3708, 1136, 0], "commonFKmax": [5.691886395944731e-13, 1.2074182697257333e-06], "top": [[["link_Y12.ribbon", "link_Y23.ribbon"], 24], [["Y1.stator", "Y6.stator"], 6], [["Y1.xl330", "link_Y34.plate"], 3], [["Y2.pad", "Y6.stator"], 2], [["Y2.pad", "Y6.pad"], 2], [["Y1.stator", "Y5.stator"], 1]]}

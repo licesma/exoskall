@@ -1,0 +1,46 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/geom/dumps/shift.json",
+ "edited_dump_sha256": "40916b7e977c439b1324a6aa5a01209f7f7132113954f722aae91cc99ebad5d0",
+ "expected": "rule 2a FAILS (axis line 1 mm off)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     2,
+     "t",
+     0
+    ],
+    -244.00024029768076
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     1
+    ],
+    9.398212781351752
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     2
+    ],
+    114.49905119654737
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/geom/probes.py",
+ "scorer3_test": "PlantedFaults.test_axis_moved_off_its_line",
+ "source_issue": "EXO-581",
+ "what": "YAM module A3 (modules[2]) moved 1 mm along its own x (square to its axis)"
+}

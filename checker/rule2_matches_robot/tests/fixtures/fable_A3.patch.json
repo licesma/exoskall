@@ -1,0 +1,93 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 2a FAILS (module and plate moved together still leave the URDF axis)",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     0
+    ],
+    -244.00024029768088
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     1
+    ],
+    9.398212781351749
+   ],
+   [
+    [
+     "links",
+     1,
+     "plate",
+     "origin",
+     2
+    ],
+    114.49905119654736
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     0
+    ],
+    -244.00024029768076
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     1
+    ],
+    9.398212781351752
+   ],
+   [
+    [
+     "modules",
+     2,
+     "t",
+     2
+    ],
+    114.49905119654737
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run1.py (call 5; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not between consecutive modules",
+   "R1 link missing"
+  ],
+  "R2_axes": false,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)",
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "A3 module and its plate moved 1 mm together"
+}

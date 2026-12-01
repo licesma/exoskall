@@ -1,0 +1,42 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/collide/ring.json",
+ "edited_dump_sha256": "1ef0a92165f4c4e71fab7dd5bb1640d736dc2e0ae47a20b20897f486572f4882",
+ "expected": "rule 5 FAILS: R5 screw ring under 2.0",
+ "patch": {
+  "delete": [
+   [
+    "links",
+    1,
+    "pad",
+    "outline"
+   ],
+   [
+    "links",
+    1,
+    "pad",
+    "outline_xy"
+   ]
+  ],
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "pad",
+     "r"
+    ],
+    15.0
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/collide/print_probes.py",
+ "scorer3_test": "PlantedFaults.test_ring_under_2 (analogue)",
+ "source_issue": "EXO-581",
+ "what": "PiPER link_23 rotor pad r 15 with no outline: about 0.9 mm of ring round the r 11 holes"
+}

@@ -1,0 +1,169 @@
+{
+ "base": {
+  "arm": "piper",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/piper.plan.json",
+  "sha256": "24314af02af3504306105bf525a14b0f5d70350595a78406bbe73722d29d8482"
+ },
+ "edited_dump": "/tmp/codex_exo/scratch_scorer/collide/embedded.json",
+ "edited_dump_sha256": "53427f86d7e5a88ec0696564a078b2160c81c380ca0313cb354814015bbf4690",
+ "expected": "rule 5 FAILS: material on a screw head",
+ "patch": {
+  "set": [
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p0",
+     0
+    ],
+    7.346410206643588e-05
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p0",
+     1
+    ],
+    9.999999999730152
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p0",
+     2
+    ],
+    91.99999999999999
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     0
+    ],
+    8.815692247972305e-05
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     1
+    ],
+    11.99999999967618
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "p1",
+     2
+    ],
+    91.99999999999999
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     0
+    ],
+    0.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     1
+    ],
+    0.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n0",
+     2
+    ],
+    1.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     0
+    ],
+    0.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     1
+    ],
+    0.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "centre_line",
+     0,
+     "n1",
+     2
+    ],
+    1.0
+   ],
+   [
+    [
+     "links",
+     1,
+     "section",
+     "thickness"
+    ],
+    0.5
+   ],
+   [
+    [
+     "links",
+     1,
+     "section",
+     "width"
+    ],
+    0.5
+   ]
+  ]
+ },
+ "reproduction": "/tmp/codex_exo/scratch_scorer/collide/embedded_head.py",
+ "scorer3_test": null,
+ "source_issue": "EXO-579",
+ "what": "PiPER link_23 replaced by a 0.5 x 0.5 mm strip at A1 module z 7, x 10 to 12: inside the 0 deg rotor M3 head"
+}

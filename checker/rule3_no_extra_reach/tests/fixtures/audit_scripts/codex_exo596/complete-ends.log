@@ -1,0 +1,32 @@
+measured stator s0,s1 r0,r1 z0,z1 [160.502249, 175.502252, 21.049998, 27.000001, -4, -0.4]
+
+ results/ur5e-constructed.json ur5e
+nominal mount FK mm,deg; material face normal deg; actual axial height 1.1457157353758233e-13 0.0 0.0 16.00000000000003
+physical centre/declared origin offset mm 1.139086659085919e-13
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+shoulder_pan_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+shoulder_lift_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+elbow_joint contact deg [-164.999998, 164.999999] URDF deg [-180.0, 180.0] overlap mm 4.950002 3.2
+wrist_1_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+wrist_2_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+wrist_3_joint contact deg [-164.999998, 164.999999] URDF deg [-360.0, 360.0] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 0.0]
+last-joint only: hit/poses 0 67 example None
+all-joint: hit/poses 27 512 example ([19.448249, -93.561296, -159.046863, 161.75348, 117.852469, 158.874645], ('A3', 'straight ribbon', [20.8, 202.042424, 4.0], 0.459))
+
+ results/franka_panda-constructed.json franka_panda
+nominal mount FK mm,deg; material face normal deg; actual axial height 1.1368683772161603e-13 0.0 0.0 107.00000000000011
+physical centre/declared origin offset mm 1.1368683772161603e-13
+tool enters own mount on centreline False
+upper face nominal ring from hole edge (mm) [1.9, 1.9, 1.9, 1.9]
+panda_joint1 contact deg [-164.999998, 164.999999] URDF deg [-166.003062, 166.003062] overlap mm 4.950002 3.2
+panda_joint2 contact deg [-101.000998, 101.000999] URDF deg [-101.001, 101.001] overlap mm 4.950002 3.2
+panda_joint3 contact deg [-164.999998, 164.999999] URDF deg [-166.003062, 166.003062] overlap mm 4.950002 3.2
+panda_joint4 contact deg [-176.001173, -3.999246] URDF deg [-176.001176, -3.999245] overlap mm 4.950002 3.2
+panda_joint5 contact deg [-164.999998, 164.999999] URDF deg [-166.003062, 166.003062] overlap mm 4.950002 3.2
+panda_joint6 contact deg [-1.002674, 215.002412] URDF deg [-1.002676, 215.002413] overlap mm 4.950002 3.2
+panda_joint7 contact deg [-164.999998, 164.999999] URDF deg [-166.003062, 166.003062] overlap mm 4.950002 3.2
+worst axis mm,deg [0.0, 0.0]
+last-joint only: hit/poses 7 67 example ([0, 0, 0, -3.999256, 0, 0, -164.999988], ('A4', 'straight ribbon', [185.105539, 27.982167, 31.61], 0.801))
+all-joint: hit/poses 5 512 example ([67.248518, 10.202228, 12.662714, -64.529403, -27.099755, 1.220458, 4.245752], ('A4', 'straight ribbon', [185.105539, 27.982167, 31.61], 1.007))

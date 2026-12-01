@@ -1,0 +1,96 @@
+{
+ "base": {
+  "arm": "yam",
+  "gen": "gen-v0",
+  "path": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+  "sha256": "1ccaeb57e945fa7f29be7a83fb8c13b1835b3bdea440a75acb6da434275e53c7"
+ },
+ "expected": "rule 1 FAILS (plate no longer on the module it lands on)",
+ "patch": {
+  "set": [
+   [
+    [
+     "modules",
+     3,
+     "R",
+     0,
+     0
+    ],
+    0.10867401509752195
+   ],
+   [
+    [
+     "modules",
+     3,
+     "R",
+     0,
+     1
+    ],
+    0.9940774408408102
+   ],
+   [
+    [
+     "modules",
+     3,
+     "R",
+     1,
+     0
+    ],
+    6.074109277043467e-06
+   ],
+   [
+    [
+     "modules",
+     3,
+     "R",
+     1,
+     1
+    ],
+    6.726128764119694e-06
+   ],
+   [
+    [
+     "modules",
+     3,
+     "R",
+     2,
+     0
+    ],
+    0.9940774408493983
+   ],
+   [
+    [
+     "modules",
+     3,
+     "R",
+     2,
+     1
+    ],
+    -0.10867401513768177
+   ]
+  ]
+ },
+ "reproduction": "/tmp/exo580/work/fp_run1.py (call 8; copy in tests/fixtures/audit_scripts/fable_exo580/)",
+ "scorer3_today": {
+  "R1": false,
+  "R1_codes": [
+   "R1 link not between consecutive modules",
+   "R1 link missing"
+  ],
+  "R2_axes": true,
+  "R2_encoder": false,
+  "R2_end_mount": false,
+  "R3a": false,
+  "R3a_codes": [
+   "R3a no stop: the device passes a URDF limit (last joint)",
+   "R3a no stop: the device passes a URDF limit (last joint)"
+  ],
+  "R5": false,
+  "R5_codes": [
+   "R5 plate or wall on a screw head",
+   "R5 plate or wall on a screw head"
+  ]
+ },
+ "source_issue": "EXO-580, EXO-590",
+ "what": "A6 module A4 spun 20 deg about its axis"
+}
