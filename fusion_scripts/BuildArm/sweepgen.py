@@ -3186,21 +3186,230 @@ def corpus_entry(key, corpus_path):
     raise KeyError('%s is not in %s' % (key, corpus_path))
 
 
-# ---------------- EXO-578: the END LINK ----------------
+# ---------------- EXO-578 / EXO-608: the END LINK ----------------
 # Every arm ends in a generated end link on the LAST joint's rotor: the same rotor pad as
-# every link (r ROTOR_PAD_R, ROTOR_PAD_T thick, bolted by the four rotor M3s), carrying that
-# joint's link stop sized from its URDF limits (so the joint has a stop and an encoder zero
-# reference like every other), and a MOUNT BLOCK on top of the pad whose top face holds the
-# URDF tip frame (the corpus entry's `tip_link`). The block is a disk of END_MOUNT_R with four
-# open slots over the rotor screws (their heads and a straight driver path stay clear), so it
-# is a hub square of half side END_HUB plus four convex lobes. The tool's bolt pattern is
-# per-tool data: the face is BLANK unless `spec['end_mount_pattern']` lists holes.
+# every link (ROTOR_PAD_T thick, bolted by the four rotor M3s), carrying that joint's link
+# stop sized from its URDF limits (the joint's stop and encoder zero reference like every
+# other; an INDEX MARK where the joint has no stop), and a MOUNT BLOCK on top of the pad whose
+# top face holds the robot's tool flange frame (spec `mount_link`). EXO-608: over each rotor
+# screw a CHANNEL of half width END_SLOT_HALF runs from just behind the screw out through the
+# rim (the head, a straight driver and the flat seating ring stay clear: ring = END_SLOT_HALF -
+# HOLE_R >= HOLE_FLAT_RING by construction); the channels are radial unless the flange's bolt
+# pattern needs them turned. Where the corpus gives the flange's pattern (ISO 9409-1) the
+# block and the pad grow to carry it as real holes plus the dowel pin hole that clocks the tool.
 END_MOUNT_T = 8.0           # mm; the least height of the mount block over the pad top
-END_SLOT_CLEAR = 0.4        # mm; radial clearance round a rotor screw head in its slot
+END_SLOT_CLEAR = 0.4        # mm; radial clearance round a rotor screw head in its channel
+END_RING_MARGIN = 0.1       # mm over HOLE_FLAT_RING every seating ring is built to
 END_MOUNT_R = g.ROTOR_PAD_R
-END_SLOT_HALF = g.ROTOR_CBORE_R + END_SLOT_CLEAR                      # 3.5
-END_HUB = g.ROTOR_HOLE_RADIUS - g.ROTOR_CBORE_R - END_SLOT_CLEAR      # 7.5
+END_SLOT_HALF = max(g.ROTOR_CBORE_R + END_SLOT_CLEAR,
+                    g.HOLE_R + g.HOLE_FLAT_RING) + END_RING_MARGIN    # 3.7: ring 2.1
+END_HUB = g.ROTOR_HOLE_RADIUS - END_SLOT_HALF                          # 7.3
 END_H_MIN = g.ROTOR_PAD_T + END_MOUNT_T                                # 16: face over the rotor face
+END_CHANNEL_TURNS = tuple([0.0] + [sg * 2.5 * k for k in range(1, 25) for sg in (1.0, -1.0)])
+                            # deg tried per channel, smallest turn first (to +-60)
+# ISO 9409-1 flange sizes (pitch circle d1 -> holes, thread, dowel pin diameter d3), the rows
+# this corpus needs; thread holes sit 180/n deg off the pin, which is on the pitch circle at
+# the flange frame's +x (a stated default, to be checked against the standard's figure); each
+# thread is a heat-set insert bore of INSERT_BORE_R
+ISO9409 = {31.5: (4, 5, 5.0), 40.0: (4, 6, 6.0), 50.0: (4, 6, 6.0), 63.0: (4, 6, 6.0),
+           80.0: (6, 8, 8.0), 100.0: (6, 8, 8.0), 125.0: (6, 10, 10.0)}
+INSERT_BORE_R = {5: 3.5, 6: 4.05, 8: 5.0, 10: 6.0}
+
+
+def flange_pattern(text):
+    """An ISO 9409-1 designation ('...9409-1-50-4-M6...' or '...9409-1-A50...') as a
+    pattern: {pcd, n, thread, hole_r, pin_r, text}; None for no text or a text that names no
+    ISO 9409-1 size (the face is then blank and says why)."""
+    import re
+    if not text:
+        return None
+    m = re.search(r'9409-1-A?(\d+(?:\.\d+)?)(?:-(\d+)-M(\d+))?', text)
+    if not m:
+        return None
+    d1 = float(m.group(1))
+    row = ISO9409.get(d1)
+    if row is None and not m.group(2):
+        return None
+    n = int(m.group(2)) if m.group(2) else row[0]
+    th = int(m.group(3)) if m.group(3) else row[1]
+    pin = row[2] if row else 6.0
+    return {'pcd': d1, 'n': n, 'thread': 'M%d' % th, 'hole_r': INSERT_BORE_R.get(th, th * 0.7),
+            'pin_r': pin / 2.0, 'text': text}
+
+
+def _seg_dist(p, a, b):
+    vx, vy = b[0] - a[0], b[1] - a[1]
+    L2 = vx * vx + vy * vy
+    f = 0.0 if L2 < 1e-18 else max(0.0, min(1.0, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / L2))
+    return math.hypot(p[0] - a[0] - f * vx, p[1] - a[1] - f * vy)
+
+
+def _ring_dist(p, ring):
+    """Distance from p to a closed polyline."""
+    return min(_seg_dist(p, ring[i], ring[(i + 1) % len(ring)]) for i in range(len(ring)))
+
+
+def _channel(screw_deg, turn_deg, a=None, R=None):
+    """One channel over the rotor screw at `screw_deg`: (centre, u, v, corners) - it runs
+    along u from `a` behind the screw centre out through the rim, half width `a`."""
+    a = END_SLOT_HALF if a is None else a
+    R = END_MOUNT_R if R is None else R
+    c = (g.ROTOR_HOLE_RADIUS * math.cos(math.radians(screw_deg)),
+         g.ROTOR_HOLE_RADIUS * math.sin(math.radians(screw_deg)))
+    ps = math.radians(screw_deg + turn_deg)
+    u = (math.cos(ps), math.sin(ps))
+    v = (-u[1], u[0])
+
+    def rim(side):
+        q = (c[0] + v[0] * a * side, c[1] + v[1] * a * side)
+        b = q[0] * u[0] + q[1] * u[1]
+        cc = q[0] * q[0] + q[1] * q[1] - R * R
+        tt = -b + math.sqrt(max(0.0, b * b - cc))
+        return (q[0] + u[0] * tt, q[1] + u[1] * tt)
+    inner = [(c[0] - v[0] * a - u[0] * a, c[1] - v[1] * a - u[1] * a),
+             (c[0] + v[0] * a - u[0] * a, c[1] + v[1] * a - u[1] * a)]
+    return {'screw_deg': screw_deg, 'turn_deg': turn_deg, 'c': c, 'u': u, 'v': v,
+            'rim_right': rim(-1.0), 'rim_left': rim(1.0), 'inner': inner}
+
+
+def _in_channel(p, ch, a=None):
+    a = END_SLOT_HALF if a is None else a
+    d = (p[0] - ch['c'][0], p[1] - ch['c'][1])
+    return (abs(d[0] * ch['v'][0] + d[1] * ch['v'][1]) < a
+            and d[0] * ch['u'][0] + d[1] * ch['u'][1] > -a)
+
+
+def _channel_clear(p, r, ch, a=None):
+    """How far a disk (p, r) stays outside a channel (negative: inside)."""
+    a = END_SLOT_HALF if a is None else a
+    d = (p[0] - ch['c'][0], p[1] - ch['c'][1])
+    w = abs(d[0] * ch['v'][0] + d[1] * ch['v'][1])
+    s = d[0] * ch['u'][0] + d[1] * ch['u'][1]
+    if s >= -a:
+        return w - a - r
+    return math.hypot(max(0.0, w - a), -a - s) - r
+
+
+def end_mount_outline(step_deg=5.0, features=(), R=None):
+    """The mount block in the module frame: (ring [(x, y)] counter-clockwise, convex pieces,
+    channels). `features` [(x, y, r)] are the flange's holes (and pin) the channels must keep
+    HOLE_FLAT_RING + END_RING_MARGIN away from; each channel takes the first of
+    END_CHANNEL_TURNS that does and crosses no other channel. Raises ValueError when none."""
+    R = END_MOUNT_R if R is None else R
+    need = g.HOLE_FLAT_RING + END_RING_MARGIN
+    chans = []
+    for sdeg in sorted(g.ROTOR_HOLE_ANGLES):
+        took = None
+        for tdeg in END_CHANNEL_TURNS:
+            ch = _channel(sdeg, tdeg, R=R)
+            if any(_channel_clear((x, y), r, ch) < need for x, y, r in features):
+                continue
+            if any(_channels_cross(ch, o) for o in chans):
+                continue
+            took = ch
+            break
+        if took is None:
+            raise ValueError('the flange pattern leaves the rotor screw at %.0f deg no channel '
+                             'to the rim (turns %s tried)' % (sdeg, list(END_CHANNEL_TURNS)))
+        chans.append(took)
+    chans.sort(key=lambda ch: math.atan2(ch['rim_right'][1], ch['rim_right'][0]) % (2 * math.pi))
+    ring = []
+    for k, ch in enumerate(chans):
+        nxt = chans[(k + 1) % len(chans)]
+        ring += [ch['inner'][0], ch['inner'][1], ch['rim_left']]
+        a0 = math.atan2(ch['rim_left'][1], ch['rim_left'][0])
+        a1 = math.atan2(nxt['rim_right'][1], nxt['rim_right'][0])
+        while a1 <= a0:
+            a1 += 2.0 * math.pi
+        n = max(1, int(math.ceil(math.degrees(a1 - a0) / step_deg)))
+        ring += [(R * math.cos(a0 + (a1 - a0) * i / n), R * math.sin(a0 + (a1 - a0) * i / n))
+                 for i in range(1, n)]
+        ring.append(nxt['rim_right'])
+    return ring, convex_pieces(ring), chans
+
+
+def _channels_cross(a, b):
+    """Do two channels (rectangles to past the rim) overlap?"""
+    far = 3.0 * END_MOUNT_R
+
+    def corners(ch):
+        c, u, v, h = ch['c'], ch['u'], ch['v'], END_SLOT_HALF
+        return [(c[0] + u[0] * s + v[0] * w, c[1] + u[1] * s + v[1] * w)
+                for s, w in ((-h, -h), (far, -h), (far, h), (-h, h))]
+    pa, pb = corners(a), corners(b)
+    for poly, other in ((pa, pb), (pb, pa)):
+        for i in range(4):
+            e = (poly[(i + 1) % 4][0] - poly[i][0], poly[(i + 1) % 4][1] - poly[i][1])
+            nrm = (-e[1], e[0])
+            d0 = [nrm[0] * (p[0] - poly[i][0]) + nrm[1] * (p[1] - poly[i][1]) for p in poly]
+            d1 = [nrm[0] * (p[0] - poly[i][0]) + nrm[1] * (p[1] - poly[i][1]) for p in other]
+            if (max(d0) <= 0 and min(d1) >= 0) or (min(d0) >= 0 and max(d1) <= 0):
+                return False
+    return True
+
+
+def convex_pieces(ring):
+    """A simple counter-clockwise polygon as convex pieces: ear-clipped triangles merged
+    greedily while the union stays convex (Hertel-Mehlhorn)."""
+    pts = [tuple(p) for p in ring]
+    idx = list(range(len(pts)))
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    def inside_tri(p, a, b, c):
+        return (cross(a, b, p) > 1e-12 and cross(b, c, p) > 1e-12 and cross(c, a, p) > 1e-12)
+    tris = []
+    guard = 0
+    while len(idx) > 3 and guard < 100000:
+        guard += 1
+        n = len(idx)
+        for k in range(n):
+            i0, i1, i2 = idx[(k - 1) % n], idx[k], idx[(k + 1) % n]
+            a, b, c = pts[i0], pts[i1], pts[i2]
+            if cross(a, b, c) <= 1e-12:
+                continue
+            if any(inside_tri(pts[j], a, b, c) for j in idx if j not in (i0, i1, i2)):
+                continue
+            tris.append([i0, i1, i2])
+            idx.pop(k)
+            break
+        else:
+            break
+    if len(idx) == 3:
+        tris.append(idx[:])
+    polys = [list(tr) for tr in tris]
+
+    def convex(poly):
+        m = len(poly)
+        return all(cross(pts[poly[k]], pts[poly[(k + 1) % m]], pts[poly[(k + 2) % m]]) >= -1e-12
+                   for k in range(m))
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(polys)):
+            for j in range(i + 1, len(polys)):
+                A, B = polys[i], polys[j]
+                shared = [(A[k], A[(k + 1) % len(A)]) for k in range(len(A))
+                          if (A[(k + 1) % len(A)], A[k]) in
+                          [(B[m], B[(m + 1) % len(B)]) for m in range(len(B))]]
+                if not shared:
+                    continue
+                e0, e1 = shared[0]
+                ka = A.index(e0)
+                kb = B.index(e0)
+                # A runs ... e0 e1 ...; B runs ... e1 e0 ...: B from e0 forward ends at e1, and
+                # its vertices between them go into A between e0 and e1
+                rot_b = B[kb:] + B[:kb]                 # e0, ..., e1
+                union = A[:ka + 1] + rot_b[1:-1] + A[ka + 1:]
+                if convex(union):
+                    polys[i] = union
+                    polys.pop(j)
+                    merged = True
+                    break
+            if merged:
+                break
+    return [[pts[k] for k in poly] for poly in polys]
 
 
 def link_world_frame(link, joints, by_child):
@@ -3235,40 +3444,6 @@ def end_slide_max(spec, joints, by_child, signs):
     return {last['label']: along - END_H_MIN}
 
 
-def end_mount_outline(step_deg=5.0):
-    """The mount block's outline in the module frame: (ring [(x, y)] counter-clockwise, convex
-    pieces [[(x, y)], ...]). Slots of half width END_SLOT_HALF run from END_HUB out through the
-    rim on each rotor screw angle."""
-    R, a, hub = END_MOUNT_R, END_SLOT_HALF, END_HUB
-    e = math.asin(a / R)
-    ring, pieces = [], [[(-hub, -hub), (hub, -hub), (hub, hub), (-hub, hub)]]
-    angs = sorted(g.ROTOR_HOLE_ANGLES)
-    for k, s0 in enumerate(angs):
-        s1 = angs[(k + 1) % len(angs)] + (360.0 if k + 1 == len(angs) else 0.0)
-        c0, c1 = math.radians(s0), math.radians(s1)
-        u0, u1 = (math.cos(c0), math.sin(c0)), (math.cos(c1), math.sin(c1))
-        a0, a1 = c0 + e, c1 - e
-        n = max(2, int(math.ceil(math.degrees(a1 - a0) / step_deg)) + 1)
-        arc = [(R * math.cos(a0 + (a1 - a0) * i / (n - 1)), R * math.sin(a0 + (a1 - a0) * i / (n - 1)))
-               for i in range(n)]
-        # slot s1's near edge inward to the hub, across its inner end, its far edge out
-        v1 = (-u1[1], u1[0])                       # left of the slot direction
-        out_in = math.sqrt(R * R - a * a)
-        edge_in = [(u1[0] * out_in - v1[0] * a, u1[1] * out_in - v1[1] * a),
-                   (u1[0] * hub - v1[0] * a, u1[1] * hub - v1[1] * a),
-                   (u1[0] * hub + v1[0] * a, u1[1] * hub + v1[1] * a),
-                   (u1[0] * out_in + v1[0] * a, u1[1] * out_in + v1[1] * a)]
-        ring += arc + edge_in
-        # the lobe between slot s0 and slot s1: {along s0 side >= a, along s1 side >= a, r <= R}
-        v0 = (-u0[1], u0[0])
-        lobe = [(u0[0] * out_in + v0[0] * a, u0[1] * out_in + v0[1] * a)] + arc[1:-1] + [
-            (u1[0] * out_in - v1[0] * a, u1[1] * out_in - v1[1] * a)]
-        corner = (u0[0] * a + v0[0] * a, u0[1] * a + v0[1] * a)
-        pieces.append(lobe + [corner])
-    # the ring starts on slot angs[0]'s far edge: rotate so it is closed and simple
-    return ring, pieces
-
-
 def _point_in_poly(p, poly):
     x, y = p
     inside = False
@@ -3279,49 +3454,181 @@ def _point_in_poly(p, poly):
     return inside
 
 
+def _flange_reference_deg(RA, R_tip):
+    """The angle, in the module frame's xy plane, of the flange frame's reference axis: the
+    flange axis after the one along the module's +Z (z -> x, x -> y, y -> z), which is the
+    0 deg of an ISO 9409-1 pattern."""
+    zA = [RA[i][2] for i in range(3)]
+    cols = [[R_tip[i][k] for i in range(3)] for k in range(3)]
+    k_tool = max(range(3), key=lambda k: abs(g.dot(cols[k], zA)))
+    ref = cols[(k_tool + 1) % 3]
+    x = g.dot(ref, [RA[i][0] for i in range(3)])
+    y = g.dot(ref, [RA[i][1] for i in range(3)])
+    return math.degrees(math.atan2(y, x))
+
+
+def _mount_layout(pat, phi):
+    """The mount block for a flange pattern at clocking `phi` (deg, module frame): the pin at
+    its ISO place (the flange's reference axis) when the channels allow, else the first of
+    the half-way places between threads that they do. Returns (R, ring, pieces, channels,
+    holes, pin, pin_iso) or raises ValueError."""
+    R = max(END_MOUNT_R, pat['pcd'] / 2.0 + max(pat['hole_r'], pat['pin_r'])
+            + g.HOLE_FLAT_RING + END_RING_MARGIN)
+    rp = pat['pcd'] / 2.0
+    holes = [(rp * math.cos(math.radians(phi + 180.0 / pat['n'] + 360.0 * k / pat['n'])),
+              rp * math.sin(math.radians(phi + 180.0 / pat['n'] + 360.0 * k / pat['n'])),
+              pat['hole_r']) for k in range(pat['n'])]
+    step = 360.0 / pat['n']
+    offs = [0.0] + [sg * (step / 4.0 + step / 2.0 * m) for m in range(pat['n']) for sg in (1, -1)]
+    why = None
+    for off in offs:
+        pin = (rp * math.cos(math.radians(phi + off)), rp * math.sin(math.radians(phi + off)),
+               pat['pin_r'])
+        try:
+            ring, pieces, chans = end_mount_outline(features=holes + [pin], R=R)
+            return R, ring, pieces, chans, holes, (pin, off), off == 0.0
+        except ValueError as e:
+            why = str(e)
+    raise ValueError('the %s pattern leaves no channel to the rotor screws at this clocking '
+                     '(%.1f deg): %s' % (pat['text'], phi, why))
+
+
+def end_link_rings(E):
+    """EXO-608: the flat seating ring (mm beyond the hole edge) of every rotor screw hole on the
+    end link's outer pad face, measured as `hole_rings` measures any link's: to the pad rim,
+    the other holes and the mount block rising from that face (its channel walls); and of every
+    flange pattern hole and the pin on the mount face, to the block's outline and each other.
+    One dict per hole: what, angle, ring, bound."""
+    out = []
+    holes = [(a, (g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)),
+                  g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))))
+             for a in g.ROTOR_HOLE_ANGLES]
+    ring = E['mount_ring']
+    for a, c in holes:
+        bounds = [('the r %.2f pad rim' % E['pad_r'], E['pad_r'] - math.hypot(*c) - g.HOLE_R)]
+        for b, c2 in holes:
+            if b != a:
+                bounds.append(('the hole at %.0f deg' % b,
+                               math.hypot(c[0] - c2[0], c[1] - c2[1]) - 2.0 * g.HOLE_R))
+        dm = _ring_dist(c, ring) - g.HOLE_R
+        bounds.append(('the mount block (its channel wall)',
+                       -dm if _point_in_poly(c, ring) else dm))
+        bnd, val = min(bounds, key=lambda b_: b_[1])
+        out.append({'what': 'rotor M3', 'angle': a, 'ring': val, 'bound': bnd})
+    feats = [('flange %s' % E['pattern']['thread'], (x, y), r) for x, y, r in E['holes']]
+    if E.get('pin'):
+        (px, py, pr), _off = E['pin']
+        feats.append(('dowel pin', (px, py), pr))
+    for nm, c, r in feats:
+        bounds = [('the mount block outline', _ring_dist(c, ring) - r)]
+        for nm2, c2, r2 in feats:
+            if c2 != c:
+                bounds.append((nm2, math.hypot(c[0] - c2[0], c[1] - c2[1]) - r - r2))
+        bnd, val = min(bounds, key=lambda b_: b_[1])
+        out.append({'what': nm, 'angle': math.degrees(math.atan2(c[1], c[0])), 'ring': val,
+                    'bound': bnd})
+    return out
+
+
 def end_link(spec, joints, by_child, shift, frames, signs, stops):
-    """The end link of a plan (None for a spec without `tip_link`): everything in the last
-    module's frame (mm) except `end_mount`, which is the URDF tip frame in the world (URDF root
-    frame at q = 0, R columns, t mm). `refused` names what cannot be built."""
+    """The end link of a plan (None for a spec without a mount link): everything in the last
+    module's frame (mm) except `end_mount`, which is the mount link's frame in the world (URDF
+    root frame at q = 0, R columns, t mm). `refused` names what cannot be built.
+
+    EXO-608: the channels give every rotor screw ring >= HOLE_FLAT_RING by construction and
+    `rings` measures them; a corpus flange pattern becomes real `holes` and a dowel `pin`
+    on a block and pad grown to carry them (`pin_iso` False when the ISO place falls over a
+    rotor screw and the pin moved to the next free place); the face must face OUTWARD (away
+    from the previous joint along the last axis) or the end link is refused; a joint with no
+    stop gets an `index` mark as its zero reference."""
     tip = spec.get('mount_link') or spec.get('tip_link')
     if not tip:
         return None
-    last = spec_joints(spec)[-1]
+    js = spec_joints(spec)
+    last = js[-1]
     lab = last['label']
     RA, tA = frames[lab]
     R_tip, t_tip = link_world_frame(tip, joints, by_child)
     tA_w = [(tA[i] + shift[i]) * 1000.0 for i in range(3)]
     d = [t_tip[i] * 1000.0 - tA_w[i] for i in range(3)]
-    loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # tip origin, module A
-    ring, pieces = end_mount_outline()
+    loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # mount origin, module A
     st = (stops or {}).get(lab)
+    pat = flange_pattern(spec.get('end_mount_pattern'))
+    phi = _flange_reference_deg(RA, R_tip)
+    refused = None
+    holes, pin, pin_iso, R = [], None, None, END_MOUNT_R
+    try:
+        if pat is None:
+            ring, pieces, chans = end_mount_outline()
+        else:
+            R, ring, pieces, chans, holes, pin, pin_iso = _mount_layout(pat, phi)
+    except ValueError as e:
+        ring, pieces, chans = end_mount_outline()
+        refused = str(e)
+    zA = [RA[i][2] for i in range(3)]
+    # outward: from the previous joint toward the mount, along the last axis
+    t_prev = g.joint_world_pose(js[-2]['name'], joints, by_child)[0] if len(js) > 1 else None
+    ax = g.joint_world_pose(last['name'], joints, by_child)[1]
+    out_dir, out_why = None, None
+    if t_prev is not None:
+        s_out = g.dot([t_tip[i] - t_prev[i] for i in range(3)], ax) * 1000.0
+        if abs(s_out) > 1.0:
+            out_dir = [v * (1.0 if s_out > 0 else -1.0) for v in ax]
+            out_why = 'the mount lies %.1f mm along the last axis from the previous joint' % s_out
+    if out_dir is None:
+        cols = [[R_tip[i][k] for i in range(3)] for k in range(3)]
+        k_tool = max(range(3), key=lambda k: abs(g.dot(cols[k], ax)))
+        out_dir = cols[k_tool]
+        out_why = 'the mount frame\'s own axis along the last axis'
     out = {'name': 'end_%s' % lab, 'a': lab, 'joint': last['name'], 'tip_link': tip,
            'mount_link': tip, 'mount_link_why': spec.get('mount_link_why'),
-           'pad_r': g.ROTOR_PAD_R, 'pad_z': [0.0, g.ROTOR_PAD_T],
+           'pad_r': R, 'pad_z': [0.0, g.ROTOR_PAD_T],
            'stop': None if st is None else {'stop_angle': st['stop_angle'],
                                             'stop_half': st['stop_half'],
                                             'stop_h': st['stop_h'], 'stop_why': st['stop_why']},
+           'index': None if st is not None else {
+               'angle_deg': 0.0, 'kind': 'a notch on the pad rim at module +X, read against '
+               'the stator\'s mark at the URDF zero; the pad is keyed to the rotor (EXO-370)'},
            'mount_z': [g.ROTOR_PAD_T, loc[2]], 'mount_ring': ring, 'mount_pieces': pieces,
+           'channels': [{'screw_deg': c['screw_deg'], 'turn_deg': c['turn_deg']} for c in chans],
+           'pattern': pat, 'holes': holes, 'pin': pin, 'pin_iso': pin_iso,
+           'clocking_deg': phi, 'outward': out_dir, 'outward_why': out_why,
            'tip_local': loc, 'face_h': loc[2],
            'end_mount': {'joint': lab, 'link': tip, 'R': [list(r) for r in R_tip],
                          't': [t_tip[i] * 1000.0 for i in range(3)],
-                         'face_normal_world': [RA[i][2] for i in range(3)],
+                         'face_normal_world': zA,
                          'pattern': spec.get('end_mount_pattern'),
-                         'pattern_why': ('blank: no flange bolt pattern in the spec '
-                                         '(end_mount_pattern)' if not
-                                         spec.get('end_mount_pattern') else
-                                         'the robot flange\'s pattern, recorded as data; the '
-                                         'mount block\'s outline does not model its holes')},
-           'refused': None}
-    if st is None and lab in spec.get('limited', ()):
+                         'pattern_why': ('blank: the corpus gives no flange bolt pattern'
+                                         if pat is None else
+                                         '%d x %s on a %.1f mm pitch circle and a %.0f mm dowel '
+                                         'pin hole%s, drilled in the plan (holes, pin)'
+                                         % (pat['n'], pat['thread'], pat['pcd'],
+                                            2.0 * pat['pin_r'],
+                                            '' if pin_iso else ' moved off the ISO place over '
+                                            'a rotor screw'))},
+           'refused': refused}
+    out['rings'] = end_link_rings(out)
+    bad = [r for r in out['rings'] if r['ring'] < g.HOLE_FLAT_RING - 1e-9]
+    if out['refused']:
+        pass
+    elif st is None and lab in spec.get('limited', ()):
         out['refused'] = 'the last joint is limited but no stop was sized for it'
+    elif g.dot(zA, out_dir) <= 0.0:
+        out['refused'] = ('the mount faces back into the arm (its face normal is %.0f deg from '
+                          'outward: %s); the tool would enter its own block'
+                          % (math.degrees(math.acos(max(-1.0, min(1.0, g.dot(zA, out_dir))))),
+                             out_why))
     elif loc[2] < END_H_MIN - 1e-6:
-        out['refused'] = ('the tip frame lies %.3f mm over the last rotor face; the end link '
+        out['refused'] = ('the mount frame lies %.3f mm over the last rotor face; the end link '
                           'needs %.1f (pad %.1f + mount %.1f)' % (loc[2], END_H_MIN,
                                                                 g.ROTOR_PAD_T, END_MOUNT_T))
     elif not _point_in_poly((loc[0], loc[1]), ring):
-        out['refused'] = ('the tip frame is %.3f mm off the last axis, outside the mount face'
+        out['refused'] = ('the mount frame is %.3f mm off the last axis, outside the mount face'
                           % math.hypot(loc[0], loc[1]))
+    elif bad:
+        out['refused'] = ('a seating ring is %.3f mm (need %.1f): %s at %.0f deg, bounded by %s'
+                          % (bad[0]['ring'], g.HOLE_FLAT_RING, bad[0]['what'], bad[0]['angle'],
+                             bad[0]['bound']))
     return out
 
 
@@ -3657,7 +3964,22 @@ def plan_data(plan):
                 'frame': 'module a at q = 0'},
             'mount': {'outline_xy': [list(p) for p in E['mount_ring']],
                       'pieces_xy': [[list(p) for p in pc] for pc in E['mount_pieces']],
-                      'z': list(E['mount_z']), 'frame': 'module a'}}
+                      'z': list(E['mount_z']), 'frame': 'module a',
+                      # EXO-608: real holes on the face (x, y, r in module a, through the
+                      # block), the dowel pin that clocks the tool, the channel turns
+                      'holes': [{'x': x, 'y': y, 'r': r, 'kind': '%s heat-set insert bore'
+                                 % (E['pattern'] or {}).get('thread', '')}
+                                for x, y, r in E.get('holes') or []],
+                      'pin': None if not E.get('pin') else {
+                          'x': E['pin'][0][0], 'y': E['pin'][0][1], 'r': E['pin'][0][2],
+                          'iso_place': E.get('pin_iso'),
+                          'offset_deg': E['pin'][1]},
+                      'pattern': None if not E.get('pattern') else {
+                          k: E['pattern'][k] for k in ('text', 'pcd', 'n', 'thread')},
+                      'clocking_deg': E.get('clocking_deg'),
+                      'channels': E.get('channels')},
+            'rings': E.get('rings'), 'index': E.get('index'),
+            'outward': E.get('outward'), 'outward_why': E.get('outward_why')}
         if not E['refused']:
             em = E['end_mount']
             out['end_mount'] = {'joint': em['joint'], 'link': em['link'], 'R': em['R'],

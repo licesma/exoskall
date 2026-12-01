@@ -1487,6 +1487,7 @@ def _build_arm(spec, app, ui, design, log=None, interactive=False):
     links = sweepgen.spec_links(spec)
     order = [j['label'] for j in sweepgen.spec_joints(spec)]
     _seed, _labels, table = sweepgen.seed_frames(spec, joints, by_child, shift)
+    _plan = None
     if spec.get('planner') == 'legacy':
         seed, _combo, slides, srows = sweepgen.solve_axis_signs(
             spec, joints, by_child, shift, links, table, rep, order)
@@ -1788,6 +1789,20 @@ def _build_arm(spec, app, ui, design, log=None, interactive=False):
         # so XL330-vs-own-stator is module-internal and XL330-vs-link is a FAIL, exactly the
         # grouping EXO-187's proxy was built to get.
         wrappers.append((j['label'], wrp))
+    # EXO-608: the current path's END LINK, as the plan contains it (never executed in Fusion)
+    pend = None if spec.get('planner') == 'legacy' else (_plan or {}).get('end_link')
+    if end is None and pend is not None and not pend.get('refused'):
+        RA, tA = frames[pend['a']]
+        FA = BuildArm.Frame(RA, [v * 1000.0 for v in tA])
+        occ = arm_comp.occurrences.addNewComponent(identity)
+        gname = 'g_' + pend['name']
+        occ.component.name = BuildArm.unique_name(design, gname)
+        ebody = build_planned_end_link(occ.component, FA, pend, gname)
+        ebody.name = gname
+        rep('%s (EXO-608): the planned end link on %s\'s rotor, pad r %.2f, mount face %.1f mm '
+            'over the rotor face holding %s, %d flange holes, pin %s'
+            % (gname, pend['a'], pend['pad_r'], pend['face_h'], pend['mount_link'],
+               len(pend.get('holes') or []), 'yes' if pend.get('pin') else 'no'))
     # EXO-445: the END LINK on the last joint's rotor, in that module's frame
     if end is not None:
         RA, tA = frames[end['joint']]
@@ -2121,6 +2136,47 @@ def _fillet_set(comp, F, pred, r, name, label, rep, steps=6):
             return comp.bRepBodies.item(0)
         rr /= 2.0
     raise RuntimeError('%s: no fillet down to r %.3f takes on the %s' % (name, rr, label))
+
+
+def build_planned_end_link(comp, FA, E, name):
+    """EXO-608 (item 1e): the end link the CURRENT planner's plan contains (`plan['end_link']`,
+    `sweepgen.end_link`), in the last module's frame FA: the standard rotor end
+    (`_rotor_adds` with the plan's pad radius and stop, `_rotor_cuts`), the mount block (the
+    plan's outline ring with its screw channels, extruded from the pad top to the face), the
+    flange's thread insert bores and the dowel pin hole, and the index notch where the joint
+    has no stop. NEVER EXECUTED IN FUSION (EXO-608 ran pure Python only)."""
+    NEW = adsk.fusion.FeatureOperations.NewBodyFeatureOperation
+    JOIN = adsk.fusion.FeatureOperations.JoinFeatureOperation
+    CUT = adsk.fusion.FeatureOperations.CutFeatureOperation
+    ex, ey = FA.vector([1, 0, 0]), FA.vector([0, 1, 0])
+    st = E.get('stop') or {}
+    body = _rotor_adds(comp, None, FA, E['pad_r'], None, st.get('stop_angle', 0.0),
+                       st.get('stop_half', 0.0), st.get('stop_h', armgen.STOP_H) if st else 0.0,
+                       name)
+    z0, z1 = E['mount_z']
+    ring = E['mount_ring']
+    segs = [('line', tuple(ring[k]), tuple(ring[(k + 1) % len(ring)])) for k in range(len(ring))]
+    sk = BuildArm.PlaneSketch(comp, name + ' mount', FA.point([0, 0, (z0 + z1) / 2.0]), ex, ey)
+    sk.loop(segs)
+    sk.extrude(1, z1 - z0, JOIN, body)
+    cuts = [(x, y, r) for x, y, r in E.get('holes') or []]
+    if E.get('pin'):
+        cuts.append(tuple(E['pin'][0]))
+    if cuts:
+        sk = BuildArm.PlaneSketch(comp, name + ' flange holes', FA.point([0, 0, (z0 + z1) / 2.0]),
+                                  ex, ey)
+        for x, y, r in cuts:
+            sk.circle((x, y), r)
+        sk.extrude(len(cuts), z1 - z0 + 1.0, CUT, body)
+    if E.get('index'):
+        # the zero reference of a joint with no stop: a 1 x 1 mm notch on the pad rim at +X
+        sk = BuildArm.PlaneSketch(comp, name + ' index', FA.point([0, 0, armgen.ROTOR_PAD_T / 2.0]),
+                                  ex, ey)
+        r = E['pad_r']
+        sk.loop(armgen.rect_outline(r - 1.0, -0.5, r + 0.5, 0.5))
+        sk.extrude(1, armgen.ROTOR_PAD_T + 1.0, CUT, body)
+    _rotor_cuts(comp, body, FA, name)
+    return body
 
 
 def build_end_link(comp, FA, lj, name, rep=None):

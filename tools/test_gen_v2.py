@@ -38,7 +38,7 @@ def corpus_entry(key):
 
 
 # ---- item 1: the END LINK ----
-ring, pieces = s.end_mount_outline()
+ring, pieces, _chans = s.end_mount_outline()
 heads = [(g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)),
           g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))) for a in g.ROTOR_HOLE_ANGLES]
 clear = min(min(math.hypot(px - hx, py - hy) for hx, hy in heads)
@@ -141,6 +141,50 @@ ok('item 2: YAM_SPEC is the builder\'s output (modules, links, limits, tip) plus
 ok('item 2: the first-joint seed never lies along the axis (world Z axis, arm straight up)',
    abs(g.dot(g.unit(s.off_axis_seed([[0.0, 0.0, 1.0]], [0.0, 0.0, 1.0])), [0.0, 0.0, 1.0]))
    < 0.98)
+
+# ---- EXO-608 item 1: rings, flange pattern, outward face, index mark ----
+def _end_of(key, combo=None, slides=None):
+    sp = s.spec_from_entry(s.corpus_entry(key, corpus_path), corpus_path)
+    jj, bc = g.parse_urdf(sp['urdf'])
+    o = g.joint_world_pose(sp['origin_at'], jj, bc)[0]
+    _f0, _l0, tb = s.seed_frames(sp, jj, bc, o)
+    free = sorted(k for k, v in tb.items() if v['solved'])
+    cb = dict((k, 1) for k in free)
+    cb.update(combo or {})
+    smax = s.end_slide_max(sp, jj, bc, s.axis_signs_of(sp, cb, tb)) or {}
+    sl = dict(smax)
+    sl.update(slides or {})
+    fr = s.seed_frames(sp, jj, bc, o, signs=cb, slides=sl)[0]
+    sg = s._signs_of(sp, jj, bc, fr)
+    return s.end_link(sp, jj, bc, o, fr, sg, s.joint_stops(sp, jj, s.spec_links(sp), sg))
+e_y = _end_of('yam')
+ok('EXO-608 1a: every rotor screw ring on the end link is >= 2.0 mm, by construction and as '
+   'measured (YAM: %.3f, bounded by %s)' % (min(r['ring'] for r in e_y['rings']),
+                                           min(e_y['rings'], key=lambda r: r['ring'])['bound']),
+   e_y['refused'] is None and min(r['ring'] for r in e_y['rings']) >= 2.0)
+e_u = _end_of('ur5e')
+ok('EXO-608 1c: UR5e\'s ISO 9409-1-50-4-M6 flange is drilled in the plan: 4 M6 inserts on '
+   'the 50 mm circle and a 6 mm dowel pin, on a block and pad grown to r %.2f, rings >= 2.0'
+   % e_u['pad_r'], e_u['refused'] is None and len(e_u['holes']) == 4 and e_u['pin'] is not None
+   and e_u['pad_r'] > 26.0 and min(r['ring'] for r in e_u['rings']) >= 2.0,
+   'pin at the ISO place: %s; channel turns %s'
+   % (e_u['pin_iso'], [c['turn_deg'] for c in e_u['channels']]))
+ok('EXO-608 1c: an arm whose corpus gives no pattern keeps a blank face (SO-101)',
+   _end_of('so101')['holes'] == [])
+miss = []
+for ph in range(0, 90, 5):
+    try:
+        s._mount_layout(s.flange_pattern('ISO 9409-1-50-4-M6'), float(ph))
+    except ValueError:
+        miss.append(ph)
+ok('EXO-608 1c: an ISO 50 flange fits at every clocking (0..85 deg in 5 deg steps), the pin '
+   'moving off its ISO place where a rotor screw is under it', not miss, str(miss))
+e_p = _end_of('franka_panda', {'A7': -1}, {'A7': -123.0})
+ok('EXO-608 1b: Panda with A7 sign -1 (face 180 deg backwards, Codex) is refused by name',
+   e_p['refused'] is not None and 'faces back' in e_p['refused'], e_p['refused'])
+e_g = _end_of('kinova_gen3')
+ok('EXO-608 1d: a continuous last joint (Gen3) gets an index mark as its zero reference',
+   e_g['stop'] is None and e_g['index'] is not None, str(e_g['index'] and e_g['index']['kind'][:40]))
 
 # ---- item 1 (owner, 2026-12-01): the end mount holds the robot's TOOL FLANGE ----
 sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', corpus_path), corpus_path)
