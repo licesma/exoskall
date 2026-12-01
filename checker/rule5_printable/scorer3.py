@@ -2,7 +2,9 @@
 v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
 builder keeps it in step with the names check() reports."""
 
-# checker reason code -> scorer-3 code, where the checker renames one (none yet)
+# checker reason code -> scorer-3 code, where the checker renames one: none. scorer-3's six codes
+# are kept; the checker's three new ones ('R5 outlines disagree', 'R5 bend over 135 deg',
+# 'R5 part not on its modules') have no scorer-3 counterpart and occur on no stored dump.
 CODE_MAP = {}
 
 
