@@ -967,7 +967,9 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       'EXO-596: YAM complete at 900 s but not always at 300 s; SO-101 link A45 missing even at '
       '900 s), and no repeat runs were made here, so a verdict is that run\'s. The planner\'s '
       'own `coverage` estimate is recorded in the dumps and never used or shown as a result '
-      '(it counts same-angle matches only).')
+      '(it counts same-angle matches only). Versions were not given equal real CPU: gen-v0 and '
+      'gen-v2 1,800 s of process CPU per arm; gen-v3 2,700 of its own work units, meant as '
+      '1,800 s but not calibrated (YAM used 3,946 s); the real CPU is in every row.')
     w('')
     w('Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which the '
       'baseline started with; the v0 table of the same run is `../%s/'
