@@ -3124,13 +3124,16 @@ def describe(route):
 
 # ---------------- EXO-578: the arm spec, built from a URDF and a corpus entry ----------------
 def spec_from_urdf(urdf, arm_joints, tip_link=None, key=None, prefix='A', base_link=None,
-                   width=None, pad_r=None):
+                   width=None, pad_r=None, mount_link=None, mount_pattern=None,
+                   mount_why=None):
     """The arm spec every planner entry point takes, from a URDF and the ordered revolute arm
     joints alone (EXO-578: no spec is written by hand per robot). One `derived` module per
     arm joint, labels `prefix` + 1.. (zero-padded past 9), all axis signs and spins solved;
     one link per consecutive pair, `RIBBON_W_DERIVED` wide on the module's r ROTOR_PAD_R pad
     (EXO-456's derived width); every joint with URDF limits is `limited`; origin at the first
-    arm joint, no display offset; an end link on the last rotor when `tip_link` is given."""
+    arm joint, no display offset; an end link on the last rotor when `tip_link` is given,
+    whose mount face holds `mount_link`'s frame (the robot's tool flange; `tip_link` when
+    None) and carries `mount_pattern` (the flange's bolt pattern, data only)."""
     joints, _bc = g.parse_urdf(urdf)
     for n in arm_joints:
         if n not in joints:
@@ -3152,16 +3155,27 @@ def spec_from_urdf(urdf, arm_joints, tip_link=None, key=None, prefix='A', base_l
                              if joints[n]['lower'] is not None
                              and joints[n]['upper'] is not None),
             'report': None, 'solved': None, 'tip_link': tip_link, 'base_link': base_link,
-            'end_mount_pattern': None}
+            'mount_link': mount_link or tip_link,
+            'mount_link_why': mount_why or ('the tip link\'s own frame' if tip_link else None),
+            'end_mount_pattern': mount_pattern}
 
 
 def spec_from_entry(entry, corpus_path, prefix='A'):
     """`spec_from_urdf` for an `arms/corpus.json` entry (its URDF path is relative to the
     repository the corpus sits in)."""
     root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(corpus_path)), '..'))
+    # EXO-578 (owner decision, 2026-12-01): the end mount holds the robot's TOOL FLANGE, where
+    # the gripper bolts on - the corpus `flange_link` (EXO-527, 771e2ca) - and the tip link's
+    # own frame only where the corpus says the tip IS the flange (flange_link null)
+    fl = entry.get('flange_link')
     return spec_from_urdf(os.path.join(root, entry['urdf']), list(entry['arm_joints']),
                           tip_link=entry.get('tip_link'), key=entry['key'], prefix=prefix,
-                          base_link=entry.get('base_link'))
+                          base_link=entry.get('base_link'), mount_link=fl or entry.get('tip_link'),
+                          mount_pattern=entry.get('flange_pattern'),
+                          mount_why=('the tool flange %s (corpus flange_link: %s)'
+                                     % (fl, entry.get('flange_basis') or '')) if fl else
+                          'the tip link %s, which the corpus names as the flange'
+                          % entry.get('tip_link'))
 
 
 def corpus_entry(key, corpus_path):
@@ -3210,7 +3224,7 @@ def end_slide_max(spec, joints, by_child, signs):
     """{last label: the most positive slide its module may take} for an arm with an end link
     (None otherwise): the tip frame's origin must lie END_H_MIN or more above the rotor face
     along the module's own +Z. The slide solvers start the module there."""
-    tip = spec.get('tip_link')
+    tip = spec.get('mount_link') or spec.get('tip_link')
     if not tip:
         return None
     last = spec_joints(spec)[-1]
@@ -3269,7 +3283,7 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     """The end link of a plan (None for a spec without `tip_link`): everything in the last
     module's frame (mm) except `end_mount`, which is the URDF tip frame in the world (URDF root
     frame at q = 0, R columns, t mm). `refused` names what cannot be built."""
-    tip = spec.get('tip_link')
+    tip = spec.get('mount_link') or spec.get('tip_link')
     if not tip:
         return None
     last = spec_joints(spec)[-1]
@@ -3282,6 +3296,7 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     ring, pieces = end_mount_outline()
     st = (stops or {}).get(lab)
     out = {'name': 'end_%s' % lab, 'a': lab, 'joint': last['name'], 'tip_link': tip,
+           'mount_link': tip, 'mount_link_why': spec.get('mount_link_why'),
            'pad_r': g.ROTOR_PAD_R, 'pad_z': [0.0, g.ROTOR_PAD_T],
            'stop': None if st is None else {'stop_angle': st['stop_angle'],
                                             'stop_half': st['stop_half'],
@@ -3292,9 +3307,11 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                          't': [t_tip[i] * 1000.0 for i in range(3)],
                          'face_normal_world': [RA[i][2] for i in range(3)],
                          'pattern': spec.get('end_mount_pattern'),
-                         'pattern_why': ('blank: the tool\'s bolt pattern is per-tool data '
-                                         '(spec end_mount_pattern)' if not
-                                         spec.get('end_mount_pattern') else 'spec')},
+                         'pattern_why': ('blank: no flange bolt pattern in the spec '
+                                         '(end_mount_pattern)' if not
+                                         spec.get('end_mount_pattern') else
+                                         'the robot flange\'s pattern, recorded as data; the '
+                                         'mount block\'s outline does not model its holes')},
            'refused': None}
     if st is None and lab in spec.get('limited', ()):
         out['refused'] = 'the last joint is limited but no stop was sized for it'

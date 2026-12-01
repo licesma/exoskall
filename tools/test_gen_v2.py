@@ -142,6 +142,21 @@ ok('item 2: the first-joint seed never lies along the axis (world Z axis, arm st
    abs(g.dot(g.unit(s.off_axis_seed([[0.0, 0.0, 1.0]], [0.0, 0.0, 1.0])), [0.0, 0.0, 1.0]))
    < 0.98)
 
+# ---- item 1 (owner, 2026-12-01): the end mount holds the robot's TOOL FLANGE ----
+sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', corpus_path), corpus_path)
+sp_y = s.spec_from_entry(s.corpus_entry('yam', corpus_path), corpus_path)
+ok('item 1: Panda\'s end mount holds panda_link8 (the flange) with its ISO 9409 pattern; '
+   'YAM (no flange_link) keeps its tip link',
+   sp_p['mount_link'] == 'panda_link8' and 'ISO 9409' in (sp_p['end_mount_pattern'] or '')
+   and sp_y['mount_link'] == 'gripper', '%s / %s' % (sp_p['mount_link'], sp_y['mount_link']))
+jp, bp = g.parse_urdf(sp_p['urdf'])
+ax7 = g.joint_world_pose('panda_joint7', jp, bp)[1]
+sm = [s.end_slide_max(sp_p, jp, bp, {'A7': sg})['A7'] for sg in (1, -1)]
+ok('item 1: with the flange 107 mm out along joint7, the last module may sit up to 91 mm '
+   'out (its face 16 mm short of the flange), whichever way it faces', sorted(round(v, 6)
+                                                                           for v in sm)
+   == [-123.0, 91.0], str(sm))
+
 # ---- item 3 (and Fable A): the gate's speed-ups give the same answer; the reference pose ----
 import pairgen as P                                      # noqa: E402
 sys.path.insert(0, HERE)
