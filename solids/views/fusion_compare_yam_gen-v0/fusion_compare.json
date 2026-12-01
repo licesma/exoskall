@@ -1,0 +1,335 @@
+{
+ "dump": "scores/gen-v0__criteria-v0/dumps/yam.plan.json",
+ "fusion_step": "yam_arm_exo472.step",
+ "solid_to_solid": {
+  "display_offset_mm": [
+   -8.88178419e-15,
+   1200.0,
+   -68.0
+  ],
+  "modules": [
+   {
+    "fusion": "Y1",
+    "plan": "A1",
+    "R_max_diff": 2.22044605e-16,
+    "t_diff_mm": 0.0
+   },
+   {
+    "fusion": "Y2",
+    "plan": "A2",
+    "R_max_diff": 1.11022302e-16,
+    "t_diff_mm": 1.57076557e-12
+   },
+   {
+    "fusion": "Y3",
+    "plan": "A3",
+    "R_max_diff": 1.11022302e-16,
+    "t_diff_mm": 2.40499823e-12
+   },
+   {
+    "fusion": "Y4",
+    "plan": "A4",
+    "R_max_diff": 1.94289029e-16,
+    "t_diff_mm": 2.68003744e-12
+   },
+   {
+    "fusion": "Y5",
+    "plan": "A5",
+    "R_max_diff": 1.11022302e-16,
+    "t_diff_mm": 3.77832099e-12
+   },
+   {
+    "fusion": "Y6",
+    "plan": "A6",
+    "R_max_diff": 1.11022302e-16,
+    "t_diff_mm": 1.33042789e-12
+   }
+  ],
+  "links": {
+   "g_link_Y12": {
+    "plan_link": "link_12",
+    "fusion_volume_mm3": 47472.9625,
+    "built_volume_mm3": 47478.0638,
+    "volume_diff_mm3": 5.10131376,
+    "brep_only_in_built_mm3": 47478.0646,
+    "brep_only_in_fusion_mm3": 2.82843257,
+    "brep_common_mm3": 0.0,
+    "brep_booleans_consistent": false,
+    "mesh_only_in_built_mm3": null,
+    "mesh_only_in_fusion_mm3": null,
+    "bbox_max_corner_diff_mm": 1.00004211e-07,
+    "fusion_solids": 1,
+    "mesh_status": {
+     "fusion": "NotManifold",
+     "built": "NoError"
+    },
+    "measured_on_fusion_solid": {
+     "journal_r_mm": 15.05,
+     "journal_axis_off_mm": 1.40660172e-12,
+     "pad_r_mm": 26.0,
+     "pad_axis_off_mm": 2.10939411e-12,
+     "rotor_holes": {
+      "r_mm": 1.6,
+      "found": 4,
+      "max_pos_err_mm": 4.90013036e-12,
+      "missing": 0
+     },
+     "counterbores": {
+      "r_mm": 3.1,
+      "found": 4,
+      "max_pos_err_mm": 4.38325818e-12,
+      "missing": 0
+     },
+     "insert_holes": {
+      "r_mm": 1.6,
+      "found": 3,
+      "max_pos_err_mm": 5.06698749e-14,
+      "missing": 0
+     },
+     "plate_faces_z_in_b_mm": [
+      -32.499978,
+      -24.499978
+     ],
+     "section": {
+      "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     }
+    }
+   },
+   "g_link_Y23": {
+    "plan_link": "link_23",
+    "fusion_volume_mm3": 129010.101,
+    "built_volume_mm3": 129019.372,
+    "volume_diff_mm3": 9.27133636,
+    "brep_only_in_built_mm3": 9.22084085,
+    "brep_only_in_fusion_mm3": 0.0,
+    "brep_common_mm3": 129010.143,
+    "brep_booleans_consistent": true,
+    "mesh_only_in_built_mm3": 9.2093231,
+    "mesh_only_in_fusion_mm3": 0.0276808384,
+    "bbox_max_corner_diff_mm": 1.00002602e-07,
+    "fusion_solids": 1,
+    "mesh_status": {
+     "fusion": "NoError",
+     "built": "NoError"
+    },
+    "measured_on_fusion_solid": {
+     "journal_r_mm": 15.05,
+     "journal_axis_off_mm": 4.18906495e-14,
+     "pad_r_mm": 26.0,
+     "pad_axis_off_mm": 6.01880385e-14,
+     "rotor_holes": {
+      "r_mm": 1.6,
+      "found": 7,
+      "max_pos_err_mm": 8.09236112e-14,
+      "missing": 0
+     },
+     "counterbores": {
+      "r_mm": 3.1,
+      "found": 4,
+      "max_pos_err_mm": 4.89161625e-14,
+      "missing": 0
+     },
+     "insert_holes": {
+      "r_mm": 1.6,
+      "found": 7,
+      "max_pos_err_mm": 5.13558642e-13,
+      "missing": 0
+     },
+     "plate_faces_z_in_b_mm": [
+      -32.499931,
+      -24.500069
+     ],
+     "section": {
+      "width_mm": 52.0,
+      "thickness_mm": 8.0,
+      "centre_off_mm": [
+       -1.77635684e-15,
+       3.97903932e-13
+      ],
+      "at": "on a line, 92.8 mm clear of the rotor end and the plate"
+     }
+    }
+   },
+   "g_link_Y34": {
+    "plan_link": "link_34",
+    "fusion_volume_mm3": 124377.667,
+    "built_volume_mm3": 124386.873,
+    "volume_diff_mm3": 9.20675695,
+    "brep_only_in_built_mm3": 9.20044968,
+    "brep_only_in_fusion_mm3": 0.0,
+    "brep_common_mm3": 124377.685,
+    "brep_booleans_consistent": true,
+    "mesh_only_in_built_mm3": 9.22627751,
+    "mesh_only_in_fusion_mm3": 0.0171411895,
+    "bbox_max_corner_diff_mm": 1.00001013e-07,
+    "fusion_solids": 1,
+    "mesh_status": {
+     "fusion": "NoError",
+     "built": "NoError"
+    },
+    "measured_on_fusion_solid": {
+     "journal_r_mm": 15.05,
+     "journal_axis_off_mm": 1.16927528e-13,
+     "pad_r_mm": 26.0,
+     "pad_axis_off_mm": 9.4246431e-14,
+     "rotor_holes": {
+      "r_mm": 1.6,
+      "found": 7,
+      "max_pos_err_mm": 4.94798447e-13,
+      "missing": 0
+     },
+     "counterbores": {
+      "r_mm": 3.1,
+      "found": 4,
+      "max_pos_err_mm": 3.42173433e-13,
+      "missing": 0
+     },
+     "insert_holes": {
+      "r_mm": 1.6,
+      "found": 7,
+      "max_pos_err_mm": 4.88566758e-13,
+      "missing": 0
+     },
+     "plate_faces_z_in_b_mm": [
+      -32.5,
+      -24.5
+     ],
+     "section": {
+      "width_mm": 52.0,
+      "thickness_mm": 8.0,
+      "centre_off_mm": [
+       7.10542736e-15,
+       7.86195553e-11
+      ],
+      "at": "on a line, 87.5 mm clear of the rotor end and the plate"
+     }
+    }
+   },
+   "g_link_Y45": {
+    "plan_link": "link_45",
+    "fusion_volume_mm3": 70270.5025,
+    "built_volume_mm3": 71397.2238,
+    "volume_diff_mm3": 1126.72135,
+    "brep_only_in_built_mm3": 1126.72486,
+    "brep_only_in_fusion_mm3": 0.0,
+    "brep_common_mm3": 70270.5056,
+    "brep_booleans_consistent": true,
+    "mesh_only_in_built_mm3": 1127.5039,
+    "mesh_only_in_fusion_mm3": 0.702266713,
+    "bbox_max_corner_diff_mm": 5.45855154e-05,
+    "fusion_solids": 1,
+    "mesh_status": {
+     "fusion": "NoError",
+     "built": "NoError"
+    },
+    "measured_on_fusion_solid": {
+     "journal_r_mm": 15.05,
+     "journal_axis_off_mm": 4.30231476e-13,
+     "pad_r_mm": 26.0,
+     "pad_axis_off_mm": 4.98169055e-14,
+     "rotor_holes": {
+      "r_mm": 1.6,
+      "found": 4,
+      "max_pos_err_mm": 3.44509056e-13,
+      "missing": 0
+     },
+     "counterbores": {
+      "r_mm": 3.1,
+      "found": 4,
+      "max_pos_err_mm": 3.60876253e-13,
+      "missing": 0
+     },
+     "insert_holes": {
+      "r_mm": 1.6,
+      "found": 3,
+      "max_pos_err_mm": 4.78917389e-12,
+      "missing": 0
+     },
+     "plate_faces_z_in_b_mm": [
+      -32.5,
+      -24.5
+     ],
+     "section": {
+      "width_mm": 52.0,
+      "thickness_mm": 8.0,
+      "centre_off_mm": [
+       -4.26325641e-14,
+       2.08899564e-12
+      ],
+      "at": "on a line, 11.6 mm clear of the rotor end and the plate"
+     }
+    }
+   },
+   "g_link_Y56": {
+    "plan_link": "link_56",
+    "fusion_volume_mm3": 57604.9726,
+    "built_volume_mm3": 58730.9646,
+    "volume_diff_mm3": 1125.99192,
+    "brep_only_in_built_mm3": 1125.99177,
+    "brep_only_in_fusion_mm3": 0.0,
+    "brep_common_mm3": 57604.9722,
+    "brep_booleans_consistent": true,
+    "mesh_only_in_built_mm3": null,
+    "mesh_only_in_fusion_mm3": null,
+    "bbox_max_corner_diff_mm": 3.66319838e-05,
+    "fusion_solids": 1,
+    "mesh_status": {
+     "fusion": "NotManifold",
+     "built": "NoError"
+    },
+    "measured_on_fusion_solid": {
+     "journal_r_mm": 15.05,
+     "journal_axis_off_mm": 3.60766081e-12,
+     "pad_r_mm": 26.0,
+     "pad_axis_off_mm": 4.21098316e-12,
+     "rotor_holes": {
+      "r_mm": 1.6,
+      "found": 4,
+      "max_pos_err_mm": 4.46052608e-12,
+      "missing": 0
+     },
+     "counterbores": {
+      "r_mm": 3.1,
+      "found": 4,
+      "max_pos_err_mm": 2.27978763e-12,
+      "missing": 0
+     },
+     "insert_holes": {
+      "r_mm": 1.6,
+      "found": 3,
+      "max_pos_err_mm": 2.96918366e-12,
+      "missing": 0
+     },
+     "plate_faces_z_in_b_mm": [
+      -32.5,
+      -24.5
+     ],
+     "section": {
+      "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     }
+    }
+   }
+  }
+ },
+ "j4_m70_link_23_x_link_45_mm3": 15157.0103,
+ "pictures": [
+  "compare_arm_iso.png",
+  "compare_arm_iso_back.png",
+  "compare_arm_side.png",
+  "compare_arm_side_other.png",
+  "compare_arm_top.png",
+  "compare_arm_front.png",
+  "compare_base_joint.png",
+  "compare_base_pad_top.png",
+  "compare_base_joint_under.png",
+  "compare_link_Y23.png",
+  "compare_link_Y23_Y3_end.png",
+  "compare_link_Y23_Y3_end_under.png",
+  "compare_link_Y23_Y2_end.png",
+  "compare_elbow.png",
+  "compare_wrist.png",
+  "compare_wrist_back.png",
+  "compare_collision_j4_m70_arm.png",
+  "compare_collision_j4_m70_hit.png"
+ ]
+}

@@ -1,0 +1,13 @@
+# EXO-633: the venv and the heavy build outputs stay local
+.venv/
+*.egg-info/
+__pycache__/
+*.step
+*.stp
+*.glb
+*.brep
+*.html
+# a build directory keeps its PNG views and its JSON report; solids are rebuilt on demand
+out/
+*.log
+fusion_compare_*/ours_*.png
