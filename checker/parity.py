@@ -153,14 +153,14 @@ def main(argv=None):
             key = f[:-5]
             with open(os.path.join(d1, f)) as fh:
                 v1 = json.load(fh)
-            if 'rules' not in v1:
-                continue                                   # not a scorecard (summary data)
-            p0 = os.path.join(d0, f)
-            v0 = json.load(open(p0)) if os.path.isfile(p0) else {}
             head = '| %s | %s |' % (gen, key)
             if v1.get('scorer_failed'):
                 rows.append(head + ' stored card is a scorer failure |')
                 continue
+            if 'rules' not in v1:
+                continue                                   # not a scorecard (summary data)
+            p0 = os.path.join(d0, f)
+            v0 = json.load(open(p0)) if os.path.isfile(p0) else {}
             dp = dump_path(gen, key)
             if dp is None:
                 rows.append(head + ' no stored dump |')
