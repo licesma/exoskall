@@ -295,6 +295,22 @@ class PlantedFaults(unittest.TestCase):
             [rnd.uniform(a, b) for a, b in ws.robot_iv]) is not None)
         self.assertAlmostEqual(inside / float(n), 180.0 / math.degrees(5.0), delta=0.03)
 
+    def test_rule3a_overtravel_v1(self):
+        # criteria v1: no stop may let a joint pass a URDF limit; a capped joint is inside
+        d = copy.deepcopy(BASE)
+        m, u = model_of(d, urdf_with({'joint4': (-math.radians(90), math.radians(90)),
+                                      'joint1': (-3.0, 3.2)}, 'v1.urdf'))
+        r3a = S.rule3a(S.rule3(d, m, u))
+        by = dict((j['module'], j) for j in r3a['joints'])
+        self.assertFalse(by['A4']['passes'])                 # stops at -97, URDF -90
+        self.assertAlmostEqual(by['A4']['overtravel_deg'], 7.0, places=3)
+        self.assertTrue(by['A1']['passes'])                  # stops -150 / 180 inside -172 / 183
+        self.assertFalse(by['A6']['passes'])                 # last joint: no stop at all
+        self.assertFalse(r3a['pass'])
+        m, u = model_of(d)
+        by = dict((j['module'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+        self.assertEqual([by['A%d' % k]['passes'] for k in range(1, 7)], [True] * 5 + [False])
+
     def test_gjk_basics(self):
         I = S.I3
         a = S.Prim('box', (1.0, 1.0, 1.0), I, (0.0, 0.0, 0.0))

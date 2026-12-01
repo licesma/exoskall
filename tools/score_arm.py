@@ -79,6 +79,7 @@ C_POSE_TOL_MM = 1.0           # coverage: same tip pose within this (EXO-549) ..
 C_POSE_TOL_DEG = 0.5          # ... and this
 C_IK_SEEDS = 20               # coverage: seeds per C_pose / C_task sample (EXO-549: 20)
 C_IK_ITERS = 40               # coverage: damped least squares steps per seed
+C_CF_TRIES = 6                # coverage: device shapes checked for collisions per sample (the _cf scores)
 C_HASH_MM = 20.0              # coverage: hash cell of the device tool points (search only)
 C_ROT_SCALE_MM = 100.0        # coverage: orientation error weighted as this many mm per rad
 PLA_G_CM3 = 1.24              # mass estimate, printed parts 100 % solid (upper bound)
@@ -305,6 +306,11 @@ def local_sphere(kind, d):
         return (cx, cy, (z0 + z1) / 2.0), math.hypot(rr, (z1 - z0) / 2.0)
     if kind == 'sphere':
         return (0.0, 0.0, 0.0), d[0]
+    if kind == 'hull':
+        pts = d[0]
+        c = mul((sum(p[0] for p in pts), sum(p[1] for p in pts), sum(p[2] for p in pts)),
+                1.0 / len(pts))
+        return c, max(norm(sub(p, c)) for p in pts)
     raise ValueError(kind)
 
 
@@ -325,6 +331,17 @@ def erode_dims(kind, d, e):
             return None
         off = offset_convex(poly, e)
         return None if off is None else (off, z0 + e, z1 - e)
+    if kind == 'hull':
+        # approximate: every extreme point moved e toward the piece centroid
+        c, _r = local_sphere('hull', d)
+        out = []
+        for p in d[0]:
+            v = sub(p, c)
+            n = norm(v)
+            if n <= e:
+                continue
+            out.append(add(c, mul(v, (n - e) / n)))
+        return (tuple(out),) if len(out) >= 4 else None
     raise ValueError(kind)
 
 
@@ -396,6 +413,8 @@ def local_support(kind, d, v):
         if n < 1e-15:
             return (d[0], 0.0, 0.0)
         return mul(v, d[0] / n)
+    if kind == 'hull':
+        return max(d[0], key=lambda p: p[0] * v[0] + p[1] * v[1] + p[2] * v[2])
     raise ValueError(kind)
 
 
@@ -1311,8 +1330,9 @@ def rule2(dump, model, urdf, entry):
            'encoder': {'pass': True, 'reasons': [], 'joints': []},
            'end_mount': {'pass': True, 'reasons': []}}
     if model is None:
-        for k in out:
+        for k in list(out):
             out[k] = {'pass': False, 'reasons': ['no plan']}
+        out['pass'] = False
         return out
     ax = out['axes']
     names = dump['arm_joints']
@@ -2108,6 +2128,8 @@ def prim_vertices(p):
         for (x, y) in poly:
             for z in (z0, z1):
                 out.append(add(mv(p.R, (x, y, z)), p.t))
+    elif p.kind == 'hull':
+        out.extend(add(mv(p.R, q), p.t) for q in p.dims[0])
     return out
 
 
@@ -2120,8 +2142,8 @@ def graded(dump, model, r1, r3, r4, ws, r5):
         g['range_coverage'] = r3['coverage_mean']
         g['degrees_lost'] = r3['degrees_lost']
     if ws and ws.get('evaluated'):
-        for k in ('C_pos', 'C_pose', 'C_conf', 'C_task', 'C_pose_cf', 'C_conf_cf', 'C_task_cf',
-                  'C_conf_closed_form'):
+        for k in ('C_pos', 'C_pose', 'C_conf', 'C_task', 'C_pos_cf', 'C_pose_cf', 'C_conf_cf',
+                  'C_task_cf', 'C_conf_closed_form'):
             if ws.get(k) is not None:
                 g[k] = ws[k]
     if r4.get('evaluated'):
@@ -2455,31 +2477,47 @@ class Workspace(object):
             return col_cache[key]
 
         def pose_reached(qd, T):
-            """(shape in D reaching T within the C_pose tolerances, or None, same_shape)."""
+            """(reached, same shape, reached by a collision-free device shape). The same
+            shape first, then least squares from the seeds; up to C_CF_TRIES device shapes
+            that reach T are checked for collisions before the sample counts as not
+            covered collision-free (a lower bound)."""
+            reached = same = cf = False
+            tries = 0
             box = self.to_box(qd)
             if box is not None:
-                return box, True
+                reached = same = True
+                if not with_collisions:
+                    return True, True, False
+                tries += 1
+                if free_at(box):
+                    return True, True, True
             seeds = [self.clamp(qd)] + [dev[i][0] for i in nearest(T, C_IK_SEEDS - 1)]
             for s in seeds:
+                if reached and (not with_collisions or tries >= C_CF_TRIES):
+                    break
                 q, pe, re_ = self.ik(T, s, True, C_POSE_TOL_MM, C_POSE_TOL_DEG)
                 if pe <= C_POSE_TOL_MM and re_ <= C_POSE_TOL_DEG:
-                    return q, False
-            return None, False
+                    reached = True
+                    if with_collisions:
+                        tries += 1
+                        if free_at(q):
+                            return True, same, True
+            return reached, same, cf
         # C_conf and C_pose on their own R sample
         rnd3 = random.Random(C_SEED + 2)
         n_conf = n_pose = n_conf_cf = n_pose_cf = 0
         for _ in range(C_POSE_SAMPLES):
             qd = [rnd3.uniform(a, b) for a, b in self.robot_iv]
             T, _ax = self.robot_fk(qd)
-            q, same = pose_reached(qd, T)
+            reached, same, cf = pose_reached(qd, T)
             if same:
                 n_conf += 1
-            if q is not None:
+                if with_collisions and free_at(self.to_box(qd)):
+                    n_conf_cf += 1
+            if reached:
                 n_pose += 1
-                if with_collisions and free_at(q):
-                    n_pose_cf += 1
-                    if same:
-                        n_conf_cf += 1
+            if cf:
+                n_pose_cf += 1
         # C_task: R samples in the task region, by rejection, cells counted once
         cells = {}
         down = mv(Rb, (0.0, 0.0, -1.0))
@@ -2505,13 +2543,13 @@ class Workspace(object):
             az = math.degrees(math.atan2(axl[1], axl[0]))
             key = tuple(int(math.floor(v / (reach / 10.0))) for v in loc) + (
                 int(math.floor((el + 90.0) / 45.0)), int(math.floor((az + 180.0) / 45.0)))
-            q, _same = pose_reached(qd, T)
+            reached, _same, cf = pose_reached(qd, T)
             c = cells.setdefault(key, [0, 0, 0])
             c[0] += 1
-            if q is not None:
+            if reached:
                 c[1] += 1
-                if with_collisions and free_at(q):
-                    c[2] += 1
+            if cf:
+                c[2] += 1
         c_task = (sum(v[1] / float(v[0]) for v in cells.values()) / len(cells)) if cells \
             else None
         c_task_cf = (sum(v[2] / float(v[0]) for v in cells.values()) / len(cells)) \
@@ -2522,14 +2560,17 @@ class Workspace(object):
         for qd, T, _ax in rs:
             k = tuple(int(math.floor(v / edge)) for v in T[1])
             vox.setdefault(k, []).append((qd, T))
-        reached = set()
+        cand = dict((k, []) for k in vox)        # device shapes known to reach each voxel
         for k, items in vox.items():
-            if any(self.to_box(qd) is not None for qd, _T in items):
-                reached.add(k)
+            for qd, _T in items:
+                b = self.to_box(qd)
+                if b is not None:
+                    cand[k].append(b)
         for qd, T in dev:
             k = tuple(int(math.floor(v / edge)) for v in T[1])
-            if k in vox:
-                reached.add(k)
+            if k in cand and len(cand[k]) < C_CF_TRIES:
+                cand[k].append(qd)
+        reached = set(k for k, c in cand.items() if c)
         ik_tried = ik_found = 0
         for k, items in vox.items():
             if k in reached:
@@ -2538,11 +2579,19 @@ class Workspace(object):
             ik_tried += 1
             seeds = [self.clamp(qd)] + [dev[i][0] for i in nearest(T, C_POS_IK_SEEDS - 1)]
             for s in seeds:
-                _q, pe, _re = self.ik(T, s, False, edge / 2.0, 180.0)
+                q, pe, _re = self.ik(T, s, False, edge / 2.0, 180.0)
                 if pe <= edge / 2.0:
                     reached.add(k)
+                    cand[k].append(q)
                     ik_found += 1
                     break
+        reached_cf = set()
+        if with_collisions:
+            for k in reached:
+                for q in cand[k][:C_CF_TRIES]:
+                    if free_at(q):
+                        reached_cf.add(k)
+                        break
         N = float(C_POSE_SAMPLES)
         out = {'evaluated': True, 'definitions': 'EXO-549 (see Workspace docstring)',
                'C_conf': n_conf / N, 'C_pose': n_pose / N,
@@ -2559,9 +2608,9 @@ class Workspace(object):
                                         for iv in self.dev_iv]}
         if with_collisions:
             out.update({'C_conf_cf': n_conf_cf / N, 'C_pose_cf': n_pose_cf / N,
-                        'C_task_cf': c_task_cf, 'C_pos_cf': None,
-                        'C_pos_cf_why': 'not included: one collision check per voxel is too '
-                                        'costly in pure Python',
+                        'C_task_cf': c_task_cf,
+                        'C_pos_cf': len(reached_cf) / float(len(vox)),
+                        'cf_tries': C_CF_TRIES,
                         'collision_checks': len(col_cache)})
         out['time_s'] = round(time.time() - t0, 1)
         return out
@@ -2588,9 +2637,379 @@ class Workspace(object):
         return p
 
 
+# ---------------- criteria v1 (Esteban, 2026-11-30, EXO-528) ----------------
+# 1 links plan; 2 axes, encoder zero, end mount (shown with and without the end mount);
+# 3 the device cannot reach a configuration the robot cannot: 3a joint limits, exact (the
+#   verdict), 3b poses inside the limits where the robot would hit itself (reported only,
+#   where a robot collision model exists); 4 C_pose over collision-free device shapes, pass
+#   at RULE4_PASS; 5 print and assembly. "Nothing touches but the stops" is information.
+RULE4_PASS = 0.95
+RULE4_MARKS = (0.90, 0.95, 0.99)
+OVERTRAVEL_TOL_DEG = STOP_TOL_DEG
+R3B_SAMPLES = 1000
+R3B_SEED = 5353
+ICO_DIRS = None
+
+
+def rule3a(r3):
+    """No stop lets a joint pass a URDF limit. From the original URDF limits and the plan's
+    stop contacts (rule 3 of v0); exact, tolerance OVERTRAVEL_TOL_DEG."""
+    rows, reasons, codes = [], [], []
+    for row in r3.get('joints', []):
+        cls = row['class']
+        out = {'module': row['module'], 'joint': row['joint'], 'class': cls}
+        if row['device_free']:
+            if cls == 'turns':
+                out.update(passes=True, overtravel_deg=0.0,
+                           why='no stop, and the URDF allows every angle of the turn')
+            else:
+                excl = 360.0 - row['urdf_range_deg']
+                out.update(passes=False, overtravel_deg=None,
+                           why='no stop: the device turns freely through the %.1f deg the URDF '
+                               'excludes' % excl)
+                codes.append('R3a no stop: the device passes a URDF limit'
+                             + (' (last joint)' if row.get('carrier') is None and
+                                any('last joint' in p for p in row['problems']) else ''))
+        elif row.get('device_interval_deg') is None:
+            out.update(passes=False, overtravel_deg=None,
+                       why='the stop blocks overlap inside the range: travel undefined')
+            codes.append('R3a stop travel undefined')
+        else:
+            dn, up = row['device_interval_deg']
+            if cls == 'turns':
+                out.update(passes=True, overtravel_deg=0.0,
+                           why='stops at %+.3f / %+.3f deg, inside a joint of a full turn or more'
+                               % (dn, up))
+            else:
+                lo, hi = row['urdf_lower_deg'], row['urdf_upper_deg']
+                o_lo, o_hi = max(0.0, lo - dn), max(0.0, up - hi)
+                ok = o_lo <= OVERTRAVEL_TOL_DEG and o_hi <= OVERTRAVEL_TOL_DEG
+                out.update(passes=ok, overtravel_deg=o_lo + o_hi,
+                           overtravel_lower_deg=o_lo, overtravel_upper_deg=o_hi,
+                           why='stops at %+.3f / %+.3f deg, URDF %+.3f / %+.3f'
+                               % (dn, up, lo, hi))
+                if not ok:
+                    codes.append('R3a overtravel past a URDF limit')
+        if not out['passes']:
+            reasons.append('%s (%s): %s' % (row['module'], row['joint'], out['why']))
+        rows.append(out)
+    return {'pass': bool(rows) and all(r['passes'] for r in rows), 'joints': rows,
+            'reasons': reasons or ([] if rows else ['no plan']),
+            'codes': codes or ([] if rows else ['R3a no plan']),
+            'tolerance_deg': OVERTRAVEL_TOL_DEG}
+
+
+def ico_dirs():
+    """162 unit directions (icosphere, two subdivisions) for hull extreme points."""
+    global ICO_DIRS
+    if ICO_DIRS is not None:
+        return ICO_DIRS
+    t = (1.0 + math.sqrt(5.0)) / 2.0
+    v = [unit(p) for p in ((-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t),
+                           (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1),
+                           (-t, 0, -1), (-t, 0, 1))]
+    f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4),
+         (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8),
+         (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(2):
+        cache, nf = {}, []
+
+        def mid(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in cache:
+                v.append(unit(mul(add(v[a], v[b]), 0.5)))
+                cache[k] = len(v) - 1
+            return cache[k]
+        for a, b, c in f:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            nf += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        f = nf
+    ICO_DIRS = v
+    return v
+
+
+def read_stl(path):
+    """Triangles [(p0, p1, p2)] of a binary or ASCII STL (data only)."""
+    import struct
+    with open(path, 'rb') as fh:
+        data = fh.read()
+    tris = []
+    if len(data) >= 84:
+        n = struct.unpack('<I', data[80:84])[0]
+        if 84 + 50 * n == len(data):
+            for k in range(n):
+                o = 84 + 50 * k + 12
+                vals = struct.unpack('<9f', data[o:o + 36])
+                tris.append((vals[0:3], vals[3:6], vals[6:9]))
+            return tris
+    txt = data.decode('ascii', 'replace').split()
+    pts = []
+    for i, w in enumerate(txt):
+        if w == 'vertex':
+            pts.append(tuple(float(x) for x in txt[i + 1:i + 4]))
+    for k in range(0, len(pts) - 2, 3):
+        tris.append((pts[k], pts[k + 1], pts[k + 2]))
+    return tris
+
+
+class RobotMeshModel(object):
+    """The robot's own links from mesh files (visual or collision), each cut into convex
+    pieces: k-means on triangle centroids, each piece the hull of its vertices kept as its
+    extreme points in 162 directions (an over-approximation of the piece). Only links that
+    are not neighbours in the chain are tested (the usual adjacent-link exclusion: convex
+    pieces of two links sharing a joint sweep into each other as it turns, the real parts do
+    not), and piece pairs already overlapping at the home pose are skipped. Used only for
+    rule 3b (reported, not a verdict)."""
+
+    def __init__(self, urdf, entry, mesh_dir):
+        self.urdf = urdf
+        self.names = list(entry['arm_joints'])
+        chain = [entry['base_link']] + [urdf.joints[jn]['child'] for jn in self.names]
+        self.links, self.missing, self.pieces = [], [], {}
+        for ln in chain:
+            el = urdf.links.get(ln)
+            meshes = []
+            for tag in ('collision', 'visual'):
+                for g in ([] if el is None else el.findall(tag)):
+                    geo = g.find('geometry')
+                    m = None if geo is None else geo.find('mesh')
+                    if m is None:
+                        continue
+                    o = g.find('origin')
+                    xyz, rr = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+                    if o is not None:
+                        if o.get('xyz'):
+                            xyz = tuple(float(v) * 1000.0 for v in o.get('xyz').split())
+                        if o.get('rpy'):
+                            rr = tuple(float(v) for v in o.get('rpy').split())
+                    sc = tuple(float(v) for v in (m.get('scale') or '1 1 1').split())
+                    fn = os.path.basename(m.get('filename'))
+                    meshes.append((os.path.join(mesh_dir, fn), (rpy(*rr), xyz), sc))
+                if meshes:
+                    break
+            if not meshes or not all(os.path.isfile(p) for p, _T, _s in meshes):
+                self.missing.append(ln)
+                continue
+            tris = []
+            for pth, T, sc in meshes:
+                for tri in read_stl(pth):
+                    tris.append(tuple(xf(T, (p[0] * sc[0] * 1000.0, p[1] * sc[1] * 1000.0,
+                                             p[2] * sc[2] * 1000.0)) for p in tri))
+            self.links.append(ln)
+            self.pieces[ln] = self._pieces(tris)
+        self.usable = len(self.links) >= 2
+        self.baseline = self._baseline()
+
+    @staticmethod
+    def _pieces(tris):
+        cents = [mul(add(add(a, b), c), 1.0 / 3.0) for a, b, c in tris]
+        k = max(4, min(12, len(tris) // 2500 + 4))
+        rnd = random.Random(7)
+        centres = [cents[i] for i in rnd.sample(range(len(cents)), min(k, len(cents)))]
+        assign = [0] * len(cents)
+        for _ in range(12):
+            for i, c in enumerate(cents):
+                assign[i] = min(range(len(centres)), key=lambda j: (
+                    (c[0] - centres[j][0]) ** 2 + (c[1] - centres[j][1]) ** 2
+                    + (c[2] - centres[j][2]) ** 2))
+            for j in range(len(centres)):
+                mem = [cents[i] for i in range(len(cents)) if assign[i] == j]
+                if mem:
+                    centres[j] = mul((sum(p[0] for p in mem), sum(p[1] for p in mem),
+                                      sum(p[2] for p in mem)), 1.0 / len(mem))
+        out = []
+        dirs = ico_dirs()
+        for j in range(len(centres)):
+            verts = [p for i, tri in enumerate(tris) if assign[i] == j for p in tri]
+            if not verts:
+                continue
+            ext = set()
+            for d in dirs:
+                ext.add(max(verts, key=lambda p: dot(p, d)))
+            out.append(Prim('hull', (tuple(ext),), I3, (0.0, 0.0, 0.0)))
+        return out
+
+    def _frames(self, qdeg):
+        q = dict(zip(self.names, [math.radians(v) for v in qdeg]))
+        return dict((ln, self.urdf.link_frame(ln, q)) for ln in self.links)
+
+    def _baseline(self):
+        T = self._frames([0.0] * len(self.names))
+        skip = set()
+        for i in range(len(self.links)):
+            for j in range(i + 2, len(self.links)):
+                a, b = self.links[i], self.links[j]
+                for ia, pa in enumerate(self.pieces[a]):
+                    for ib, pb in enumerate(self.pieces[b]):
+                        if prims_overlap(pa, T[a], pb, T[b]):
+                            skip.add((a, ia, b, ib))
+        return skip
+
+    def collides(self, qdeg):
+        T = self._frames(qdeg)
+        for i in range(len(self.links)):
+            for j in range(i + 2, len(self.links)):
+                a, b = self.links[i], self.links[j]
+                for ia, pa in enumerate(self.pieces[a]):
+                    ca = xf(T[a], pa.c)
+                    for ib, pb in enumerate(self.pieces[b]):
+                        if (a, ia, b, ib) in self.baseline:
+                            continue
+                        if norm(sub(ca, xf(T[b], pb.c))) > pa.r + pb.r:
+                            continue
+                        if prims_overlap(pa, T[a], pb, T[b]):
+                            return True
+        return False
+
+
+def rule3b(model, urdf, entry, r3, mesh_dir=None):
+    """Reported only (owner, 2026-11-30): of the device's own configurations inside the URDF
+    limits and free of device collisions (rule 4 proxies), the share the robot can also take
+    without hitting itself. Needs a robot collision model: mesh files (--robot-meshes) or
+    primitive <collision> geometry in the URDF; otherwise not computed, never a pass."""
+    if model is None or not r3.get('joints'):
+        return {'computed': False, 'why': 'no plan'}
+    rm, source = None, None
+    if mesh_dir:
+        rm = RobotMeshModel(urdf, entry, mesh_dir)
+        source = ('robot meshes in %s (convex pieces by k-means, hull extreme points in 162 '
+                  'directions); links without a mesh there: %s'
+                  % (mesh_dir, ', '.join(rm.missing) or 'none'))
+        if not rm.usable:
+            rm = None
+    if rm is None:
+        pm = RobotModel(urdf, entry)
+        if pm.usable:
+            rm, source = pm, 'the URDF\'s own primitive <collision> geometry (coarse)'
+    if rm is None:
+        return {'computed': False, 'why': 'not computed, needs robot meshes'}
+    ivs = []
+    for row in r3['joints']:
+        j = urdf.joints[row['joint']]
+        if j['lower'] is None:
+            lo, hi = -180.0, 180.0
+        else:
+            lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
+        if row.get('device_interval_deg') and not row['device_free']:
+            dn, up = row['device_interval_deg']
+            if hi - lo < 360.0:
+                lo, hi = max(lo, dn), min(hi, up)
+            else:
+                lo, hi = dn, up
+        ivs.append((lo, hi))
+    rnd = random.Random(R3B_SEED)
+    dev_ok = robot_hits = 0
+    witnesses = []
+    ws = Workspace(model, urdf, entry, r3)
+    for _ in range(R3B_SAMPLES):
+        q = [rnd.uniform(a, b) for a, b in ivs]
+        if ws.collides(q):
+            continue
+        dev_ok += 1
+        if rm.collides(q):
+            robot_hits += 1
+            if len(witnesses) < 5:
+                witnesses.append([round(v, 2) for v in q])
+    return {'computed': True, 'model': source, 'samples': R3B_SAMPLES, 'seed': R3B_SEED,
+            'device_collision_free': dev_ok, 'robot_also_free': dev_ok - robot_hits,
+            'share_robot_also_reaches': (dev_ok - robot_hits) / float(dev_ok) if dev_ok
+            else None,
+            'witnesses_robot_hits_itself_deg': witnesses,
+            'note': 'robot self-collision only (no table); reported, not a verdict'}
+
+
+def card_v1(card, r3a, r3b):
+    """The criteria v1 scorecard, from the same computations as the v0 one."""
+    r = card['rules']
+    r2 = r['2']
+    g = card['graded']
+    cov = card.get('coverage') or {}
+    v4 = cov.get('C_pose_cf')
+    rule2 = {'pass': r2['pass'],
+             'pass_without_end_mount': bool(r2.get('axes', {}).get('pass') and
+                                            r2.get('encoder', {}).get('pass')),
+             'axes': r2.get('axes'), 'encoder': r2.get('encoder'),
+             'end_mount': r2.get('end_mount')}
+    rule4 = {'value': v4, 'pass': v4 is not None and v4 >= RULE4_PASS - 1e-12,
+             'pass_mark': RULE4_PASS,
+             'at': dict(('%.0f' % (100 * m), v4 is not None and v4 >= m - 1e-12)
+                        for m in RULE4_MARKS),
+             'measure': 'C_pose over collision-free device shapes (C_pose_cf)',
+             'C_pos_cf': cov.get('C_pos_cf'), 'C_pose': cov.get('C_pose'),
+             'C_pos': cov.get('C_pos'), 'C_conf': cov.get('C_conf'),
+             'C_conf_cf': cov.get('C_conf_cf'), 'C_task': cov.get('C_task'),
+             'C_task_cf': cov.get('C_task_cf')}
+    rules = {'1': r['1'], '2': rule2, '3': {'pass': r3a['pass'], '3a': r3a, '3b': r3b},
+             '4': rule4, '5': r['5']}
+    reasons, codes = [], []
+    for why in r['1']['reasons']:
+        reasons.append('rule 1: ' + why)
+    codes += r['1'].get('codes', [])
+    if r2.get('axes', {}).get('reasons') == ['no plan']:
+        reasons.append('rule 2: no plan')
+        codes.append('R2 no plan')
+    else:
+        for sk, code in (('axes', 'R2 axis off the URDF axis'),
+                         ('encoder', 'R2 encoder zero undefined (joint without a stop)'),
+                         ('end_mount', 'R2 no end mount')):
+            for why in r2[sk]['reasons']:
+                reasons.append('rule 2 %s: %s' % (sk, why))
+                codes.append(code)
+    for why in r3a['reasons']:
+        reasons.append('rule 3a: ' + why)
+    codes += r3a['codes']
+    if not rule4['pass']:
+        reasons.append('rule 4: C_pose over collision-free device shapes %s (pass mark %.0f '
+                       'percent)' % ('not evaluated' if v4 is None else '%.3f' % v4,
+                                     100 * RULE4_PASS))
+        codes.append('R4 C_pose (collision-free) under 95 percent')
+    for why in r['5']['reasons']:
+        reasons.append('rule 5: ' + why)
+    codes += r['5'].get('codes', [])
+    passed = [rules[k]['pass'] for k in '12345']
+    r4i = r['4']
+    out = {
+        'format': FORMAT, 'criteria': 'criteria-v1',
+        'level': card['level'], 'arm': card['arm'], 'name': card['name'], 'set': card['set'],
+        'headline': card['headline'], 'popularity_rank': card['popularity_rank'],
+        'in_scope': card['in_scope'], 'planner': card['planner'],
+        'plan_status': card['plan_status'], 'solve': card['solve'],
+        'seed_rule_applied': card['seed_rule_applied'],
+        'verdict': 'REPRODUCED' if all(passed) else 'FAILED',
+        'passes_1_2noend_3a_5': bool(r['1']['pass'] and rule2['pass_without_end_mount']
+                                     and r3a['pass'] and r['5']['pass']),
+        'reasons': reasons, 'reason_codes': sorted(set(codes)),
+        'reason_code_counts': dict((c, codes.count(c)) for c in sorted(set(codes))),
+        'rules': rules,
+        'information': {
+            'v0_rule3_full_range': {
+                'pass': r['3'].get('pass'), 'joints_full_range': r['3'].get('joints_full_range'),
+                'joints_total': r['3'].get('joints_total'), 'classes': r['3'].get('classes'),
+                'degrees_lost': r['3'].get('degrees_lost'),
+                'would_pass_at_cap': r['3'].get('would_pass_at_cap'),
+                'joints': [dict((k, j.get(k)) for k in (
+                    'module', 'joint', 'class', 'urdf_lower_deg', 'urdf_upper_deg',
+                    'stop_contacts_deg', 'range_lost_deg', 'dead_wedge', 'problems'))
+                    for j in r['3'].get('joints', [])]},
+            'v0_rule4_touch': {
+                'pass': r4i.get('pass'), 'statement': r4i.get('statement'),
+                'collision_free_share_random': r4i.get('collision_free_share_random'),
+                'witness_pairs': len(r4i.get('witnesses', [])),
+                'first_witnesses': (r4i.get('witnesses') or [])[:12],
+                'alone': r4i.get('alone'), 'robot_self_collision':
+                r4i.get('robot_self_collision')},
+            'graded': g, 'flags': card['flags']},
+        'details': 'the v0 scorecard of the same run holds every rule 1, 2, 4 and 5 detail',
+        'parameters': dict(card['parameters'], RULE4_PASS=RULE4_PASS,
+                           OVERTRAVEL_TOL_DEG=OVERTRAVEL_TOL_DEG, R3B_SAMPLES=R3B_SAMPLES,
+                           R3B_SEED=R3B_SEED),
+        'urdf': card['urdf']}
+    return out
+
+
 # ---------------- the scorecard ----------------
 
-def score(dump, urdf_path, entry, timeout=None, coverage=True):
+def score(dump, urdf_path, entry, timeout=None, coverage=True, robot_meshes=None):
     t0 = time.time()
     urdf = Urdf(urdf_path)
     names = list(entry['arm_joints'])
@@ -2614,7 +3033,10 @@ def score(dump, urdf_path, entry, timeout=None, coverage=True):
     reasons, codes = [], []
     for k in '12345':
         r = rules[k]
-        if k == '2':
+        if k == '2' and model is None:
+            reasons.append('rule 2: no plan')
+            codes.append('R2 no plan')
+        elif k == '2':
             for sk, code in (('axes', 'R2 axis off the URDF axis'),
                              ('encoder', 'R2 encoder zero undefined (joint without a stop)'),
                              ('end_mount', 'R2 no end mount')):
@@ -2648,7 +3070,11 @@ def score(dump, urdf_path, entry, timeout=None, coverage=True):
         'urdf': os.path.relpath(urdf_path, REPO) if urdf_path.startswith(REPO) else urdf_path,
     }
     card['score_time_s'] = round(time.time() - t0, 1)
-    return card
+    r3a = rule3a(r3)
+    r3b = rule3b(model, urdf, entry, r3, robot_meshes)
+    v1 = card_v1(card, r3a, r3b)
+    v1['score_time_s'] = round(time.time() - t0, 1)
+    return card, v1
 
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -2665,7 +3091,8 @@ def parameters():
             'SECTOR_PIECE_DEG', 'OUTLINE_TOL_MM', 'PLA_G_CM3', 'XL330_G', 'BEARING_G',
             'C_POSE_SAMPLES', 'C_POS_ROBOT_SAMPLES', 'C_POS_VOXEL_DIV', 'C_POS_IK_SEEDS',
             'C_DEVICE_SAMPLES', 'C_TASK_SAMPLES', 'C_TASK_MAX_DRAWS', 'C_SEED', 'C_POSE_TOL_MM',
-            'C_POSE_TOL_DEG', 'C_IK_SEEDS', 'C_IK_ITERS', 'C_HASH_MM', 'C_ROT_SCALE_MM']
+            'C_POSE_TOL_DEG', 'C_IK_SEEDS', 'C_IK_ITERS', 'C_CF_TRIES', 'C_HASH_MM',
+            'C_ROT_SCALE_MM']
     out = dict((k, g[k]) for k in keys)
     out['proxies'] = PROXIES
     return out
@@ -2722,6 +3149,9 @@ def main(argv=None):
     ap.add_argument('--arm', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--urdf', help='override the URDF path (tests only)')
+    ap.add_argument('--out-v1', help='also write the criteria v1 scorecard here')
+    ap.add_argument('--robot-meshes', help='directory with the robot\'s own mesh files, for '
+                    'rule 3b of v1 (data only)')
     ap.add_argument('--bed', action='append', default=[],
                     help='NAME=XxYxZ mm, adds or replaces a printer bed (information only)')
     ap.add_argument('--no-coverage', action='store_true',
@@ -2739,12 +3169,18 @@ def main(argv=None):
                                                    '..', entry['urdf']))
     with open(a.dump) as fh:
         dump = json.load(fh)
-    card = score(dump, urdf, entry, a.timeout_s, coverage=not a.no_coverage)
-    tmp = a.out + '.tmp'
-    with open(tmp, 'w') as fh:
-        json.dump(card, fh, indent=1, sort_keys=True, default=float)
-    os.replace(tmp, a.out)
+    card, v1 = score(dump, urdf, entry, a.timeout_s, coverage=not a.no_coverage,
+                     robot_meshes=a.robot_meshes)
+    for obj, pth in ((card, a.out), (v1, a.out_v1)):
+        if not pth:
+            continue
+        tmp = pth + '.tmp'
+        with open(tmp, 'w') as fh:
+            json.dump(obj, fh, indent=1, sort_keys=True, default=float)
+        os.replace(tmp, pth)
     print(table_row(card))
+    print('v1: %s, rule 4 %s, 1+2(no end)+3a+5 %s' % (
+        v1['verdict'], v1['rules']['4']['value'], v1['passes_1_2noend_3a_5']))
     return 0
 
 

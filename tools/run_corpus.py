@@ -76,6 +76,7 @@ def phase_plan(a, corpus_path, arms):
 
 
 def phase_score(a, corpus_path, arms):
+    meshes = dict(x.split('=', 1) for x in a.robot_meshes)
     dumps = os.path.join(a.out, 'dumps')
     logs = os.path.join(a.out, 'logs')
     os.makedirs(logs, exist_ok=True)
@@ -89,6 +90,11 @@ def phase_score(a, corpus_path, arms):
         cmd = [sys.executable, '-I', os.path.join(HERE, 'score_arm.py'), '--dump', dump,
                '--corpus', corpus_path, '--arm', key,
                '--out', os.path.join(a.out, key + '.json')]
+        if a.out_v1:
+            os.makedirs(a.out_v1, exist_ok=True)
+            cmd += ['--out-v1', os.path.join(a.out_v1, key + '.json')]
+        if key in meshes:
+            cmd += ['--robot-meshes', meshes[key]]
         runp = os.path.join(dumps, key + '.run.json')
         if os.path.isfile(runp):
             with open(runp) as fh:
@@ -105,8 +111,9 @@ def phase_score(a, corpus_path, arms):
                                                % (r['returncode'], key))],
                     'reason_codes': ['scorer failure'], 'popularity_rank':
                     e.get('popularity_rank'), 'headline': e.get('headline'), 'set': e.get('set')}
-            with open(os.path.join(a.out, key + '.json'), 'w') as fh:
-                json.dump(stub, fh, indent=1)
+            for d_ in [a.out] + ([a.out_v1] if a.out_v1 else []):
+                with open(os.path.join(d_, key + '.json'), 'w') as fh:
+                    json.dump(stub, fh, indent=1)
         print('score %-20s %s in %.0f s' % (key, 'TIMEOUT' if r['killed_at_s'] else
                                             'rc %s' % r['returncode'], r['wall_s']), flush=True)
         return r
@@ -203,6 +210,20 @@ def write_summary(out, corpus, meta):
               % (label, _mean([v for v, _a in vals]), len(vals), worst[0], worst[1]))
         else:
             w('- %s: not evaluated.' % label)
+    def only_end(c):
+        codes = set(c.get('reason_codes', []))
+        allowed = {'R2 no end mount', 'R2 encoder zero undefined (joint without a stop)',
+                   'R3 last joint: no stop carrier'}
+        if not codes <= allowed:
+            return False
+        last = c['rules']['2']['encoder']['joints'][-1]['module'] if \
+            c['rules']['2']['encoder'].get('joints') else None
+        return all(j['pass'] or j['module'] == last
+                   for j in c['rules']['2']['encoder'].get('joints', []))
+    w('')
+    w('Headline arms that fail only on what gen-v0 builds for no arm (the end mount, and with '
+      'it a stop and an encoder zero reference on the last joint): %d of %d.'
+      % (sum(1 for c in ok if only_end(c)), len(head)))
     w('')
     w('Scored with: planner tag `%s` (export of the tag under %s), time budget %.0f s of '
       'process CPU time per arm (no new axis-sign combination started past it), hard '
@@ -289,10 +310,16 @@ def write_summary(out, corpus, meta):
         for j in c['rules']['3'].get('joints', []):
             cls[j['class']] += 1
             lost[j['class']] += j.get('range_lost_deg') or 0.0
-    w('Rule 3 joint classes over the headline arms (information): %d within the 330 deg cap, '
-      '%d over the cap and under 360 deg (%.1f deg lost in all), %d of 360 deg or more or '
-      'continuous (they fail as `needs more than one turn or no stop`).'
-      % (cls['stop'], cls['over_cap'], lost['over_cap'], cls['turns']))
+    rec = dict((cap, sum(1 for c in ok for j in c['rules']['3'].get('joints', [])
+                         if not j['pass'] and j['would_pass_at_cap'].get(cap)))
+               for cap in ('340', '350'))
+    w('Rule 3 joint classes over the headline arms (information): %d within the 330 deg cap '
+      '(%d of them pass), %d over the cap and under 360 deg (%.1f deg lost in all), %d of 360 '
+      'deg or more or continuous (they fail as `needs more than one turn or no stop`). A single '
+      'turn cap of 340 deg alone would recover %d failing joints, 350 deg %d.'
+      % (cls['stop'], sum(1 for c in ok for j in c['rules']['3'].get('joints', [])
+                          if j['class'] == 'stop' and j['pass']),
+         cls['over_cap'], lost['over_cap'], cls['turns'], rec['340'], rec['350']))
     w('')
     w('## Printer beds (information only)')
     w('')
@@ -495,6 +522,174 @@ def write_summary(out, corpus, meta):
     print('summary: %d of %d reproduced (headline)' % (n_rep, len(head)))
 
 
+HEAD_V1 = ('| rank | arm | verdict v1 | R1 plans | R2 all | R2 without end mount | R3a limits | '
+           'R4 C_pose cf | C_pos cf | R5 | 3b robot also reaches | passes 1, 2 (no end), 3a, 5 '
+           '| reasons (first three codes) |\n'
+           '|---:|---|---|---|---|---|---|---:|---:|---|---:|---|---|')
+
+
+def _row_v1(e, c):
+    if c is None:
+        return '| %s | %s | NOT SCORED | | | | | | | | | | |' % (
+            e.get('popularity_rank') or '-', e['key'])
+    if c.get('scorer_failed'):
+        return '| %s | %s | FAILED (scorer) | | | | | | | | | | %s |' % (
+            e.get('popularity_rank') or '-', e['key'], c['reasons'][0])
+    r = c['rules']
+
+    def pf(x):
+        return 'pass' if x else 'FAIL'
+    b3 = r['3']['3b']
+    order = ['R1', 'R2', 'R3', 'R4', 'R5']
+    codes = sorted(c.get('reason_codes', []),
+                   key=lambda x: (order.index(x[:2]) if x[:2] in order else 9, x))
+    return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
+            % (e.get('popularity_rank') or '-', e['key'], c['verdict'], pf(r['1']['pass']),
+               pf(r['2']['pass']), pf(r['2']['pass_without_end_mount']), pf(r['3']['pass']),
+               _f(r['4']['value']), _f(r['4'].get('C_pos_cf')), pf(r['5']['pass']),
+               _f(b3.get('share_robot_also_reaches')) if b3.get('computed') else
+               'not computed', 'yes' if c.get('passes_1_2noend_3a_5') else 'no',
+               '; '.join(x for x in codes[:3])))
+
+
+def write_summary_v1(out, v0_dir, corpus, meta):
+    cards = {}
+    for e in corpus['arms']:
+        pth = os.path.join(out, e['key'] + '.json')
+        if os.path.isfile(pth):
+            with open(pth) as fh:
+                cards[e['key']] = json.load(fh)
+    arms = corpus['arms']
+    head = [e for e in arms if e.get('headline')]
+    ext = [e for e in arms if e.get('set') == 'test' and not e.get('headline')]
+    dev = [e for e in arms if e.get('set') == 'development']
+    ok = [cards[e['key']] for e in head if cards.get(e['key']) and
+          not cards[e['key']].get('scorer_failed')]
+    n_rep = sum(1 for c in ok if c['verdict'] == 'REPRODUCED')
+    L = []
+    w = L.append
+    w('<!-- Generated by tools/run_corpus.py --phase summary from the criteria v1 scorecards '
+      'in this directory; do not edit by hand. -->')
+    w('')
+    w('# Baseline: generator %s, criteria v1, plan-level (EXO-535)' % meta['planner_tag'])
+    w('')
+    w('Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which this '
+      'baseline started with; the v0 table of the same run is `../gen-v0__criteria-v0/'
+      'summary.md`. v1: 1 every link plans; 2 axes, encoder zero and end mount match the URDF '
+      '(shown with and without the end mount, which gen-v0 never builds); 3 the device cannot '
+      'reach a configuration the robot cannot: 3a joint limits, exact, is the verdict, 3b '
+      'robot self-collision is reported only; 4 C_pose over collision-free device shapes, pass '
+      'at 95 percent; 5 print and assembly. Dropped as a rule: "nothing touches but the '
+      'stops" (its collisions now lower rule 4) and "full range with a stop at each limit" '
+      '(information).')
+    w('')
+    w('**%d of %d reproduced under v1** (headline set, plan-level: the planner\'s geometry, '
+      'no CAD, no print).' % (n_rep, len(head)))
+    w('')
+    vals = [(c['rules']['4']['value'], c['arm']) for c in ok
+            if c['rules']['4']['value'] is not None]
+    if vals:
+        w('- Rule 4, C_pose over collision-free device shapes: mean %.3f over %d headline arms, '
+          'worst %.3f (%s); C_pos the same way: mean %s.'
+          % (_mean([v for v, _a in vals]), len(vals), min(vals)[0], min(vals)[1],
+             _f(_mean([c['rules']['4'].get('C_pos_cf') for c in ok]))))
+    w('- Arms passing rules 1, 2 without the end mount, 3a and 5 together: %d of %d.'
+      % (sum(1 for c in ok if c.get('passes_1_2noend_3a_5')), len(head)))
+    w('')
+    w('## Pass count per rule (headline %d)' % len(head))
+    w('')
+
+    def cnt(f):
+        return sum(1 for c in ok if f(c))
+    w('| rule | pass |')
+    w('|---|---:|')
+    w('| 1 every link plans (no refusal, crash, timeout, budget; one connected body) | %d |'
+      % cnt(lambda c: c['rules']['1']['pass']))
+    w('| 2 axes, encoder zero and end mount | %d |' % cnt(lambda c: c['rules']['2']['pass']))
+    w('| 2 without the end mount (axes and encoder zero) | %d |'
+      % cnt(lambda c: c['rules']['2']['pass_without_end_mount']))
+    w('| 2a axes on the URDF axes | %d |'
+      % cnt(lambda c: (c['rules']['2'].get('axes') or {}).get('pass')))
+    w('| 2b encoder zero defined | %d |'
+      % cnt(lambda c: (c['rules']['2'].get('encoder') or {}).get('pass')))
+    w('| 2c end mount | %d |'
+      % cnt(lambda c: (c['rules']['2'].get('end_mount') or {}).get('pass')))
+    w('| 3a no stop lets a joint pass a URDF limit (the rule 3 verdict) | %d |'
+      % cnt(lambda c: c['rules']['3']['pass']))
+    w('| 3b robot self-collision (reported only): computed on | %d arms |'
+      % cnt(lambda c: c['rules']['3']['3b'].get('computed')))
+    for m in ('90', '95', '99'):
+        w('| 4 C_pose over collision-free device shapes >= %s percent%s | %d |'
+          % (m, ' (the pass mark)' if m == '95' else ' (information)',
+             cnt(lambda c: c['rules']['4']['at'].get(m))))
+    w('| 5 print and assembly | %d |' % cnt(lambda c: c['rules']['5']['pass']))
+    w('| all (REPRODUCED under v1) | %d |' % n_rep)
+    w('')
+    w('## Failure reasons under v1 (headline; arms with the reason)')
+    w('')
+    tally = {}
+    for c in ok:
+        for code in set(c.get('reason_codes', [])):
+            tally.setdefault(code, []).append(c['arm'])
+    w('| reason | arms | which |')
+    w('|---|---:|---|')
+    for code, who in sorted(tally.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        w('| %s | %d | %s |' % (code, len(who), ', '.join(sorted(who))))
+    w('')
+    over = []
+    for c in ok:
+        for j in c['rules']['3']['3a']['joints']:
+            if not j['passes']:
+                over.append('%s %s' % (c['arm'], j['joint']))
+    w('Rule 3a failures by joint (headline): %s.' % ('; '.join(over) or 'none'))
+    w('')
+    for title, group in (('Headline set (%d)' % len(head), head), ('Extended set', ext),
+                         ('Development arm', dev)):
+        w('## ' + title)
+        w('')
+        w(HEAD_V1)
+        for e in group:
+            if not e.get('in_scope'):
+                w('| %s | %s | out of scope (%s), not run | | | | | | | | | | |'
+                  % (e.get('popularity_rank') or '-', e['key'], e.get('in_scope_reason', '')))
+            else:
+                w(_row_v1(e, cards.get(e['key'])))
+        w('')
+    b3 = [(e['key'], cards[e['key']]['rules']['3']['3b']) for e in arms
+          if cards.get(e['key']) and not cards[e['key']].get('scorer_failed') and
+          cards[e['key']]['rules']['3']['3b'].get('computed')]
+    w('## Rule 3b, reported only')
+    w('')
+    w('Of the device\'s configurations inside the URDF limits and free of device collisions '
+      '(%s samples each), the share the robot can also take without hitting itself; robot '
+      'self-collision only, no table, non-adjacent links. Computed where a robot collision '
+      'model exists: %s. Every other arm: not computed, needs robot meshes (not a pass).'
+      % (b3[0][1]['samples'] if b3 else '-', '; '.join(
+          '%s %.3f (%d of %d, model: %s)' % (k, v['share_robot_also_reaches'],
+                                             v['robot_also_free'], v['device_collision_free'],
+                                             v['model'])
+          for k, v in b3) or 'none'))
+    w('')
+    w('## Information carried over from v0')
+    w('')
+    w('- "Full range with a stop at each limit" (v0 rule 3) and "nothing touches but the '
+      'stops" (v0 rule 4) are kept in each v1 scorecard under `information`, with the dead '
+      'wedge per capped joint, the degrees lost, the collision-free share of random poses and '
+      'the witness poses. Full table: `../gen-v0__criteria-v0/summary.md`.')
+    w('- Rule 4 counts only device shapes the rule 4 proxies find free of collisions, so a '
+      'device collision or a joint blocked before its stop lowers the percentage. A shape is '
+      'checked for collisions up to %s times per sample (the same shape first, then other '
+      'least-squares solutions): the percentage is a lower bound.'
+      % (ok[0]['parameters'].get('C_CF_TRIES') if ok else '-'))
+    w('- What the number does not cover: plan level only (no CAD, no print, no stiffness); '
+      'sampled estimates for rule 4 and 3b; proxies leave out fillets, rounds, cables and the '
+      'operator.')
+    w('')
+    with open(os.path.join(out, 'summary.md'), 'w') as fh:
+        fh.write('\n'.join(L) + '\n')
+    print('summary v1: %d of %d reproduced (headline)' % (n_rep, len(head)))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--planner-root', required=True)
@@ -511,8 +706,12 @@ def main(argv=None):
     ap.add_argument('--score-hard', type=float, default=5400.0,
                     help='hard wall-clock limit per scorer run, s')
     ap.add_argument('--arms', default='', help='comma separated keys (default: all)')
+    ap.add_argument('--out-v1', default='', help='criteria v1 scorecards and summary here')
+    ap.add_argument('--robot-meshes', action='append', default=[],
+                    help='ARM=DIR: the robot\'s own mesh files for rule 3b of v1 (data only)')
     a = ap.parse_args(argv)
     a.out = os.path.abspath(a.out)
+    a.out_v1 = os.path.abspath(a.out_v1) if a.out_v1 else ''
     os.makedirs(a.out, exist_ok=True)
     corpus_path = os.path.abspath(a.corpus)
     with open(corpus_path) as fh:
@@ -539,6 +738,8 @@ def main(argv=None):
         phase_score(a, corpus_path, arms)
     if a.phase in ('summary', 'all'):
         write_summary(a.out, corpus, old)
+        if a.out_v1:
+            write_summary_v1(os.path.abspath(a.out_v1), a.out, corpus, old)
     return 0
 
 
