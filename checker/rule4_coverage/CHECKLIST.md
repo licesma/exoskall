@@ -7,6 +7,11 @@ and the scorer-3 test that encodes it today (tools/test_score_arm.py). Rule 4 is
 fewer samples (scorer-3's tests lowered C_POSE_SAMPLES, C_DEVICE_SAMPLES and the sweep counts;
 pass them as parameters rather than editing module constants). Write one test per line.
 
+Tests: `tests/test_check.py`, one per line, named `test_R4_NN_...`, at `check.CHEAP` or on one
+step alone. R4-26 and R4-29 cannot be reproduced from the repository (README "Checklist lines
+not tested"); R4-30 is planted (Codex's fold was on an older plan); R4-16 checks that rule 4's
+named contacts equal the shared collision test (the solids are not in the repository).
+
 Folders: C579 = /tmp/codex_exo/scratch_scorer, F580 = /tmp/exo580/work,
 C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out.
 
@@ -54,7 +59,9 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out
 
 ## Open (owner)
 
-- Task region as a co-headline (Fable EXO-592; C_task is information today).
-- YAM's targets were filtered with its meshes from a temporary folder (/tmp/exo535_yam_meshes_dl);
-  see rule 3 R3-26.
-- `R4 not evaluated` (a joint with an empty stop interval): FAIL as in scorer-3, or NOT CHECKED.
+- Task region as a co-headline (Fable EXO-592; C_task is not ported, README).
+- YAM's meshes are vendored in checker/common/robot_models/yam (EXO-638); rule 4 filters its
+  targets with them when the arm is loaded with them (`--robot-meshes`, parity reads the stored
+  card's directory).
+- `R4 not evaluated` (a joint with an empty stop interval): FAIL as in scorer-3 (kept by the
+  builder), or NOT CHECKED.

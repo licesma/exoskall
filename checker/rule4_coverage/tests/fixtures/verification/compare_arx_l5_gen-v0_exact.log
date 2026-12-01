@@ -1,0 +1,7 @@
+scorer-3 home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] free True
+scorer-3 travel [('joint2', [-14.75, 165.0]), ('joint4', [-165.0, 117.25]), ('joint5', [-165.0, 4.25])]
+scorer-3 21.1 s
+checker home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] [] met None
+checker travel [('joint2', [-14.871, 165.0]), ('joint4', [-165.0, 117.458]), ('joint5', [-165.0, 4.451])]
+checker 14.3 s
+{"arm": "arx_l5", "gen": "gen-v0", "mode": "exact", "targets": [40, 40], "same_targets": true, "scorer3": {"covered": 17, "blocked": 11, "colliding": 1, "unresolved": 11, "proven": 0}, "checker": {"covered": 17, "blocked": 11, "colliding": 1, "unresolved": 11, "proven": 0}, "differences": []}

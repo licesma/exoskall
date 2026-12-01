@@ -1,0 +1,7 @@
+  (gen-v2 yam rule 4 took 103 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v2 | yam | same |
+
+cells: same 1
+python3 -I checker/parity.py --rules 4 --sets gen-v2 --arms yam --details  101.78s user 0.40s system 99% cpu 1:43.07 total

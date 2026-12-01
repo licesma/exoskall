@@ -1,0 +1,7 @@
+scorer-3 home [0.0, 0.0, 0.0, 0.0, 0.0] free True
+scorer-3 travel []
+scorer-3 6.4 s
+checker home [0.0, 0.0, 0.0, 0.0, 0.0] [] met None
+checker travel []
+checker 1.8 s
+{"arm": "so101", "gen": "gen-v2", "mode": "inject", "targets": [40, 40], "same_targets": true, "scorer3": {"covered": 40, "blocked": 0, "colliding": 0, "unresolved": 0, "proven": 0}, "checker": {"covered": 40, "blocked": 0, "colliding": 0, "unresolved": 0, "proven": 0}, "differences": []}

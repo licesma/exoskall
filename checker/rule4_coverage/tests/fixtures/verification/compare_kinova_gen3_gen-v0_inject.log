@@ -1,0 +1,7 @@
+scorer-3 home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] free True
+scorer-3 travel [('joint_2', [-119.5, 119.5]), ('joint_4', [-119.5, 119.5])]
+scorer-3 39.2 s
+checker home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] [] met None
+checker travel []
+checker 5.8 s
+{"arm": "kinova_gen3", "gen": "gen-v0", "mode": "inject", "targets": [30, 30], "same_targets": true, "scorer3": {"covered": 25, "blocked": 5, "colliding": 0, "unresolved": 0, "proven": 0}, "checker": {"covered": 25, "blocked": 5, "colliding": 0, "unresolved": 0, "proven": 0}, "differences": []}

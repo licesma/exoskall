@@ -1,0 +1,7 @@
+scorer-3 home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] free True
+scorer-3 travel [('shoulder_lift_joint', [-165.0, 8.25]), ('wrist_2_joint', [-148.0, 148.0])]
+scorer-3 17.0 s
+checker home [0.0, 0.0, 0.0, 0.0, 0.0, 0.0] [] met None
+checker travel [('shoulder_lift_joint', [-165.0, 8.375]), ('wrist_2_joint', [-148.22, 148.193])]
+checker 8.3 s
+{"arm": "ur5e", "gen": "gen-v0", "mode": "exact", "targets": [40, 40], "same_targets": true, "scorer3": {"covered": 30, "blocked": 6, "colliding": 0, "unresolved": 4, "proven": 0}, "checker": {"covered": 30, "blocked": 6, "colliding": 0, "unresolved": 4, "proven": 0}, "differences": []}

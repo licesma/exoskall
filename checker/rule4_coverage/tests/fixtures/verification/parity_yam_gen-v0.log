@@ -1,0 +1,10 @@
+  (gen-v0 yam rule 4 took 124 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | yam | numbers |
+
+cells: numbers 1
+
+differences:
+  gen-v0 yam rule 4: number unresolved_share: checker 0.0, scorer-3 0.344
+python3 -I checker/parity.py --rules 4 --sets gen-v0 --arms yam --details  122.63s user 0.45s system 98% cpu 2:04.47 total

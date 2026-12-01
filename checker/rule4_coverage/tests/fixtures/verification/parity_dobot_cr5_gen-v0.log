@@ -1,0 +1,7 @@
+  (gen-v0 dobot_cr5 rule 4 took 90 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | dobot_cr5 | same |
+
+cells: same 1
+python3 -I checker/parity.py --rules 4 --sets gen-v0 --arms dobot_cr5   89.44s user 0.34s system 99% cpu 1:30.42 total
