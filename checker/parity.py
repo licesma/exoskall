@@ -13,8 +13,10 @@ and compares, through that rule's `scorer3` module:
   numbers  every number the stored card has for the rule, by the name check() reports it
            (floats equal within PARITY_REL_TOL; lists and dicts element by element);
   codes    the reason codes, as multisets (the rule's CODE_MAP translates renamed codes).
-Robot meshes (rules 3 and 4) are read from the stored card's rule 3b record, so YAM is judged
-with the meshes it was scored with; the planner's hard-limit timeout from <arm>.run.json.
+Robot meshes (rules 3 and 4) are the arm's vendored ones (checker.common.robot_models: YAM's
+are byte for byte the files its stored cards were scored with); an arm whose stored card used
+meshes that are not vendored is named in the table. The planner's hard-limit timeout comes from
+<arm>.run.json.
 
 The table has one row per arm and one cell per rule: `same`, `n/i` (not implemented yet),
 `VERDICT` (verdicts differ), `numbers` / `codes` (verdict same, the rest not), `ERR`. --details
@@ -36,6 +38,7 @@ if REPO not in sys.path:
 
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
 from checker.common.results import NOT_IMPLEMENTED  # noqa: E402
+from checker.common.robot_models import mesh_dir  # noqa: E402
 from checker.rules import RULES  # noqa: E402
 
 SCORES = os.path.join(REPO, 'scores')
@@ -78,7 +81,8 @@ def dump_matches_card(dump, card):
 
 
 def robot_meshes_of(v1):
-    """The mesh directory a stored card's rule 3b used, else None."""
+    """The mesh directory a stored card's rule 3b used (a temporary folder in scorer-3's runs),
+    else None."""
     model = ((v1.get('rules') or {}).get('3') or {}).get('3b', {}).get('model') or ''
     if model.startswith('robot meshes in '):
         return model[len('robot meshes in '):].split(' (')[0]
@@ -165,8 +169,10 @@ def main(argv=None):
             if dp is None:
                 rows.append(head + ' no stored dump |')
                 continue
+            if robot_meshes_of(v1) and not mesh_dir(key):
+                head += ' (stored card used robot meshes, none vendored)'
             try:
-                arm = load_arm(dp, a.corpus, key=key, robot_meshes=robot_meshes_of(v1))
+                arm = load_arm(dp, a.corpus, key=key)            # vendored meshes, if any
             except Exception as e:
                 rows.append(head + ' cannot load: %s |' % e)
                 tally['ERR'] += 1

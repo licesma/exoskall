@@ -12,6 +12,12 @@ Shared derived data is computed on first use and kept, so two rules never comput
 differently: `stops()` (checker.common.stops.joint_stops) and `robot_collision()`
 (checker.common.robot_collision.robot_model: meshes when `robot_meshes` names a directory).
 
+Robot meshes: `load_arm` uses the arm's VENDORED meshes (checker.common.robot_models.mesh_dir:
+YAM today, MIT, byte for byte the files of the stored scorer-3 runs) unless told otherwise
+(`robot_meshes` a directory, or False for none), so no run depends on a temporary folder. A
+LoadedArm built directly (tests: checker.common.testing.arm_of, stored_arm) has meshes only
+when given them.
+
 A rule reads what it needs from the LoadedArm and must not change it (the dump included).
 """
 import json
@@ -20,6 +26,7 @@ import os
 from .dump import has_geometry, load_dump
 from .model import Model
 from .robot_collision import robot_model
+from .robot_models import mesh_dir
 from .stops import joint_stops
 from .urdf import Urdf, file_sha256
 
@@ -98,11 +105,17 @@ def urdf_path_of(corpus_path, entry):
 def load_arm(dump_path, corpus_path=DEFAULT_CORPUS, key=None, urdf_path=None,
              robot_meshes=None, timeout_s=None):
     """Load one arm (see the module docstring). `key` defaults to the dump's own `arm`;
-    `urdf_path` overrides the corpus URDF (tests only); `timeout_s` defaults to the
-    `killed_at_s` of a `<arm>.run.json` beside the dump, as tools/run_corpus.py passes it."""
+    `urdf_path` overrides the corpus URDF (tests only); `robot_meshes` defaults to the arm's
+    vendored meshes (checker.common.robot_models.mesh_dir; None when it has none), False means
+    none; `timeout_s` defaults to the `killed_at_s` of a `<arm>.run.json` beside the dump, as
+    tools/run_corpus.py passes it."""
     dump = load_dump(dump_path)
     entry = corpus_entry(corpus_path, key or dump.get('arm'))
     up = urdf_path or urdf_path_of(corpus_path, entry)
+    if robot_meshes is None:
+        robot_meshes = mesh_dir(entry['key'])
+    elif robot_meshes is False:
+        robot_meshes = None
     if timeout_s is None and dump_path.endswith('.plan.json'):
         run = dump_path[:-len('.plan.json')] + '.run.json'
         if os.path.isfile(run):

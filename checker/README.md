@@ -78,7 +78,7 @@ Standard library Python 3 only (the laptop's python3 is 3.9). From the repositor
 python3 -I -m unittest discover -s checker -t .                    # every test (about 20 s)
 python3 -I checker/run.py --dump scores/gen-v0__criteria-v0/dumps/yam.plan.json
 python3 -I checker/run.py --dumps scores/gen-v0__criteria-v0/dumps --rules 1,2,3,5
-python3 -I checker/run.py --dump D --robot-meshes yam=/path/to/yam/meshes --out /tmp/cards
+python3 -I checker/run.py --dump D --out /tmp/cards                  # vendored meshes by default
 python3 -I checker/parity.py --details                             # rules 1, 2, 3, 5
 python3 -I checker/parity.py --rules 4 --arms yam                  # rule 4: slow, one arm
 ```

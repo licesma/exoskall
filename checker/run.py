@@ -4,7 +4,8 @@
     python3 -I checker/run.py --dumps scores/gen-v0__criteria-v0/dumps [--arms yam,ur5e]
 
 Options: --corpus (default arms/corpus.json), --rules 1,2,3,5 (default all five; rule 4 is the
-slow one), --robot-meshes KEY=DIR (the robot's own mesh files, for rules 3 and 4; repeatable),
+slow one), --robot-meshes KEY=DIR (the robot's own mesh files, for rules 3 and 4; repeatable;
+default: the arm's vendored meshes in checker/common/robot_models, if any),
 --out DIR (write one JSON card per arm), --urdf PATH (one arm only: another URDF, tests).
 
 For each arm it prints one card (every rule's verdict, named reasons, numbers and what was not
@@ -38,10 +39,11 @@ TABLE_HEAD = ('| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | fir
               '|---|---|---|---|---|---|---|---|---|---|')
 
 
-def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False):
-    """The card of one LoadedArm: each selected rule's result (or error), the arm verdict."""
+def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False, rules=RULES):
+    """The card of one LoadedArm: each selected rule's result (or error), the arm verdict.
+    `rules` are the five rule packages (checker/rules.py; tests pass stand-ins)."""
     results, rows, times = [], {}, {}
-    for pkg in RULES:
+    for pkg in rules:
         if pkg.RULE not in rule_numbers:
             rows[str(pkg.RULE)] = {'rule': pkg.RULE, 'title': pkg.TITLE, 'verdict': 'skipped'}
             continue
@@ -111,7 +113,8 @@ def main(argv=None):
     ap.add_argument('--corpus', default=DEFAULT_CORPUS)
     ap.add_argument('--rules', default='1,2,3,4,5', help='comma separated rule numbers')
     ap.add_argument('--robot-meshes', action='append', default=[],
-                    help='KEY=DIR: the robot\'s own mesh files for arm KEY (rules 3 and 4)')
+                    help='KEY=DIR: the robot\'s own mesh files for arm KEY (rules 3 and 4); '
+                    'default: its vendored meshes (checker/common/robot_models), if any')
     ap.add_argument('--urdf', help='another URDF for the one --dump arm (tests only)')
     ap.add_argument('--out', help='write one JSON card per arm into this directory')
     ap.add_argument('--strict', action='store_true', help='a rule that raises stops the run')

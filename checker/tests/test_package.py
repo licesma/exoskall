@@ -3,10 +3,12 @@ the code, standard library only, independent of tools/ and fusion_scripts/, fixt
 and the parity harness's comparison."""
 import ast
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import sys
+import sysconfig
 import unittest
 
 from checker import parity, run
@@ -20,10 +22,27 @@ RULE_DIRS = ('rule1_builds', 'rule2_matches_robot', 'rule3_no_extra_reach', 'rul
              'rule5_printable')
 NOT_CONSTANTS = ('RULE', 'TITLE', 'REASONS', 'NUMBERS')
 EM_DASH = chr(0x2014)
-STDLIB = set(getattr(sys, 'stdlib_module_names', ())) or {   # Python 3.9 has no list
-    'argparse', 'ast', 'collections', 'contextlib', 'copy', 'functools', 'gzip', 'hashlib',
-    'inspect', 'io', 'itertools', 'json', 'math', 'os', 're', 'random', 'shutil', 'struct',
-    'sys', 'tempfile', 'time', 'traceback', 'types', 'unittest', 'xml'}
+STDLIB_DIR = os.path.realpath(sysconfig.get_paths()['stdlib'])
+
+
+def is_stdlib(name):
+    """Is `name` a standard library module (built in, or found under the stdlib directory and
+    not in site-packages)? Python 3.9 has no sys.stdlib_module_names."""
+    if name in sys.builtin_module_names:
+        return True
+    names = getattr(sys, 'stdlib_module_names', None)
+    if names is not None:
+        return name in names
+    spec = importlib.util.find_spec(name)
+    if spec is None or spec.origin is None:
+        return False
+    origin = os.path.realpath(spec.origin)
+    return origin.startswith(STDLIB_DIR) and 'site-packages' not in origin
+
+
+def read(path):
+    with open(path, encoding='utf-8') as fh:
+        return fh.read()
 
 
 def py_files():
@@ -51,8 +70,8 @@ class Layout(unittest.TestCase):
 
     def test_readme_names_every_constant_reason_and_number(self):
         for pkg, d in zip(RULES, RULE_DIRS):
-            readme = open(os.path.join(CHECKER, d, 'README.md')).read()
-            src = open(os.path.join(CHECKER, d, 'check.py')).read()
+            readme = read(os.path.join(CHECKER, d, 'README.md'))
+            src = read(os.path.join(CHECKER, d, 'check.py'))
             consts = [n for n in re.findall(r'^([A-Z][A-Z0-9_]+) = ', src, re.M)
                       if n not in NOT_CONSTANTS]
             for n in consts:
@@ -65,14 +84,14 @@ class Layout(unittest.TestCase):
 
     def test_checklist_ids_are_unique(self):
         for k, d in enumerate(RULE_DIRS, 1):
-            text = open(os.path.join(CHECKER, d, 'CHECKLIST.md')).read()
+            text = read(os.path.join(CHECKER, d, 'CHECKLIST.md'))
             ids = re.findall(r'\*\*(R%d-\d\d)\*\*' % k, text)
             self.assertGreater(len(ids), 10, d)
             self.assertEqual(len(ids), len(set(ids)), d)
 
     def test_every_module_says_what_it_is(self):
         for p in py_files():
-            tree = ast.parse(open(p).read())
+            tree = ast.parse(read(p))
             if os.path.basename(p) == '__init__.py' and not tree.body:
                 continue
             self.assertTrue(ast.get_docstring(tree), p)
@@ -82,7 +101,7 @@ class Independence(unittest.TestCase):
 
     def test_standard_library_only_and_nothing_from_tools_or_the_generator(self):
         for p in py_files():
-            tree = ast.parse(open(p).read())
+            tree = ast.parse(read(p))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     names = [a.name for a in node.names]
@@ -94,9 +113,9 @@ class Independence(unittest.TestCase):
                     continue
                 for n in names:
                     top = n.split('.')[0]
-                    self.assertTrue(top == 'checker' or top in STDLIB,
+                    self.assertTrue(top == 'checker' or is_stdlib(top),
                                     '%s imports %s' % (p, n))
-            src = open(p).read()
+            src = read(p)
             for line in src.splitlines():
                 line = line.strip()
                 if line.startswith(('import ', 'from ')) and any(
@@ -109,7 +128,7 @@ class Independence(unittest.TestCase):
             dirs[:] = [d for d in dirs if d not in ('audit_scripts', '__pycache__')]
             for f in files:
                 if f.endswith(('.py', '.md')):
-                    text = open(os.path.join(root, f), encoding='utf-8').read()
+                    text = read(os.path.join(root, f))
                     self.assertNotIn(EM_DASH, text, os.path.join(root, f))
 
 
@@ -122,7 +141,7 @@ class Fixtures(unittest.TestCase):
             for f in sorted(os.listdir(fx_dir)):
                 if not f.endswith('.patch.json'):
                     continue
-                fx = json.load(open(os.path.join(fx_dir, f)))
+                fx = json.loads(read(os.path.join(fx_dir, f)))
                 for k in ('what', 'source_issue', 'expected', 'reproduction', 'base', 'patch'):
                     self.assertIn(k, fx, (d, f))
                 with open(os.path.join(REPO, fx['base']['path']), 'rb') as fh:
@@ -135,7 +154,7 @@ class Fixtures(unittest.TestCase):
     def test_gen_v2_dumps_are_the_stored_ones(self):
         import gzip
         fx = os.path.join(CHECKER, 'common', 'tests', 'fixtures', 'dumps_gen_v2')
-        man = json.load(open(os.path.join(fx, 'MANIFEST.json')))
+        man = json.loads(read(os.path.join(fx, 'MANIFEST.json')))
         for name, rec in man['files'].items():
             with gzip.open(os.path.join(fx, name + '.gz'), 'rb') as fh:
                 self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), rec['sha256'], name)
@@ -164,13 +183,52 @@ class Parity(unittest.TestCase):
         self.assertTrue(parity.same_value([1.0, {'a': 2.0}], [1.0 + 1e-12, {'a': 2.0}]))
         self.assertFalse(parity.same_value(1.0, 1.001))
 
-    def test_run_card_of_a_stub(self):
+    def test_run_card_of_stand_in_rules(self):
+        # the runner's own logic, independent of which real rules are still stubs
+        from types import SimpleNamespace
+        from checker.common.results import NOT_IMPLEMENTED
+        from checker.common.testing import stored_arm
+
+        def rule(k, verdict=NOT_IMPLEMENTED, boom=False):
+            def check(arm):
+                if boom:
+                    raise RuntimeError('planted')
+                if verdict == NOT_IMPLEMENTED:
+                    return RuleResult.not_implemented(k, 'r%d' % k, 'stand-in')
+                return RuleResult(k, 'r%d' % k, verdict, [] if verdict == PASS else
+                                  [Reason('R%d x' % k, 'planted')])
+            return SimpleNamespace(RULE=k, TITLE='r%d' % k, check=check)
+        arm = stored_arm('yam')
+        card = run.check_arm(arm, rules=[rule(k) for k in range(1, 6)])
+        self.assertEqual((card['verdict'], card['not_judged']), ('NOT CHECKED', [1, 2, 3, 4, 5]))
+        card = run.check_arm(arm, rule_numbers=(1, 2, 3, 5),
+                             rules=[rule(k, PASS) for k in range(1, 6)])
+        self.assertEqual(card['rules']['4']['verdict'], 'skipped')
+        self.assertEqual((card['verdict'], card['not_judged']), ('NOT CHECKED', [4]))
+        card = run.check_arm(arm, rules=[rule(k, PASS) for k in range(1, 6)])
+        self.assertEqual(card['verdict'], 'REPRODUCED')
+        card = run.check_arm(arm, rules=[rule(k, FAIL if k == 3 else PASS)
+                                         for k in range(1, 6)])
+        self.assertEqual(card['verdict'], 'FAILED')
+        self.assertTrue(run.table_row(card).endswith('| R3 x |'))
+        card = run.check_arm(arm, rules=[rule(k, PASS, boom=(k == 2)) for k in range(1, 6)])
+        self.assertEqual((card['verdict'], card['rules']['2']['verdict']), ('ERROR', 'error'))
+        with self.assertRaises(RuntimeError):
+            run.check_arm(arm, strict=True, rules=[rule(k, boom=(k == 2)) for k in range(1, 6)])
+
+    def test_run_card_of_the_real_rules(self):
+        # whatever is implemented today: no rule raises on a stored plan, every verdict is one
+        # of the four, and the arm verdict follows from them (rule 4, slow, left out)
+        from checker.common.results import VERDICTS
         from checker.common.testing import stored_arm
         card = run.check_arm(stored_arm('yam'), rule_numbers=(1, 2, 3, 5))
-        self.assertEqual(card['verdict'], 'NOT CHECKED')
-        self.assertEqual(card['rules']['4']['verdict'], 'skipped')
+        verdicts = dict((k, card['rules'][k]['verdict']) for k in '12345')
+        self.assertEqual(verdicts['4'], 'skipped')
+        for k in '1235':
+            self.assertIn(verdicts[k], VERDICTS, card['rules'][k].get('error'))
+        self.assertEqual(card['verdict'], 'FAILED' if FAIL in verdicts.values() else
+                         'NOT CHECKED')
         self.assertIn('| yam | gen-v0 |', run.table_row(card))
-
 
 if __name__ == '__main__':
     unittest.main()
