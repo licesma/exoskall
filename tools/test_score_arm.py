@@ -124,7 +124,7 @@ class PlantedFaults(unittest.TestCase):
         m, u = model_of(d)
         r1 = S.rule1(d, m, None)
         self.assertFalse(r1['pass'])
-        self.assertTrue(any('link_56' in r and 'outside the landing plate' in r
+        self.assertTrue(any('link_56' in r and 'no material joins' in r
                             for r in r1['reasons']))
 
     def test_link_cut_short_edge_entry(self):
@@ -148,8 +148,8 @@ class PlantedFaults(unittest.TestCase):
     def test_refusal_and_crash_fail_rule1(self):
         d = copy.deepcopy(BASE)
         link(d, 'link_34')['status'] = 'refused'
-        d['failures'] = [{'kind': 'refusal', 'where': 'link_34', 'message': 'planted'},
-                         {'kind': 'crash', 'where': 'first module seed', 'message': 'planted'}]
+        d['failures'] = []                  # the scorer must not need the failure list
+        d['seed'] = {'crash_without_seed': 'planted', 'events': [{'joint': 'A1'}]}
         m, u = model_of(d)
         r1 = S.rule1(d, m, None)
         self.assertFalse(r1['pass'])
@@ -203,10 +203,24 @@ class PlantedFaults(unittest.TestCase):
         self.assertIn('R5 web under 3.0', r5['codes'])
 
     def test_ring_under_2(self):
+        # the plate rim pulled in toward the inserts (plan geometry; the module dimensions are
+        # the scorer's own, a changed module record in the dump moves nothing)
         d = copy.deepcopy(BASE)
-        d['module']['inserts']['radius'] = 27.0
+        P = link(d, 'link_45')['plate']
+        k = 0.8
+        P['outline_xy'] = [[x * k, y * k] for x, y in P['outline_xy']]
+        for sg in P['outline']:
+            for key in ('p0', 'pm', 'p1', 'c'):
+                if key in sg:
+                    sg[key] = [sg[key][0] * k, sg[key][1] * k]
+            if 'r' in sg:
+                sg['r'] = sg['r'] * k
         m, u = model_of(d)
         self.assertIn('R5 screw ring under 2.0', S.rule5(d, m)['codes'])
+        d2 = copy.deepcopy(BASE)
+        d2['module']['inserts']['radius'] = 27.0
+        m2, _u = model_of(d2)
+        self.assertNotIn('R5 screw ring under 2.0', S.rule5(d2, m2)['codes'])
 
     def test_bend_radius(self):
         d = copy.deepcopy(BASE)
@@ -274,13 +288,27 @@ class PlantedFaults(unittest.TestCase):
         self.assertTrue(any('link_23' in r and 'M3 at 0 deg' in r for r in r5['reasons']))
 
     def test_end_mount_checked_both_ways(self):
+        # a declared frame is not a mount (Codex EXO-579 finding 4)
         d = copy.deepcopy(BASE)
         u = S.Urdf(YAM_URDF)
-        T = u.link_frame(ENTRY['tip_link'], {})
+        T = u.link_frame(S.flange_link(u, ENTRY), {})
         d['end_mount'] = {'joint': 'A6', 'R': [list(r) for r in T[0]], 't': list(T[1])}
         m, _u = model_of(d)
-        self.assertTrue(S.rule2(d, m, u, ENTRY)['end_mount']['pass'])
-        d['end_mount']['t'] = [T[1][0] + 1.0, T[1][1], T[1][2]]
+        self.assertFalse(S.rule2(d, m, u, ENTRY)['end_mount']['pass'])
+        # a physical one: a pad on the last rotor and a ribbon reaching the flange frame
+        F = m.frames[-1]
+        tip = S.mtv(F[0], S.sub(T[1], F[1]))
+        n = S.col(F[0], 0)
+        d['end_mount'] = {
+            'joint': 'A6', 'frame_a': {'R': [list(r) for r in F[0]], 't': list(F[1])},
+            'pad': {'r': 26.0, 'z': [0.0, 8.0]},
+            'section': {'width': 20.0, 'thickness': 8.0},
+            'centre_line': [{'type': 'line', 'p0': list(S.xf(F, (0.0, 0.0, 4.0))),
+                             'p1': list(T[1]), 'n0': list(n), 'n1': list(n)}],
+            'flange': {'R': [list(r) for r in T[0]], 't': list(T[1])}}
+        r = S.rule2(d, m, u, ENTRY)['end_mount']
+        self.assertTrue(r['pass'], r)
+        d['end_mount']['flange']['t'] = [T[1][0] + 1.0, T[1][1], T[1][2]]
         self.assertFalse(S.rule2(d, m, u, ENTRY)['end_mount']['pass'])
 
     def test_configuration_coverage_is_exact(self):
@@ -338,6 +366,224 @@ class PlantedFaults(unittest.TestCase):
         self.assertFalse(S.prims_overlap(cyl, T, far, T))
         near = S.Prim('cyl', (1.0, -1.0, 1.0), I, (1.3, 1.3, 0.0))    # 1.84 apart
         self.assertTrue(S.prims_overlap(cyl, T, near, T))
+
+
+DUMPS = os.path.join(REPO, 'scores', 'gen-v0__criteria-v0', 'dumps')
+
+
+def corpus_dump(key):
+    with open(os.path.join(DUMPS, key + '.plan.json')) as fh:
+        d = json.load(fh)
+    with open(CORPUS) as fh:
+        e = [a for a in json.load(fh)['arms'] if a['key'] == key][0]
+    u = S.Urdf(os.path.join(REPO, e['urdf']))
+    return d, e, u
+
+
+class CodexAudit(unittest.TestCase):
+    """Regression fixtures from the Codex scorer audit (EXO-579, EXO-581), each built the way
+    its reproduction script in /tmp/codex_exo/scratch_scorer builds it."""
+
+    def test_counterfeit_piper_fails(self):
+        # false_verdict.py: failures removed, an extra A6-to-A6 link, a declared mount, a stop
+        # 6 mm short of its partner
+        d, e, u = corpus_dump('piper')
+        d['failures'] = []
+        m0 = d['modules'][-1]
+        f = S.frame_of(m0)
+        tip = u.link_frame(e['tip_link'], {})
+        d['end_mount'] = dict(joint=m0['label'], R=tip[0], t=tip[1])
+        L = copy.deepcopy(d['links'][-1])
+        L.update(name='counterfeit', a=m0['label'], b=m0['label'], attach='edge')
+        L['section'].update(width=4, thickness=4)
+        L['pad'].update(outline=None, outline_xy=None, r=26, z=[0, 8])
+        normal = S.mv(f[0], (1, 0, 0))
+        L['centre_line'] = [dict(type='line', p0=S.xf(f, (22, 10, 4)), p1=S.xf(f, (22, 10, 52)),
+                                 n0=normal, n1=normal)]
+        L['plate'].update(R=m0['R'], origin=m0['t'], z=[48, 56], free_face_z=48,
+                          mating_face_z=56, outline=None,
+                          outline_xy=[[-34, -34], [34, -34], [34, 34], [-34, 34]])
+        L['stop_block'].update(m0['planner_stop'], r_in=12, r_out=15)
+        d['links'].append(L)
+        m = S.Model(d, u, e)
+        r1 = S.rule1(d, m, None)
+        r2 = S.rule2(d, m, u, e)
+        r3a = S.rule3a(S.rule3(d, m, u))
+        self.assertFalse(r1['pass'])
+        self.assertIn('R1 budget: axis-sign enumeration not finished', r1['codes'])
+        self.assertTrue(set(r1['codes']) & {'R1 extra link',
+                                            'R1 link not between consecutive modules'})
+        self.assertFalse(r2['end_mount']['pass'])
+        self.assertFalse(r3a['pass'])
+        self.assertEqual(r1['provenance']['label'], 'native, cut short')
+
+    def test_missing_and_extra_links(self):
+        d = copy.deepcopy(BASE)
+        del d['links'][1]
+        m, u = model_of(d)
+        self.assertIn('R1 link missing', S.rule1(d, m, None)['codes'])
+        d = copy.deepcopy(BASE)
+        d['links'] = []
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertFalse(r1['pass'])
+        self.assertEqual(r1['links_planned'], 0)
+        d = copy.deepcopy(BASE)
+        g = copy.deepcopy(d['links'][-1])
+        g.update(a='A6', b='A6', name='ghost')
+        d['links'].append(g)
+        m, u = model_of(d)
+        self.assertIn('R1 extra link', S.rule1(d, m, None)['codes'])
+
+    def test_connected_off_centre_ribbon_passes(self):
+        # probes.py connected_off_centre: the centre line ends 2.41 mm outside the outline,
+        # the material overlaps the plate
+        d = copy.deepcopy(BASE)
+        L = d['links'][1]
+        P = L['plate']
+        F = (tuple(tuple(r) for r in P['R']), tuple(P['origin']))
+        sg = L['centre_line'][0]
+        sg['p1'] = list(S.xf(F, (32, 0, -28.5)))
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertEqual([x for x in r1['reasons'] if 'link_23' in x], [])
+
+    def test_twist_exported_flat(self):
+        # probes.py twist: a straight whose end normal turns 90 deg with no recorded roll
+        d = copy.deepcopy(BASE)
+        sg = d['links'][1]['centre_line'][0]
+        direction = S.unit(S.sub(tuple(sg['p1']), tuple(sg['p0'])))
+        sg['n1'] = list(S.mv(S.rod(direction, math.pi / 2), tuple(sg['n0'])))
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertTrue(any('turns 90.00 deg with no recorded roll' in x for x in r1['reasons']))
+
+    def test_finite_limits_are_finite(self):
+        # UR5e: wrist 3 (+-360, no stop) and a stopped elbow moved 20 deg (contact -185 against
+        # -180) both fail; Gen3's continuous joints pass with no stop
+        d, e, u = corpus_dump('ur5e')
+        m = S.Model(d, u, e)
+        by = dict((j['joint'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+        self.assertFalse(by['wrist_3_joint']['passes'])
+        self.assertTrue(by['shoulder_pan_joint']['passes'])
+        d['links'][2]['stop_block']['centre_deg'] += 20
+        m = S.Model(d, u, e)
+        by = dict((j['joint'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+        self.assertFalse(by['elbow_joint']['passes'])
+        self.assertAlmostEqual(by['elbow_joint']['overtravel_deg'], 5.0, places=3)
+        d, e, u = corpus_dump('kinova_gen3')
+        m = S.Model(d, u, e)
+        r3a = S.rule3a(S.rule3(d, m, u))
+        self.assertTrue(r3a['pass'])
+        d['links'][1]['stop_block']['r_out'] = 20.5        # probes.py no_contact
+        m = S.Model(d, u, e)
+        by = dict((j['joint'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
+        self.assertFalse(by['joint_2']['passes'])
+        self.assertFalse(S.rule2(d, m, u, e)['encoder']['pass'])
+
+    def test_flange_pinned(self):
+        for key, want in (('franka_panda', 'panda_link8'), ('ur5e', 'flange'),
+                          ('flexiv_rizon4', 'flange'), ('yam', 'gripper'),
+                          ('so101', 'gripper_link')):
+            d, e, u = corpus_dump(key)
+            self.assertEqual(S.flange_link(u, e), want)
+
+    def test_buried_screw_head(self):
+        # collide/foreign_plate_buried.py: link_23's plate grows a tongue 2 mm into the head
+        # of A5's 0 deg rotor M3 (seated z 6 to 9, below the pad face)
+        d, e, u = corpus_dump('piper')
+        m = S.Model(d, u, e)
+        P = d['links'][1]['plate']
+        fa = m.frames[4]
+        xy = S.mtv(tuple(tuple(r) for r in P['R']),
+                   S.sub(S.xf(fa, (11.0, 0.0, 7.0)), tuple(P['origin'])))[:2]
+        poly = [(x * 1.001, y * 1.001) for x, y in P['outline_xy']]
+        start = next(k for k in range(len(poly)) if abs(poly[k][0] - 22.0) < .1
+                     and poly[k][1] > 40.)
+        end = next(k for k in range(start + 1, len(poly)) if abs(poly[k][0] - 18.0) < .1
+                   and poly[k][1] > 40.)
+        path = [(20., poly[start][1]), (100., 145.), (100., 212.), (xy[0], xy[1] - 6.),
+                (xy[0], xy[1] + 6.)]
+        P['outline_xy'] = poly[:start] + [(x + 2., y) for x, y in path] + \
+            [(x - 2., y) for x, y in reversed(path)] + poly[end + 1:]
+        P.pop('outline')
+        m = S.Model(d, u, e)
+        r5 = S.rule5(d, m)
+        self.assertTrue(any('link_56' in x and 'M3 at 0 deg' in x and 'link_23.plate' in x
+                            for x in r5['reasons']), r5['reasons'])
+
+    def test_clear_bore(self):
+        # collide/false_pose.py: a 4 mm probe in the 13.8 mm through bore of link_12's pad
+        # (4.9 mm clearance) and a 4 x 4 ribbon passing through it touch nothing
+        d, e, u = corpus_dump('piper')
+        m = S.Model(d, u, e)
+        Ts = m.body_T([0.0] * m.n)
+        fa = m.frames[0]
+        probe = S.Prim('cyl', (2.0, -1.0, 1.0), fa[0], S.xf(fa, (0.0, 0.0, 4.0)))
+        I = Ts[0]
+        hits = [p.name for p in m.parts if any(S.prims_overlap(b, Ts[p.body], probe, I)
+                                                for b in p.prims)]
+        self.assertEqual(hits, [])
+        dd = copy.deepcopy(d)
+        inc = dd['links'][2]
+        inc['section']['width'] = inc['section']['thickness'] = 4.
+        n = S.col(fa[0], 0)
+        inc['centre_line'] = [{'type': 'line', 'p0': list(S.xf(fa, (0, 0, 3.))),
+                               'p1': list(S.xf(fa, (0, 0, 5.))), 'n0': list(n), 'n1': list(n)}]
+        mo = S.Model(dd, u, e)
+        ts = mo.body_T([0.0] * mo.n)
+        hits = [(a.name, b.name) for i in range(mo.n + 1) for j in range(i + 1, mo.n + 1)
+                for a, b, _h in mo.pair_hits(i, j, ts)
+                if 'link_12' in a.name + b.name and 'link_34.ribbon' in a.name + b.name]
+        self.assertEqual(hits, [])
+
+    def test_label_does_not_move_a_measurement(self):
+        # baseline_evidence.py: attach face -> edge changed xArm6's web from 3.0 to 11.0
+        d, e, u = corpus_dump('xarm6')
+        m = S.Model(d, u, e)
+        a = dict((L['name'], L.get('web_min')) for L in S.rule5(d, m)['links'])
+        for L in d['links']:
+            if 'attach' in L:
+                L['attach'] = 'edge' if L['attach'] == 'face' else 'face'
+        m = S.Model(d, u, e)
+        b = dict((L['name'], L.get('web_min')) for L in S.rule5(d, m)['links'])
+        self.assertEqual(a, b)
+
+    def test_coverage_confirms_every_witness(self):
+        # repro/empty_chain.py: all axes vertical, no links: the flange height never changes,
+        # so almost no target can be covered (same joint angles included)
+        d, e, u = corpus_dump('piper')
+        d['links'] = []
+        for i, mo in enumerate(d['modules']):
+            mo['R'] = [list(r) for r in S.I3]
+            mo['t'] = [0., 0., 2000. * (i + 1)]
+        m = S.Model(d, u, e)
+        ws = S.Workspace(m, u, e, S.rule3(d, m, u))
+        saved = S.C_DEVICE_SAMPLES
+        S.C_DEVICE_SAMPLES = 500
+        try:
+            ws.prepare()
+        finally:
+            S.C_DEVICE_SAMPLES = saved
+        rnd = S.random.Random(5354)
+        covered = 0
+        for _ in range(12):
+            q = [rnd.uniform(a, b) for a, b in ws.target_iv]
+            T, _ax = ws.robot_fk(q)
+            covered += ws.pose_test(q, T, with_collisions=False)['status'] == 'covered'
+        self.assertLessEqual(covered, 1)
+
+    def test_panda_target_ten_is_covered(self):
+        # repro/panda_attempts.py: target 10 of seed 5354 is reachable without collisions
+        d, e, u = corpus_dump('franka_panda')
+        m = S.Model(d, u, e)
+        ws = S.Workspace(m, u, e, S.rule3(d, m, u))
+        ws.prepare()
+        rng = S.random.Random(5354)
+        for _ in range(10):
+            q = [rng.uniform(a, b) for a, b in ws.robot_iv]
+        T, _ax = ws.robot_fk(q)
+        self.assertEqual(ws.pose_test(q, T)['status'], 'covered')
 
 
 if __name__ == '__main__':

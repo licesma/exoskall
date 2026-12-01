@@ -27,12 +27,11 @@ REPO = os.path.normpath(os.path.join(HERE, '..'))
 
 
 def arms_of(corpus, only=None):
-    out = []
-    for a in corpus['arms']:
-        if only and a['key'] not in only:
-            continue
-        out.append(a)
-    return out
+    """The corpus arms, in the order `only` lists them when it is given."""
+    by = dict((a['key'], a) for a in corpus['arms'])
+    if only:
+        return [by[k] for k in only if k in by]
+    return list(corpus['arms'])
 
 
 def run_one(cmd, log_path, hard):
@@ -71,13 +70,15 @@ def phase_plan(a, corpus_path, arms):
                                             'rc %s' % r['returncode'], r['wall_s']), flush=True)
         return r
     todo = [e for e in arms if e.get('in_scope')]
+    if a.skip_done:
+        todo = [e for e in todo if not os.path.isfile(os.path.join(dumps, e['key'] + '.run.json'))]
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         list(ex.map(job, todo))
 
 
 def phase_score(a, corpus_path, arms):
     meshes = dict(x.split('=', 1) for x in a.robot_meshes)
-    dumps = os.path.join(a.out, 'dumps')
+    dumps = a.dumps or os.path.join(a.out, 'dumps')
     logs = os.path.join(a.out, 'logs')
     os.makedirs(logs, exist_ok=True)
 
@@ -118,6 +119,8 @@ def phase_score(a, corpus_path, arms):
                                             'rc %s' % r['returncode'], r['wall_s']), flush=True)
         return r
     todo = [e for e in arms if e.get('in_scope')]
+    if a.skip_done:
+        todo = [e for e in todo if not os.path.isfile(os.path.join(a.out, e['key'] + '.json'))]
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         list(ex.map(job, todo))
 
@@ -484,28 +487,25 @@ def write_summary(out, corpus, meta):
              pr['M3_HEAD_R'] + pr['INSERT_HEAD_CLEAR'], pr['M3_HEAD_H'],
              ', '.join('%s %s mm' % (k, ' x '.join('%g' % v for v in d))
                        for k, d in sorted(pr['BEDS'].items()))))
-        w('- Coverage, named and defined as EXO-549, sampled (estimates, seed %d): C_conf = '
-          'share of %d shapes drawn in the original URDF limits (more than one turn: the whole '
-          'range; continuous: one turn) whose angles, each modulo 360 deg, lie inside the '
-          'device\'s stop intervals (exact per sample); C_pose = share of the same shapes '
-          'whose tip pose (tip link origin and frame) the device reaches within %g mm and %g '
-          'deg, the same shape first, then damped least squares bounded to the stops from the '
-          'clamped shape and the nearest device samples (%d seeds, %d steps); C_pos = tool '
-          'point voxels of edge reach / %g holding one of %d URDF shapes, reached by a same '
-          'shape, by one of %d device shapes or by least squares into the stops (%d seeds, '
-          'half an edge); C_task = C_pose over %d shapes in the task region (base +x half, 0.25 '
-          'to 0.85 of reach, 0 to 0.5 of reach above the base plane, tool axis = the last '
-          'joint axis within 45 deg of down or forward), each cell (reach / 10, tool axis in 45 '
-          'deg bins) counted once. C_pose, C_pos and C_task are lower bounds (a missed search '
-          'counts as not reached). The _cf variants also need the one device shape found to be '
-          'free of device collisions (rule 4 proxies); C_pos_cf is not included (cost). '
-          'Differences from EXO-549: R has no robot collision model (the URDFs carry meshes), '
-          'so it is the URDF limit box; fixed sample sizes instead of doubling to convergence; '
-          'tool point = the corpus tip link origin; tool axis = the last arm joint axis.'
-          % (pr['C_SEED'], pr['C_POSE_SAMPLES'], pr['C_POSE_TOL_MM'], pr['C_POSE_TOL_DEG'],
-             pr['C_IK_SEEDS'], pr['C_IK_ITERS'], pr['C_POS_VOXEL_DIV'],
-             pr['C_POS_ROBOT_SAMPLES'], pr['C_DEVICE_SAMPLES'], pr['C_POS_IK_SEEDS'],
-             pr['C_TASK_SAMPLES']))
+        w('- Coverage (scorer %s), EXO-549 names, sampled estimates (seed %d). Targets: robot '
+          'shapes uniform in the original URDF box, a joint of more than one turn over one turn '
+          'from its lower limit, a continuous one over one turn, shapes where the robot hits '
+          'itself redrawn where a robot collision model exists; the target is the robot flange '
+          '(a fixed descendant of the tip link named flange or link8, else the tip link); a pose '
+          'reached by k robot shapes weighs k. Every witness, the same joint angles included, is '
+          'confirmed by the device FK within %g mm and %g deg; search: the same shape, then '
+          'damped least squares from the clamped shape and the %d nearest device samples (%d '
+          'steps), then %d more seeds (%d steps), duplicates within %g deg skipped, up to %d '
+          'distinct witnesses checked against device collisions. Outcomes: covered, reached '
+          'only in collision, unresolved (the search gave up), proven unreachable (beyond the '
+          'device reach bound). Rule 4 = C_pose_cf = covered share, a lower bound, in batches of '
+          '%d targets until its 95 %% Wilson interval clears 0.95 or %d targets. C_conf: same '
+          'shape inside the stops and FK confirmed; C_pos: flange voxels of reach / %g from %d '
+          'shapes; C_task: C_pose over %d task-region targets, cells counted once.'
+          % (pr.get('SCORER', ''), pr['C_SEED'], pr['C_POSE_TOL_MM'], pr['C_POSE_TOL_DEG'],
+             pr['C_IK_SEEDS'], pr['C_IK_ITERS'], pr['C_IK_SEEDS2'], pr['C_IK_ITERS2'],
+             pr['C_DEDUPE_DEG'], pr['C_CF_TRIES'], pr['C_POSE_SAMPLES'], pr['C_POSE_MAX'],
+             pr['C_POS_VOXEL_DIV'], pr['C_POS_ROBOT_SAMPLES'], pr['C_TASK_SAMPLES']))
         w('- Mass: printed parts %g g/cm3 solid (an upper bound), XL330 %g g, bearing %g g, '
           'stator and rotor bottom volumes from the module doc.'
           % (pr['PLA_G_CM3'], pr['XL330_G'], pr['BEARING_G']))
@@ -526,20 +526,22 @@ def write_summary(out, corpus, meta):
     print('summary: %d of %d reproduced (headline)' % (n_rep, len(head)))
 
 
-HEAD_V1 = ('| rank | arm | verdict v1 | R1 plans | R2 all | R2 without end mount | R3a limits | '
-           'R4 C_pose cf | C_pos cf | R5 | 3b robot also reaches | passes 1, 2 (no end), 3a, 5 '
-           '| reasons (first three codes) |\n'
-           '|---:|---|---|---|---|---|---|---:|---:|---|---:|---|---|')
+HEAD_V1 = ('| rank | arm | candidate | verdict v1 | R1 plans | R2 all | R2 without end mount | '
+           'R3a limits | R4 C_pose cf (unresolved) | C_pos cf | R5 | 3b robot also reaches | '
+           'passes 1, 2 (no end), 3a, 5 | reasons (first three codes) |\n'
+           '|---:|---|---|---|---|---|---|---|---:|---:|---|---:|---|---|')
 
 
 def _row_v1(e, c):
     if c is None:
-        return '| %s | %s | NOT SCORED | | | | | | | | | | |' % (
+        return '| %s | %s | | NOT SCORED | | | | | | | | | | |' % (
             e.get('popularity_rank') or '-', e['key'])
     if c.get('scorer_failed'):
-        return '| %s | %s | FAILED (scorer) | | | | | | | | | | %s |' % (
+        return '| %s | %s | | FAILED (scorer) | | | | | | | | | | %s |' % (
             e.get('popularity_rank') or '-', e['key'], c['reasons'][0])
     r = c['rules']
+    prov = (c.get('provenance') or {}).get('label', '?')
+    unres = (r['4'].get('unresolved_share'))
 
     def pf(x):
         return 'pass' if x else 'FAIL'
@@ -547,18 +549,20 @@ def _row_v1(e, c):
     order = ['R1', 'R2', 'R3', 'R4', 'R5']
     codes = sorted(c.get('reason_codes', []),
                    key=lambda x: (order.index(x[:2]) if x[:2] in order else 9, x))
-    return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
-            % (e.get('popularity_rank') or '-', e['key'], c['verdict'], pf(r['1']['pass']),
-               pf(r['2']['pass']), pf(r['2']['pass_without_end_mount']), pf(r['3']['pass']),
-               _f(r['4']['value']), _f(r['4'].get('C_pos_cf')), pf(r['5']['pass']),
+    return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
+            % (e.get('popularity_rank') or '-', e['key'], prov, c['verdict'],
+               pf(r['1']['pass']), pf(r['2']['pass']), pf(r['2']['pass_without_end_mount']),
+               pf(r['3']['pass']), '%s (%s)' % (_f(r['4']['value']), _f(unres)),
+               _f(r['4'].get('C_pos_cf')), pf(r['5']['pass']),
                _f(b3.get('share_robot_also_reaches')) if b3.get('computed') else
                'not computed', 'yes' if c.get('passes_1_2noend_3a_5') else 'no',
                '; '.join(x for x in codes[:3])))
 
 
 def _plan_time(dump_dir, key):
-    pth = os.path.join(dump_dir, 'dumps', key + '.plan.json')
-    run = os.path.join(dump_dir, 'dumps', key + '.run.json')
+    dd = dump_dir if os.path.basename(dump_dir) == 'dumps' else os.path.join(dump_dir, 'dumps')
+    pth = os.path.join(dd, key + '.plan.json')
+    run = os.path.join(dd, key + '.run.json')
     if not os.path.isfile(pth):
         return None
     with open(pth) as fh:
@@ -656,8 +660,11 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
     head = [e for e in arms if e.get('headline')]
     ext = [e for e in arms if e.get('set') == 'test' and not e.get('headline')]
     dev = [e for e in arms if e.get('set') == 'development']
-    ok = [cards[e['key']] for e in head if cards.get(e['key']) and
-          not cards[e['key']].get('scorer_failed')]
+    ok_all = [cards[e['key']] for e in head if cards.get(e['key']) and
+              not cards[e['key']].get('scorer_failed')]
+    # only a candidate the unmodified generator returned with its search finished counts
+    # toward a pass in the headline (Codex EXO-579); the rest is shown, labelled, apart
+    ok = [c for c in ok_all if (c.get('provenance') or {}).get('counts_in_headline')]
     n_rep = sum(1 for c in ok if c['verdict'] == 'REPRODUCED')
     L = []
     w = L.append
@@ -677,13 +684,43 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       '(information).' % meta['planner_tag'])
     w('')
     w('**%d of %d reproduced under v1** (headline set, plan-level: the planner\'s geometry, '
-      'no CAD, no print).' % (n_rep, len(head)))
+      'no CAD, no print). Scorer %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
+                                                              else '?')))
+    w('')
+    w('Only candidates the unmodified generator returned with its axis-sign search finished '
+      '("native, finished": %d of %d headline arms) count as passes below; a plan the adapter '
+      'rescued with its first-joint seed or one whose search the budget cut short is scored '
+      'and shown, labelled, but never counted as a pass of anything.'
+      % (len(ok), len(head)))
+    w('')
+    w('| candidate | arms | R1 | R2 | R2 without end mount | R3a | R4 >= 95 % | R5 | '
+      'rule 4 mean |')
+    w('|---|---:|---:|---:|---:|---:|---:|---:|---:|')
+    for lab in ('native, finished', 'native, cut short', 'rescued, finished',
+                'rescued, cut short', 'no plan'):
+        grp = [c for c in ok_all if (c.get('provenance') or {}).get('label') == lab]
+        if not grp:
+            continue
+        w('| %s | %d | %d | %d | %d | %d | %d | %d | %s |' % (
+            lab, len(grp), sum(c['rules']['1']['pass'] for c in grp),
+            sum(c['rules']['2']['pass'] for c in grp),
+            sum(c['rules']['2']['pass_without_end_mount'] for c in grp),
+            sum(c['rules']['3']['pass'] for c in grp),
+            sum(bool(c['rules']['4']['pass']) for c in grp),
+            sum(c['rules']['5']['pass'] for c in grp),
+            _f(_mean([c['rules']['4']['value'] for c in grp]))))
     w('')
     vals = [(c['rules']['4']['value'], c['arm']) for c in ok
             if c['rules']['4']['value'] is not None]
+    vals_all = [(c['rules']['4']['value'], c['arm']) for c in ok_all
+                if c['rules']['4']['value'] is not None]
+    if vals_all:
+        w('- Rule 4 over all %d scored headline candidates, any provenance (information): mean '
+          '%.3f, worst %.3f (%s).' % (len(vals_all), _mean([v for v, _a in vals_all]),
+                                     min(vals_all)[0], min(vals_all)[1]))
     if vals:
-        w('- Rule 4, C_pose over collision-free device shapes: mean %.3f over %d headline arms, '
-          'worst %.3f (%s); C_pos the same way: mean %s.'
+        w('- Rule 4, C_pose over collision-free device shapes, native finished candidates: '
+          'mean %.3f over %d arms, worst %.3f (%s); C_pos the same way: mean %s.'
           % (_mean([v for v, _a in vals]), len(vals), min(vals)[0], min(vals)[1],
              _f(_mean([c['rules']['4'].get('C_pos_cf') for c in ok]))))
     w('- Arms passing rules 1, 2 without the end mount, 3a and 5 together: %d of %d.'
@@ -743,7 +780,7 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
         w(HEAD_V1)
         for e in group:
             if not e.get('in_scope'):
-                w('| %s | %s | out of scope (%s), not run | | | | | | | | | | |'
+                w('| %s | %s | | out of scope (%s), not run | | | | | | | | | | |'
                   % (e.get('popularity_rank') or '-', e['key'], e.get('in_scope_reason', '')))
             else:
                 w(_row_v1(e, cards.get(e['key'])))
@@ -792,7 +829,7 @@ def main(argv=None):
     ap.add_argument('--corpus', default=os.path.join(REPO, 'arms', 'corpus.json'))
     ap.add_argument('--out', required=True)
     ap.add_argument('--phase', default='all', choices=['plan', 'score', 'summary', 'all'])
-    ap.add_argument('--jobs', type=int, default=5)
+    ap.add_argument('--jobs', type=int, default=2)
     ap.add_argument('--budget', type=float, default=2700.0,
                     help='planner time budget per arm, s of process CPU time (plan_dump stops '
                          'starting axis-sign combinations)')
@@ -800,8 +837,14 @@ def main(argv=None):
                     help='hard wall-clock limit per planner run, s (killed: TIMEOUT)')
     ap.add_argument('--score-hard', type=float, default=5400.0,
                     help='hard wall-clock limit per scorer run, s')
-    ap.add_argument('--arms', default='', help='comma separated keys (default: all)')
+    ap.add_argument('--arms', default='', help='comma separated keys, run in this order '
+                    '(default: all, corpus order)')
+    ap.add_argument('--skip-done', action='store_true',
+                    help='skip arms whose plan run (plan phase) or scorecard (score phase) '
+                         'already exists')
     ap.add_argument('--out-v1', default='', help='criteria v1 scorecards and summary here')
+    ap.add_argument('--dumps', default='', help='read the plan dumps from this directory '
+                    '(default OUT/dumps): re-score stored plans without planning again')
     ap.add_argument('--compare-v1', default='',
                     help='OTHER_V1_DIR,OTHER_V0_DIR,LABEL: add a comparison table to the v1 '
                          'summary')
@@ -810,11 +853,12 @@ def main(argv=None):
     a = ap.parse_args(argv)
     a.out = os.path.abspath(a.out)
     a.out_v1 = os.path.abspath(a.out_v1) if a.out_v1 else ''
+    a.dumps = os.path.abspath(a.dumps) if a.dumps else ''
     os.makedirs(a.out, exist_ok=True)
     corpus_path = os.path.abspath(a.corpus)
     with open(corpus_path) as fh:
         corpus = json.load(fh)
-    only = set(x for x in a.arms.split(',') if x)
+    only = [x for x in a.arms.split(',') if x]
     arms = arms_of(corpus, only)
     meta = {'planner_tag': a.planner_tag, 'planner_root': os.path.abspath(a.planner_root),
             'budget_s': a.budget, 'hard_s': a.hard, 'score_hard_s': a.score_hard,
