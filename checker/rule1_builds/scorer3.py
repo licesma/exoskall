@@ -2,7 +2,8 @@
 v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
 builder keeps it in step with the names check() reports."""
 
-# checker reason code -> scorer-3 code, where the checker renames one (none yet)
+# checker reason code -> scorer-3 code, where the checker renames one (none: rule 1 reports
+# scorer-3's own codes)
 CODE_MAP = {}
 
 
