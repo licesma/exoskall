@@ -191,9 +191,9 @@ def write_summary(out, corpus, meta):
     w('')
     w('# Baseline: generator %s, criteria v0, plan-level (EXO-535)' % meta['planner_tag'])
     w('')
-    w('Criteria v0 (the five rules approved first, EXO-528) were replaced during this run by '
-      'criteria v1, the headline result: `../gen-v0__criteria-v1/summary.md`. This table is the '
-      'same run scored with v0, kept for comparison.')
+    w('Criteria v0 (the five rules approved first, EXO-528) were replaced during the baseline '
+      'run by criteria v1, the headline result: `../%s__criteria-v1/summary.md`. This table is '
+      'the same run scored with v0, kept for comparison.' % meta['planner_tag'])
     w('')
     w('**%d of %d reproduced** (headline set, plan-level: judged on the planner\'s geometry, '
       'no CAD, no print).' % (n_rep, len(head)))
@@ -556,7 +556,96 @@ def _row_v1(e, c):
                '; '.join(x for x in codes[:3])))
 
 
-def write_summary_v1(out, v0_dir, corpus, meta):
+def _plan_time(dump_dir, key):
+    pth = os.path.join(dump_dir, 'dumps', key + '.plan.json')
+    run = os.path.join(dump_dir, 'dumps', key + '.run.json')
+    if not os.path.isfile(pth):
+        return None
+    with open(pth) as fh:
+        d = json.load(fh)
+    s = d.get('solve') or {}
+    cpu = d.get('cpu_s') or None
+    killed = None
+    if os.path.isfile(run):
+        with open(run) as fh:
+            killed = json.load(fh).get('killed_at_s')
+    return {'status': 'TIMEOUT' if killed else d.get('status'), 'wall_s': d.get('time_s'),
+            'cpu_s': cpu, 'tried': s.get('combos_tried'), 'total': s.get('combos_total')}
+
+
+def _fmt_time(pt):
+    if pt is None:
+        return '-'
+    return '%s %s/%s, %s s%s' % (pt['status'], pt['tried'], pt['total'],
+                                 '%.0f' % pt['wall_s'] if pt['wall_s'] else '-',
+                                 '' if not pt['cpu_s'] else ' (%.0f cpu)' % pt['cpu_s'])
+
+
+def compare_v1(w, out, v0_dir, cards, corpus, other_v1, other_v0, label_this, label_other):
+    """Per rule and per arm, criteria v1, this generator against another one."""
+    other = {}
+    for e in corpus['arms']:
+        pth = os.path.join(other_v1, e['key'] + '.json')
+        if os.path.isfile(pth):
+            with open(pth) as fh:
+                other[e['key']] = json.load(fh)
+    head = [e for e in corpus['arms'] if e.get('headline')]
+
+    def good(c):
+        return c is not None and not c.get('scorer_failed')
+    w('## %s against %s (criteria v1, headline %d)' % (label_this, label_other, len(head)))
+    w('')
+    w('| rule | %s | %s |' % (label_other, label_this))
+    w('|---|---:|---:|')
+    tests = (('REPRODUCED', lambda c: c['verdict'] == 'REPRODUCED'),
+             ('1 every link plans', lambda c: c['rules']['1']['pass']),
+             ('2 with the end mount', lambda c: c['rules']['2']['pass']),
+             ('2 without the end mount', lambda c: c['rules']['2']['pass_without_end_mount']),
+             ('3a no joint passes a URDF limit', lambda c: c['rules']['3']['pass']),
+             ('4 at 95 percent', lambda c: c['rules']['4']['at'].get('95')),
+             ('4 at 90 percent (information)', lambda c: c['rules']['4']['at'].get('90')),
+             ('4 at 99 percent (information)', lambda c: c['rules']['4']['at'].get('99')),
+             ('5 print and assembly', lambda c: c['rules']['5']['pass']),
+             ('1, 2 without end mount, 3a, 5 together', lambda c: c.get('passes_1_2noend_3a_5')))
+    for name, f in tests:
+        a = sum(1 for e in head if good(other.get(e['key'])) and f(other[e['key']]))
+        b = sum(1 for e in head if good(cards.get(e['key'])) and f(cards[e['key']]))
+        w('| %s | %d | %d |' % (name, a, b))
+    for lab, src in ((label_other, other), (label_this, cards)):
+        vals = [src[e['key']]['rules']['4']['value'] for e in head if good(src.get(e['key']))
+                and src[e['key']]['rules']['4']['value'] is not None]
+        w('| rule 4 mean, %s | %s | |' % (lab, _f(_mean(vals))))
+    w('| arms scored | %d | %d |' % (sum(1 for e in head if good(other.get(e['key']))),
+                                    sum(1 for e in head if good(cards.get(e['key'])))))
+    w('')
+    w('| rank | arm | verdict %s / %s | R1 | R2 no end | R3a | R4 C_pose cf | R5 | planner %s | '
+      'planner %s |' % (label_other, label_this, label_other, label_this))
+    w('|---:|---|---|---|---|---|---|---|---|---|')
+
+    def pf(c, f):
+        if not good(c):
+            return '-'
+        return 'pass' if f(c) else 'FAIL'
+    for e in head + [x for x in corpus['arms'] if not x.get('headline') and x.get('in_scope')]:
+        k = e['key']
+        a, b = other.get(k), cards.get(k)
+        if a is None and b is None:
+            continue
+        w('| %s | %s | %s / %s | %s / %s | %s / %s | %s / %s | %s / %s | %s / %s | %s | %s |' % (
+            e.get('popularity_rank') or '-', k,
+            a['verdict'] if good(a) else '-', b['verdict'] if good(b) else '-',
+            pf(a, lambda c: c['rules']['1']['pass']), pf(b, lambda c: c['rules']['1']['pass']),
+            pf(a, lambda c: c['rules']['2']['pass_without_end_mount']),
+            pf(b, lambda c: c['rules']['2']['pass_without_end_mount']),
+            pf(a, lambda c: c['rules']['3']['pass']), pf(b, lambda c: c['rules']['3']['pass']),
+            _f(a['rules']['4']['value']) if good(a) else '-',
+            _f(b['rules']['4']['value']) if good(b) else '-',
+            pf(a, lambda c: c['rules']['5']['pass']), pf(b, lambda c: c['rules']['5']['pass']),
+            _fmt_time(_plan_time(other_v0, k)), _fmt_time(_plan_time(v0_dir, k))))
+    w('')
+
+
+def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
     cards = {}
     for e in corpus['arms']:
         pth = os.path.join(out, e['key'] + '.json')
@@ -577,15 +666,15 @@ def write_summary_v1(out, v0_dir, corpus, meta):
     w('')
     w('# Baseline: generator %s, criteria v1, plan-level (EXO-535)' % meta['planner_tag'])
     w('')
-    w('Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which this '
-      'baseline started with; the v0 table of the same run is `../gen-v0__criteria-v0/'
+    w('Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which the '
+      'baseline started with; the v0 table of the same run is `../%s__criteria-v0/'
       'summary.md`. v1: 1 every link plans; 2 axes, encoder zero and end mount match the URDF '
       '(shown with and without the end mount, which gen-v0 never builds); 3 the device cannot '
       'reach a configuration the robot cannot: 3a joint limits, exact, is the verdict, 3b '
       'robot self-collision is reported only; 4 C_pose over collision-free device shapes, pass '
       'at 95 percent; 5 print and assembly. Dropped as a rule: "nothing touches but the '
       'stops" (its collisions now lower rule 4) and "full range with a stop at each limit" '
-      '(information).')
+      '(information).' % meta['planner_tag'])
     w('')
     w('**%d of %d reproduced under v1** (headline set, plan-level: the planner\'s geometry, '
       'no CAD, no print).' % (n_rep, len(head)))
@@ -674,12 +763,14 @@ def write_summary_v1(out, v0_dir, corpus, meta):
                                              v['model'])
           for k, v in b3) or 'none'))
     w('')
+    if compare:
+        compare_v1(w, out, v0_dir, cards, corpus, *compare)
     w('## Information carried over from v0')
     w('')
     w('- "Full range with a stop at each limit" (v0 rule 3) and "nothing touches but the '
       'stops" (v0 rule 4) are kept in each v1 scorecard under `information`, with the dead '
       'wedge per capped joint, the degrees lost, the collision-free share of random poses and '
-      'the witness poses. Full table: `../gen-v0__criteria-v0/summary.md`.')
+      'the witness poses. Full table: `../%s__criteria-v0/summary.md`.' % meta['planner_tag'])
     w('- Rule 4 counts only device shapes the rule 4 proxies find free of collisions, so a '
       'device collision or a joint blocked before its stop lowers the percentage. A shape is '
       'checked for collisions up to %s times per sample (the same shape first, then other '
@@ -711,6 +802,9 @@ def main(argv=None):
                     help='hard wall-clock limit per scorer run, s')
     ap.add_argument('--arms', default='', help='comma separated keys (default: all)')
     ap.add_argument('--out-v1', default='', help='criteria v1 scorecards and summary here')
+    ap.add_argument('--compare-v1', default='',
+                    help='OTHER_V1_DIR,OTHER_V0_DIR,LABEL: add a comparison table to the v1 '
+                         'summary')
     ap.add_argument('--robot-meshes', action='append', default=[],
                     help='ARM=DIR: the robot\'s own mesh files for rule 3b of v1 (data only)')
     a = ap.parse_args(argv)
@@ -743,7 +837,11 @@ def main(argv=None):
     if a.phase in ('summary', 'all'):
         write_summary(a.out, corpus, old)
         if a.out_v1:
-            write_summary_v1(os.path.abspath(a.out_v1), a.out, corpus, old)
+            cmp_ = None
+            if a.compare_v1:
+                ov1, ov0, lab = a.compare_v1.split(',')
+                cmp_ = (os.path.abspath(ov1), os.path.abspath(ov0), a.planner_tag, lab)
+            write_summary_v1(os.path.abspath(a.out_v1), a.out, corpus, old, cmp_)
     return 0
 
 

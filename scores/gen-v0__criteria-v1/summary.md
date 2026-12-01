@@ -2,7 +2,7 @@
 
 # Baseline: generator gen-v0, criteria v1, plan-level (EXO-535)
 
-Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which this baseline started with; the v0 table of the same run is `../gen-v0__criteria-v0/summary.md`. v1: 1 every link plans; 2 axes, encoder zero and end mount match the URDF (shown with and without the end mount, which gen-v0 never builds); 3 the device cannot reach a configuration the robot cannot: 3a joint limits, exact, is the verdict, 3b robot self-collision is reported only; 4 C_pose over collision-free device shapes, pass at 95 percent; 5 print and assembly. Dropped as a rule: "nothing touches but the stops" (its collisions now lower rule 4) and "full range with a stop at each limit" (information).
+Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which the baseline started with; the v0 table of the same run is `../gen-v0__criteria-v0/summary.md`. v1: 1 every link plans; 2 axes, encoder zero and end mount match the URDF (shown with and without the end mount, which gen-v0 never builds); 3 the device cannot reach a configuration the robot cannot: 3a joint limits, exact, is the verdict, 3b robot self-collision is reported only; 4 C_pose over collision-free device shapes, pass at 95 percent; 5 print and assembly. Dropped as a rule: "nothing touches but the stops" (its collisions now lower rule 4) and "full range with a stop at each limit" (information).
 
 **0 of 20 reproduced under v1** (headline set, plan-level: the planner's geometry, no CAD, no print).
 

@@ -2,7 +2,7 @@
 
 # Baseline: generator gen-v0, criteria v0, plan-level (EXO-535)
 
-Criteria v0 (the five rules approved first, EXO-528) were replaced during this run by criteria v1, the headline result: `../gen-v0__criteria-v1/summary.md`. This table is the same run scored with v0, kept for comparison.
+Criteria v0 (the five rules approved first, EXO-528) were replaced during the baseline run by criteria v1, the headline result: `../gen-v0__criteria-v1/summary.md`. This table is the same run scored with v0, kept for comparison.
 
 **0 of 20 reproduced** (headline set, plan-level: judged on the planner's geometry, no CAD, no print).
 
