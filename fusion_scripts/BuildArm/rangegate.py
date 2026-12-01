@@ -10,7 +10,11 @@ BODIES. Body 0 is the base (module 1's stator side); body k is everything that t
 joint k's child: module k's rotor face, the link leaving joint k (its rotor pad with the fused
 top and the link stop, its ribbon and its landing plate) and module k+1's stator side (the
 stator shell and the XL330). Each body is a set of TIGHT CONVEX PROXIES:
-  stator shell   the exact cylinder r 27.001, z -24.501..-0.4 (MODULE_PROFILE)
+  stator shell   the exact cylinder r 27.001, z -24.501..-4.0, and above it the joint stop
+                 sector (r 21.05..27, z -4.0..-0.4, 15 deg; EXO-578: the shell is not solid
+                 up to -0.4 - Codex EXO-575 found a false contact there)
+  screw heads    EXO-578: the four rotor M3 heads on every pad (r 2.75, seat to +3) and the
+                 three insert heads under every plate's free face
   XL330          the box CUTOUT_X x CUTOUT_Y x ACT_Z (the actuator itself)
   rotor face     the exact cylinder r 18, z -0.4..0
   rotor pad      the exact cylinder r pad_r, z 0..ROTOR_PAD_T (chord ignored: conservative)
@@ -48,7 +52,12 @@ RIBBON_PIECE = 25.0
 TWIST_PIECE = 5.0
 ARC_PIECE_DEG = 10.0
 PLATE_WEDGE_DEG = 20.0
-STATOR = (-24.501, -0.4, 27.001)
+STATOR = (-24.501, g.MODULE_Z_TOP, 27.001)   # EXO-578: the shell stops at -4.0; above it only
+                                              # the joint stop sector stands (JOINT_STOP)
+JOINT_STOP = (g.JOINT_STOP_LO_DEG, g.JOINT_STOP_HI_DEG, g.JOINT_STOP_R_IN, g.MODULE_R,
+              g.JOINT_STOP_Z[0], g.JOINT_STOP_Z[1])
+HEAD_R = 2.75                                 # ISO 4762 M3 head O5.5 x 3.0 (exo-joint.md)
+HEAD_H = 3.0
 ROTOR_FACE = (-0.4, 0.0, 18.0)
 FUSED_TOP = (g.TOP_SHOULDER_Z, 0.0, g.TOP_DISK_R)
 XL330 = (g.CUTOUT_X[0], g.CUTOUT_X[1], g.CUTOUT_Y[0], g.CUTOUT_Y[1], g.ACT_Z[0], g.ACT_Z[1])
@@ -114,6 +123,27 @@ def _tmul(A, B):
 
 
 # ---------------- proxies ----------------
+_STAT, _ROT = {'stator', 'xl330', 'jointstop'}, {'rotorface', 'pad', 'fusedtop', 'stop',
+                                                 'rotorheads'}
+
+
+def _tag(p):
+    """Cache the module label and part of a proxy name (`_intended` reads them)."""
+    lab, _sep, part = p.name.partition('.')
+    p.lab, p.kind = lab, (1 if part in _STAT else 2 if part in _ROT else 0)
+
+
+def _box_apart(a, Ma, ca, b, Mb, cb):
+    """Do the two proxies' home boxes, moved with their bodies, miss each other?"""
+    Ra, Rb = Ma[0], Mb[0]
+    for i in range(3):
+        ha = abs(Ra[i][0]) * a.bh[0] + abs(Ra[i][1]) * a.bh[1] + abs(Ra[i][2]) * a.bh[2]
+        hb = abs(Rb[i][0]) * b.bh[0] + abs(Rb[i][1]) * b.bh[1] + abs(Rb[i][2]) * b.bh[2]
+        if abs(ca[i] - cb[i]) > ha + hb:
+            return True
+    return False
+
+
 class Hull(object):
     """A convex hull of points (home world coordinates, mm), inflated by `pad`."""
 
@@ -121,6 +151,12 @@ class Hull(object):
         self.name, self.pts, self.pad = name, [tuple(p) for p in pts], pad
         c = tuple(sum(p[i] for p in self.pts) / len(self.pts) for i in range(3))
         self.c, self.r = c, max(_norm(_sub(p, c)) for p in self.pts) + pad
+        lo = [min(p[i] for p in self.pts) - pad for i in range(3)]
+        hi = [max(p[i] for p in self.pts) + pad for i in range(3)]
+        # EXO-578: the home axis-aligned box, moved with its body for a cheap rejection
+        self.bc = tuple((lo[i] + hi[i]) / 2.0 for i in range(3))
+        self.bh = tuple((hi[i] - lo[i]) / 2.0 for i in range(3))
+        _tag(self)
 
     def support(self, d):
         best, bp = None, None
@@ -142,6 +178,11 @@ class Cyl(object):
         self.name, self.p0, self.k, self.h0, self.h1, self.rad = name, p0, k, h0, h1, r
         self.c = _add(p0, k, (h0 + h1) / 2.0)
         self.r = math.hypot(r, (h1 - h0) / 2.0)
+        hl = (h1 - h0) / 2.0
+        self.bc = self.c
+        self.bh = tuple(abs(k[i]) * hl + r * math.sqrt(max(0.0, 1.0 - k[i] * k[i]))
+                        for i in range(3))
+        _tag(self)
 
     def support(self, d):
         a = _dot(d, self.k)
@@ -275,6 +316,38 @@ def _stop_pieces(name, F, ang, half, pad_r, h):
     return out
 
 
+def _sector(name, F, a0, a1, r0, r1, z0, z1):
+    """A ring sector (deg, mm, module frame) as one hull, padded by its outer arc's sagitta."""
+    angs = [math.radians(a0 + (a1 - a0) * i / 2.0) for i in range(3)]
+    pts = [_to_world(F, (r * math.cos(a), r * math.sin(a), z)) for a in angs
+           for r in (r0, r1) for z in (z0, z1)]
+    return Hull(name, pts, r1 * (1.0 - math.cos(math.radians(a1 - a0) / 4.0)))
+
+
+def _rotor_heads(lab, F):
+    """EXO-578 (Codex EXO-575): the four rotor M3 heads on a link's pad, seat to head top."""
+    z0 = g.rotor_head_seat_z()
+    out = []
+    for a in g.ROTOR_HOLE_ANGLES:
+        c = (g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)),
+             g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a)), 0.0)
+        out.append(Cyl('%s.rotorheads' % lab, _to_world(F, c),
+                       (F[0][0][2], F[0][1][2], F[0][2][2]), z0, z0 + HEAD_H, HEAD_R))
+    return out
+
+
+def _insert_heads(name, FB):
+    """The three insert M3 heads under a landing plate's free face, in module B's true frame."""
+    zf = g.STATOR_UNDERSIDE_Z - g.PAD_T
+    out = []
+    for a in g.INSERT_ANGLES:
+        c = (g.INSERT_RADIUS * math.cos(math.radians(a)),
+             g.INSERT_RADIUS * math.sin(math.radians(a)), 0.0)
+        out.append(Cyl('%s.insertheads' % name, _to_world(FB, c),
+                       (FB[0][0][2], FB[0][1][2], FB[0][2][2]), zf - HEAD_H, zf, HEAD_R))
+    return out
+
+
 def _section_corners(p, d, n, wd, hw, ht):
     return [tuple(p[i] + n[i] * ht * a + wd[i] * hw * b for i in range(3))
             for a in (-1.0, 1.0) for b in (-1.0, 1.0)]
@@ -359,12 +432,13 @@ def bodies(plan):
     """[[proxy, ...] per body], body 0 = base. Proxy names carry the module / link label and
     the part, so the exclusions and the witnesses can name them."""
     order = plan['order']
-    B = [[] for _ in range(len(order) + 1)]
+    B = [Body() for _ in range(len(order) + 1)]
     for k, lab in enumerate(order):
         F = _frame_mm(plan, lab)
         # module k+1 (1-based k+1 = lab) stator side lives in body k; its rotor parts in k+1
         B[k].append(_module_cyl('%s.stator' % lab, F, STATOR))
         B[k].append(_box('%s.xl330' % lab, F, XL330))
+        B[k].append(_sector('%s.jointstop' % lab, F, *JOINT_STOP))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
         a = L['a']
@@ -377,9 +451,11 @@ def bodies(plan):
         if st:
             B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], L['pad_r'],
                                  st.get('stop_h', g.STOP_H))
+        B[k] += _rotor_heads(a, F)
         if r is not None:
             B[k] += _ribbon_pieces(L['name'], F, r)
             B[k] += _plate_wedges(L['name'], F, r)
+            B[k] += _insert_heads(L['name'], _frame_mm(plan, L['b']))
     E = plan.get('end_link')
     if E is not None and not E.get('refused'):
         # EXO-578: the end link on the last rotor - pad, fused top, stop, mount block
@@ -388,6 +464,7 @@ def bodies(plan):
         F = _frame_mm(plan, a)
         B[k].append(_module_cyl('%s.pad' % a, F, (E['pad_z'][0], E['pad_z'][1], E['pad_r'])))
         B[k].append(_module_cyl('%s.fusedtop' % a, F, FUSED_TOP))
+        B[k] += _rotor_heads(a, F)
         st = E.get('stop')
         if st:
             B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], E['pad_r'],
@@ -403,22 +480,31 @@ def bodies(plan):
 
 def _intended(a, b):
     """Module k's stator side against module k's own rotor parts: the bearing and the stop."""
-    la, pa = a.name.split('.', 1)
-    lb, pb = b.name.split('.', 1)
-    if la != lb:
-        return False
-    stat, rot = {'stator', 'xl330'}, {'rotorface', 'pad', 'fusedtop', 'stop'}
-    return (pa in stat and pb in rot) or (pb in stat and pa in rot)
+    return a.lab == b.lab and a.kind and b.kind and a.kind != b.kind
 
 
 # ---------------- kinematics ----------------
+def reference_pose(plan):
+    """EXO-578 (Fable, EXO-582): the pose a joint is HELD at while others move - 0 where its
+    URDF range contains 0, else the limit nearest 0 (Panda joint4, FR3, Jaco2: q = 0 is
+    outside their range, and a gate holding them there judged poses the robot never takes).
+    {label: rad}; a joint without limits is held at 0."""
+    out = {}
+    for j in plan['joints']:
+        lo, hi = j.get('lower'), j.get('upper')
+        out[j['label']] = 0.0 if lo is None else min(max(0.0, lo), hi)
+    return out
+
+
 def motions(plan, q):
-    """Rigid motion of every body at joint angles q {label: rad}: the product of exponentials
-    about the joint axes at q = 0. M[0] = identity (the base)."""
+    """Rigid motion of every body at joint angles q {label: rad}, a joint q does not name held
+    at `reference_pose`: the product of exponentials about the joint axes at the drawn pose
+    (q = 0). M[0] = identity (the base)."""
     out = [IDENT]
     M = IDENT
+    ref = reference_pose(plan)
     for j in plan['joints']:
-        a = q.get(j['label'], 0.0)
+        a = q[j['label']] if j['label'] in q else ref[j['label']]
         o = tuple(j['origin'])
         R = _rot(tuple(j['axis']), a)
         step = (R, _sub(o, _mv(R, o)))           # rotation by a about the axis through o
@@ -439,20 +525,56 @@ def _pairs_across(n_bodies, moving):
     return out
 
 
+def _body_sphere(body):
+    """(centre, radius) bounding a body's proxies at home, cached on the proxy list."""
+    sph = getattr(body, 'sphere', None)
+    if sph is None:
+        c = tuple(sum(p.c[i] for p in body) / len(body) for i in range(3))
+        sph = (c, max(_norm(_sub(p.c, c)) + p.r for p in body))
+        try:
+            body.sphere = sph
+        except AttributeError:
+            pass
+    return sph
+
+
+class Body(list):
+    """A body's proxies (a list), with its bounding sphere cached (EXO-578)."""
+    sphere = None
+
+
 def contacts(Bs, M, pairs, home=None):
     """The proxy pairs in contact under motions M, excluding the intended ones (and, when
-    `home` is given, the pairs already in contact at q = 0, reported apart)."""
+    `home` is given, the pairs already in contact at q = 0, reported apart). EXO-578: the
+    whole body pair is rejected on bounding spheres, then each proxy pair on spheres and on
+    its home box moved with its body, before GJK; the answer is the same."""
     hits = []
+    moved = {}
+
+    def centres(i):
+        if i not in moved:
+            R, t = M[i]
+            moved[i] = [(p, _add(_mv(R, p.c), t), _add(_mv(R, p.bc), t)) for p in Bs[i]]
+        return moved[i]
     for i, j in pairs:
-        for a in Bs[i]:
-            ca = _add(_mv(M[i][0], a.c), M[i][1])
-            for b in Bs[j]:
+        if not Bs[i] or not Bs[j]:
+            continue
+        si, sj = _body_sphere(Bs[i]), _body_sphere(Bs[j])
+        if _norm(_sub(_add(_mv(M[i][0], si[0]), M[i][1]),
+                      _add(_mv(M[j][0], sj[0]), M[j][1]))) > si[1] + sj[1]:
+            continue
+        cj = centres(j)
+        for a, ca, ba in centres(i):
+            for b, cb, bb in cj:
+                d0, d1, d2 = ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]
+                rr = a.r + b.r
+                if d0 * d0 + d1 * d1 + d2 * d2 > rr * rr:
+                    continue
                 if _intended(a, b):
                     continue
-                cb = _add(_mv(M[j][0], b.c), M[j][1])
-                if _norm(_sub(ca, cb)) > a.r + b.r:
-                    continue
                 if home is not None and (a.name, b.name) in home:
+                    continue
+                if _box_apart(a, M[i], ba, b, M[j], bb):
                     continue
                 if intersect(a, M[i], b, M[j]):
                     hits.append((a.name, b.name))
@@ -497,8 +619,10 @@ def range_gate(plan, step=STEP_DEG, pair_step=PAIR_STEP_DEG, refine=REFINE_DEG, 
     M0 = motions(plan, {})
     home = set(contacts(Bs, M0, [(i, k) for i in range(n) for k in range(i + 1, n)]))
     out = {'home': sorted(home), 'joints': {}, 'pairs': [], 'triples': [], 'poses': [],
+           'reference_deg': dict((k, math.degrees(v)) for k, v in reference_pose(plan).items()),
            'resolution': 'single joints every %.1f deg (edges to %.2f), neighbour pairs every '
-                         '%.0f deg%s; proxies as in rangegate'
+                         '%.0f deg%s, the other joints held at the reference pose (0, or the '
+                         'limit nearest 0); proxies as in rangegate'
                          % (step, refine, pair_step,
                             '' if not (pairs and triple_step) else
                             ', three consecutive joints every %.0f deg' % triple_step)}
@@ -600,9 +724,13 @@ def lost_total(gate):
 def describe(gate):
     """Report lines."""
     out = ['RANGE GATE (EXO-526): only a stop may touch. %s.' % gate['resolution']]
+    ref = dict((k, v) for k, v in (gate.get('reference_deg') or {}).items() if abs(v) > 1e-9)
+    if ref:
+        out.append('  reference pose (joints whose range excludes 0): %s'
+                   % ', '.join('%s %.1f' % kv for kv in sorted(ref.items())))
     if gate['home']:
-        out.append('  CONTACT AT HOME (q = 0): %s' % ', '.join('%s x %s' % p
-                                                             for p in gate['home']))
+        out.append('  CONTACT AT THE REFERENCE POSE (static interference): %s'
+                   % ', '.join('%s x %s' % p for p in gate['home']))
     for lab, v in gate['joints'].items():
         if not v['lost']:
             out.append('  %-4s FREE through its whole URDF range %.1f .. %.1f deg'
@@ -701,3 +829,134 @@ def range_repair(make, slides, rep=None, step=5.0, slide_max=None):
             '%.1f lost)' % (best[1], best[2], lost0 - best[0][0], lost0, best[0][0]))
         cur, cur_g, cur_sl = best[3], best[4], best[5]
     return cur_sl, rounds, lost_total(cur_g)
+
+
+# ---------------- EXO-578: pose coverage, the quantity plans are ranked and improved by ----------------
+COV_SAMPLES = 600          # joint configurations for a plan's reported coverage
+COV_SCREEN = 200           # the same stream's first configurations, to screen alternatives
+COV_SEED = 578
+COV_SLIDES = (-60.0, -30.0, 30.0, 60.0)   # mm, one module at a time
+COV_MODULES = 3            # the modules most often named in contacts are tried
+COV_ROUNDS = 3
+COV_GAIN_MIN = 0.005       # a move must raise the screened coverage by this much
+
+
+def _device_range(j):
+    """The range the device's stops allow a joint: the URDF's, capped like `limited_joint`
+    (radians), or None for a joint without limits."""
+    if j.get('lower') is None:
+        return None
+    jj, _capped, _why = g.capped_joint({'lower': j['lower'], 'upper': j['upper'],
+                                        'name': j.get('name', '?')})
+    return jj['lower'], jj['upper']
+
+
+def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
+    """The share of joint configurations drawn uniformly inside the URDF limits (a joint
+    without limits over a full turn) that the device takes with NOTHING touching except the
+    stops, all body pairs included (static interference counts at every pose), and inside
+    every stop (a capped joint loses its dead wedge). A configuration-space proxy for rule 4's
+    pose coverage (EXO-528), on this module's proxies. Returns (share, stats): stats names
+    the touching proxies and modules by count, and the configurations used."""
+    import random
+    Bs = Bs or bodies(plan)
+    nb = len(Bs)
+    pairs = [(i, k) for i in range(nb) for k in range(i + 1, nb)]
+    rnd = random.Random(seed)
+    J = plan['joints']
+    free, touch, mods = 0, {}, {}
+    link_ends = dict((L['name'], (L['a'], L['b'])) for L in plan['links'])
+    E = plan.get('end_link')
+    if E is not None:
+        link_ends[E['name']] = (E['a'], E['a'])
+    for _ in range(n):
+        q, inside = {}, True
+        for j in J:
+            if j.get('lower') is None:
+                q[j['label']] = rnd.uniform(-math.pi, math.pi)
+                continue
+            a = rnd.uniform(j['lower'], j['upper'])
+            q[j['label']] = a
+            dr = _device_range(j)
+            if not (dr[0] - 1e-12 <= a <= dr[1] + 1e-12):
+                inside = False
+        if not inside:
+            continue
+        hits = contacts(Bs, motions(plan, q), pairs)
+        if not hits:
+            free += 1
+            continue
+        for a_, b_ in set(hits):
+            touch[(a_, b_)] = touch.get((a_, b_), 0) + 1
+            for nm in (a_, b_):
+                lab = nm.split('.', 1)[0]
+                for m in (link_ends.get(lab) or (lab,)):
+                    if m in plan['order']:
+                        mods[m] = mods.get(m, 0) + 1
+    return free / float(n), {'samples': n, 'free': free, 'seed': seed,
+                             'touching': sorted(touch.items(), key=lambda kv: -kv[1])[:12],
+                             'modules': sorted(mods.items(), key=lambda kv: -kv[1])}
+
+
+def coverage_repair(make, plan, rep=None, slide_max=None):
+    """EXO-578 (item 4c; Fable EXO-582, Codex EXO-575): improve a plan's module slides by POSE
+    COVERAGE, once, on the chosen sign combination. Each round tries COV_SLIDES on each of
+    the COV_MODULES modules most often named in contacts over the COV_SCREEN screening
+    configurations, and takes the move that raises the screened coverage most (by
+    COV_GAIN_MIN at least), with no link or end link refused that planned before and no
+    module pair closer than before or than MIN_CLEARANCE + SLIDE_MARGIN; rounds repeat while
+    one helps. Same configurations for every candidate (common random numbers).
+    Deterministic. Stops at `sweepgen`'s deadline. `make(slides)` sizes the plan.
+    Returns (plan, record)."""
+    import sweepgen as s
+    rep = rep or (lambda line: None)
+    slide_max = slide_max or {}
+    cur = plan
+    cov0, st0 = coverage(cur, n=COV_SCREEN)
+    rec = {'coverage_screen_before': cov0, 'rounds': [], 'rows': [], 'stopped': None}
+
+    def refused(p):
+        return (sum(L['route'] is None for L in p['links']),
+                int(bool(p.get('end_link') and p['end_link'].get('refused'))))
+    try:
+        for _r in range(COV_ROUNDS):
+            named = [m for m, _c in st0['modules'][:COV_MODULES]]
+            if not named or cov0 >= 1.0:
+                break
+            gaps0 = dict(((a, b), d) for a, b, d in s.module_pairs(cur['frames'], cur['order']))
+            best = None
+            for lab in named:
+                for ds in COV_SLIDES:
+                    s.check_deadline()
+                    sl = dict(cur['slides'])
+                    sl[lab] = sl.get(lab, 0.0) + ds
+                    if lab in slide_max and sl[lab] > slide_max[lab] + 1e-9:
+                        continue
+                    trial = make(sl)
+                    if refused(trial) > refused(cur):
+                        continue
+                    gaps = dict(((a, b), d)
+                                for a, b, d in s.module_pairs(trial['frames'], trial['order']))
+                    if any(gaps[k] < min(gaps0[k], g.MIN_CLEARANCE + s.SLIDE_MARGIN) - 1e-9
+                           for k in gaps):
+                        continue
+                    cv, st = coverage(trial, n=COV_SCREEN)
+                    if best is None or (cv, -abs(ds)) > (best[0], -abs(best[2])):
+                        best = (cv, lab, ds, trial, st)
+            if best is None or best[0] < cov0 + COV_GAIN_MIN:
+                break
+            rec['rounds'].append({'module': best[1], 'slide': best[2],
+                                  'coverage_screen_before': cov0,
+                                  'coverage_screen_after': best[0]})
+            rec['rows'].append({'pair': (best[1], best[1]), 'gap0': None, 'why': '',
+                                'candidates': [], 'taken': {'module': best[1], 'slide': best[2]},
+                                'trigger': ('EXO-578: sliding %s %+.1f mm more along its own '
+                                            'axis raises the pose coverage on %d screening '
+                                            'configurations from %.3f to %.3f'
+                                            % (best[1], best[2], COV_SCREEN, cov0, best[0]))})
+            rep(rec['rows'][-1]['trigger'])
+            cur, cov0, st0 = best[3], best[0], best[4]
+    except s.BudgetExceeded:
+        rec['stopped'] = 'budget'
+    rec['coverage_screen_after'] = cov0
+    return cur, rec

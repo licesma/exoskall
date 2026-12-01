@@ -142,6 +142,134 @@ ok('item 2: the first-joint seed never lies along the axis (world Z axis, arm st
    abs(g.dot(g.unit(s.off_axis_seed([[0.0, 0.0, 1.0]], [0.0, 0.0, 1.0])), [0.0, 0.0, 1.0]))
    < 0.98)
 
+# ---- item 3 (and Fable A): the gate's speed-ups give the same answer; the reference pose ----
+import pairgen as P                                      # noqa: E402
+sys.path.insert(0, HERE)
+import pair_property_test as T                          # noqa: E402
+plan_fixture = {'joints': [{'label': 'J1', 'origin': (0.0, 0.0, 0.0), 'axis': (0.0, 0.0, 1.0),
+                            'lower': math.radians(20.0), 'upper': math.radians(90.0)},
+                           {'label': 'J2', 'origin': (0.0, 0.0, 0.0), 'axis': (1.0, 0.0, 0.0),
+                            'lower': -1.0, 'upper': 1.0}]}
+ref = RG.reference_pose(plan_fixture)
+ok('item 3: a joint whose range excludes 0 is held at its limit nearest 0 (Fable gate_zero)',
+   abs(ref['J1'] - math.radians(20.0)) < 1e-12 and ref['J2'] == 0.0, str(ref))
+
+# ---- item 5: a plate or wall on a screw head is a VOLUME test (Codex EXO-575 witness) ----
+def rz(a):
+    c, sn = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return [[c, -sn, 0.0], [sn, c, 0.0], [0.0, 0.0, 1.0]]
+
+
+def mmul(A, B):
+    return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+Mw = rz(-44.0)
+Rw = mmul(Mw, [[0, 0, 1], [-1, 0, 0], [0, -1, 0]])
+tw = [sum(Mw[i][k] * v for k, v in enumerate((35.5, -20.0, 45.5))) for i in range(3)]
+try:
+    s.spin_check(Rw, tw, 26.0, 52.0)
+    ok('item 5: Codex\'s square pair with the plate through a rotor screw head is refused', False)
+except ValueError as e:
+    ok('item 5: Codex\'s square pair with the plate through a rotor screw head is refused',
+       'volume test' in str(e), str(e)[:120])
+orig = P.head_volume_clash
+P.head_volume_clash = lambda r: None
+s._ROUTE_MEMO.clear()
+try:
+    rr, ff = s.spin_check(Rw, tw, 26.0, 52.0)
+    good, bad, num = T.check(Rw, tw, 26.0, rr, ff['spin'])
+    ok('item 5: with the solver\'s volume test planted off, the checker\'s own volume test '
+       'rejects that link', not good and num['head_volume_hits'] > 0,
+       '%s points' % num['head_volume_hits'])
+finally:
+    P.head_volume_clash = orig
+    s._ROUTE_MEMO.clear()
+
+# ---- item 6: the planner's section is the swept one (rotation minimising) ----
+a_, b_ = math.radians(30.0), math.radians(20.0)
+dv = (math.cos(a_) * math.cos(b_), math.sin(a_) * math.cos(b_), math.sin(b_))
+_d, nv = s._seg_frame(('line', (0.0, 0.0, 0.0), dv), (0.0, 0.0, 0.0))
+want = (-math.cos(a_) * math.sin(b_), -math.sin(a_) * math.sin(b_), math.cos(b_))
+ok('item 6: after a 30 deg plan turn a 20 deg rise keeps the section normal in the vertical '
+   'plane of the path (the sweep\'s frame; the old (s, z) rule twisted it)',
+   max(abs(nv[i] - want[i]) for i in range(3)) < 1e-12, str([round(v, 6) for v in nv]))
+
+# ---- Codex EXO-574 small items ----
+Rs, ts = T.pair(87.0, 180.0, 0.0, 60.0)
+rs, _fs = s.spin_check(Rs, ts, 26.0, 52.0)
+ok('selection: (87, 180, 0, 60) takes the shorter of its two three-arc links (158 mm spine)',
+   rs['spine'] < 160.0, '%.2f mm, %d arcs' % (rs['spine'], rs['n_bends']))
+th = 90.0 - math.degrees(0.01)
+Rb, tb = T.pair(th, 90.0, 40.0, 60.0)
+U = RG._rot(T.unit((1.0, 2.0, 3.0)), math.radians(5.0))
+RR, tt = g.relative_frame(U, [0.0, 0.0, 0.0], RG._mm(U, Rb), RG._mv(U, [v / 1000.0 for v in tb]))
+
+
+def verdict(R, t):
+    try:
+        return round(s.path_length(s.spin_check(R, t, 26.0, 52.0)[0]), 3)
+    except ValueError:
+        return None
+v0, v1 = verdict(Rb, tb), verdict(RR, tt)
+ok('switch: a pair AT 0.573 deg from square keeps its verdict under a 5 deg rigid rotation',
+   v0 == v1 or (v0 is not None and v1 is not None and abs(v0 - v1) < 1e-6), '%s / %s' % (v0, v1))
+try:
+    s.plan_arm({'planner': 'legacy', 'key': 'luna'})
+    ok('legacy: plan_arm refuses a legacy spec by name', False)
+except ValueError as e:
+    ok('legacy: plan_arm refuses a legacy spec by name', 'legacy' in str(e), str(e)[:80])
+_pt = g.ROTOR_PAD_T
+g.ROTOR_PAD_T = 9.0
+try:
+    P.attachment_check(27.0, P.Section(20.0, 8.0))
+    ok('pad: a 9 mm rotor pad with an 8 mm section is refused by name', False)
+except ValueError as e:
+    ok('pad: a 9 mm rotor pad with an 8 mm section is refused by name', 'rotor pad 9.0' in str(e))
+finally:
+    g.ROTOR_PAD_T = _pt
+ok('bend cap: no general link turns an arc over %.0f deg (the pair above: %.1f)'
+   % (P.BEND_MAX_DEG, rs['max_bend_deg']), rs['max_bend_deg'] <= P.BEND_MAX_DEG + 1e-9)
+
+if not FAST:
+    # ---- items 4 and 7 on YAM: Codex's two gate poses, coverage, plan as plain data ----
+    plan47 = s.plan_at(spec, {'Y1': -1}, {'Y2': 29.728515625, 'Y3': -74.02851562536082,
+                                          'Y4': -20.271484374639186, 'Y5': 21.0,
+                                          'Y6': 48.4013671875})
+
+    def qd(*v):
+        return dict(('Y%d' % (i + 2), math.radians(x)) for i, x in enumerate(v))
+    ok('item 4: Codex\'s false hit (203, 24, -73, 51) is gone with the real stator sector',
+       not RG.pose_contacts(plan47, qd(203, 24, -73, 51)))
+    Bs = RG.bodies(plan47)
+    k6 = plan47['order'].index('Y6') + 1
+    Bs[k6] += RG._rotor_heads('Y6', RG._frame_mm(plan47, 'Y6'))
+    Bs[k6].sphere = None
+    nb = len(Bs)
+    hits = RG.contacts(Bs, RG.motions(plan47, qd(42, 28, -93, -18, -91)),
+                       [(i, j) for i in range(nb) for j in range(i + 1, nb)])
+    ok('item 4: Codex\'s missed contact (42, 28, -93, -18, -91) is found once Y6 carries its '
+       'rotor screws (Y2 stator x Y6 heads)', ('Y2.stator', 'Y6.rotorheads') in hits,
+       str(sorted(set(hits))[:3]))
+    cov, st = RG.coverage(plan, n=60)
+    ok('item 4: pose coverage is computed over all body pairs (%.3f of 60, top contact %s)'
+       % (cov, st['touching'][:1]), 0.0 <= cov <= 1.0)
+    plan['range'] = RG.range_gate(plan, pairs=False)
+    plan['coverage'] = {'share': cov, 'stats': st, 'what': 'test'}
+    d = s.plan_data(plan)
+    txt = json.dumps(d)
+    ok('item 7: plan_data is plain data (json round trip) with the end mount and zero refs',
+       json.loads(txt)['end_mount']['link'] == 'gripper'
+       and d['modules'][-1]['zero_reference'] == 'the lower stop contact of end_Y6',
+       '%d bytes' % len(txt))
+    t0 = time.time()
+    c0 = time.process_time()
+    quick = s.plan_arm(spec, budget_s=1.0, improve=False, gate=False)
+    ok('item 3: with a 1 s budget plan_arm still returns a complete plan (the first quick '
+       'answer), marked stopped by budget', quick['search']['stopped_by_budget']
+       and len(quick['links']) == 5 and quick.get('end_link') is not None,
+       '%.0f s CPU' % (time.process_time() - c0))
+
 print()
 if fails:
     print('FAILED (%d): %s' % (len(fails), fails))

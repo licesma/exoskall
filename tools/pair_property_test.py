@@ -54,6 +54,7 @@ Z_MID = Z_UNDER - PAD_T / 2.0                   # -28.5
 MIN_CL = G.MIN_CLEARANCE
 R_MOD = G.MODULE_R                              # 27
 CLEAR_Z = G.MODULE_STOP_Z_TOP                   # -0.4
+CLEAR_Z_BOTTOM = min(G.ACT_Z[0], G.MODULE_PROFILE[0][0]) - G.MIN_CLEARANCE   # EXO-578: finite
 HOLE_R, RING = G.HOLE_R, G.HOLE_FLAT_RING
 INS_R, INS_ANG = G.INSERT_RADIUS, G.INSERT_ANGLES
 OPEN = (G.CUTOUT_X[0] - G.ACT_OPEN_MARGIN, G.CUTOUT_X[1] + G.ACT_OPEN_MARGIN,
@@ -67,6 +68,7 @@ LAND_WEB, RIM_MARGIN, MIN_RUN, BEND_R, WALL_R_MIN = 3.0, 1.0, 1.0, 15.0, 5.0
 DRIVER_R, DRIVER_L = 3.5, 30.0       # straight screwdriver path: REPORT ONLY (EXO-526)
 HEAD_R, HEAD_H = G.ROTOR_CBORE_R, 3.0  # a screw head's envelope: O6.2, 3.0 over its seat
 FLAT_TOL = 0.05                      # mm: a step or tilt under this is flat (the solver's rule)
+BEND_CAP_DEG = 135.0                 # EXO-578: no arc may turn more (the solver's stated default)
 ELBOW_R_IN = 3.0                     # mm: the EXO-151/183 inside round where a face entry meets
                                      # its plate (the collar), a stated default
 TOL = 1e-9
@@ -311,7 +313,8 @@ def transport(segs, step=0.5, rolls=None):
             # centre-direction support of the (rolled) section at the arc start
             k_in = unit(sub(c, p0))
             _tt, bb0, nn0 = rolled(tan0, b, n, r0)
-            arcs.append({'r': r, 'r_err': max(abs(norm(r0v) - r), abs(norm(r1v) - r),
+            arcs.append({'r': r, 'ang_deg': math.degrees(ang),
+                         'r_err': max(abs(norm(r0v) - r), abs(norm(r1v) - r),
                                               abs(norm(rm) - r)),
                          'k_b': dot(bb0, k_in), 'k_n': dot(nn0, k_in), 'ang': ang})
             k = max(2, int(math.ceil(r * ang / step)))
@@ -442,6 +445,11 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
             bad.append('a bend of r %.3f leaves %.3f mm inside the section (need %.1f)'
                        % (a['r'], a['r'] - need + WALL_R_MIN, WALL_R_MIN))
     num['inner_wall_r_min'] = worst_wall
+    # EXO-578: the bend cap (no arc over BEND_CAP_DEG, a stated default)
+    num['max_arc_deg'] = max([a['ang_deg'] for a in arcs] or [0.0])
+    if num['max_arc_deg'] > BEND_CAP_DEG + 1e-6:
+        bad.append('a %.1f deg arc, over the %.0f deg bend cap' % (num['max_arc_deg'],
+                                                                 BEND_CAP_DEG))
     if num['arc_r_err'] > 1e-9:
         bad.append('an arc point is %.2e off its radius' % num['arc_r_err'])
     rate = 0.0
@@ -574,7 +582,7 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     # 7. clearances
     worst_a = None
     for q in pts:
-        if q[2] < CLEAR_Z:
+        if CLEAR_Z_BOTTOM < q[2] < CLEAR_Z:
             m = math.hypot(q[0], q[1]) - (R_MOD + MIN_CL)
             worst_a = m if worst_a is None or m < worst_a else worst_a
     num['margin_module_a'] = worst_a
@@ -634,7 +642,7 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
         for z in (Z_FREE, Z_UNDER):
             pa = add(add(add(t_ab, col(Rt, 0), x), col(Rt, 1), y), zP, z)
             plate_a.append(pa)
-            if pa[2] < CLEAR_Z:
+            if CLEAR_Z_BOTTOM < pa[2] < CLEAR_Z:
                 m = math.hypot(pa[0], pa[1]) - (R_MOD + MIN_CL)
                 worst_p = m if worst_p is None or m < worst_p else worst_p
     num['margin_plate_module_a'] = worst_p
@@ -662,9 +670,50 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     if hn:
         bad.append('the link stands on a screw or its head at %d samples (%.3f mm in)'
                    % (hn, hdep))
+    # EXO-578: the same as a VOLUME test - points filling each head's cylinder, inside the
+    # swept section (own frames) or, for the rotor pad's screws, inside the plate's slab
+    def in_plate(q):
+        x, y, z = to_frame(Rt, t_ab, q)
+        return Z_FREE - 1e-9 <= z <= Z_UNDER + 1e-9 and inside((x, y), poly)
+    hv = head_volume_hits(axes, samples, hw, ht, in_plate)
+    num['head_volume_hits'] = hv
+    if hv:
+        bad.append('link material fills %d points of a screw head\'s volume' % hv)
     dn, _ddep = screw_hits(axes, pts, DRIVER_R, DRIVER_L, plate_a)
     num['driver_path_hits'] = dn
     return not bad, bad, num
+
+
+def head_volume_hits(axes, samples, hw, ht, in_plate, grid=0.5):
+    """Points on a `grid` filling every screw head's cylinder (r HEAD_R, from FLAT_TOL over
+    its seat to HEAD_H + MIN_CL over it) that lie inside link material: inside the section at
+    the nearest centre line sample (|n| <= T/2, |b| <= W/2, within half a sample step along
+    the tangent) or, for a rotor pad screw, inside the landing plate's slab and outline."""
+    hits = 0
+    for what, _a, p0, ax, seat in axes:
+        e1 = unit(cross(ax, (1.0, 0.0, 0.0) if abs(ax[0]) < 0.9 else (0.0, 1.0, 0.0)))
+        e2 = cross(ax, e1)
+        c = add(p0, ax, seat + (FLAT_TOL + HEAD_H + MIN_CL) / 2.0)
+        reach = HEAD_R + HEAD_H + MIN_CL + math.hypot(hw, ht) + 1.0
+        near = [smp for smp in samples if norm(sub(smp[0], c)) < reach]
+        k = int(math.ceil(HEAD_R / grid))
+        hs = [seat + FLAT_TOL + 1e-6 + (HEAD_H + MIN_CL - FLAT_TOL) * i / 6.0 for i in range(7)]
+        for i in range(-k, k + 1):
+            for j in range(-k, k + 1):
+                if math.hypot(i * grid, j * grid) > HEAD_R:
+                    continue
+                for h in hs:
+                    q = add(add(add(p0, ax, h), e1, i * grid), e2, j * grid)
+                    if what == 'rotor pad' and in_plate(q):
+                        hits += 1
+                        continue
+                    for pp, tt, bb, nn in near:
+                        d = sub(q, pp)
+                        if (abs(dot(d, tt)) <= 0.26 and abs(dot(d, nn)) <= ht - 1e-6
+                                and abs(dot(d, bb)) <= hw - 1e-6):
+                            hits += 1
+                            break
+    return hits
 
 
 # ---------------- cases ----------------

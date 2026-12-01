@@ -25,8 +25,23 @@ The three things that are non-negotiable and how each is met:
 import json
 import math
 import os
+import time
 
 import armgen as g
+
+
+# ---------------- EXO-578: the planning budget ----------------
+class BudgetExceeded(Exception):
+    """The any-time search's CPU deadline passed inside a step (`plan_arm` catches it and keeps
+    the best complete plan it already has)."""
+
+
+_DEADLINE = [None]        # process CPU seconds, set by `plan_arm` for the length of one search
+
+
+def check_deadline():
+    if _DEADLINE[0] is not None and time.process_time() > _DEADLINE[0]:
+        raise BudgetExceeded('the planning budget is spent')
 
 
 # ---------------- defaults (not measured constants) ----------------
@@ -51,8 +66,18 @@ PLAN_MARGIN = 1.0               # straight left between the plan bend and whatev
 MIN_RUN = 1.0                   # shortest straight run the route may contain
 BURY = g.PAD_T / 2.0            # how deep the ribbon dies inside the landing plate
 AXIS_SQUARE_MAX = 1e-2          # rad; the landing plate's normal must lie in the pad plane
+SWITCH_BAND = 0.5               # EXO-578: the share of AXIS_SQUARE_MAX past which a refused
+                                # square pair is also offered to the general solver
+AXIS_SWITCH_TOL = 1e-9          # rad; EXO-578 (Codex EXO-574): a pair AT the switch must not
+                                # change solver under a rigid rotation (floating point)
 CLEAR_R = max(g.MODULE_R, g.STATOR_PAD_R)       # 27: module A's stator / the previous slab
 CLEAR_Z = g.MODULE_STOP_Z_TOP                   # -0.4: below this the r 27 cylinder is there
+# EXO-578: ... down to here, not endlessly: module A's lowest part is its XL330 box (and the
+# previous link's plate sits above it); what lies further down is another link, which the
+# all-body interference check and the pose coverage judge (an endless keep-out refused YAM's
+# wrist link, whose plate passes 30 mm under module Y5's body)
+CLEAR_Z_BOTTOM = min(g.ACT_Z[0], g.MODULE_PROFILE[0][0]) - g.MIN_CLEARANCE
+LAND_WEB_SOLVE_MARGIN = 0.01    # mm over LAND_WEB the landing is solved to (EXO-578)
 # The link's own stop block sits diametrically opposite the module's stator stop block
 # (158..178 deg in the module frame, exo-joint.md), which is the block it collides with:
 # 168 + 180. Joint limits are deferred (EXO-41), so this is placement, not a limit.
@@ -76,7 +101,7 @@ def is_square(R_ab, t_ab):
     """EXO-481: does `sweep_route`'s own (square) solver take this pair? Exactly the two
     conditions it used to refuse on; everything else goes to `pairgen`."""
     num = g.landing_numbers(R_ab, t_ab)
-    return 'u' in num and num['snap_axis_rad'] <= AXIS_SQUARE_MAX
+    return 'u' in num and num['snap_axis_rad'] <= AXIS_SQUARE_MAX + AXIS_SWITCH_TOL
 
 
 def _plate_depth_fn(route):
@@ -310,9 +335,20 @@ def _plan_alpha(w_off, r_plan, s_limit):
 
 
 def _seg_frame(sg, p):
-    """(tangent, side-plane normal) of a path segment at a sampled point."""
+    """(tangent d, section depth axis n) of a path segment at a sampled point, in (s, w, z).
+
+    EXO-578: n is the section normal the builder's sweep carries (`build_ribbon`: the profile
+    starts flush in the pad plane, n = z, and is swept perpendicular to the path, rotation
+    minimising). Every route of both solvers bends only in the pad plane (plan turns, about
+    z) and in VERTICAL planes (level changes, the bend about w), so that frame keeps n in the
+    vertical plane through the tangent, square to it, pointing up: n = unit(z - (z.d) d). The
+    old rule took that vertical plane to be (s, z) always, which is right only before any plan
+    turn - after one it turned the planner's section away from the swept ribbon (14.7 deg on
+    Panda link_45, EXO-576). On a vertical tangent the plane's horizontal direction comes from
+    the arc it lies on (or s, the side plane's own, on a straight)."""
     if sg[0] == 'line':
         d = [sg[2][k] - sg[1][k] for k in range(3)]
+        npl = None
     else:
         _, p0, pm, p1, c, r = sg
         a = [p0[i] - c[i] for i in range(3)]
@@ -321,10 +357,20 @@ def _seg_frame(sg, p):
         d = g.cross(npl, [p[i] - c[i] for i in range(3)])
     nn = math.sqrt(sum(v * v for v in d))
     d = [v / nn for v in d] if nn > 1e-12 else [1.0, 0.0, 0.0]
-    n = [-d[2], 0.0, d[0]]
-    nn = math.hypot(n[0], n[2])
-    n = [n[0] / nn, 0.0, n[2] / nn] if nn > 1e-12 else [0.0, 0.0, 1.0]
-    return d, n
+    dz = d[2]
+    if abs(dz) < 1.0 - 1e-9:
+        n = [-dz * d[0], -dz * d[1], 1.0 - dz * dz]
+        nn = math.sqrt(sum(v * v for v in n))
+        return d, [v / nn for v in n]
+    h = [1.0, 0.0, 0.0]
+    if npl is not None:
+        for q in (sg[1], sg[3]):
+            dq = g.cross(npl, [q[i] - sg[4][i] for i in range(3)])
+            hh = math.hypot(dq[0], dq[1])
+            if hh > 1e-6 * math.sqrt(g.dot(dq, dq)):
+                h = [dq[0] / hh, dq[1] / hh, 0.0]
+                break
+    return d, [-dz * h[0], -dz * h[1], 0.0]
 
 
 def _body_radial_clearance(segs, w_off, half_w, half_t, z_top=CLEAR_Z, step=0.25):
@@ -333,17 +379,27 @@ def _body_radial_clearance(segs, w_off, half_w, half_t, z_top=CLEAR_Z, step=0.25
     r `CLEAR_R` cylinder. Returns (distance, point) or (None, None) when nothing is down
     there. The ribbon's width band is continuous, so the nearest w is 0 when the band
     straddles the axis and the nearer edge otherwise."""
-    w_lo, w_hi = w_off - half_w, w_off + half_w
-    w_near = 0.0 if w_lo <= 0.0 <= w_hi else (w_lo if w_lo > 0 else w_hi)
+    # EXO-578: measured on the section the sweep builds (`_seg_frame`), whose width need not
+    # lie along w after a plan turn: each sample's width band is a segment, and its nearest
+    # point to axis A in plan is found exactly. `w_off` is kept for the callers (unused).
     best, at = None, None
     for sg in segs:
         for p in _sample(sg, step):
-            _d, n = _seg_frame(sg, p)
+            d, n = _seg_frame(sg, p)
+            wd = g.cross(d, n)
             for k in (-1.0, 0.0, 1.0):
-                q = (p[0] + n[0] * half_t * k, p[1], p[2] + n[2] * half_t * k)
-                if q[2] >= z_top:
+                c = [p[i] + n[i] * half_t * k for i in range(3)]
+                ea = [c[i] - wd[i] * half_w for i in range(3)]
+                eb = [c[i] + wd[i] * half_w for i in range(3)]
+                if (min(ea[2], eb[2]) >= z_top or max(ea[2], eb[2]) <= CLEAR_Z_BOTTOM):
                     continue
-                r = math.hypot(q[0], w_near)
+                vx, vy = eb[0] - ea[0], eb[1] - ea[1]
+                L2 = vx * vx + vy * vy
+                f = 0.0 if L2 < 1e-18 else max(0.0, min(1.0, -(ea[0] * vx + ea[1] * vy) / L2))
+                q = tuple(ea[i] + (eb[i] - ea[i]) * f for i in range(3))
+                if q[2] >= z_top or q[2] <= CLEAR_Z_BOTTOM:
+                    continue
+                r = math.hypot(q[0], q[1])
                 if best is None or r < best:
                     best, at = r, q
     return best, at
@@ -411,7 +467,7 @@ def _module_b_clearance(segs, num, half_w, half_t, step=0.5, collar=0.0, s_near=
 
 
 _ROUTE_MEMO = {}
-ROUTE_MEMO_MAX = 512            # square routes kept per process (EXO-526: the slide and range
+ROUTE_MEMO_MAX = 4096           # square routes kept per process (EXO-526: the slide and range
                                 # solves re-ask the same pairs many times; pairgen has its own)
 
 
@@ -420,7 +476,8 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 landings=LANDINGS, plate_check=True, share=None):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
     shallow copy of the same answer, or raises the same refusal (EXO-526)."""
-    key = (tuple(tuple(r) for r in R_ab), tuple(t_ab), pad_r, width, thickness, web,
+    key = (tuple(tuple(round(v, 12) for v in r) for r in R_ab),
+           tuple(round(v, 9) for v in t_ab), pad_r, width, thickness, web,
            stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
     hit = _ROUTE_MEMO.get(key)
     if hit is None:
@@ -430,6 +487,22 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                    None)
         except ValueError as e:
             hit = (None, str(e))
+            _n = g.landing_numbers(R_ab, t_ab)
+            if (share is None and is_square(R_ab, t_ab)
+                    and _n['snap_axis_rad'] > AXIS_SQUARE_MAX * SWITCH_BAND):
+                # EXO-578: a pair NEAR the switch (snapped by more than half of what the square
+                # solver allows) that the square solver refuses is offered to the general
+                # solver too, so the verdict does not jump where the two families meet; an
+                # exactly square pair is not (it would cost a general solve per refusal)
+                try:
+                    r2 = _pairgen().general_route(R_ab, t_ab, pad_r, width, thickness=thickness,
+                                                  web=web, stop_angle=stop_angle,
+                                                  stop_half=stop_half, stop_h=stop_h,
+                                                  stop_why=stop_why, plate_check=plate_check)
+                    r2['square_refused'] = str(e)
+                    hit = (r2, None)
+                except ValueError as e2:
+                    hit = (None, '%s; the general solver too: %s' % (e, e2))
         if len(_ROUTE_MEMO) >= ROUTE_MEMO_MAX:
             _ROUTE_MEMO.clear()
         _ROUTE_MEMO[key] = hit
@@ -455,7 +528,7 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
     ribbon's cross section, the landing plate's outline and every number the report needs.
     """
     num = g.landing_numbers(R_ab, t_ab)
-    if 'u' not in num or num['snap_axis_rad'] > AXIS_SQUARE_MAX:
+    if 'u' not in num or num['snap_axis_rad'] > AXIS_SQUARE_MAX + AXIS_SWITCH_TOL:
         # EXO-481: the pair is NOT square (parallel or oblique axes). These two conditions
         # used to refuse it (EXO-471); the general pair solver routes it instead - the same
         # ribbon, attachments and checks plus ONE bend about the plates' common line. A
@@ -476,7 +549,9 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
     _zb = num['z_b']
     _dz = math.sqrt(sum((_zb[i] - num['z_s'][i]) ** 2 for i in range(3)))
     snap_bound = (abs(g.STATOR_UNDERSIDE_Z - g.PAD_T) + 100.0) * _dz
-    web = web + snap_bound
+    # EXO-578: the web is SOLVED a hair over the bar, so a measurement of a link solved exactly
+    # to 3.0 cannot read it as 2.99999 (xArm 6/7 link_56, gen-v0)
+    web = web + snap_bound + LAND_WEB_SOLVE_MARGIN
     half_w, half_t = width / 2.0, thickness / 2.0
     u, w = num['u'], num['w']
     axial, y_sign = num['axial'], num['y_sign']
@@ -802,6 +877,10 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                              'head (r %.1f, %.1f mm over the seat), EXO-526'
                              % (hd_what, hd_ang, hd, P.HEAD_R, P.HEAD_H + g.MIN_CLEARANCE))
         route['driver_path'] = P.driver_path(num, _rib, plate_pa)
+        hv = P.head_volume_clash(dict(route, numbers=num, flange=flange, R_t=land['R_t']))
+        if hv is not None:
+            raise ValueError('the link\'s %s stands on the %s screw head at %.0f deg (volume '
+                             'test, EXO-578)' % (hv[2], hv[0], hv[1]))
         route['rings'] = hole_rings(route)
         route['snap_bound'] = snap_bound
         bad = [h for h in route['rings']
@@ -1267,7 +1346,7 @@ def _plate_radial_clearance(num, land, flange, step=0.5):
         for px, py in g._seg_points(sg, step):
             w_p = sc[1] + px * x_t[1] + py * y_t[1]
             z_p = sc[2] + px * x_t[2] + py * y_t[2]
-            if z_p >= CLEAR_Z:
+            if z_p >= CLEAR_Z or z_p <= CLEAR_Z_BOTTOM:
                 continue
             for s_p in (s_lo, s_hi):
                 r = math.hypot(s_p, w_p)
@@ -1754,7 +1833,7 @@ def encoder_spin(R_ab, t_ab, tongue_deg=0.0):
     xb = [R_ab[i][0] for i in range(3)]
     yb = [R_ab[i][1] for i in range(3)]
     zb = [R_ab[i][2] for i in range(3)]
-    if abs(zb[2]) > AXIS_SQUARE_MAX:
+    if abs(zb[2]) > AXIS_SQUARE_MAX + AXIS_SWITCH_TOL:
         raise ValueError('the stator axis is %.4f out of the rotor pad plane, so no rotation '
                          'about it can point the encoder along the pad axis (max %.0e)'
                          % (abs(zb[2]), AXIS_SQUARE_MAX))
@@ -2013,6 +2092,7 @@ def clearing_slide(R_ab, t_ab, which, sign, target, base_a=0.0, base_b=0.0, fits
         return 0.0, gp(0.0)
     s = SLIDE_STEP
     while s <= SLIDE_MAX + 1e-9:
+        check_deadline()
         if ok(s):
             hi = s
             while hi - lo > SLIDE_TOL:
@@ -2143,6 +2223,7 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None, init=None,
     slide_max = slide_max or {}
     rows = []
     for _round in range(max_rounds):
+        check_deadline()
         pairs = module_pairs(frames, order, slides)
         # EXO-218: one `fits` call per round, so the round knows which pairs fitted BEFORE
         # anything moved. That is what the guard below compares against.
@@ -2470,6 +2551,15 @@ def off_axis_seed(cands, axis):
     raise ValueError('no seed direction is off the axis %r' % (axis,))
 
 
+def next_joint(spec, label):
+    """The URDF joint name of the module after `label` in the chain, or None."""
+    js = spec_joints(spec)
+    for i, j in enumerate(js[:-1]):
+        if j['label'] == label:
+            return js[i + 1]['name']
+    return None
+
+
 def first_hint(spec, label, name, joints, by_child):
     """The +Y seed for a module that NO link arrives at - the first joint of the chain.
 
@@ -2531,6 +2621,20 @@ def seed_frames(spec, joints, by_child, shift, rep=None, signs=None, slides=None
         else:
             t_prev, _a = g.joint_world_pose(prev, joints, by_child)
             sign, why = axis_sign_rule(axis, t_prev, t_j)
+            # EXO-578: the rotor face also carries the OUTGOING link: where the step to the next
+            # joint says the other way (a wrist folding back, YAM joint5), the sign is free and
+            # solved by the links and the pose coverage like any other
+            nxt = next_joint(spec, j['label'])
+            if sign is not None and nxt is not None:
+                t_n, _an = g.joint_world_pose(nxt, joints, by_child)
+                dn = [t_n[i] - t_j[i] for i in range(3)]
+                ln = math.sqrt(g.dot(dn, dn))
+                if ln > 1e-9 and abs(g.dot(axis, dn)) / ln > AXIS_SIGN_MIN:
+                    s_next = 1 if g.dot(axis, dn) > 0 else -1
+                    if s_next != sign:
+                        sign, why = None, ('%s; the step to the next joint says %+d (axis . '
+                                           'step %+.4f): free, solved by the links (EXO-578)'
+                                           % (why, s_next, g.dot(axis, dn) / ln))
             z_prev = [frames[labels[-1][0]][0][i][2] for i in range(3)]
             hint = [-v for v in z_prev]
             hint_why = 'the previous module\'s axis, reversed (EXO-160)'
@@ -2655,10 +2759,16 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
                                                  slides=sl)[0],
             links, order, slides, stops, slide_max=smax)
         srows = srows + frows
-        # EXO-526: the RANGE GATE - a slide that frees lost joint range is taken (rangegate)
-        slides, rrows, lost = range_repair_slides(spec, joints, by_child, shift, links, order,
-                                                  slides, stops, combo, rep, slide_max=smax)
-        srows = srows + rrows
+        # EXO-526's range repair ran here once PER SIGN COMBINATION (65 % of YAM's plan time,
+        # Fable EXO-582). EXO-578: `plan_arm` improves the chosen combination once, by pose
+        # coverage; a spec asks for the old per-combination repair with 'range_repair':
+        # 'per_combo'.
+        lost = 0.0
+        if spec.get('range_repair') == 'per_combo':
+            slides, rrows, lost = range_repair_slides(spec, joints, by_child, shift, links,
+                                                      order, slides, stops, combo, rep,
+                                                      slide_max=smax)
+            srows = srows + rrows
         frames, _labels, _tbl = seed_frames(spec, joints, by_child, shift, signs=combo,
                                             slides=slides)
         ok, total, why = 0, 0.0, []
@@ -3251,24 +3361,59 @@ def range_repair_slides(spec, joints, by_child, shift, links, order, slides, sto
     return slides2, rows, lost
 
 
-def plan_arm(spec, rep=None, gate=True):
-    """THE ENTRY POINT for planning one arm from a spec, without Fusion (EXO-526): exactly what
-    `BuildArmGen.build_arm` computes before it touches the document - axis signs and slides
-    (`solve_axis_signs`), the encoder spins (`solve_spins`), every link's route sized at its
-    joint's own link stop - returned as one dict a checker or a scorer can read:
+def quick_answer(spec, joints, by_child, shift, table, combo):
+    """EXO-578: a COMPLETE answer for one sign combination in seconds - the body-only slide
+    solve (EXO-170, no routing inside the scan) from the end link's start, then one sizing
+    pass. Its key is `axis_sign_key`'s. Returns (key, slides, plan)."""
+    order = [j['label'] for j in spec_joints(spec)]
+    frames = seed_frames(spec, joints, by_child, shift, signs=combo)[0]
+    smax = end_slide_max(spec, joints, by_child, axis_signs_of(spec, combo, table)) or {}
+    slides, _rows = solve_slides(frames, order, init=smax, slide_max=smax)
+    plan = plan_at(spec, combo, slides)
+    return plan_rank(plan), slides, plan
 
-      key, urdf, order [labels], names {label: URDF joint}, shift [m] (world = plan + shift),
-      signs {label: +/-1}, slides {label: mm}, spins {label: deg},
-      frames {label: (R 3x3 columns = module X, Y, Z in world, t [m])} - module poses at q = 0,
-      joints [{label, name, origin [mm], axis (unit, URDF sense), lower, upper [rad]}],
-      stops {label: link stop kwargs}, links [{name, a, b, pad_r, width, route | None,
-      refused | None}] - a route is `sweep_route`'s dict in module a's frame (its `path`
-      centre line in (s, w, z) through `u`, `w`; `roll` per segment; `flange`, `R_t`, `t_ab`
-      of the plate), range [`rangegate.range_gate` of the result, when `gate`].
 
-    The slides already include the range repair (`solve_axis_signs` -> `range_repair_slides`):
-    a spec with 'range_repair': False is planned without it."""
+def plan_rank(plan, k=0):
+    """EXO-578: how `plan_arm` ranks complete plans, smallest wins: most links (and the end
+    link) planned, then the HIGHEST pose coverage (`rangegate.coverage` on its screening
+    configurations, to 0.001), then the shortest total centre line, then the least total
+    slide, then the lowest combination. Single-joint range lost is information only."""
+    import rangegate
+    ok = sum(1 for L in plan['links'] if L['route'] is not None)
+    E = plan.get('end_link')
+    ok += 1 if (E is not None and not E.get('refused')) else 0
+    total = sum(path_length(L['route']) for L in plan['links'] if L['route'] is not None)
+    cov, _st = rangegate.coverage(plan, n=rangegate.COV_SCREEN)
+    return (-ok, -round(cov, 3), round(total, 6),
+            round(sum(abs(v) for v in plan['slides'].values()), 6), k)
+
+
+def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
+    """THE ENTRY POINT for planning one arm from a spec, without Fusion (EXO-526, any-time
+    since EXO-578). `budget_s` is the process CPU seconds it may spend (None: no limit); it
+    always returns a COMPLETE plan - the best one found when the budget ran out, never nothing.
+
+      1. quick: every free axis-sign combination gets a body-only slide solve and one sizing
+         pass (`quick_answer`), ranked by `plan_rank` (links planned, POSE COVERAGE, centre
+         line), in combination order, until the budget runs out (at least one);
+      2. full: in the quick ranking's order, `solve_axis_signs` for one combination at a time
+         (slides solved against the routes, flatten slides), each kept if its `plan_rank`
+         beats the best; a combination the budget cuts is dropped whole;
+      3. improve (`improve`): the chosen combination's slides are improved ONCE by pose
+         coverage (`rangegate.coverage_repair`), not per combination;
+      4. the final plan (`plan_at`) and, with `gate`, its range gate.
+
+    The dict is `plan_at`'s (frames, links with routes, end_link, ...) plus `slide_rows` and
+    `search` {budget_s, cpu_s, combos_total, quick [k, key], full [k, key], taken_k,
+    taken_from ('quick' or 'full'), stopped_by_budget, phase_cpu_s, improve}. For plain data
+    with no objects inside use `plan_data(plan)`. A spec with planner 'legacy' (G1, Luna) is
+    refused: those are planned by `legacy_g1luna` through BuildArmGen."""
+    if spec.get('planner') == 'legacy':
+        raise ValueError('%s is planned by the frozen legacy planner (legacy_g1luna, through '
+                         'BuildArmGen.build_arm), not by plan_arm' % spec.get('key'))
     rep = rep or (lambda line: None)
+    c0 = time.process_time()
+    deadline = None if budget_s is None else c0 + budget_s
     joints, by_child = g.parse_urdf(spec['urdf'])
     origin, _a = g.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -3276,11 +3421,245 @@ def plan_arm(spec, rep=None, gate=True):
     links = spec_links(spec)
     order = [j['label'] for j in spec_joints(spec)]
     _seed, _labels, table = seed_frames(spec, joints, by_child, shift)
-    _f, combo, slides, rows = solve_axis_signs(spec, joints, by_child, shift, links, table,
-                                               rep, order)
-    plan = plan_at(spec, combo, slides, gate=gate)
+    free = sorted(lab for lab, f in table.items() if f['solved'])
+    n = 2 ** len(free)
+    search = {'budget_s': budget_s, 'combos_total': n, 'quick': [], 'full': [],
+              'stopped_by_budget': False, 'phase_cpu_s': {}}
+
+    def combo_of(k):
+        return dict((lab, 1 if (k >> i) & 1 == 0 else -1) for i, lab in enumerate(free))
+
+    def spent():
+        return deadline is not None and time.process_time() > deadline
+    best = None           # (key, k, combo, slides, rows, source)
+    quick = []
+    for k in range(n):
+        if quick and spent():
+            search['stopped_by_budget'] = True
+            break
+        key, sl, _p = quick_answer(spec, joints, by_child, shift, table, combo_of(k))
+        key = tuple(key[:-1]) + (k,)
+        quick.append((key, k, sl))
+        search['quick'].append([k, list(key)])
+        if best is None or key < best[0]:
+            best = (key, k, combo_of(k), sl, [], 'quick')
+    search['phase_cpu_s']['quick'] = time.process_time() - c0
+    c1 = time.process_time()
+    _DEADLINE[0] = deadline
+    try:
+        for key0, k, _sl in sorted(quick):
+            if spent():
+                search['stopped_by_budget'] = True
+                break
+            sc = []
+            try:
+                _f, combo, slides, rows = solve_axis_signs(spec, joints, by_child, shift,
+                                                           links, table, lambda line: None,
+                                                           order, only=[k], scores=sc)
+            except BudgetExceeded:
+                search['stopped_by_budget'] = True
+                break
+            key = tuple(plan_rank(plan_at(spec, combo, slides), k)[:-1]) + (k,)
+            search['full'].append([k, list(key)])
+            if key < best[0]:
+                best = (key, k, combo, slides, rows, 'full')
+    finally:
+        _DEADLINE[0] = None
+    search['phase_cpu_s']['full'] = time.process_time() - c1
+    key, k, combo, slides, rows, source = best
+    search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
+    c2 = time.process_time()
+    plan = plan_at(spec, combo, slides)
+    if improve and not spent():
+        import rangegate
+        _DEADLINE[0] = deadline
+        try:
+            plan, imp = rangegate.coverage_repair(
+                lambda sl: plan_at(spec, combo, sl), plan, rep=rep,
+                slide_max=end_slide_max(spec, joints, by_child,
+                                        axis_signs_of(spec, combo, table)) or {})
+        finally:
+            _DEADLINE[0] = None
+        search['improve'] = imp
+        rows = rows + imp.get('rows', [])
+    search['phase_cpu_s']['improve'] = time.process_time() - c2
     plan['slide_rows'] = rows
+    import rangegate
+    c3 = time.process_time()
+    cov, st = rangegate.coverage(plan)
+    plan['coverage'] = {'share': cov, 'stats': st,
+                        'what': 'configurations inside the URDF limits and the stops with '
+                                'nothing touching but the stops (rangegate.coverage)'}
+    if gate:
+        plan['range'] = rangegate.range_gate(plan)
+    search['phase_cpu_s']['gate'] = time.process_time() - c3
+    search['cpu_s'] = time.process_time() - c0
+    plan['search'] = search
     return plan
+
+
+PLAN_DATA_FORMAT = 'exo-gen-v2-plan/1'
+
+
+def _jf(x):
+    """JSON-safe copy: tuples to lists, floats finite, anything else unchanged."""
+    if isinstance(x, (list, tuple)):
+        return [_jf(v) for v in x]
+    if isinstance(x, dict):
+        return dict((str(k), _jf(v)) for k, v in x.items())
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    return x
+
+
+def plan_data(plan):
+    """EXO-578, item 7: a plan as PLAIN DATA - dicts, lists, numbers, strings, nothing else
+    (json.dumps takes it as is). World = the URDF root frame at q = 0, mm and deg unless a key
+    says otherwise. Fields:
+
+      format, key, urdf, arm_joints, search (plan_arm's any-time record), coverage {share,
+        samples, touching}, interference (contact pairs at the reference pose: static
+        interference between any two bodies), range (the range gate: per joint free / lost /
+        witnesses, information only), reference_pose_deg;
+      modules [{label, joint, axis_sign, slide, spin, R (columns = module X Y Z), t,
+        stop_carrier (the link or end link carrying its stop, None if none),
+        zero_reference ('the lower stop contact of <carrier>' or None)}];
+      links [{name, a, b, status 'planned' | 'refused', reason, solver 'square' | 'general',
+        attach, family, centre_line [{type 'line' | 'arc', p0, p1, (pm, c, r for an arc),
+        n0, n1 (section depth axis, the swept section's own), roll_rad [r0, r1]}],
+        section {width, thickness}, pad {r, z [0, T], frame 'module a'}, stop_block
+        {centre_deg, half_deg, r_in, r_out, z, frame 'module a at q = 0'} or None,
+        plate {R, origin, z [free, mating], outline_xy (plate frame)}, rings_min, web_min,
+        length}];
+      end_link {name, a, joint, status, reason, frame_a {R, t}, pad, stop_block,
+        mount {outline_xy, pieces_xy, z [pad top, face], frame 'module a'}} or None;
+      end_mount {joint, link, R, t, face_normal, pattern, pattern_why, carrier} or None:
+        the frame the end mount face holds (the corpus tip link's)."""
+    shift = plan['shift']
+    out = {'format': PLAN_DATA_FORMAT, 'key': plan.get('key'), 'urdf': plan.get('urdf'),
+           'units': 'mm and deg unless a key says otherwise',
+           'world': 'the URDF root frame at q = 0',
+           'arm_joints': [plan['names'][lab] for lab in plan['order']]}
+
+    def wt(lab):
+        R, t = plan['frames'][lab]
+        return [(t[i] + shift[i]) * 1000.0 for i in range(3)]
+    carriers = {}
+    for L in plan['links']:
+        if L['route'] is not None and plan['stops'].get(L['a']):
+            carriers[L['a']] = L['name']
+    E = plan.get('end_link')
+    if E is not None and not E.get('refused') and E.get('stop'):
+        carriers[E['a']] = E['name']
+    out['modules'] = [{'label': lab, 'joint': plan['names'][lab],
+                       'axis_sign': plan['signs'][lab],
+                       'slide': float(plan['slides'].get(lab, 0.0)),
+                       'spin': plan['spins'].get(lab),
+                       'R': [list(r) for r in plan['frames'][lab][0]], 't': wt(lab),
+                       'stop_carrier': carriers.get(lab),
+                       'zero_reference': None if lab not in carriers else
+                       'the lower stop contact of %s' % carriers[lab]}
+                      for lab in plan['order']]
+    links = []
+    for L in plan['links']:
+        row = {'name': L['name'], 'a': L['a'], 'b': L['b'], 'pad_r': L['pad_r'],
+               'width': L['width']}
+        r = L['route']
+        if r is None:
+            row.update(status='refused', reason=L.get('refused'))
+            links.append(row)
+            continue
+        RA = plan['frames'][L['a']][0]
+        tA = wt(L['a'])
+        u, w = r['u'], r['w']
+
+        def a_of(p):
+            return [u[i] * p[0] + w[i] * p[1] + (p[2] if i == 2 else 0.0) for i in range(3)]
+
+        def w_pt(pa):
+            return [sum(RA[i][k] * pa[k] for k in range(3)) + tA[i] for i in range(3)]
+
+        def w_dir(da):
+            return [sum(RA[i][k] * da[k] for k in range(3)) for i in range(3)]
+        rolls = r.get('roll') or [(0.0, 0.0)] * len(r['path'])
+        cl = []
+        for sg, rl in zip(r['path'], rolls):
+            P = _pairgen()
+            n0 = P.rolled_frame(sg, sg[1], rl)[1]
+            pe = sg[2] if sg[0] == 'line' else sg[3]
+            n1 = P.rolled_frame(sg, pe, rl)[1]
+            seg = {'type': sg[0], 'p0': w_pt(a_of(sg[1])), 'p1': w_pt(a_of(pe)),
+                   'n0': w_dir(a_of(n0)), 'n1': w_dir(a_of(n1)),
+                   'roll_rad': [float(rl[0]), float(rl[1])]}
+            if sg[0] == 'arc':
+                seg.update(pm=w_pt(a_of(sg[2])), c=w_pt(a_of(sg[4])), r=sg[5])
+            cl.append(seg)
+        Rt = r.get('R_t') or r['R_b']
+        plate_R = [[sum(RA[i][k] * Rt[k][j] for k in range(3)) for j in range(3)]
+                   for i in range(3)]
+        poly = []
+        for sg in r['flange']:
+            poly += [list(p) for p in g._seg_points(sg, 0.25)]
+        st = plan['stops'].get(L['a'])
+        rings = r.get('rings') or []
+        row.update(status='planned', reason=None,
+                   solver='general' if r.get('general') else 'square',
+                   attach=r.get('attach', 'face'), family=r.get('family', r.get('landing')),
+                   centre_line=cl, section={'width': r['width'], 'thickness': r['thickness']},
+                   pad={'r': r['pad_r'], 'z': [0.0, max(g.PAD_T, g.ROTOR_PAD_T)],
+                        'frame': 'module a'},
+                   stop_block=None if not st else {
+                       'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
+                       'r_in': g.STOP_R_IN, 'r_out': r['pad_r'], 'z': [-st['stop_h'], 0.0],
+                       'frame': 'module a at q = 0'},
+                   plate={'R': plate_R, 'origin': w_pt(r['numbers']['t_ab']),
+                          'z': [g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z],
+                          'outline_xy': poly},
+                   rings_min=min([h['ring'] for h in rings] or [None]) if rings else None,
+                   web_min=r.get('act_web_min'), length=path_length(r))
+        links.append(row)
+    out['links'] = links
+    out['end_link'] = out['end_mount'] = None
+    if E is not None:
+        RA = plan['frames'][E['a']][0]
+        st = E.get('stop')
+        out['end_link'] = {
+            'name': E['name'], 'a': E['a'], 'joint': E['joint'],
+            'status': 'refused' if E['refused'] else 'planned', 'reason': E['refused'],
+            'frame_a': {'R': [list(x) for x in RA], 't': wt(E['a'])},
+            'pad': {'r': E['pad_r'], 'z': list(E['pad_z']), 'frame': 'module a'},
+            'stop_block': None if not st else {
+                'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
+                'r_in': g.STOP_R_IN, 'r_out': E['pad_r'], 'z': [-st['stop_h'], 0.0],
+                'frame': 'module a at q = 0'},
+            'mount': {'outline_xy': [list(p) for p in E['mount_ring']],
+                      'pieces_xy': [[list(p) for p in pc] for pc in E['mount_pieces']],
+                      'z': list(E['mount_z']), 'frame': 'module a'}}
+        if not E['refused']:
+            em = E['end_mount']
+            out['end_mount'] = {'joint': em['joint'], 'link': em['link'], 'R': em['R'],
+                                't': em['t'], 'face_normal': em['face_normal_world'],
+                                'pattern': em['pattern'], 'pattern_why': em['pattern_why'],
+                                'carrier': E['name']}
+    rg = plan.get('range')
+    out['range'] = None if rg is None else _jf(rg)
+    out['interference'] = None if rg is None else _jf(rg.get('home'))
+    out['reference_pose_deg'] = None if rg is None else _jf(rg.get('reference_deg'))
+    cov = plan.get('coverage')
+    out['coverage'] = None if cov is None else {
+        'share': cov['share'], 'samples': cov['stats']['samples'],
+        'touching': _jf(cov['stats']['touching']), 'what': cov['what']}
+    out['search'] = _jf(plan.get('search'))
+    return _jf(out)
+
+
+def plan_robot(urdf, arm_joints, tip_link=None, key=None, budget_s=None, rep=None):
+    """EXO-578, item 7: THE planning entry point for any arm - a URDF and its ordered revolute
+    arm joints (and the tip link the end mount holds) in, the whole plan out as plain data
+    (`plan_data`). No Fusion, no hand-written spec: `spec_from_urdf` builds it; `plan_arm`
+    plans it any-time within `budget_s` CPU seconds."""
+    spec = spec_from_urdf(urdf, list(arm_joints), tip_link=tip_link, key=key)
+    return plan_data(plan_arm(spec, rep=rep, budget_s=budget_s))
 
 
 def plan_at(spec, combo, slides, gate=False):

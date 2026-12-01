@@ -1487,8 +1487,16 @@ def _build_arm(spec, app, ui, design, log=None, interactive=False):
     links = sweepgen.spec_links(spec)
     order = [j['label'] for j in sweepgen.spec_joints(spec)]
     _seed, _labels, table = sweepgen.seed_frames(spec, joints, by_child, shift)
-    seed, _combo, slides, srows = sweepgen.solve_axis_signs(
-        spec, joints, by_child, shift, links, table, rep, order)
+    if spec.get('planner') == 'legacy':
+        seed, _combo, slides, srows = sweepgen.solve_axis_signs(
+            spec, joints, by_child, shift, links, table, rep, order)
+    else:
+        # EXO-578: the current path plans through the any-time entry point (sign combination,
+        # slides, one pose-coverage improvement); NEVER EXECUTED IN FUSION
+        _plan = sweepgen.plan_arm(spec, rep=rep, gate=False, budget_s=spec.get('budget_s'))
+        slides, srows = _plan['slides'], _plan['slide_rows']
+        seed = sweepgen.seed_frames(spec, joints, by_child, shift, signs=_plan['combo'],
+                                    slides=slides)[0]
     report_slides(rep, seed, order, slides, srows)
     JOINTS_ALL = list(spec['fixed']) + [dict(j, y_hint=table[j['label']]['y_hint'],
                                              axis_sign=1) for j in spec['derived']]

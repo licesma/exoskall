@@ -45,9 +45,9 @@ the plan turn's limit and the landing disk radius are bisected.
 RULE. Candidates (attachment, plate-normal sense, tongue side or travel sense, departure sense,
 departure mode) are proposed, the shortest feasible link is found by full checks in order of
 spine (centre line + tongue reach), then EVERY complete route within SPINE_SLACK of it is
-checked and ranked on its own numbers: the LARGEST ACTUAL BEND (every arc: plan turn, level
-change and the bend), the net bend, the number of bends, the roll, the spine, the candidate
-order (EXO-526; the terminal bend alone used to decide). A spine over DETOUR_FACTOR x the
+checked and ranked on its own numbers: the FEWEST ARCS (plan turn, level change and the
+bend), then the SHORTEST SPINE, then the largest actual bend, the net bend, the roll and the
+candidate order (EXO-578; no arc may exceed BEND_MAX_DEG, 135 deg). A spine over DETOUR_FACTOR x the
 pad-to-plate distance + DETOUR_ADD is refused as a detour. With module B already placed
 (`spin_free` False) only candidates its spin allows are proposed.
 
@@ -115,7 +115,9 @@ ATTACH = ('face', 'edge')
 SIGMAS = (1, -1)                # the plate normal's sense (face: which face it enters)
 KAPPAS = (1, -1)                # the tongue side (face) or the travel sense (edge)
 USIGNS = (1, -1)                # the departure sense along the side plane's line
-BEND_MAX_DEG = 179.5            # a bend this close to a half turn has no usable arc
+BEND_MAX_DEG = 135.0            # EXO-578 (Fable EXO-583, a 177 deg hairpin was taken): no
+                                # arc of a link - the bend, a plan turn or a level change arc -
+                                # may turn more than this (a stated default, not a measurement)
 
 
 class Section(object):
@@ -387,7 +389,7 @@ def plate_vs_a(num, R_t, flange, pad_r):
     worst = None
     pts = plate_points(num, R_t, flange)
     for pa in pts:
-        if pa[2] < s.CLEAR_Z:
+        if s.CLEAR_Z_BOTTOM < pa[2] < s.CLEAR_Z:
             m = math.hypot(pa[0], pa[1]) - (s.CLEAR_R + g.MIN_CLEARANCE)
             if worst is None or m < worst[0]:
                 worst = (m, pa, 'module A below z %.1f' % s.CLEAR_Z)
@@ -499,6 +501,34 @@ def head_clash(num, pts_a, plate_a=()):
     MIN_CLEARANCE. A refusal (YAM link_Y12's plate
     stood on two rotor pad screws). `plate_a` as in `screw_clash`."""
     return screw_clash(num, pts_a, HEAD_R, HEAD_H + g.MIN_CLEARANCE, FLAT_TOL + 1e-6, plate_a)
+
+
+def head_volume_clash(route):
+    """EXO-578 (Codex EXO-575: both sampled checks read the plate's faces and missed the
+    material between): link material ON a screw head as a VOLUME test - every convex piece
+    of the ribbon (`rangegate`'s pieces, the swept section) and every wedge of the landing
+    plate, by GJK, against each head's cylinder (r HEAD_R, from FLAT_TOL over its seat to
+    HEAD_H + MIN_CLEARANCE over it). The rotor pad's four M3s are tested against the ribbon
+    and the plate; the three insert heads under the plate's free face against the ribbon only
+    (the plate IS their seat). Returns (what, angle, piece) of the first clash, or None."""
+    import rangegate as RG
+    F = ([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], (0.0, 0.0, 0.0))
+    rib = RG._ribbon_pieces('link', F, route)
+    plate = RG._plate_wedges('link', F, route)
+    num = route['numbers']
+    heads = []
+    for what, ang, p0, ax, seat in screw_axes(num):
+        cyl = RG.Cyl('head', tuple(p0), tuple(ax), seat + FLAT_TOL + 1e-6,
+                     seat + HEAD_H + g.MIN_CLEARANCE, HEAD_R)
+        heads.append((what, ang, cyl))
+    for what, ang, cyl in heads:
+        for kind, pieces in (('ribbon', rib), ('plate', plate)):
+            if kind == 'plate' and what != 'rotor pad':
+                continue
+            for pc in pieces:
+                if RG.intersect(cyl, RG.IDENT, pc, RG.IDENT):
+                    return what, ang, kind
+    return None
 
 
 def driver_path(num, pts_a, plate_a=()):
@@ -614,7 +644,14 @@ class _Cand(object):
             self.roll = rho
             if abs(rho) > 0.0:
                 self.L_tw = max(TWIST_MIN_L, abs(rho) / sec.twist_rate_max())
-            self.y_t = _v(self.t_end, -1.0)         # the strip runs out toward the link
+            # the strip runs out toward the link; EXO-578 (Fable EXO-583): with a tilt absorbed
+            # the strip is flat in the pad plane and NOT in the plate plane, so the plate's
+            # tongue axis is the strip direction projected into the plate plane - the plate
+            # frame stays orthonormal on the true plate (it was skewed by the absorbed tilt and
+            # the web read 2.963 mm on a 3.0 bar)
+            yt = _v(self.t_end, -1.0)
+            yt = [yt[i] - g.dot(yt, zp) * zp[i] for i in range(3)]
+            self.y_t = g.unit(yt)
         self.x_t = g.cross(self.y_t, zp)
         self.R_t = [[self.x_t[i], self.y_t[i], zp[i]] for i in range(3)]
         # EXO-150 in this frame: face entry +Y along the tongue (toward the link), edge entry
@@ -656,7 +693,10 @@ class _Cand(object):
         zb_true = [R_ab[i][2] for i in range(3)]
         dz = math.sqrt(sum((zb_true[i] - zp[i]) ** 2 for i in range(3)))
         self.snap_off = (abs(ZETA_FREE) + 100.0) * dz
-        self.web_eff = web + self.snap_off
+        # EXO-578 (Fable EXO-583): what FLAT_TOL absorbed (<= 0.05 mm) is added to the web and
+        # the stator rings' bars, so a flat strip on a slightly tilted plate still keeps them
+        self.snap_off += self.absorbed
+        self.web_eff = web + self.snap_off + s.LAND_WEB_SOLVE_MARGIN
         self.y_min = self.cut_clear + self.web_eff + ht
         self.y_why = ('the actuator opening reaches %.3f mm along the tongue, + LAND_WEB %.1f '
                       '+ T/2' % (self.cut_clear, web))
@@ -1021,15 +1061,19 @@ def _propose(c, in_r):
                 raise ValueError('a %.0f mm detour for plates %.0f mm apart (more than %.0f x + '
                                  '%.0f mm)' % (L + y_land, reach, DETOUR_FACTOR, DETOUR_ADD))
             bends = arc_angles(segs)
+            if bends and max(bends) > BEND_MAX_DEG + 1e-9:
+                raise ValueError('a %.1f deg arc, over the %.1f deg bend cap'
+                                 % (max(bends), BEND_MAX_DEG))
             return {'cand': c, 'fam': fam, 'a': a, 'delta': delta, 's_b': s_b, 'alpha': alpha,
                     'w_route': w_route, 'why_off': why_off, 'bind': bind, 'segs': segs,
                     'nums': nums, 'E': E, 'L': L, 'spine': L + y_land, 'rolls': rolls,
                     'bends': bends,
-                    # EXO-526: the rule ranks the LARGEST ACTUAL bend (every arc, the plan turn
-                    # and a level change's included), then the net bend, the number of bends,
-                    # the roll and the spine
-                    'rank': (round(max(bends or [0.0]), 6), round(net, 6), len(bends),
-                             round(abs(math.degrees(c.roll)), 6), round(L + y_land, 6))}
+                    # EXO-578 (Codex EXO-574: (87, 180, 0, 60) took 162.6 mm over a feasible
+                    # 158.0 with the same three arcs): the FEWEST arcs (plan turn and level
+                    # change included), then the SHORTEST spine, then the largest actual bend,
+                    # the net bend and the roll; hairpins are refused by BEND_MAX_DEG
+                    'rank': (len(bends), round(L + y_land, 6), round(max(bends or [0.0]), 6),
+                             round(net, 6), round(abs(math.degrees(c.roll)), 6))}
         except ValueError as e:
             attempts.append('%s: %s' % ('no lateral offset' if who == 'nobody'
                                         else who + ' takes the offset', e))
@@ -1086,7 +1130,7 @@ def _finish(pr, stop_kw, plate_check, land):
     # CLEAR_Z, measured on the rolled section (EXO-526)
     clear_a, at_a = None, None
     for q in pts_a:
-        if q[2] < s.CLEAR_Z:
+        if s.CLEAR_Z_BOTTOM < q[2] < s.CLEAR_Z:
             r = math.hypot(q[0], q[1])
             if clear_a is None or r < clear_a:
                 clear_a, at_a = r, q
@@ -1230,6 +1274,10 @@ def _finish(pr, stop_kw, plate_check, land):
                          % '; '.join('the %s hole at %.0f deg has %.3f mm (%s)'
                                      % (h['pad'], h['angle'], h['ring'], h['bound'])
                                      for h in bad))
+    hv = head_volume_clash(route)
+    if hv is not None:
+        raise ValueError('the link\'s %s stands on the %s screw head at %.0f deg (volume test, '
+                         'EXO-578)' % (hv[2], hv[0], hv[1]))
     return route
 
 
@@ -1310,10 +1358,12 @@ def attachment_check(pad_r, sec):
     landing plate, both PAD_T); the link stop, r STOP_R_IN..pad_r under the pad, must reach
     STOP_OVERLAP_MIN into the module's joint stop annulus, r JOINT_STOP_R_IN..MODULE_R, or the
     joint has no stop."""
-    if abs(sec.depth - g.PAD_T) > 1e-9:
-        raise ValueError('the section is %.3f mm deep and both pads are %.1f: the link would not '
-                         'be flush with the rotor pad or the landing plate (EXO-526)'
-                         % (sec.depth, g.PAD_T))
+    if abs(sec.depth - g.PAD_T) > 1e-9 or abs(sec.depth - g.ROTOR_PAD_T) > 1e-9:
+        # EXO-578 (Codex EXO-574): read the ROTOR pad's own thickness too - a variant build
+        # with ROTOR_PAD_T 9 let an 8 mm ribbon end at z 8 against a pad ending at z 9
+        raise ValueError('the section is %.3f mm deep, the rotor pad %.1f and the landing plate '
+                         '%.1f: the link would not be flush with both (EXO-526)'
+                         % (sec.depth, g.ROTOR_PAD_T, g.PAD_T))
     ov = min(pad_r, g.MODULE_R) - max(g.STOP_R_IN, g.JOINT_STOP_R_IN)
     if ov < STOP_OVERLAP_MIN - 1e-9:
         raise ValueError('the r %.2f rotor pad carries a link stop that reaches %.3f mm into the '
