@@ -166,6 +166,38 @@ def phase_rederive(a, corpus_path, arms):
             before[1], c1['verdict'] if c1 else None), flush=True)
 
 
+def phase_stoponly(a, corpus_path, arms):
+    """The stop-only bound beside rule 4 (score_arm.stops_only_bound) into each v1 card that
+    has none yet, one arm at a time, in this process."""
+    sys.path.insert(0, HERE)
+    import score_arm as S
+    meshes = dict(x.split('=', 1) for x in a.robot_meshes)
+    dumps = a.dumps or os.path.join(a.out, 'dumps')
+    for e in arms:
+        key = e['key']
+        p1 = os.path.join(a.out_v1, key + '.json')
+        dp = os.path.join(dumps, key + '.plan.json')
+        if not (os.path.isfile(p1) and os.path.isfile(dp)):
+            continue
+        with open(p1) as fh:
+            c1 = json.load(fh)
+        if c1.get('scorer_failed') or c1['rules']['4'].get('stops_only') is not None:
+            continue
+        with open(dp) as fh:
+            dump = json.load(fh)
+        urdf = os.path.normpath(os.path.join(os.path.dirname(corpus_path), '..', e['urdf']))
+        t0 = time.time()
+        b = S.stops_only_bound(dump, urdf, e, meshes.get(key))
+        with open(p1) as fh:
+            c1 = json.load(fh)              # re-read: another phase may have written it
+        c1['rules']['4']['stops_only'] = b
+        with open(p1 + '.tmp', 'w') as fh:
+            json.dump(c1, fh, indent=1, sort_keys=True)
+        os.replace(p1 + '.tmp', p1)
+        print('stoponly %-20s %s in %.0f s' % (key, None if b is None else '%.3f' % b['C_pose'],
+                                              time.time() - t0), flush=True)
+
+
 def _load_cards(out, corpus):
     cards = {}
     for e in corpus['arms']:
@@ -570,10 +602,10 @@ def write_summary(out, corpus, meta):
 
 
 HEAD_V1 = ('| rank | arm | budget, search | verdict v1 | R1 plans | R2 all | R2 without end mount | '
-           'R3a limits | R4 C_pose cf [95 % interval] (unresolved) | with a tool box (info) | '
-           'C_pos cf | R5 | 3b robot also reaches | '
+           'R3a limits | R4 C_pose cf [95 % interval] (unresolved) | stops only, no links (info) | '
+           'with a tool box (info) | C_pos cf | R5 | 3b robot also reaches | '
            'passes 1, 2 (no end), 3a, 5 | reasons (first three codes) |\n'
-           '|---:|---|---|---|---|---|---|---|---:|---:|---:|---|---:|---|---|')
+           '|---:|---|---|---|---|---|---|---|---:|---:|---:|---:|---|---:|---|---|')
 
 
 def _r4(r4):
@@ -687,10 +719,10 @@ def write_glance(w, cards, groups, budget):
 
 def _row_v1(e, c):
     if c is None:
-        return '| %s | %s | | NOT SCORED | | | | | | | | | | | |' % (
+        return '| %s | %s | | NOT SCORED | | | | | | | | | | | | |' % (
             e.get('popularity_rank') or '-', e['key'])
     if c.get('scorer_failed'):
-        return '| %s | %s | | FAILED (scorer) | | | | | | | | | | | %s |' % (
+        return '| %s | %s | | FAILED (scorer) | | | | | | | | | | | | %s |' % (
             e.get('popularity_rank') or '-', e['key'], c['reasons'][0])
     r = c['rules']
     pv = c.get('provenance') or {}
@@ -701,6 +733,9 @@ def _row_v1(e, c):
         ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '')
     unres = (r['4'].get('unresolved_share'))
     r4txt = '%s (%s)' % (_r4(r['4']), _f(unres))
+    so = r['4'].get('stops_only')
+    stops = ('%.3f [%.3f, %.3f]' % (so['C_pose'], so['ci95'][0], so['ci95'][1])) if so else \
+        'not computed'
     if str(r['1'].get('end_link', '')).startswith('none planned'):
         tool = 'n/a (no end link)'
     elif r['4'].get('C_pose_cf_tool_box') is not None:
@@ -714,10 +749,10 @@ def _row_v1(e, c):
     order = ['R1', 'R2', 'R3', 'R4', 'R5']
     codes = sorted(c.get('reason_codes', []),
                    key=lambda x: (order.index(x[:2]) if x[:2] in order else 9, x))
-    return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
+    return ('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |'
             % (e.get('popularity_rank') or '-', e['key'], prov, c['verdict'],
                pf(r['1']['pass']), pf(r['2']['pass']), pf(r['2']['pass_without_end_mount']),
-               pf(r['3']['pass']), r4txt, tool,
+               pf(r['3']['pass']), r4txt, stops, tool,
                _f(r['4'].get('C_pos_cf')), pf(r['5']['pass']),
                _f(b3.get('share_robot_also_reaches')) if b3.get('computed') else
                'not computed', 'yes' if c.get('passes_1_2noend_3a_5') else 'no',
@@ -1007,7 +1042,7 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
         w(HEAD_V1)
         for e in group:
             if not e.get('in_scope'):
-                w('| %s | %s | | out of scope (%s), not run | | | | | | | | | | | |'
+                w('| %s | %s | | out of scope (%s), not run | | | | | | | | | | | | |'
                   % (e.get('popularity_rank') or '-', e['key'], e.get('in_scope_reason', '')))
             else:
                 w(_row_v1(e, cards.get(e['key'])))
@@ -1057,7 +1092,7 @@ def main(argv=None):
     ap.add_argument('--corpus', default=os.path.join(REPO, 'arms', 'corpus.json'))
     ap.add_argument('--out', required=True)
     ap.add_argument('--phase', default='all',
-                    choices=['plan', 'score', 'rederive', 'summary', 'all'])
+                    choices=['plan', 'score', 'rederive', 'stoponly', 'summary', 'all'])
     ap.add_argument('--jobs', type=int, default=2)
     ap.add_argument('--budget', type=float, default=2700.0,
                     help='planner time budget per arm, s of process CPU time (plan_dump stops '
@@ -1110,6 +1145,8 @@ def main(argv=None):
         phase_score(a, corpus_path, arms)
     if a.phase == 'rederive':
         phase_rederive(a, corpus_path, arms)
+    if a.phase == 'stoponly':
+        phase_stoponly(a, corpus_path, arms)
     if a.phase in ('summary', 'all'):
         old['v0_dirname'] = os.path.basename(a.out)
         old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''

@@ -1650,6 +1650,26 @@ def end_link_problem(dump, model):
     return None
 
 
+def stops_only_bound(dump, urdf_path, entry, robot_meshes=None):
+    """Information beside rule 4: what the stops alone allow, with no links and nothing to
+    collide (Fable EXO-603 computed it with its own code; this is the scorer's own). The
+    plan's own joint axes and stop intervals, the same targets as rule 4 (robot shapes, robot
+    self-collisions removed where a robot model exists, the flange as the tool frame), the
+    same search, no collision test. None without a plan."""
+    urdf = Urdf(urdf_path)
+    dump.setdefault('arm_joints', list(entry['arm_joints']))
+    if not (dump.get('modules') and dump.get('links') is not None):
+        return None
+    model = Model(dump, urdf, entry)
+    r3 = rule3(dump, model, urdf)
+    rob = robot_model(urdf, entry, robot_meshes)
+    out = Workspace(model, urdf, entry, r3, robot=rob[0]).run(with_collisions=False,
+                                                              pose_only=True)
+    out['what'] = ('C_pose with the stops alone: no links, no collisions (information beside '
+                   'rule 4)')
+    return out
+
+
 def rederive_rule1(card, v1, dump, urdf_path, entry, timeout=None):
     """Stored cards (criteria v0 and v1 of one run) brought to the current rules 1, 2 and 5
     without re-running rules 3 and 4: rules 1 (owner, 2026-12-01), 2 (the end link's full
@@ -3597,7 +3617,7 @@ class Workspace(object):
             out.append((qd, T, ax))
         return out, rejected, draws
 
-    def run(self, with_collisions=True):
+    def run(self, with_collisions=True, pose_only=False):
         if any(iv is None for iv in self.dev_iv):
             return {'evaluated': False, 'why': 'a joint has an empty stop interval'}
         t0 = time.time()
@@ -3655,6 +3675,14 @@ class Workspace(object):
             if not batch or len(targets) >= C_POSE_MAX or lo_ >= RULE4_PASS or hi_ < RULE4_PASS:
                 break
         N = float(len(targets)) or 1.0
+        if pose_only:
+            ci = wilson(counts['covered'], int(N))
+            return {'evaluated': True, 'C_pose': counts['covered'] / N, 'ci95': [ci[0], ci[1]],
+                    'targets': int(N), 'outcomes': counts, 'flange_link': self.flange,
+                    'time_s': round(time.time() - t0, 1),
+                    'stop_intervals_deg': [None if iv is None else [round(iv[0], 3),
+                                                                    round(iv[1], 3)]
+                                           for iv in self.dev_iv]}
         # reach of the robot flange over the targets (for the task region and voxels)
         reach = max([norm(sub(T[1], base_o)) for _q, T, _a in targets] or [1.0])
         down = mv(Rb, (0.0, 0.0, -1.0))
