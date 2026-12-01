@@ -11,6 +11,10 @@
   "set": "test = the corpus; development = YAM, which the generator was developed on",
   "popularity_rank": "1 = most used, judged (not measured) from use in robot learning and manipulation research and data collection: presence in Open X-Embodiment and LeRobot hardware, well known benchmarks and papers, installed base. A judgment, not a measurement.",
   "in_scope": "false for arms with a prismatic arm joint or anything else the generator does not claim; true for serial revolute arms, including those with joints over 330 deg or continuous joints (flagged, not excluded)",
+  "flange_link": "the link that represents the bare tool mounting flange, before any gripper or hand; null when the URDF has none beyond the last moving link, and then the tip_link frame is the flange",
+  "flange_from_tip": "fixed transform tip_link -> flange_link (the same at every pose): translation_mm in the tip_link frame, rotation (3 x 3, columns = flange axes in the tip frame) and rpy (URDF convention, rad); identity when flange_link is null",
+  "flange_basis": "why this link is the flange and whether that is verified against maker data or only read from the URDF",
+  "flange_pattern": "the maker's documented bolt pattern, null when not looked up",
   "headline": "the 20 best ranked in-scope test arms (the baseline's headline set); the other test arms are the extended set"
  },
  "arms": [
@@ -148,7 +152,39 @@
    "notes": [
     "Plain URDF from example-robot-data, preferred over expanding the maker's franka_description fer xacro (which ships xacro only); the arm joint origins, axes and limits were cross-checked against that expansion (EXO-527): equal to 1e-15.",
     "Spot checked (EXO-527): joint origins agree with the Franka DH table (d1 0.333, d3 0.316, a4 0.0825, d5 0.384, a7 0.088) and the limits with the FER column of frankarobotics.github.io/docs/robot_specifications.html (read 2026-11-30)."
-   ]
+   ],
+   "flange_link": "panda_link8",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     107.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "Franka's flange frame (link8, 107 mm along joint 7); panda_hand is the gripper. Verified against the Franka DH table row \"Flange d 0.107\"",
+   "flange_pattern": "DIN ISO 9409-1-A50 (Franka datasheet)"
   },
   {
    "key": "wx250s",
@@ -268,7 +304,39 @@
    "notes": [
     "The ALOHA arm pair: ViperX 300 S follower, WidowX 250 S leader (and the BridgeData V2 robot).",
     "Spot checked (EXO-527): all six limits equal the Interbotix specification page (docs.trossenrobotics.com/interbotix_xsarms_docs/specifications/wx250s.html, read 2026-11-30), and the axis positions its PoE screw axes (shoulder z 0.11065, elbow x 0.04975 z 0.36065, wrist angle x 0.29975 m)."
-   ]
+   ],
+   "flange_link": "wx250s/ee_arm_link",
+   "flange_from_tip": {
+    "translation_mm": [
+     43.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "Interbotix ee_arm_link, the end of the arm where the gripper assembly starts (the gripper, bar and finger links follow); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "ur5e",
@@ -392,7 +460,39 @@
    "collision_geometry": "meshes in https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/tree/0eb1a86: meshes/ur5e/collision",
    "notes": [
     "Spot checked (EXO-527): d1, a2, a3, d4, d5, d6 agree to 0.1 mm with Universal Robots' published DH table (universal-robots.com, \"DH parameters for calculations of kinematics and dynamics\", read 2026-11-30)."
-   ]
+   ],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     -1.570796327,
+     -1.570796327
+    ]
+   },
+   "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet)"
   },
   {
    "key": "so101",
@@ -489,7 +589,39 @@
    "collision_geometry": "meshes in https://github.com/TheRobotStudio/SO-ARM100/tree/141aea7: Simulation/SO101/assets",
    "notes": [
     "so101_new_calib is the calibration LeRobot uses now."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the fixed jaw is part of gripper_link (no bolted flange); gripper_frame_link is a TCP between the jaws, not a flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "vx300s",
@@ -609,7 +741,39 @@
    "notes": [
     "The ALOHA arm pair: ViperX 300 S follower, WidowX 250 S leader (and the BridgeData V2 robot).",
     "Spot checked (EXO-527): the axis positions agree with the PoE screw axes on docs.trossenrobotics.com/interbotix_xsarms_docs/specifications/vx300s.html (shoulder z 0.12705, elbow x 0.05955 z 0.42705, wrist angle x 0.35955 m); two limits differ: that page gives shoulder -101..101 and wrist angle -107..130 deg, this URDF -106..72 and -107..128 (waist, elbow and the rolls agree)."
-   ]
+   ],
+   "flange_link": "vx300s/ee_arm_link",
+   "flange_from_tip": {
+    "translation_mm": [
+     42.825,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "Interbotix ee_arm_link, the end of the arm where the gripper assembly starts (the gripper, bar and finger links follow); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "kuka_iiwa14",
@@ -737,7 +901,39 @@
    "collision_geometry": "meshes in https://github.com/RobotLocomotion/models/tree/a7ba22f: iiwa_description/meshes/iiwa14/collision; inline primitives in the URDF (cylinder)",
    "notes": [
     "No maker URDF; Drake's model (moved from the drake repo to RobotLocomotion/models)."
-   ]
+   ],
+   "flange_link": "iiwa_link_ee_kuka",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     45.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "KUKA convention flange frame named by Drake (iiwa_link_ee is the same point as a ROS tool0); 45 mm past link 7, 126 mm from the joint 6 axis; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)"
   },
   {
    "key": "sawyer",
@@ -877,7 +1073,39 @@
    "notes": [
     "head_pan (the screen) is listed under other_joints.",
     "right_j6's origin carries a -10 deg pitch, but it is about right_j6's own axis (a zero offset, not a tilt): every consecutive pair is square at the zero pose. The consecutive offsets match the commonly quoted Sawyer DH values (a1 81, d1 317, d2 192.5, d3 400, d4 168.5, d5 400, d6 136.3 mm), quoted from memory, no source fetched."
-   ]
+   ],
+   "flange_link": "right_hand",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     24.5
+    ],
+    "rotation": [
+     [
+      3.27e-07,
+      -1.0,
+      0.0
+     ],
+     [
+      1.0,
+      3.27e-07,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     1.570796
+    ]
+   },
+   "flange_basis": "Rethink's right_hand frame, the tool plate where grippers mount (24.5 mm past right_l6); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "xarm7",
@@ -1003,7 +1231,39 @@
    },
    "licence": "BSD-3-Clause",
    "collision_geometry": "meshes in https://github.com/xArm-Developer/xarm_ros2/tree/ac736c9: xarm_description/meshes/end_tool/collision, xarm_description/meshes/xarm7/visual",
-   "notes": []
+   "notes": [],
+   "flange_link": "link_eef",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "UFACTORY's end effector frame at the joint 7 flange (0 mm); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "kinova_gen3",
@@ -1129,7 +1389,39 @@
    },
    "licence": "BSD-3-Clause",
    "collision_geometry": "meshes in https://github.com/Kinovarobotics/ros2_kortex/tree/b2aa46b: kortex_description/arms/gen3/7dof/meshes",
-   "notes": []
+   "notes": [],
+   "flange_link": "end_effector_link",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     -61.525
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      -1.0
+     ]
+    ],
+    "rpy": [
+     3.141592654,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "Kinova's tool interface frame on the bracelet (61.5 mm below bracelet_link); tool_frame is the same point; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "franka_fr3",
@@ -1261,7 +1553,39 @@
    "collision_geometry": "meshes in https://github.com/frankarobotics/franka_description/tree/7aeeddc: meshes/robots/fr3/collision",
    "notes": [
     "Spot checked (EXO-527): joint origins agree with the Franka DH table and all seven limits with the FR3 column of frankarobotics.github.io/docs/robot_specifications.html (read 2026-11-30) to 1e-4 rad."
-   ]
+   ],
+   "flange_link": "fr3_link8",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     107.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "Franka's flange frame (link8, 107 mm along joint 7). Verified against the Franka DH table row \"Flange d 0.107\"",
+   "flange_pattern": "DIN ISO 9409-1-A50 (Franka Research 3 datasheet)"
   },
   {
    "key": "piper",
@@ -1367,7 +1691,39 @@
    },
    "licence": "MIT",
    "collision_geometry": "meshes in https://github.com/agilexrobotics/Piper_ros/tree/ac41fcb: src/piper_description/meshes",
-   "notes": []
+   "notes": [],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "gripper_base is the gripper itself and starts at link6's origin, so link6's frame is the flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "kinova_jaco2",
@@ -1499,7 +1855,39 @@
    "collision_geometry": "meshes in https://github.com/Kinovarobotics/kinova-ros/tree/924781d: kinova_description/meshes",
    "notes": [
     "j2n6s300 = Jaco v2, 6 DOF, non-spherical (curved 60 deg) wrist, 3 fingers: the classic Jaco."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the Jaco2 hand is part of link 6; j2n6s300_end_effector is the fingertip TCP 160 mm out, not a mounting flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "koch_v11",
@@ -1613,7 +2001,39 @@
    "notes": [
     "THIRD PARTY: the Koch v1.1 repository (jess-moss/koch-v1-1) ships no URDF; this is Maverobot/koch_ros, a community ROS 2 description whose README says the forearm axis spacing was set from a ruler measurement (100.5 mm, about +-1 mm).",
     "Every limit is a placeholder +-pi, so all five arm joints read as over 330 deg; the real servo limits are not in the file."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past the last arm link; the fixed jaw is part of it; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "flexiv_rizon4",
@@ -1742,7 +2162,39 @@
    },
    "licence": "Apache-2.0",
    "collision_geometry": "meshes in https://github.com/flexivrobotics/flexiv_description/tree/2fc4f62: meshes/Rizon4/collision",
-   "notes": []
+   "notes": [],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     81.0
+    ],
+    "rotation": [
+     [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     3.141592654
+    ]
+   },
+   "flange_basis": "Flexiv's own flange link (81 mm past link7); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "ur10e",
@@ -1866,7 +2318,39 @@
    "collision_geometry": "meshes in https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/tree/0eb1a86: meshes/ur10e/collision",
    "notes": [
     "Spot checked (EXO-527): d1, a2, a3, d4, d5, d6 agree to 0.1 mm with Universal Robots' published DH table (universal-robots.com, \"DH parameters for calculations of kinematics and dynamics\", read 2026-11-30)."
-   ]
+   ],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     -1.570796327,
+     -1.570796327
+    ]
+   },
+   "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)"
   },
   {
    "key": "ur3e",
@@ -1991,7 +2475,39 @@
    "collision_geometry": "meshes in https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/tree/0eb1a86: meshes/ur3e/collision",
    "notes": [
     "Spot checked (EXO-527): d1, a2, a3, d4, d5, d6 agree to 0.1 mm with Universal Robots' published DH table (universal-robots.com, \"DH parameters for calculations of kinematics and dynamics\", read 2026-11-30)."
-   ]
+   ],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ],
+     [
+      1.0,
+      0.0,
+      0.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     -1.570796327,
+     -1.570796327
+    ]
+   },
+   "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)"
   },
   {
    "key": "xarm6",
@@ -2104,7 +2620,39 @@
    },
    "licence": "BSD-3-Clause",
    "collision_geometry": "meshes in https://github.com/xArm-Developer/xarm_ros2/tree/ac736c9: xarm_description/meshes/end_tool/collision, xarm_description/meshes/xarm6/visual",
-   "notes": []
+   "notes": [],
+   "flange_link": "link_eef",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "UFACTORY's end effector frame at the joint 6 flange (0 mm); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "kuka_iiwa7",
@@ -2232,7 +2780,39 @@
    "collision_geometry": "meshes in https://github.com/facebookresearch/differentiable-robot-model/tree/d7bd1b3: diff_robot_data/kuka_iiwa/urdf/meshes/iiwa7/collision",
    "notes": [
     "No maker URDF; this is the copy robot_descriptions uses for iiwa7."
-   ]
+   ],
+   "flange_link": "iiwa_link_ee",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     45.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the only link past link 7 (45 mm), the end effector frame of the iiwa_stack model; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)"
   },
   {
    "key": "arx_l5",
@@ -2357,7 +2937,39 @@
    "notes": [
     "THIRD PARTY: no maker URDF found; arx5-sdk (Stanford REAL lab) is the SDK the community uses for ARX X5 / L5.",
     "Every limit is a placeholder +-10 rad, so all six joints read as over 330 deg. mujoco_menagerie arx_l5/arx_l5.xml (79a68d4) gives joint1 +-3.14, joint2 0..3.14, joint3 0..3.14, joint4 +-1.7, joint5 +-1.7, joint6 +-3.14 rad (not used here)."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "eef_link is the gripper TCP 155 mm out, not a flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "unitree_z1",
@@ -2460,7 +3072,39 @@
    },
    "licence": "BSD-3-Clause",
    "collision_geometry": "inline primitives in the URDF (cylinder)",
-   "notes": []
+   "notes": [],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past link06; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "galaxea_a1",
@@ -2576,7 +3220,39 @@
    "notes": [
     "LICENCE CONCERN: redistribution rests on the package.xml `<license>BSD</license>` tag alone (no licence text, no copyright line).",
     "The gripper joints gripper1_axis / gripper2_axis are type fixed in this file."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "only the two (fixed) gripper finger links follow arm_seg6; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "fanuc_lrmate200id",
@@ -2691,7 +3367,39 @@
    "collision_geometry": "meshes in https://github.com/ros-industrial/fanuc/tree/d8f42bd: fanuc_lrmate200id_support/meshes/lrmate200id/collision",
    "notes": [
     "Spot checked (EXO-527): motion ranges J1 340, J2 245, J4 380, J5 250, J6 720 deg agree with FANUC's LR Mate 200iD data; J3 does not (this URDF -70..205 = 275 deg, FANUC lists 420 deg), not resolved. Link lengths not checked."
-   ]
+   ],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the ROS-Industrial flange link (0 mm, tool0 is the same point); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "lite6",
@@ -2804,7 +3512,39 @@
    },
    "licence": "BSD-3-Clause",
    "collision_geometry": "meshes in https://github.com/xArm-Developer/xarm_ros2/tree/ac736c9: xarm_description/meshes/lite6/collision",
-   "notes": []
+   "notes": [],
+   "flange_link": "link_eef",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "UFACTORY's end effector frame at the joint 6 flange (0 mm); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "mycobot_280",
@@ -2916,7 +3656,39 @@
    "collision_geometry": "meshes in https://github.com/elephantrobotics/mycobot_ros/tree/c0d6fbe: mycobot_description/urdf/mycobot_280_m5",
    "notes": [
     "The fixed joint g_base_to_joint1 carries a stray <limit>; harmless."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the tip link itself is joint6_flange, the maker's flange; nothing follows it; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "dobot_cr5",
@@ -3037,7 +3809,39 @@
    "collision_geometry": "meshes in https://github.com/Dobot-Arm/DOBOT_6Axis_ROS2_V4/tree/7807ef8: dobot_rviz/meshes/cr5",
    "notes": [
     "From the V4 (CRA) repository, which carries an MIT licence; the V3 repository (DOBOT_6Axis_ROS2_V3, the older CR5) has no licence file."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past Link6; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "open_manipulator_x",
@@ -3127,7 +3931,39 @@
    },
    "licence": "Apache-2.0",
    "collision_geometry": "meshes in https://github.com/ROBOTIS-GIT/open_manipulator/tree/0f18f88: open_manipulator_description/meshes/open_manipulator_x",
-   "notes": []
+   "notes": [],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "link5 is the gripper body; end_effector_link is the TCP 126 mm out, not a flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "abb_irb120",
@@ -3236,7 +4072,39 @@
    "collision_geometry": "meshes in https://github.com/ros-industrial/abb/tree/45f4769: abb_irb120_support/meshes/irb120_3_58/collision",
    "notes": [
     "Spot checked (EXO-527): axis ranges +-165, +-110, -110..+70, +-160, +-120, +-400 agree with ABB's IRB 120 data (ABB sources differ on axis 3: -110 or -90 to +70); the link lengths (290, 270, 70, 302, 72 mm in this URDF) were not checked against an ABB drawing."
-   ]
+   ],
+   "flange_link": "flange",
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "the ROS-Industrial flange link (0 mm, tool0 is the same point); read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "doosan_m1013",
@@ -3355,7 +4223,39 @@
    },
    "licence": "Apache-2.0",
    "collision_geometry": "meshes in https://github.com/doosan-robotics/doosan-robot2/tree/243af5d: dsr_description2/meshes/m1013_collision",
-   "notes": []
+   "notes": [],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past link_6; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "denso_hsr065",
@@ -3448,7 +4348,39 @@
    "collision_geometry": "meshes in https://github.com/DENSORobot/denso_robot_ros2/tree/2805694: denso_robot_descriptions/robots/hsr065a1_n32/meshes",
    "notes": [
     "Deliberate out-of-scope case: joint_3 is prismatic (the quill)."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past J4; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null
   },
   {
    "key": "yam",
@@ -3556,7 +4488,39 @@
    "collision_geometry": "meshes in https://github.com/i2rt-robotics/i2rt/tree/efd1e43: i2rt/robot_models/arm/yam/v1/assets",
    "notes": [
     "Vendored by EXO-471 in yam/ (see yam/SOURCE.md); the DEVELOPMENT arm, not part of the test corpus."
-   ]
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "yam/README.md (I2RT) defines the tip link `gripper` as the end effector mount frame: verified against the maker's documentation",
+   "flange_pattern": null
   }
  ]
 }

@@ -126,6 +126,21 @@ class TestPairs(unittest.TestCase):
         self.assertEqual(r['ind'], ['PAR<56', 'D<27', 'COAX', 'GAP<32.5'])
         self.assertAlmostEqual(r['gap'], 20.0, delta=1e-6)
 
+    def test_fixed_transform(self):
+        lim = '<limit lower="-1" upper="1" effort="1" velocity="1"/>'
+        path = urdf_file(
+            '<link name="base"/><link name="a"/><link name="f"/>'
+            '<joint name="j1" type="revolute"><parent link="base"/><child link="a"/>'
+            '<axis xyz="0 0 1"/>%s</joint>'
+            '<joint name="jf" type="fixed"><parent link="a"/><child link="f"/>'
+            '<origin xyz="0 0 0.107" rpy="0 0 -0.785398163397448"/></joint>' % lim)
+        m = cs.parse_urdf(path)
+        T = cs.fixed_transform(m, 'a', 'f')
+        self.assertEqual(T['translation_mm'], [0.0, 0.0, 107.0])
+        self.assertAlmostEqual(T['rpy'][2], -math.pi / 4, places=9)
+        with self.assertRaises(cs.UrdfError):
+            cs.fixed_transform(m, 'base', 'f')          # crosses the revolute j1
+
     def test_rpy_convention(self):
         R = cs.rpy_matrix(0.3, -0.2, 1.1)
         Rz = cs.rpy_matrix(0, 0, 1.1)

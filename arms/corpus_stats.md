@@ -84,4 +84,41 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 - Closest parallel pairs: mycobot_280 joint4_to_joint3 / joint5_to_joint4 96.0 mm; koch_v11 follower_joint3 / follower_joint4 100.5 mm; koch_v11 follower_joint2 / follower_joint3 109.4 mm.
 - Pairs whose axis lines pass within 27 mm without intersecting: flexiv_rizon4 joint3 / joint4 (square) 20.0 mm; arx_l5 joint1 / joint2 (square) 20.0 mm; flexiv_rizon4 joint4 / joint5 (square) 20.0 mm; piper joint3 / joint4 (square) 22.0 mm.
 
+## Tool flange (flange_link, offset from tip_link)
+
+tip_link stays at the last moving link; the flange is where a gripper bolts on. "verified" = checked against maker data, else read from the URDF only.
+
+| arm | flange_link | from tip (mm) | |t| mm | verified | pattern |
+|---|---|---|---:|---|---|
+| franka_panda | panda_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka datasheet) |
+| wx250s | wx250s/ee_arm_link | 43.0 0.0 0.0 | 43.0 | no | - |
+| ur5e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet) |
+| so101 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| vx300s | vx300s/ee_arm_link | 42.8 0.0 0.0 | 42.8 | no | - |
+| kuka_iiwa14 | iiwa_link_ee_kuka | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) |
+| sawyer | right_hand | 0.0 0.0 24.5 | 24.5 | no | - |
+| xarm7 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
+| kinova_gen3 | end_effector_link | 0.0 0.0 -61.5 | 61.5 | no | - |
+| franka_fr3 | fr3_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka Research 3 datasheet) |
+| piper | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| kinova_jaco2 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| koch_v11 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| flexiv_rizon4 | flange | 0.0 0.0 81.0 | 81.0 | no | - |
+| ur10e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) |
+| ur3e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) |
+| xarm6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
+| kuka_iiwa7 | iiwa_link_ee | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) |
+| arx_l5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| unitree_z1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| galaxea_a1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| fanuc_lrmate200id | flange | 0.0 0.0 0.0 | 0.0 | no | - |
+| lite6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
+| mycobot_280 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| dobot_cr5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| open_manipulator_x | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| abb_irb120 | flange | 0.0 0.0 0.0 | 0.0 | no | - |
+| doosan_m1013 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| denso_hsr065 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
+| yam | (tip) | 0.0 0.0 0.0 | 0.0 | yes | - |
+
 Per arm tables: `python3 tools/corpus_stats.py`.

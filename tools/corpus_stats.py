@@ -224,6 +224,38 @@ def zero_pose_frames(joint_chain):
     return out
 
 
+def matrix_rpy(R):
+    """URDF roll, pitch, yaw of a rotation matrix (R = Rz(y) Ry(p) Rx(r))."""
+    sp = max(-1.0, min(1.0, -R[2][0]))
+    p = math.asin(sp)
+    if abs(sp) < 1.0 - 1e-12:
+        r = math.atan2(R[2][1], R[2][2])
+        y = math.atan2(R[1][0], R[0][0])
+    else:                                   # gimbal lock: put it all in yaw
+        r = 0.0
+        y = math.atan2(-R[0][1], R[1][1])
+    return (r, p, y)
+
+
+def fixed_transform(model, from_link, to_link):
+    """Transform from_link -> to_link through FIXED joints only (it holds at every pose).
+
+    Returns {'translation_mm', 'rotation', 'rpy'}; raises UrdfError if the path down from
+    from_link to to_link crosses a movable joint or does not exist."""
+    ch = chain(model, from_link, to_link)
+    moving = [j['name'] for j in ch if j['type'] != 'fixed']
+    if moving:
+        raise UrdfError('%s -> %s crosses movable joint(s) %s' % (from_link, to_link, moving))
+    R, p = IDENTITY, (0.0, 0.0, 0.0)
+    for j in ch:
+        p = vadd(p, mat_vec(R, j['xyz']))
+        R = mat_mul(R, rpy_matrix(*j['rpy']))
+    clean = lambda v, nd: 0.0 if abs(round(v, nd)) == 0 else round(v, nd)   # noqa: E731
+    return {'translation_mm': [clean(c * 1000.0, 6) for c in p],
+            'rotation': [[clean(v, 9) for v in row] for row in R],
+            'rpy': [clean(v, 9) for v in matrix_rpy(R)]}
+
+
 # ---------------------------------------------------------------- joints and pairs
 def joint_row(j):
     """Type, limits in degrees and flags for one joint."""
@@ -371,6 +403,36 @@ def check_entry(entry):
     unlisted = sorted(n for n, j in model['joints'].items() if movable(j) and n not in listed)
     if unlisted:
         probs.append('movable joints in no list: %s' % unlisted)
+    # the tool flange: a link reached from the tip through fixed joints only
+    for k in ('flange_link', 'flange_from_tip', 'flange_basis', 'flange_pattern'):
+        if k not in entry:
+            probs.append('index field %s missing' % k)
+    fl = entry.get('flange_link')
+    T = entry.get('flange_from_tip')
+    if fl is not None:
+        if fl not in model['links']:
+            probs.append('flange_link %s not in URDF' % fl)
+        else:
+            try:
+                want = fixed_transform(model, entry['tip_link'], fl)
+            except UrdfError as e:
+                probs.append('flange: %s' % e)
+                want = None
+            if want is not None and T is not None:
+                dt = max(abs(a - b) for a, b in zip(want['translation_mm'], T['translation_mm']))
+                dr = max(abs(a - b) for ra, rb in zip(want['rotation'], T['rotation'])
+                         for a, b in zip(ra, rb))
+                if dt > 1e-4 or dr > 1e-6:
+                    probs.append('flange_from_tip differs from the URDF (%.2g mm, %.2g)'
+                                 % (dt, dr))
+                R2 = rpy_matrix(*T['rpy'])
+                if max(abs(a - b) for ra, rb in zip(R2, T['rotation'])
+                       for a, b in zip(ra, rb)) > 1e-6:
+                    probs.append('flange_from_tip rpy and rotation disagree')
+    elif T is not None and (any(abs(v) > 1e-9 for v in T['translation_mm']) or any(
+            abs(T['rotation'][i][j] - (1.0 if i == j else 0.0)) > 1e-9
+            for i in range(3) for j in range(3))):
+        probs.append('flange_link is null but flange_from_tip is not the identity')
     # the index's joint table must agree with the URDF
     for rec in entry.get('joints', []):
         j = model['joints'].get(rec['name'])
@@ -405,6 +467,10 @@ def arm_tables(entry, res):
                     entry['family'], entry['set']))
     lines.append('base %s, tip %s, URDF %s' % (entry['base_link'], entry['tip_link'],
                                               entry['urdf']))
+    if 'flange_link' in entry:
+        t = entry['flange_from_tip']['translation_mm']
+        lines.append('flange %s, %s mm from the tip' % (
+            entry['flange_link'] or '(the tip link)', ' '.join(fmt(c) for c in t)))
     lines.append('')
     lines.append('| joint | type | lower | upper | range | p at q=0 (mm) | u at q=0 | flags |')
     lines.append('|---|---|---:|---:|---:|---|---|---|')
@@ -551,6 +617,26 @@ def indicator_notes(entries):
     return out
 
 
+def flange_lines(arms):
+    """Tool flange per arm: link, offset from the tip, verified or URDF only."""
+    out = ['## Tool flange (flange_link, offset from tip_link)', '',
+           'tip_link stays at the last moving link; the flange is where a gripper bolts on. '
+           '"verified" = checked against maker data, else read from the URDF only.', '',
+           '| arm | flange_link | from tip (mm) | |t| mm | verified | pattern |',
+           '|---|---|---|---:|---|---|']
+    for e in arms:
+        if 'flange_link' not in e:
+            continue
+        t = e['flange_from_tip']['translation_mm']
+        out.append('| %s | %s | %s | %s | %s | %s |' % (
+            e['key'], e['flange_link'] or '(tip)', ' '.join(fmt(c) for c in t),
+            fmt(math.sqrt(sum(c * c for c in t))),
+            'no' if 'URDF only' in e['flange_basis'] else 'yes',
+            e['flange_pattern'] or '-'))
+    out.append('')
+    return out
+
+
 def load_index():
     with open(INDEX) as f:
         return json.load(f)
@@ -597,6 +683,7 @@ def run(args):
                       ', '.join(e['key'] for e in skipped))
             md.append('')
         md += indicator_notes(entries)
+        md += flange_lines(idx['arms'])
         md.append('Per arm tables: `python3 tools/corpus_stats.py`.')
         with open(STATS_MD, 'w') as f:
             f.write('\n'.join(md) + '\n')
