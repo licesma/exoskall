@@ -13,8 +13,12 @@ override.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b): DOC_MODULE, DOC_BORE_R, DOC_RECESS_R,
 DOC_PAD_FACE_Z, M3_HEAD_R, M3_HEAD_H, CAP_DEG, STATOR_CM3, BOTTOM_CM3 and
-`check_module_dims` (here `module_differences`), values and behaviour unchanged.
+`check_module_dims` (here `module_differences`), values unchanged. EXO-653: a value that is not
+a finite number ("NaN" included) never matches, `pad_t` is compared as the rotor pad thickness,
+and undocumented fields are named (`module_fields_not_compared`) and must still be finite.
 """
+
+import math
 
 # The module as documented. Sources in .knuth/docs/exo-joint.md unless stated:
 #   stator r 27, z -24.5 .. -4 (table "Component1 -> stator");
@@ -65,29 +69,91 @@ BOTTOM_CM3 = 3.865869
 # Two numbers in a dump's module record are "the same" within this (scorer-3 check_module_dims).
 MODULE_MATCH_TOL = 1e-3
 
+# Fields the generator writes under another name for a documented dimension: the rotor pad's
+# thickness is also written as `pad_t` (exo-joint.md: "face z = armgen.PAD_T = 8").
+DOC_ALIASES = {'pad_t': 'rotor_pad_t'}
+
+
+def _number(v):
+    """v as a finite float, or None: a string ("NaN" included), a bool, None, NaN or an
+    infinity is not a dimension."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    v = float(v)
+    return v if math.isfinite(v) else None
+
 
 def module_differences(dumped):
-    """Every field of DOC_MODULE that the dump's `module` record does not match, as text
-    ('joint_stop.lo_deg: doc 160.50225, dump 155.50225', 'inserts.radius missing in the dump');
-    [] when they agree within MODULE_MATCH_TOL. Fields the dump has beyond DOC_MODULE are not
-    compared. Source: score_arm.check_module_dims (same output)."""
+    """Every field of DOC_MODULE (and its aliases, DOC_ALIASES) that the dump's `module`
+    record does not match, as text ('joint_stop.lo_deg: doc 160.50225, dump 155.50225',
+    'inserts.radius missing in the dump', 'stator_r: doc 27.0, dump 'NaN' (not a finite
+    number)'); [] when they agree within MODULE_MATCH_TOL. A value that is not a finite number
+    never matches. Fields with no documented value are not compared, but any number among them
+    that is not finite is listed (`module_fields_not_compared` names them). Never raises.
+    Source: score_arm.check_module_dims (same output on every record it accepted; EXO-653:
+    NaN, strings and pad_t were accepted)."""
     diffs = []
-
-    def walk(doc, got, path):
-        if isinstance(doc, dict):
-            for k, v in doc.items():
-                if not isinstance(got, dict) or k not in got:
-                    diffs.append('%s%s missing in the dump' % (path, k))
-                    continue
-                walk(v, got[k], path + k + '.')
-        elif isinstance(doc, list):
-            if not isinstance(got, list) or len(got) != len(doc):
-                diffs.append('%s: doc %r, dump %r' % (path[:-1], doc, got))
-                return
-            for k, (a, b) in enumerate(zip(doc, got)):
-                walk(a, b, path + '%d.' % k)
-        else:
-            if got is None or abs(float(doc) - float(got)) > MODULE_MATCH_TOL:
-                diffs.append('%s: doc %r, dump %r' % (path[:-1], doc, got))
-    walk(DOC_MODULE, dumped, '')
+    _walk_doc(DOC_MODULE, dumped, '', diffs)          # not a record: every field is missing
+    if not isinstance(dumped, dict):
+        return diffs
+    for alias, field in sorted(DOC_ALIASES.items()):
+        if alias in dumped:
+            _walk_doc(DOC_MODULE[field], dumped[alias], alias + '.', diffs)
+    for path, v in _undocumented_numbers(dumped):
+        if _number(v) is None:
+            diffs.append('%s: dump %r (not a finite number)' % (path, v))
     return diffs
+
+
+def _walk_doc(doc, got, path, diffs):
+    """Compare one documented value (dict, list or number) with the dumped one."""
+    if isinstance(doc, dict):
+        for k, v in doc.items():
+            if not isinstance(got, dict) or k not in got:
+                diffs.append('%s%s missing in the dump' % (path, k))
+                continue
+            _walk_doc(v, got[k], path + k + '.', diffs)
+    elif isinstance(doc, list):
+        if not isinstance(got, list) or len(got) != len(doc):
+            diffs.append('%s: doc %r, dump %r' % (path[:-1], doc, got))
+            return
+        for k, (a, b) in enumerate(zip(doc, got)):
+            _walk_doc(a, b, path + '%d.' % k, diffs)
+    else:
+        g = _number(got)
+        if g is None:
+            diffs.append('%s: doc %r, dump %r (not a finite number)' % (path[:-1], doc, got))
+        elif abs(float(doc) - g) > MODULE_MATCH_TOL:
+            diffs.append('%s: doc %r, dump %r' % (path[:-1], doc, got))
+
+
+def _undocumented_numbers(dumped, doc=DOC_MODULE, path=''):
+    """(path, value) of every leaf value under the dump's module record that DOC_MODULE (or an
+    alias) does not document: lists of lists, numbers, strings."""
+    out = []
+    items = dumped.items() if isinstance(dumped, dict) else enumerate(dumped) \
+        if isinstance(dumped, list) else ()
+    for k, v in items:
+        if isinstance(dumped, dict) and path == '' and k in DOC_ALIASES:
+            continue
+        sub_doc = None
+        if isinstance(doc, dict) and k in doc:
+            sub_doc = doc[k]
+        elif isinstance(doc, list) and isinstance(k, int) and k < len(doc):
+            sub_doc = doc[k]
+        key = '%s%s' % (path, k)
+        if isinstance(v, (dict, list)):
+            out += _undocumented_numbers(v, sub_doc if isinstance(sub_doc, (dict, list))
+                                         else None, key + '.')
+        elif sub_doc is None:
+            out.append((key, v))
+    return out
+
+
+def module_fields_not_compared(dumped):
+    """Paths of the dump's module record that no documented value covers (the planner's
+    `module_profile`, `planner_rules`, `rotor_holes.bolt_l`, ...): information, so a reader
+    knows what the comparison left out."""
+    if not isinstance(dumped, dict):
+        return []
+    return [p for p, _v in _undocumented_numbers(dumped)]

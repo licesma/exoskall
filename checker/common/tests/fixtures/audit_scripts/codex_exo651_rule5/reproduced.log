@@ -1,0 +1,20 @@
+PiPER control pass []
+Perpendicular ribbon pass []
+{'free': {'to_outline': 13.065592659337415, 'to_ribbon': None}, 'mating': {'to_outline': 13.065572414567496, 'to_ribbon': None}}
+Shortcut through an exact arc pass []
+{'plate': 0.0004900445582193122} 8.048710528439006
+YAM control fail ['R5 plate or wall on a screw head', 'R5 plate or wall on a screw head']
+Plate with exact segments only pass []
+YAM end-link control fail ['R5 screw ring under 2.0']
+End link with convex pieces only pass []
+7.4
+Coincident flange hole and dowel pass []
+[{'screw': 'flange hole 45 deg', 'face': 'mount face', 'ring_mm': 6.300000000000001, 'bound': 'mount block outline'}, {'screw': 'dowel pin 45 deg', 'face': 'mount face', 'ring_mm': 6.800000000000001, 'bound': 'mount block outline'}]
+Placement by A3 label pass []
+Placement by A1 label fail ['R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head']
+Coincident pads with distinct names fail ['R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head', 'R5 plate or wall on a screw head']
+Coincident pads with duplicate names pass []
+Head with radial air gap fail ['R5 plate or wall on a screw head']
+Same rectangular section fail ['R5 section under the smallest printed link']
+Same three-point CAD arc fail ['R5 bend radius']
+Measurable fault on unplaced link not checked ['R5 part not on its modules']

@@ -9,6 +9,9 @@ Added by EXO-653 (the Codex checks of the rules, whose shared-code findings EXO-
 `codex_exo642_rule3/` from /tmp/codex_exo/scratch_rule3 (rule 3, EXO-642), `codex_exo645_rule1/`
 from /tmp/codex_exo/scratch_rule1 (rule 1, EXO-645), `codex_exo648_rule2/` from
 /tmp/codex_exo/scratch_rule2 (rule 2, EXO-648), each with the review text (`rule*_out.md`).
+Also `codex_exo651_rule5/` (/tmp/codex_exo/scratch_rule5, rule 5, EXO-651), and the Fable checks
+`fable_exo643_rule3/` (/tmp/exo643_fable/scripts, EXO-643), `fable_exo646_rule1/`
+(/tmp/exo646/scratch, EXO-646), `fable_exo649_rule2/` (/tmp/exo649/scratch, EXO-649).
 They import a rule's `check` from an export of the commit reviewed; the cases that belong to
 checker/common are tests in checker/common/tests/ (test_stops_measured.py and the others named
 in each test's docstring).

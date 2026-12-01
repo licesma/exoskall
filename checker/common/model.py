@@ -13,13 +13,27 @@
   * the end link (gen-v2 on), when planned and on a rotor: the rotor side of a link plus its
     mount block (the dumped convex pieces over the mount's z range).
 A link is placed by MEASURED geometry, not by its labels a / b (`locate`): its pad on the
-module whose frame its frame_a coincides with, its plate under the module whose origin and
-axis its plate frame coincides with. Module axis directions are measured too: module z signed
-to agree with the URDF axis of the corpus joint in the same place.
+module whose frame its frame_a coincides with (a frame_a that is no proper rotation places
+nothing), its plate under the module whose origin and axis its plate frame coincides with.
+`placement` records how each pad was placed (PLACED_BY_FRAME, NO_FRAME_A, UNPLACED,
+INVALID_FRAME, MALFORMED): a record without frame_a is NOT placed (no label ever places a part;
+scorer-3 placed it by its label `a`, EXO-651 showed label A3 passing and A1 failing the same
+plan), and `label_module` keeps, as information only, the module its label names.
+Module axis directions are measured too: module z signed to agree with the URDF axis of the
+corpus joint in the same place (`axis_sign`; the dump's axis_sign is read only for a module
+beyond the corpus joints, `axis_sign_source` 'declared').
 
-Pairs meant to touch are listed explicitly in `exempt` (a link's fused top inside its own
-module's stator, actuator and joint stop; its link stop against that joint stop); nothing else
-is exempt, and nothing is exempted for touching at home.
+What is not checked here and is stated instead: `frame_problems` lists every module frame,
+frame_a, plate frame and axis sign of the dump that is not what it must be
+(checker.common.validate.plan_problems); the model is still built from them, and a rule must
+fail or report them. Module parts are named by `mod_names` (the label, or 'label#k' when two
+modules share a label) and found by index and role (`module_parts`), never by a label.
+
+Pairs meant to touch are listed explicitly (a link's fused top inside its own module's
+stator, actuator and joint stop; its link stop against that joint stop), by part identity in
+`exempt_parts` (`is_exempt`, what the collision queries use) and by name in `exempt` (kept
+for the rules written against scorer-3); nothing else is exempt, and nothing is exempted for
+touching at home.
 
 Kinematics: `body_T(q)` is the device's own product of exponentials (q in URDF radians, one per
 module). Collision queries: `pair_hits` (parts of two bodies), `collides` (any pair of bodies at
@@ -31,11 +45,15 @@ pair_hits, _part_hit), function `envelope_hits`, and `Workspace.collides` as `co
 Added (not in scorer-3): `points`, `add_part` (planted-fault tests add a part, as the scorer's
 tests did by hand) and `LOCATE_TOL_MM` / `PLATE_AXIS_TOL_DEG` naming the two placement
 tolerances (scorer-3 used its rule 1 constant CONNECT_TOL_MM = 1e-3 and an inline 1 deg).
-EXO-653: `axis_sign` (the measured sign per module, `axis_sign_source` 'measured', or
-'declared' for a module beyond the corpus joints).
+EXO-653: `axis_sign`, `placement`, `frame_problems`, `mod_names`, `module_parts`,
+`placement_of`, `without_frame_a`, `label_module`, `is_exempt` (exempt pairs by part identity;
+part names are unique, the end link's included); a frame_a must be a proper rotation to place
+a pad; no label fallback; the plate and pad outlines and the mount pieces come from
+checker.common.boundary, the one boundary the rules measure.
 """
 import math
 
+from .boundary import mount_pieces, outline_polygon
 from .collision import Prim, Placed, gjk, prims_overlap
 from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
 from .kinematics import body_transforms
@@ -43,11 +61,21 @@ from .module import DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R
 from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pieces,
                       sector_pieces)
 from .ribbon import bore_skip, ribbon_pieces
+from .stops import has_numbers
 from .transforms import col, dot, frame_of, mul, norm, sub, xf
+from .validate import finite, frame_problem, plan_problems
 
 LOCATE_TOL_MM = 1e-3          # a link's frame_a (plate origin) within this of a module's frame
                               # origin places its pad (plate) on that module
 PLATE_AXIS_TOL_DEG = 1.0      # ... with the plate normal within this of the module axis
+
+# How the model placed a planned link's pad (`Model.placement`, by id of the record):
+PLACED_BY_FRAME = 'frame_a'             # its measured frame_a coincides with a module frame
+NO_FRAME_A = 'no frame_a'               # no frame_a in the dump: not placed (a label never places;
+                                        # a rule must fail it or report it NOT CHECKED)
+UNPLACED = 'on no module'               # its frame_a coincides with no module frame
+INVALID_FRAME = 'frame_a not a rotation'  # its frame_a is no rigid frame: not placed
+MALFORMED = 'malformed'                 # a field it needs is missing or not a number: not modelled
 
 
 class Model(object):
@@ -76,14 +104,22 @@ class Model(object):
                 sgn = 1.0 if dot(zt, ua) >= 0.0 else -1.0
                 self.axis_sign_source.append('measured')
             else:
-                sgn = float(self.mods[i]['axis_sign'])
+                # beyond the corpus joints there is no URDF axis to measure against: the dump's
+                # sign, when it is +1 or -1 (else +1, and frame_problems names it)
+                sgn = -1.0 if finite(self.mods[i].get('axis_sign')) == -1.0 else 1.0
                 self.axis_sign_source.append('declared')
             self.axis_sign.append(int(sgn))
             self.axis.append(mul(zt, sgn))
         self.points = [F[1] for F in self.frames]     # a point on each axis line (module origin)
+        self.mod_names = module_names(self.mods)
+        self.frame_problems = plan_problems(dump)
         self.links = dump['links']
         self.link_parts = {}
         self.attach = {}
+        self.placement = {}
+        self.label_module = {}
+        self.problems = []
+        self.part_names = set()
         self.notes = []
         self.parts = []
         self.body_parts = [[] for _ in range(self.n + 1)]
@@ -110,7 +146,7 @@ class Model(object):
         Source: score_arm.Model.locate."""
         ia = ib = None
         fa = L.get('frame_a')
-        if fa:
+        if fa and frame_problem(fa) is None:
             R = tuple(tuple(float(v) for v in r) for r in fa['R'])
             tt = tuple(float(v) for v in fa['t'])
             for i, F in enumerate(self.frames):
@@ -148,7 +184,7 @@ class Model(object):
         tops = {}
         for i, m in enumerate(self.mods):
             F = self.frames[i]
-            lab = m['label']
+            lab = self.mod_names[i]
             body = i
             st_part = self._add(Part('%s.stator' % lab, body, [Prim(
                 'cyl', (M['stator_r'], sz0, sz1), F[0], F[1])], i, 'stator'))
@@ -165,76 +201,120 @@ class Model(object):
                 Prim('prism', pc, F[0], F[1]) for pc in
                 sector_pieces(mid, half, js['r_in'], js['r_out'], js['z'][0], js['z'][1])],
                 i, 'joint_stop'))
-        ins = M['inserts']
-        used = set()
         for L in self.links:
-            if L['status'] != 'planned':
+            if not isinstance(L, dict) or L.get('status') != 'planned':
                 continue
-            ia, ib = self.locate(L)
-            if ia is None and L.get('frame_a') is None:
-                # an old dump without frame_a: the label is all there is (stated)
-                ia = self._label_index(L['a'])
-                self.notes.append('%s placed by its label: no frame_a in the dump' % L['name'])
-            self.attach[id(L)] = (ia, ib)
-            if ia is None:
-                self.notes.append('%s is on no module rotor: not modelled' % L['name'])
-                continue
-            body = ia + 1
-            FA = self.frames[ia]
-            FB = self.frames[ib] if ib is not None else None
-            name = L['name']
-            if name in used:
-                name = '%s#%d' % (name, len(used))
-            used.add(name)
-            first_part = len(self.parts)
-            tops[ia] = self._rotor_side(name, ia, body, L, FA)
-            rib = [Prim('box', h, R, c) for (c, R, h, _si) in
-                   ribbon_pieces(L, skip_start=bore_skip(L, FA))]
-            self._add(Part('%s.ribbon' % name, body, rib, ia, 'ribbon'))
-            P = L['plate']
-            PR = tuple(tuple(float(v) for v in row) for row in P['R'])
-            PO = tuple(float(v) for v in P['origin'])
-            poly = ensure_ccw(simplify_ring([tuple(p) for p in P['outline_xy']],
-                                            OUTLINE_TOL_MM))
-            pieces = None
-            if FB is not None:
-                zm = (P['z'][0] + P['z'][1]) / 2.0
-                pieces, ok = plate_pieces(poly, self.opening_quad(FB, PR, PO, zm))
-                if not ok:
-                    self.notes.append('%s: the opening could not be cut from the plate '
-                                      'outline; plate kept solid' % name)
-                    pieces = None
-            if pieces is None:
-                pieces = convex_pieces(poly)
-            self._add(Part('%s.plate' % name, body,
-                           [Prim('prism', (pc, P['z'][0], P['z'][1]), PR, PO)
-                            for pc in pieces], ib, 'plate'))
-            if FB is not None:
-                ih = []
-                fz = min(P['z'])
-                for a in ins['angles_deg']:
-                    hc = (ins['radius'] * math.cos(math.radians(a)),
-                          ins['radius'] * math.sin(math.radians(a)), 0.0)
-                    ih.append(Prim('cyl', (M3_HEAD_R, fz - M3_HEAD_H, fz), FB[0], xf(FB, hc)))
-                self._add(Part('%s.insert_heads' % name, body, ih, ib, 'insert_heads'))
-            self.link_parts[id(L)] = self.parts[first_part:]
-        self._end_link(tops)
+            self._guarded(L, lambda: self._link(L, tops))
+        self._guarded(self.dump.get('end_link'), lambda: self._end_link(tops))
         # joint-internal pairs that are MEANT to touch, listed explicitly (nothing else is
         # exempt, and nothing is exempted for touching at the home pose):
         #   the rotor's fused top / journal inside its own stator, actuator and stop rim
         #   (the bearing seat; the proxies model the stator as a solid cylinder), and
         #   the link stop against the joint stop of the same joint (the designated stop).
-        for i, m in enumerate(self.mods):
-            lab = m['label']
-            top = tops.get(i)
-            if top is not None:
+        self.exempt_parts = set()
+        for i in range(self.n):
+            lab = self.mod_names[i]
+            own = dict((p.role, p) for p in self.module_parts(i))
+            for top in tops.get(i, []):
                 for role in ('stator', 'xl330', 'joint_stop'):
                     self.exempt.add(frozenset((top.name, '%s.%s' % (lab, role))))
+                    self._exempt_pair(top, own.get(role))
                 self.exempt.add(frozenset((top.name.replace('.top', '.stop'),
                                            '%s.joint_stop' % lab)))
+                self._exempt_pair(top.stop_part, own.get('joint_stop'))
         self.exempt_list = sorted(' x '.join(sorted(e)) for e in self.exempt)
         self.p_names = [p.name for p in self.parts]
         self._body_spheres()
+
+    def _guarded(self, record, build):
+        """Build one record's parts; a record whose fields are missing or not numbers adds
+        nothing (its parts so far are taken back), is placed nowhere (`placement`
+        MALFORMED) and is named in `problems` [(record name, what)]: a malformed record is a
+        named state, never an exception (EXO-653)."""
+        n_parts = len(self.parts)
+        try:
+            build()
+        except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError,
+                AttributeError) as e:
+            for part in self.parts[n_parts:]:
+                self.body_parts[part.body].remove(part)
+            del self.parts[n_parts:]
+            if isinstance(record, dict):
+                self.attach[id(record)] = (None, None)
+                self.placement[id(record)] = MALFORMED
+                self.link_parts.pop(id(record), None)
+                if record is getattr(self, 'end_link', None):
+                    self.end_link, self.end_attach = None, None
+            name = record.get('name') if isinstance(record, dict) else None
+            self.problems.append((name, '%s: %s' % (type(e).__name__, e)))
+            self.notes.append('%s could not be read (%s: %s): not modelled'
+                              % (name, type(e).__name__, e))
+
+    def _unique_name(self, name):
+        """A part-name prefix no other record has: the record's name, or 'name#k' (two
+        records of one name, the end link included, never share a part name)."""
+        name = str(name)
+        if name in self.part_names:
+            name = '%s#%d' % (name, len(self.part_names))
+        self.part_names.add(name)
+        return name
+
+    def _link(self, L, tops):
+        """Place one planned link (`locate`) and add its parts: the rotor side on module ia's
+        rotor, the ribbon, the plate less the actuator opening and the insert heads under
+        module ib. Source: the link loop of score_arm.Model._build."""
+        M = self.M
+        ins = M['inserts']
+        ia, ib = self.locate(L)
+        self.placement[id(L)] = placement_state(L, ia)
+        if L.get('frame_a') is None:
+            # a dump without frame_a: nothing measured places the pad; its label is kept as
+            # information only (EXO-651)
+            self.label_module[id(L)] = self._unique_label_index(L.get('a'))
+            self.notes.append('%s has no frame_a: not placed (its label names module %s)'
+                              % (L['name'], L.get('a')))
+        self.attach[id(L)] = (ia, ib)
+        if ia is None:
+            self.notes.append('%s is on no module rotor: not modelled' % L['name'])
+            return
+        body = ia + 1
+        FA = self.frames[ia]
+        FB = self.frames[ib] if ib is not None else None
+        name = self._unique_name(L.get('name'))
+        first_part = len(self.parts)
+        tops.setdefault(ia, []).append(self._rotor_side(name, ia, body, L, FA))
+        rib = [Prim('box', h, R, c) for (c, R, h, _si) in
+               ribbon_pieces(L, skip_start=bore_skip(L, FA))]
+        self._add(Part('%s.ribbon' % name, body, rib, ia, 'ribbon'))
+        P = L['plate']
+        PR = tuple(tuple(float(v) for v in row) for row in P['R'])
+        PO = tuple(float(v) for v in P['origin'])
+        raw, _source = outline_polygon(P)
+        if raw is None:
+            raise ValueError('the plate has no outline (neither outline_xy nor outline)')
+        poly = ensure_ccw(simplify_ring(raw, OUTLINE_TOL_MM))
+        pieces = None
+        if FB is not None:
+            zm = (P['z'][0] + P['z'][1]) / 2.0
+            pieces, ok = plate_pieces(poly, self.opening_quad(FB, PR, PO, zm))
+            if not ok:
+                self.notes.append('%s: the opening could not be cut from the plate '
+                                  'outline; plate kept solid' % name)
+                pieces = None
+        if pieces is None:
+            pieces = convex_pieces(poly)
+        self._add(Part('%s.plate' % name, body,
+                       [Prim('prism', (pc, P['z'][0], P['z'][1]), PR, PO)
+                        for pc in pieces], ib, 'plate'))
+        if FB is not None:
+            ih = []
+            fz = min(P['z'])
+            for a in ins['angles_deg']:
+                hc = (ins['radius'] * math.cos(math.radians(a)),
+                      ins['radius'] * math.sin(math.radians(a)), 0.0)
+                ih.append(Prim('cyl', (M3_HEAD_R, fz - M3_HEAD_H, fz), FB[0], xf(FB, hc)))
+            self._add(Part('%s.insert_heads' % name, body, ih, ib, 'insert_heads'))
+        self.link_parts[id(L)] = self.parts[first_part:]
 
     def _body_spheres(self):
         """A bounding sphere per body at home (None for a body without parts)."""
@@ -255,9 +335,9 @@ class Model(object):
         rh, ft = M['rotor_holes'], M['fused_top']
         pz0, pz1 = L['pad']['z']
         clip_poly = None
-        if L['pad'].get('outline_xy'):
-            clip_poly = ensure_ccw(simplify_ring([tuple(p) for p in L['pad']['outline_xy']],
-                                                 OUTLINE_TOL_MM))
+        raw, _source = outline_polygon(L['pad'])
+        if raw is not None:
+            clip_poly = ensure_ccw(simplify_ring(raw, OUTLINE_TOL_MM))
         pad = []
         for pc, z0, z1 in annulus_pieces(DOC_BORE_R, float(L['pad']['r']) + (
                 0.5 if clip_poly else 0.0), pz0, pz1):
@@ -280,8 +360,9 @@ class Model(object):
         tp = self._add(Part('%s.top' % name, body, top, ia, 'top'))
         tp.sym_axis = ia
         sb = L.get('stop_block')
-        if sb:
-            self._add(Part('%s.stop' % name, body, [
+        stop_part = None
+        if sb and has_numbers(sb):
+            stop_part = self._add(Part('%s.stop' % name, body, [
                 Prim('prism', pc, FA[0], FA[1]) for pc in
                 sector_pieces(sb['centre_deg'], sb['half_deg'], sb['r_in'], sb['r_out'],
                               sb['z'][0], sb['z'][1])], ia, 'link_stop'))
@@ -291,6 +372,7 @@ class Model(object):
                   rh['radius'] * math.sin(math.radians(a)), 0.0)
             heads.append(Prim('cyl', (M3_HEAD_R, rh['seat_z'], rh['seat_z'] + M3_HEAD_H),
                               FA[0], xf(FA, hc)))
+        tp.stop_part = stop_part if stop_part is not None and stop_part.prims else None
         self._add(Part('%s.rotor_heads' % name, body, heads, ia, 'rotor_heads'))
         return tp
 
@@ -301,23 +383,24 @@ class Model(object):
         Source: score_arm.Model._end_link."""
         E = self.dump.get('end_link')
         self.end_link, self.end_attach = None, None
-        if not E or E.get('status') != 'planned':
+        if not isinstance(E, dict) or E.get('status') != 'planned':
             return
         ia, _ib = self.locate(dict(E, plate=None))
+        self.placement[id(E)] = placement_state(E, ia)
         if ia is None:
             self.notes.append('%s is on no module rotor: not modelled' % E.get('name'))
             return
         self.end_link, self.end_attach = E, ia
         FA = self.frames[ia]
-        name = E.get('name') or 'end_link'
+        name = self._unique_name(E.get('name') or 'end_link')
         first = len(self.parts)
-        tops[ia] = self._rotor_side(name, ia, ia + 1, E, FA)
+        tops.setdefault(ia, []).append(self._rotor_side(name, ia, ia + 1, E, FA))
         mo = E.get('mount') or {}
         if mo.get('pieces_xy'):
             z0, z1 = min(mo['z']), max(mo['z'])
             self._add(Part('%s.mount' % name, ia + 1, [
-                Prim('prism', (ensure_ccw([tuple(p) for p in pc]), z0, z1), FA[0], FA[1])
-                for pc in mo['pieces_xy'] if len(pc) >= 3], ia, 'mount'))
+                Prim('prism', (pc, z0, z1), FA[0], FA[1]) for pc in mount_pieces(mo)],
+                ia, 'mount'))
         self.link_parts[id(E)] = self.parts[first:]
 
     def link_module(self, L):
@@ -326,10 +409,44 @@ class Model(object):
         return self.attach.get(id(L), (None, None))
 
     def _label_index(self, lab):
+        """The FIRST module of this label (KeyError when none). Deprecated (EXO-653): a
+        duplicated label picks another module; use module indices."""
         for i, m in enumerate(self.mods):
             if m['label'] == lab:
                 return i
         raise KeyError(lab)
+
+    def _unique_label_index(self, lab):
+        """The module of this label when exactly one module has it, else None."""
+        hits = [i for i, m in enumerate(self.mods) if m.get('label') == lab]
+        return hits[0] if len(hits) == 1 else None
+
+    def _exempt_pair(self, a, b):
+        """Exempt the pair of parts a, b (by identity) when both exist."""
+        if a is not None and b is not None:
+            self.exempt_parts.add(frozenset((id(a), id(b))))
+
+    def is_exempt(self, pa, pb):
+        """Are the parts pa and pb a pair meant to touch (by part identity, never by name;
+        EXO-651: two records of one name shared their exemptions)?"""
+        return frozenset((id(pa), id(pb))) in self.exempt_parts
+
+    def module_parts(self, i, roles=('stator', 'xl330', 'joint_stop')):
+        """Module i's own parts (on its stator body i) of the given roles, found by module
+        index and part role (never by a display label)."""
+        return [p for p in self.body_parts[i] if p.joint == i and p.role in roles]
+
+    def placement_of(self, L):
+        """How the pad of a planned link (or the end link) was placed: PLACED_BY_FRAME,
+        NO_FRAME_A, UNPLACED, INVALID_FRAME or MALFORMED; None for a record the model did not
+        try to place (refused, not planned)."""
+        return self.placement.get(id(L))
+
+    def without_frame_a(self):
+        """Names of the planned links the model did not place because the dump gives them no
+        frame_a (`label_module` holds, as information only, the module each label names)."""
+        return [L.get('name') for L in self.links
+                if isinstance(L, dict) and self.placement.get(id(L)) == NO_FRAME_A]
 
     # -- kinematics of the exo: product of exponentials on its own module axes --
     def body_T(self, q):
@@ -354,7 +471,7 @@ class Model(object):
             for pb, cb in pcs_b:
                 if norm(sub(ca, cb)) > pa.r + pb.r:
                     continue
-                if frozenset((pa.name, pb.name)) in self.exempt:
+                if self.is_exempt(pa, pb):
                     continue
                 hit = self._part_hit(pa, Ti, pb, Tj)
                 if hit is not None:
@@ -376,6 +493,25 @@ class Model(object):
                 if prims_overlap(p, Ti, q, Tj):
                     return (p, q)
         return None
+
+
+def placement_state(L, ia):
+    """How a record's pad was placed, given the module index `locate` measured (or None)."""
+    fa = L.get('frame_a')
+    if fa is None:
+        return NO_FRAME_A
+    if frame_problem(fa) is not None:
+        return INVALID_FRAME
+    return PLACED_BY_FRAME if ia is not None else UNPLACED
+
+
+def module_names(mods):
+    """The name each module's parts carry: its label when no other module has it, else
+    'label#k' (k its 1-based module number), so two modules of one label never share a part
+    name (and so an exempt pair, which is by part name)."""
+    labels = [m.get('label') for m in mods]
+    return [str(lab) if labels.count(lab) == 1 else '%s#%d' % (lab, i + 1)
+            for i, lab in enumerate(labels)]
 
 
 def collides(model, qd, skip_adjacent=False, hint=None):
