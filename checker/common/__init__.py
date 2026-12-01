@@ -6,10 +6,12 @@
     geometry2d       plate and pad outlines: polygons, distances, clipping, convex pieces
     collision        convex primitives and the GJK overlap test
     module           the module's dimensions (the checker's own constants) and the dump check
+    validate         numbers, rotations, frames and signs the dump must hold before measuring
+    boundary         one boundary per outlined part (plate, pad chord, mount) for every rule
     ribbon           the link ribbon as the builder sweeps it
     proxies          convex pieces of stops, pads, plates; the Part
     model            the planned arm as bodies of proxies; device collision queries
-    material         where two printed pieces meet (shared material, stacked faces)
+    material         where printed pieces meet; is a printed part one connected body
     stops            the stops, measured: carrier, solid, attachment, free arc, contacts
     flange           the robot's flange link and tool direction
     joint_ranges     URDF joint classes, swept intervals and reference poses
@@ -20,6 +22,8 @@
     results          RuleResult, Reason, the four verdicts, the arm verdict
     testing          helpers for rule tests: stored dumps, edited dumps, patched URDFs
 
-Everything ported from scorer-3 (tools/score_arm.py at df7949b) keeps its name and behaviour;
-each docstring names its source. Nothing here imports tools/ or fusion_scripts/.
+Everything ported from scorer-3 (tools/score_arm.py at df7949b) keeps its name and, on every
+stored plan, its numbers; each docstring names its source and what EXO-653 changed where the
+scorer trusted what the dump declares (labels, signs, hints, dimensions) instead of measuring.
+Nothing here imports tools/ or fusion_scripts/.
 """
