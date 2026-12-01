@@ -433,6 +433,53 @@ def check_entry(entry):
             abs(T['rotation'][i][j] - (1.0 if i == j else 0.0)) > 1e-9
             for i in range(3) for j in range(3))):
         probs.append('flange_link is null but flange_from_tip is not the identity')
+    # placeholder limits: a flag plus how it is known; and a heuristic that must agree
+    ph = entry.get('limits_placeholder')
+    if not isinstance(ph, bool):
+        probs.append('limits_placeholder must be true or false')
+    lb = entry.get('limits_basis') or ''
+    if not lb.startswith(('placeholder', 'maker page checked', 'maker README checked',
+                          'URDF only')):
+        probs.append('limits_basis must start with placeholder / maker page checked / maker '
+                     'README checked / URDF only')
+    elif ph is True and not lb.startswith('placeholder'):
+        probs.append('limits_placeholder is true but limits_basis does not say placeholder')
+    elif ph is False and lb.startswith('placeholder'):
+        probs.append('limits_basis says placeholder but limits_placeholder is false')
+    rev = [model['joints'][n] for n in entry['arm_joints']
+           if model['joints'][n]['type'] == 'revolute']
+    spans = {(round(j['lower'], 6), round(j['upper'], 6)) for j in rev
+             if j['lower'] is not None and j['upper'] is not None}
+    if len(rev) == len(entry['arm_joints']) and len(spans) == 1:
+        lo, hi = spans.pop()
+        if abs(lo + hi) < 1e-6 and hi - lo >= 2 * math.pi - 1e-3 and ph is not True:
+            probs.append('every arm joint has the same symmetric range %.4g..%.4g rad: looks '
+                         'like placeholder limits, but limits_placeholder is not true' % (lo, hi))
+    # flange locating pin and bolt pattern: only on arms with a flange_pattern
+    pin = entry.get('flange_pin_direction')
+    pb = entry.get('flange_pin_basis')
+    bolts = ('flange_bolt_circle_mm', 'flange_bolt_count', 'flange_thread',
+             'flange_bolt_basis')
+    for k in ('flange_pin_direction', 'flange_pin_basis') + bolts:
+        if k not in entry:
+            probs.append('index field %s missing' % k)
+    if entry.get('flange_pattern') is None:
+        if pin is not None or pb is not None or any(entry.get(k) is not None for k in bolts):
+            probs.append('pin / bolt fields set on an arm without flange_pattern')
+    else:
+        if not pb:
+            probs.append('flange_pin_basis missing on a patterned flange')
+        if pin is None:
+            if pb and not pb.startswith('not verified'):
+                probs.append('flange_pin_direction is null but its basis does not say '
+                             '"not verified"')
+        else:
+            if len(pin) != 3 or abs(norm(pin) - 1.0) > 1e-6:
+                probs.append('flange_pin_direction is not a unit 3-vector')
+            if not pb or pb.startswith('not verified'):
+                probs.append('flange_pin_direction given without a document and page')
+        if entry.get('flange_bolt_circle_mm') is not None and not entry.get('flange_bolt_basis'):
+            probs.append('bolt pattern given without flange_bolt_basis')
     # the index's joint table must agree with the URDF
     for rec in entry.get('joints', []):
         j = model['joints'].get(rec['name'])
@@ -569,7 +616,7 @@ def headline_lines(arms):
 
     def flag_text(e):
         f = e['flags']
-        parts = []
+        parts = ['PLACEHOLDER limits'] if e.get('limits_placeholder') else []
         for k, lab in (('range_over_330', '>330'), ('continuous', 'cont'),
                        ('prismatic', 'prism'), ('mimic', 'mimic'), ('excludes_zero', 'no0')):
             if f[k]:
@@ -622,18 +669,26 @@ def flange_lines(arms):
     out = ['## Tool flange (flange_link, offset from tip_link)', '',
            'tip_link stays at the last moving link; the flange is where a gripper bolts on. '
            '"verified" = checked against maker data, else read from the URDF only.', '',
-           '| arm | flange_link | from tip (mm) | |t| mm | verified | pattern |',
-           '|---|---|---|---:|---|---|']
+           '| arm | flange_link | from tip (mm) | |t| mm | verified | pattern | locating pin |',
+           '|---|---|---|---:|---|---|---|']
     for e in arms:
         if 'flange_link' not in e:
             continue
         t = e['flange_from_tip']['translation_mm']
-        out.append('| %s | %s | %s | %s | %s | %s |' % (
+        pin = e.get('flange_pin_direction')
+        out.append('| %s | %s | %s | %s | %s | %s | %s |' % (
             e['key'], e['flange_link'] or '(tip)', ' '.join(fmt(c) for c in t),
             fmt(math.sqrt(sum(c * c for c in t))),
             'no' if 'URDF only' in e['flange_basis'] else 'yes',
-            e['flange_pattern'] or '-'))
+            e['flange_pattern'] or '-',
+            ' '.join(fmt(c, 3) for c in pin) if pin else
+            ('null (not verified)' if e['flange_pattern'] else '-')))
     out.append('')
+    ph = [e['key'] for e in arms if e.get('limits_placeholder')]
+    out += ['Placeholder joint limits (limits_placeholder true): ' + (', '.join(ph) or 'none') +
+            '. Limits checked against maker data: ' + ', '.join(
+                e['key'] for e in arms if (e.get('limits_basis') or '').startswith('maker')) +
+            '; all other arms: URDF only.', '']
     return out
 
 

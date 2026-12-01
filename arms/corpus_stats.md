@@ -20,13 +20,13 @@ popularity_rank is a judgment (use in robot learning and manipulation research a
 | 10 | franka_fr3 | Franka Robotics FR3 | 7 | 7R offset S-R-S (Franka) | >330 x3, no0 x2 |
 | 11 | piper | AgileX Robotics PiPER | 6 | 6R desktop, offset wrist | - |
 | 12 | kinova_jaco2 | Kinova Jaco Gen2 j2n6s300 | 6 | 6R non-spherical 60 deg wrist (Jaco) | cont x4, no0 x2 |
-| 13 | koch_v11 | Alexander Koch / Jess Moss (open source) Koch v1.1 (follower) | 5 | 5R hobby arm | >330 x5 |
+| 13 | koch_v11 | Alexander Koch / Jess Moss (open source) Koch v1.1 (follower) | 5 | 5R hobby arm | PLACEHOLDER limits, >330 x5 |
 | 14 | flexiv_rizon4 | Flexiv Rizon 4 | 7 | 7R offset S-R-S | >330 x5 |
 | 15 | ur10e | Universal Robots UR10e | 6 | UR-style 6R, offset wrist | >330 x6 |
 | 16 | ur3e | Universal Robots UR3e | 6 | UR-style 6R, offset wrist | >330 x5, cont x1 |
 | 17 | xarm6 | UFACTORY xArm 6 | 6 | 6R elbow, offset wrist (xArm) | >330 x3 |
 | 18 | kuka_iiwa7 | KUKA LBR iiwa 7 R800 | 7 | 7R S-R-S | >330 x4 |
-| 19 | arx_l5 | ARX L5 | 6 | 6R desktop, 3 parallel pitch | >330 x6 |
+| 19 | arx_l5 | ARX L5 | 6 | 6R desktop, 3 parallel pitch | PLACEHOLDER limits, >330 x6 |
 | 20 | unitree_z1 | Unitree Robotics Z1 | 6 | 6R desktop, 3 parallel pitch | - |
 
 Extended set: 21 galaxea_a1, 22 fanuc_lrmate200id, 23 lite6, 24 mycobot_280, 25 dobot_cr5, 26 open_manipulator_x, 27 abb_irb120, 28 doosan_m1013, 29 denso_hsr065 (out of scope: prismatic arm joint (joint_3): not a serial revolute arm).
@@ -88,37 +88,39 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 
 tip_link stays at the last moving link; the flange is where a gripper bolts on. "verified" = checked against maker data, else read from the URDF only.
 
-| arm | flange_link | from tip (mm) | |t| mm | verified | pattern |
-|---|---|---|---:|---|---|
-| franka_panda | panda_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka datasheet) |
-| wx250s | wx250s/ee_arm_link | 43.0 0.0 0.0 | 43.0 | no | - |
-| ur5e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet) |
-| so101 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| vx300s | vx300s/ee_arm_link | 42.8 0.0 0.0 | 42.8 | no | - |
-| kuka_iiwa14 | iiwa_link_ee_kuka | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) |
-| sawyer | right_hand | 0.0 0.0 24.5 | 24.5 | no | - |
-| xarm7 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
-| kinova_gen3 | end_effector_link | 0.0 0.0 -61.5 | 61.5 | no | - |
-| franka_fr3 | fr3_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka Research 3 datasheet) |
-| piper | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| kinova_jaco2 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| koch_v11 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| flexiv_rizon4 | flange | 0.0 0.0 81.0 | 81.0 | no | - |
-| ur10e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) |
-| ur3e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) |
-| xarm6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
-| kuka_iiwa7 | iiwa_link_ee | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) |
-| arx_l5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| unitree_z1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| galaxea_a1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| fanuc_lrmate200id | flange | 0.0 0.0 0.0 | 0.0 | no | - |
-| lite6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - |
-| mycobot_280 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| dobot_cr5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| open_manipulator_x | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| abb_irb120 | flange | 0.0 0.0 0.0 | 0.0 | no | - |
-| doosan_m1013 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| denso_hsr065 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - |
-| yam | (tip) | 0.0 0.0 0.0 | 0.0 | yes | - |
+| arm | flange_link | from tip (mm) | |t| mm | verified | pattern | locating pin |
+|---|---|---|---:|---|---|---|
+| franka_panda | panda_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka datasheet) | null (not verified) |
+| wx250s | wx250s/ee_arm_link | 43.0 0.0 0.0 | 43.0 | no | - | - |
+| ur5e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet) | null (not verified) |
+| so101 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| vx300s | vx300s/ee_arm_link | 42.8 0.0 0.0 | 42.8 | no | - | - |
+| kuka_iiwa14 | iiwa_link_ee_kuka | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) | null (not verified) |
+| sawyer | right_hand | 0.0 0.0 24.5 | 24.5 | no | - | - |
+| xarm7 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| kinova_gen3 | end_effector_link | 0.0 0.0 -61.5 | 61.5 | no | - | - |
+| franka_fr3 | fr3_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka Research 3 datasheet) | null (not verified) |
+| piper | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| kinova_jaco2 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| koch_v11 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| flexiv_rizon4 | flange | 0.0 0.0 81.0 | 81.0 | no | - | - |
+| ur10e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) | null (not verified) |
+| ur3e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) | null (not verified) |
+| xarm6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| kuka_iiwa7 | iiwa_link_ee | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) | null (not verified) |
+| arx_l5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| unitree_z1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| galaxea_a1 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| fanuc_lrmate200id | flange | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| lite6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| mycobot_280 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| dobot_cr5 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| open_manipulator_x | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| abb_irb120 | flange | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| doosan_m1013 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| denso_hsr065 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
+| yam | (tip) | 0.0 0.0 0.0 | 0.0 | yes | - | - |
+
+Placeholder joint limits (limits_placeholder true): koch_v11, arx_l5. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; all other arms: URDF only.
 
 Per arm tables: `python3 tools/corpus_stats.py`.

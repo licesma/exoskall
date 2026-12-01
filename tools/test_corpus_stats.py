@@ -158,6 +158,16 @@ class TestCorpus(unittest.TestCase):
         for e in cs.load_index()['arms']:
             self.assertEqual(cs.check_entry(e), [], e['key'])
 
+    def test_placeholder_and_pin_rules(self):
+        arms = {e['key']: e for e in cs.load_index()['arms']}
+        self.assertEqual(sorted(k for k, e in arms.items() if e['limits_placeholder']),
+                         ['arx_l5', 'koch_v11'])
+        bad = dict(arms['koch_v11'], limits_placeholder=False,
+                   limits_basis='URDF only: test')
+        self.assertTrue(any('placeholder' in p for p in cs.check_entry(bad)))
+        guess = dict(arms['ur5e'], flange_pin_direction=[1.0, 0.0, 0.0])
+        self.assertTrue(any('without a document' in p for p in cs.check_entry(guess)))
+
     def test_headline_is_top_20_in_scope(self):
         arms = [e for e in cs.load_index()['arms'] if e['set'] == 'test']
         ins = sorted((e for e in arms if e['in_scope']), key=lambda e: e['popularity_rank'])

@@ -15,6 +15,9 @@
   "flange_from_tip": "fixed transform tip_link -> flange_link (the same at every pose): translation_mm in the tip_link frame, rotation (3 x 3, columns = flange axes in the tip frame) and rpy (URDF convention, rad); identity when flange_link is null",
   "flange_basis": "why this link is the flange and whether that is verified against maker data or only read from the URDF",
   "flange_pattern": "the maker's documented bolt pattern, null when not looked up",
+  "limits_placeholder": "true where the URDF's joint limits are placeholders rather than the robot's real limits; limits_basis says how that is known (placeholder / maker page checked / URDF only)",
+  "flange_pin_direction": "unit vector of the locating dowel pin in the flange_link frame, only when sourced from the maker's own drawing (document and page in flange_pin_basis), else null",
+  "flange_bolt_circle_mm / flange_bolt_count / flange_thread": "the bolt pattern as stated by the document behind flange_pattern (flange_bolt_basis), null where that document does not state it",
   "headline": "the 20 best ranked in-scope test arms (the baseline's headline set); the other test arms are the extended set"
  },
  "arms": [
@@ -184,7 +187,15 @@
     ]
    },
    "flange_basis": "Franka's flange frame (link8, 107 mm along joint 7); panda_hand is the gripper. Verified against the Franka DH table row \"Flange d 0.107\"",
-   "flange_pattern": "DIN ISO 9409-1-A50 (Franka datasheet)"
+   "flange_pattern": "DIN ISO 9409-1-A50 (Franka datasheet)",
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: all seven equal the FER column of Franka's robot specifications page",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
   },
   {
    "key": "wx250s",
@@ -336,7 +347,15 @@
     ]
    },
    "flange_basis": "Interbotix ee_arm_link, the end of the arm where the gripper assembly starts (the gripper, bar and finger links follow); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: all six equal Trossen's wx250s specification page",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "ur5e",
@@ -492,7 +511,15 @@
     ]
    },
    "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
-   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet)"
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet)",
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "from the designation EN ISO 9409-1-50-4-M6 in the UR e-Series datasheet (pitch circle 50 mm, 4 holes, M6)"
   },
   {
    "key": "so101",
@@ -621,7 +648,15 @@
     ]
    },
    "flange_basis": "the fixed jaw is part of gripper_link (no bolted flange); gripper_frame_link is a TCP between the jaws, not a flange; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "vx300s",
@@ -773,7 +808,15 @@
     ]
    },
    "flange_basis": "Interbotix ee_arm_link, the end of the arm where the gripper assembly starts (the gripper, bar and finger links follow); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: waist, elbow and both rolls equal Trossen's vx300s page; shoulder (-106..72) and wrist angle (-107..128) are narrower than the page's -101..101 and -107..130",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "kuka_iiwa14",
@@ -933,7 +976,15 @@
     ]
    },
    "flange_basis": "KUKA convention flange frame named by Drake (iiwa_link_ee is the same point as a ROS tool0); 45 mm past link 7, 126 mm from the joint 6 axis; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)"
+   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)",
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
   },
   {
    "key": "sawyer",
@@ -1105,7 +1156,15 @@
     ]
    },
    "flange_basis": "Rethink's right_hand frame, the tool plate where grippers mount (24.5 mm past right_l6); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "xarm7",
@@ -1263,7 +1322,15 @@
     ]
    },
    "flange_basis": "UFACTORY's end effector frame at the joint 7 flange (0 mm); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "kinova_gen3",
@@ -1421,7 +1488,15 @@
     ]
    },
    "flange_basis": "Kinova's tool interface frame on the bracelet (61.5 mm below bracelet_link); tool_frame is the same point; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "franka_fr3",
@@ -1585,7 +1660,15 @@
     ]
    },
    "flange_basis": "Franka's flange frame (link8, 107 mm along joint 7). Verified against the Franka DH table row \"Flange d 0.107\"",
-   "flange_pattern": "DIN ISO 9409-1-A50 (Franka Research 3 datasheet)"
+   "flange_pattern": "DIN ISO 9409-1-A50 (Franka Research 3 datasheet)",
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: all seven equal the FR3 column of Franka's robot specifications page",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
   },
   {
    "key": "piper",
@@ -1723,7 +1806,15 @@
     ]
    },
    "flange_basis": "gripper_base is the gripper itself and starts at link6's origin, so link6's frame is the flange; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "kinova_jaco2",
@@ -1887,7 +1978,15 @@
     ]
    },
    "flange_basis": "the Jaco2 hand is part of link 6; j2n6s300_end_effector is the fingertip TCP 160 mm out, not a mounting flange; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "koch_v11",
@@ -2033,7 +2132,15 @@
     ]
    },
    "flange_basis": "no link past the last arm link; the fixed jaw is part of it; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": true,
+   "limits_basis": "placeholder: every joint is +-180 deg in this community URDF; the real servo limits are not in the file",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "flexiv_rizon4",
@@ -2194,7 +2301,15 @@
     ]
    },
    "flange_basis": "Flexiv's own flange link (81 mm past link7); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "ur10e",
@@ -2350,7 +2465,15 @@
     ]
    },
    "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
-   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)"
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)",
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "from the designation EN ISO 9409-1-50-4-M6 in the UR e-Series datasheet (pitch circle 50 mm, 4 holes, M6)"
   },
   {
    "key": "ur3e",
@@ -2507,7 +2630,15 @@
     ]
    },
    "flange_basis": "the UR description's own flange frame (tool0 shares its origin); UR's DH d6 ends at the flange face, which is the wrist_3_link origin here: verified against UR's DH table",
-   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)"
+   "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)",
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "from the designation EN ISO 9409-1-50-4-M6 in the UR e-Series datasheet (pitch circle 50 mm, 4 holes, M6)"
   },
   {
    "key": "xarm6",
@@ -2652,7 +2783,15 @@
     ]
    },
    "flange_basis": "UFACTORY's end effector frame at the joint 6 flange (0 mm); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "kuka_iiwa7",
@@ -2812,7 +2951,15 @@
     ]
    },
    "flange_basis": "the only link past link 7 (45 mm), the end effector frame of the iiwa_stack model; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)"
+   "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)",
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
   },
   {
    "key": "arx_l5",
@@ -2969,7 +3116,15 @@
     ]
    },
    "flange_basis": "eef_link is the gripper TCP 155 mm out, not a flange; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": true,
+   "limits_basis": "placeholder: every joint is +-10 rad in arx5-sdk L5.urdf; mujoco_menagerie arx_l5 gives real ranges (see SOURCE.md)",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "unitree_z1",
@@ -3104,7 +3259,15 @@
     ]
    },
    "flange_basis": "no link past link06; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "galaxea_a1",
@@ -3252,7 +3415,15 @@
     ]
    },
    "flange_basis": "only the two (fixed) gripper finger links follow arm_seg6; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "fanuc_lrmate200id",
@@ -3399,7 +3570,15 @@
     ]
    },
    "flange_basis": "the ROS-Industrial flange link (0 mm, tool0 is the same point); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: J1, J2, J4, J5, J6 agree with FANUC; J3 is 275 deg here and 420 deg in FANUC's data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "lite6",
@@ -3544,7 +3723,15 @@
     ]
    },
    "flange_basis": "UFACTORY's end effector frame at the joint 6 flange (0 mm); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "mycobot_280",
@@ -3688,7 +3875,15 @@
     ]
    },
    "flange_basis": "the tip link itself is joint6_flange, the maker's flange; nothing follows it; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "dobot_cr5",
@@ -3841,7 +4036,15 @@
     ]
    },
    "flange_basis": "no link past Link6; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "open_manipulator_x",
@@ -3963,7 +4166,15 @@
     ]
    },
    "flange_basis": "link5 is the gripper body; end_effector_link is the TCP 126 mm out, not a flange; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "abb_irb120",
@@ -4104,7 +4315,15 @@
     ]
    },
    "flange_basis": "the ROS-Industrial flange link (0 mm, tool0 is the same point); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "maker page checked: all six agree with ABB's IRB 120 data (ABB sources differ on axis 3)",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "doosan_m1013",
@@ -4255,7 +4474,15 @@
     ]
    },
    "flange_basis": "no link past link_6; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "denso_hsr065",
@@ -4380,7 +4607,15 @@
     ]
    },
    "flange_basis": "no link past J4; read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "URDF only: limits not checked against maker data",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   },
   {
    "key": "yam",
@@ -4520,7 +4755,15 @@
     ]
    },
    "flange_basis": "yam/README.md (I2RT) defines the tip link `gripper` as the end effector mount frame: verified against the maker's documentation",
-   "flange_pattern": null
+   "flange_pattern": null,
+   "limits_placeholder": false,
+   "limits_basis": "maker README checked: yam/README.md (I2RT) lists the same ranges",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
   }
  ]
 }
