@@ -1,0 +1,2 @@
+| 13 | koch_v11 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 0/5 | FAIL | FAIL | 4/4 | 0.998 | 0.887 | 0.695 | 0.240 | 0.367 | 633 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.349, 1+2(no end)+3a+5 False

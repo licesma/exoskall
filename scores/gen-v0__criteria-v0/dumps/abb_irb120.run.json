@@ -1,0 +1,24 @@
+{
+ "returncode": 0,
+ "killed_at_s": null,
+ "wall_s": 2086.488072872162,
+ "hard_limit_s": 5400.0,
+ "cmd": [
+  "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+  "-I",
+  "/Users/esteban/repos/exo/tools/plan_dump.py",
+  "--planner-root",
+  "/tmp/exo535/gen-v0",
+  "--planner-tag",
+  "gen-v0",
+  "--corpus",
+  "/Users/esteban/repos/exo/arms/corpus.json",
+  "--arm",
+  "abb_irb120",
+  "--budget",
+  "1800.0",
+  "--out",
+  "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/abb_irb120.plan.json"
+ ],
+ "arm": "abb_irb120"
+}

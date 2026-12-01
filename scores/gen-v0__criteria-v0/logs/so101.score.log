@@ -1,0 +1,2 @@
+| 4 | so101 | FAILED | pass | FAIL (p/F/F) | FAIL | 4/5 | FAIL | FAIL | 4/4 | 1.000 | 1.000 | 1.000 | 0.923 | 0.925 | 644 | R2 encoder zero undefined (joint without a stop) |
+v1: FAILED, rule 4 0.923, 1+2(no end)+3a+5 False

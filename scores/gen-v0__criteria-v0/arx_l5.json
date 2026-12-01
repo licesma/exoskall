@@ -1,0 +1,6114 @@
+{
+ "arm": "arx_l5",
+ "coverage": {
+  "C_conf": 0.5715,
+  "C_conf_cf": 0.137,
+  "C_conf_closed_form": 0.6472278485082292,
+  "C_pos": 0.9968397911514152,
+  "C_pos_cf": 0.3378675460291289,
+  "C_pos_ik_found": 1839,
+  "C_pos_ik_tried": 1862,
+  "C_pos_robot_samples": 8000,
+  "C_pos_voxel_mm": 17.82180436618937,
+  "C_pos_voxels": 7278,
+  "C_pose": 0.9675,
+  "C_pose_cf": 0.538,
+  "C_pose_samples": 2000,
+  "C_task": 0.983451536643026,
+  "C_task_cells": 423,
+  "C_task_cf": 0.7195035460992908,
+  "C_task_draws": 10318,
+  "C_task_samples": 500,
+  "cf_tries": 6,
+  "collision_checks": 20748,
+  "definitions": "EXO-549 (see Workspace docstring)",
+  "device_intervals_deg": [
+   [
+    -165.0,
+    165.0
+   ],
+   [
+    -165.0,
+    165.0
+   ],
+   [
+    -165.0,
+    165.0
+   ],
+   [
+    -165.0,
+    165.0
+   ],
+   [
+    -165.0,
+    165.0
+   ],
+   [
+    -180.0,
+    180.0
+   ]
+  ],
+  "device_samples": 60000,
+  "evaluated": true,
+  "pose_tol_deg": 0.5,
+  "pose_tol_mm": 1.0,
+  "reach_mm": 712.8721746475748,
+  "seed": 5352,
+  "time_s": 240.5
+ },
+ "criteria": "criteria-v0",
+ "flags": {
+  "joints_range_excludes_zero": [],
+  "module_dims_vs_doc": [],
+  "placeholder_limits": true
+ },
+ "format": "exo-scorecard/1",
+ "graded": {
+  "C_conf": 0.5715,
+  "C_conf_cf": 0.137,
+  "C_conf_closed_form": 0.6472278485082292,
+  "C_pos": 0.9968397911514152,
+  "C_pos_cf": 0.3378675460291289,
+  "C_pose": 0.9675,
+  "C_pose_cf": 0.538,
+  "C_task": 0.983451536643026,
+  "C_task_cf": 0.7195035460992908,
+  "bed_H2S_all_fit": true,
+  "bed_H2S_all_straight": true,
+  "bed_H2S_fit_neither": [],
+  "bed_P1S_all_fit": false,
+  "bed_P1S_all_straight": false,
+  "bed_P1S_fit_neither": [
+   "link_23",
+   "link_34"
+  ],
+  "collision_free_share": 0.241,
+  "degrees_lost": 4079.5779513082334,
+  "free_range_alone": 0.6581762917933132,
+  "joints_full_range_share": 0.0,
+  "links_mass_g": 569.9,
+  "links_needed": 5,
+  "links_planned": 5,
+  "links_share": 1.0,
+  "longest_link": "link_23",
+  "longest_link_mm": 319.6,
+  "moving_mass_g": 977.9,
+  "parts_total": 29,
+  "printed_parts": 17,
+  "range_coverage": 0.40664943881588683,
+  "screws": 35
+ },
+ "headline": true,
+ "in_scope": true,
+ "level": "plan-level (planner geometry, no CAD)",
+ "name": "L5",
+ "parameters": {
+  "ARC_PIECE_DEG": 3.0,
+  "AXIS_ANG_TOL_RAD": 1e-06,
+  "AXIS_POS_TOL_MM": 0.001,
+  "BEARING_G": 26.0,
+  "BEDS": {
+   "H2S": [
+    340.0,
+    320.0,
+    340.0
+   ],
+   "P1S": [
+    256.0,
+    256.0,
+    256.0
+   ]
+  },
+  "BEND_R_MIN_MM": 15.0,
+  "BEND_WALL_MIN_MM": 5.0,
+  "CAP_DEG": 330.0,
+  "COLLISION_TOL_MM": 0.1,
+  "CONNECT_TOL_MM": 0.001,
+  "C_CF_TRIES": 6,
+  "C_DEVICE_SAMPLES": 60000,
+  "C_HASH_MM": 20.0,
+  "C_IK_ITERS": 40,
+  "C_IK_SEEDS": 20,
+  "C_POSE_SAMPLES": 2000,
+  "C_POSE_TOL_DEG": 0.5,
+  "C_POSE_TOL_MM": 1.0,
+  "C_POS_IK_SEEDS": 3,
+  "C_POS_ROBOT_SAMPLES": 8000,
+  "C_POS_VOXEL_DIV": 40.0,
+  "C_ROT_SCALE_MM": 100.0,
+  "C_SEED": 5352,
+  "C_TASK_MAX_DRAWS": 60000,
+  "C_TASK_SAMPLES": 500,
+  "FK_CHECK_POSES": 25,
+  "HYPOTHETICAL_CAPS": [
+   340.0,
+   350.0
+  ],
+  "INSERT_HEAD_CLEAR": 0.25,
+  "LINE_PIECE_MM": 40.0,
+  "M3_HEAD_H": 3.0,
+  "M3_HEAD_R": 2.75,
+  "MEAS_TOL_MM": 1e-06,
+  "OUTLINE_TOL_MM": 0.05,
+  "PAIR_STEP_DEG": 10.0,
+  "PLATE_SEAT_TOL_MM": 0.1,
+  "PLA_G_CM3": 1.24,
+  "RANDOM_POSES": 2000,
+  "RANDOM_SEED": 535,
+  "RING_MIN_MM": 2.0,
+  "SECTOR_PIECE_DEG": 10.0,
+  "SINGLE_STEP_DEG": 2.0,
+  "STOP_ENGAGE_MIN_MM": 1.0,
+  "STOP_TOL_DEG": 0.01,
+  "SWEEP_MARGIN_DEG": 0.5,
+  "WEB_MIN_MM": 3.0,
+  "XL330_G": 18.0,
+  "proxies": "module stator: solid cylinder r 27, z -24.5..-4 (module frame); actuator: the XL330 box x -10..10, y -9.5..24.5, z -36.5..-10.5; joint stop: annular sector r 21.05..27, z -4..-0.4, 15 deg; link rotor pad: cylinder r pad_r (or the trimmed outline), z 0..8; fused rotor top: cylinders r 18 z -5.001..0 and r 15.05 z -8..-5.001; link stop: annular sector r 20..pad_r, z -3.6..0, convex pieces of <= 10 deg; rotor M3 heads: cylinders r 2.75 from the pad face to z 9.0; ribbon: the W x T section swept along the dumped centre line as boxes (straights <= 40 mm, bends <= 3 deg, lengthened to close the outer wedge); landing plate: the dumped outline simplified to 0.05 mm, convex pieces, extruded over the plate z range (the actuator opening is left solid: the XL330 of the same rigid body fills it); insert M3 heads: cylinders r 2.75, 3.0 under the free face. Fillets (the r 3 inside-fillet collar included), rounds, labels and the counterbores are not modelled."
+ },
+ "plan_status": "partial",
+ "plan_time_s": 1690.306075811386,
+ "planner": {
+  "adapter": "gen-v0",
+  "root": "/tmp/exo535/gen-v0",
+  "tag": "gen-v0"
+ },
+ "popularity_rank": 19,
+ "reason_code_counts": {
+  "R1 budget: axis-sign enumeration not finished": 1,
+  "R1 crash: first-joint seed (first_hint, EXO-524)": 1,
+  "R2 encoder zero undefined (joint without a stop)": 1,
+  "R2 no end mount": 1,
+  "R3 needs more than one turn or no stop": 6,
+  "R4 collision, neighbouring joints": 119,
+  "R4 collision, one joint alone": 162,
+  "R4 collision, random whole-arm pose": 14
+ },
+ "reason_codes": [
+  "R1 budget: axis-sign enumeration not finished",
+  "R1 crash: first-joint seed (first_hint, EXO-524)",
+  "R2 encoder zero undefined (joint without a stop)",
+  "R2 no end mount",
+  "R3 needs more than one turn or no stop",
+  "R4 collision, neighbouring joints",
+  "R4 collision, one joint alone",
+  "R4 collision, random whole-arm pose"
+ ],
+ "reasons": [
+  "rule 1: crash (first module seed): sweepgen.first_hint seeds [0.0, 0.0, 1.0] for joint1, parallel to its axis (0.000, 0.000, 1.000): armgen.module_frame raises ValueError (EXO-524)",
+  "rule 1: budget: 6 of 16 axis-sign combinations tried in 1587 s of CPU (budget 1800 s of CPU; 1690 s wall)",
+  "rule 2 encoder: A6 (joint6): no physical zero reference: the link goes on the rotor in any of four positions (EXO-370) and no stop of this joint is carried by a link, so nothing in the plan fixes the encoder offset",
+  "rule 2 end_mount: no end mount: nothing on the last joint's rotor carries the URDF tip frame (link6); gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none",
+  "rule 3: A1 (joint1): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+  "rule 3: A2 (joint2): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+  "rule 3: A3 (joint3): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+  "rule 3: A4 (joint4): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+  "rule 3: A5 (joint5): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+  "rule 3: A6 (joint6): needs more than one turn or no stop (1145.9 deg)",
+  "rule 4: A1.joint_stop x A5.stator at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+  "rule 4: A1.joint_stop x A6.stator at (0.0, 0.0, 0.0, -78.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: A1.joint_stop x link_56.pad at (0.0, 0.0, 0.0, -138.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: A1.joint_stop x link_56.plate at (0.0, 0.0, 0.0, -102.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A1.joint_stop x link_56.ribbon at (0.0, 0.0, 0.0, -138.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+  "rule 4: A1.stator x A4.xl330 at (0.0, -118.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: A1.stator x A5.joint_stop at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+  "rule 4: A1.stator x A5.stator at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.9 mm)",
+  "rule 4: A1.stator x A6.joint_stop at (0.0, 0.0, 0.0, -84.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: A1.stator x A6.stator at (0.0, 0.0, 0.0, -64.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+  "rule 4: A1.stator x A6.xl330 at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: A1.stator x link_23.ribbon at (0.0, -26.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+  "rule 4: A1.stator x link_34.insert_heads at (0.0, -110.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A1.stator x link_34.plate at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: A1.stator x link_34.ribbon at (0.0, -82.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: A1.stator x link_45.plate at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A1.stator x link_56.insert_heads at (0.0, 149.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+  "rule 4: A1.stator x link_56.pad at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 2.9 mm)",
+  "rule 4: A1.stator x link_56.plate at (0.0, 145.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A1.stator x link_56.ribbon at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: A1.stator x link_56.rotor_heads at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: A1.stator x link_56.top at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A1.xl330 x A5.joint_stop at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A1.xl330 x A5.stator at (0.0, 0.0, 0.0, -118.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+  "rule 4: A1.xl330 x A6.stator at (0.0, 0.0, 0.0, -66.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: A1.xl330 x A6.xl330 at (0.0, 0.0, 0.0, -80.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A1.xl330 x link_23.ribbon at (0.0, -40.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.2 mm)",
+  "rule 4: A1.xl330 x link_56.insert_heads at (0.0, 115.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+  "rule 4: A1.xl330 x link_56.pad at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: A1.xl330 x link_56.plate at (0.0, 117.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: A1.xl330 x link_56.ribbon at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 3.5 mm)",
+  "rule 4: A1.xl330 x link_56.rotor_heads at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A1.xl330 x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: A2.joint_stop x link_45.insert_heads at (0.0, 0.0, 0.0, -142.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A2.joint_stop x link_45.plate at (0.0, 0.0, 0.0, -146.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A2.stator x A4.xl330 at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.6 mm)",
+  "rule 4: A2.stator x A5.stator at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A2.stator x A5.xl330 at (0.0, 0.0, 0.0, -94.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: A2.stator x link_34.insert_heads at (0.0, 0.0, -4.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+  "rule 4: A2.stator x link_45.plate at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A2.xl330 x A4.stator at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 4.0 mm)",
+  "rule 4: A2.xl330 x A4.xl330 at (0.0, 0.0, -10.5, 0.0, 0.0, 0.0) deg (single, overlap about 4.9 mm)",
+  "rule 4: A2.xl330 x A5.stator at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: A2.xl330 x A5.xl330 at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+  "rule 4: A2.xl330 x link_34.insert_heads at (0.0, 0.0, -8.5, 0.0, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+  "rule 4: A2.xl330 x link_34.plate at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 6.3 mm)",
+  "rule 4: A2.xl330 x link_45.plate at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A4.stator x A6.joint_stop at (0.0, 0.0, 0.0, 0.0, 105.5, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: A4.stator x A6.stator at (0.0, 0.0, 0.0, 0.0, 105.5, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A4.stator x link_12.insert_heads at (0.0, 0.0, -4.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+  "rule 4: A4.xl330 x A6.joint_stop at (0.0, 0.0, 0.0, 0.0, 109.5, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: A4.xl330 x A6.stator at (0.0, 0.0, 0.0, 0.0, 107.5, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: A4.xl330 x A6.xl330 at (0.0, 0.0, 0.0, 0.0, 135.5, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: A4.xl330 x link_12.insert_heads at (0.0, 0.0, -8.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+  "rule 4: A4.xl330 x link_12.pad at (0.0, -112.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: A4.xl330 x link_12.plate at (0.0, -94.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: A4.xl330 x link_12.ribbon at (0.0, -104.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: A4.xl330 x link_12.stop at (0.0, -122.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: A5.stator x link_12.pad at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: A5.stator x link_12.plate at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A5.stator x link_12.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: A5.stator x link_12.rotor_heads at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: A5.stator x link_12.stop at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A5.stator x link_12.top at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 2.7 mm)",
+  "rule 4: A5.stator x link_23.pad at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+  "rule 4: A5.stator x link_23.ribbon at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A5.stator x link_23.rotor_heads at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: A5.stator x link_23.top at (0.0, 0.0, 0.0, -118.5, 0.0, 0.0) deg (single, overlap about 1.3 mm)",
+  "rule 4: A5.stator x link_34.ribbon at (0.0, 0.0, 0.0, 123.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A5.xl330 x link_12.pad at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A5.xl330 x link_12.ribbon at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A5.xl330 x link_12.rotor_heads at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: A5.xl330 x link_12.stop at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A5.xl330 x link_12.top at (0.0, 0.0, 0.0, -126.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A5.xl330 x link_23.pad at (0.0, 0.0, 0.0, -96.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+  "rule 4: A5.xl330 x link_23.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: A5.xl330 x link_23.top at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: A6.joint_stop x link_34.plate at (0.0, 0.0, 0.0, 0.0, 123.5, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: A6.joint_stop x link_34.ribbon at (0.0, 0.0, 0.0, -156.5, 0.0, 0.0) deg (single, overlap about 2.2 mm)",
+  "rule 4: A6.joint_stop x link_45.ribbon at (0.0, 0.0, 0.0, 0.0, 61.5, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A6.stator x link_12.pad at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: A6.stator x link_12.plate at (0.0, 0.0, 0.0, -70.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A6.stator x link_12.ribbon at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: A6.stator x link_12.stop at (0.0, 0.0, 0.0, -82.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: A6.stator x link_12.top at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 3.1 mm)",
+  "rule 4: A6.stator x link_23.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: A6.stator x link_34.plate at (0.0, 0.0, 0.0, 0.0, 107.5, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: A6.stator x link_34.ribbon at (0.0, 0.0, 0.0, -146.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+  "rule 4: A6.stator x link_45.ribbon at (0.0, 0.0, 0.0, 0.0, 57.5, 0.0) deg (single, overlap about 0.5 mm)",
+  "rule 4: A6.xl330 x link_12.pad at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 3.2 mm)",
+  "rule 4: A6.xl330 x link_12.ribbon at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 3.2 mm)",
+  "rule 4: A6.xl330 x link_12.rotor_heads at (0.0, 0.0, 0.0, -78.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: A6.xl330 x link_12.top at (0.0, 0.0, 0.0, -76.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: A6.xl330 x link_23.ribbon at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: A6.xl330 x link_34.plate at (0.0, 0.0, 0.0, 0.0, 129.5, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.insert_heads x link_45.plate at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: link_12.pad x link_23.ribbon at (0.0, -16.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: link_12.pad x link_34.insert_heads at (0.0, -128.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: link_12.pad x link_34.plate at (0.0, -88.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.pad x link_34.ribbon at (0.0, -88.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.pad x link_45.insert_heads at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_12.pad x link_45.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_12.pad x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+  "rule 4: link_12.pad x link_56.plate at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 2.6 mm)",
+  "rule 4: link_12.pad x link_56.rotor_heads at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.pad x link_56.stop at (0.0, 0.0, 0.0, -148.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: link_12.pad x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+  "rule 4: link_12.plate x link_34.plate at (0.0, -28.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: link_12.plate x link_34.ribbon at (0.0, -42.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.plate x link_45.plate at (0.0, 0.0, 0.0, -96.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: link_12.plate x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.3 mm)",
+  "rule 4: link_12.plate x link_56.plate at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.ribbon x link_34.insert_heads at (0.0, -100.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.ribbon x link_34.plate at (0.0, -68.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.ribbon x link_34.ribbon at (0.0, -64.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.ribbon x link_45.insert_heads at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_12.ribbon x link_45.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_12.ribbon x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+  "rule 4: link_12.ribbon x link_56.plate at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 2.7 mm)",
+  "rule 4: link_12.ribbon x link_56.rotor_heads at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_12.ribbon x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+  "rule 4: link_12.rotor_heads x link_23.ribbon at (0.0, -18.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: link_12.rotor_heads x link_45.insert_heads at (0.0, 0.0, 0.0, -114.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.rotor_heads x link_45.plate at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.rotor_heads x link_56.pad at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.rotor_heads x link_56.plate at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+  "rule 4: link_12.rotor_heads x link_56.stop at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: link_12.rotor_heads x link_56.top at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.stop x link_34.plate at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_12.stop x link_34.ribbon at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_12.stop x link_45.plate at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: link_12.stop x link_56.pad at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: link_12.stop x link_56.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: link_12.stop x link_56.ribbon at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: link_12.top x link_23.ribbon at (0.0, -26.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+  "rule 4: link_12.top x link_45.plate at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+  "rule 4: link_12.top x link_56.pad at (0.0, 0.0, 0.0, -132.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_12.top x link_56.plate at (0.0, 0.0, 0.0, -74.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_12.top x link_56.ribbon at (0.0, 0.0, 0.0, -132.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_12.top x link_56.rotor_heads at (0.0, 0.0, 0.0, -140.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_12.top x link_56.top at (0.0, 0.0, 0.0, -126.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+  "rule 4: link_23.pad x link_45.insert_heads at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+  "rule 4: link_23.pad x link_45.plate at (0.0, 0.0, 0.0, -100.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+  "rule 4: link_23.ribbon x link_45.insert_heads at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: link_23.ribbon x link_45.plate at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.2 mm)",
+  "rule 4: link_23.ribbon x link_56.insert_heads at (0.0, 0.0, 0.0, -102.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+  "rule 4: link_23.ribbon x link_56.pad at (0.0, 0.0, 0.0, 133.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: link_23.ribbon x link_56.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: link_23.ribbon x link_56.ribbon at (0.0, 0.0, 0.0, 143.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_23.ribbon x link_56.rotor_heads at (0.0, 0.0, 0.0, 139.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_23.ribbon x link_56.stop at (0.0, 0.0, 0.0, 137.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: link_23.ribbon x link_56.top at (0.0, 0.0, 0.0, 141.5, 0.0, 0.0) deg (single, overlap about 2.2 mm)",
+  "rule 4: link_23.rotor_heads x link_45.plate at (0.0, 0.0, 0.0, -114.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: link_23.stop x link_45.insert_heads at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+  "rule 4: link_23.stop x link_45.plate at (0.0, 0.0, 0.0, -100.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+  "rule 4: link_23.top x link_45.insert_heads at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+  "rule 4: link_23.top x link_45.plate at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+  "rule 4: link_34.ribbon x link_45.plate at (0.0, 0.0, 0.0, 117.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+  "rule 4: link_34.ribbon x link_56.pad at (0.0, 0.0, 0.0, 123.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: link_34.ribbon x link_56.plate at (0.0, 0.0, 0.0, 139.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+  "rule 4: link_34.ribbon x link_56.ribbon at (0.0, 0.0, 0.0, 127.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+  "rule 4: link_45.plate x link_56.plate at (0.0, 0.0, 0.0, 0.0, 5.5, 0.0) deg (single, overlap about 0.6 mm)",
+  "rule 4: A1.joint_stop x A4.xl330 at (-164.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+  "rule 4: A1.joint_stop x A6.xl330 at (0.0, 0.0, 0.0, -94.5, -44.5, 0.0) deg (pair, overlap about 1.2 mm)",
+  "rule 4: A1.joint_stop x link_23.ribbon at (-104.5, -74.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.1 mm)",
+  "rule 4: A1.joint_stop x link_34.plate at (-164.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: A1.joint_stop x link_34.ribbon at (-164.5, -124.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: A1.joint_stop x link_45.insert_heads at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.4 mm)",
+  "rule 4: A1.joint_stop x link_45.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.9 mm)",
+  "rule 4: A1.joint_stop x link_56.stop at (0.0, 0.0, 0.0, -134.5, 85.5, 0.0) deg (pair, overlap about 0.4 mm)",
+  "rule 4: A1.stator x A5.xl330 at (0.0, 65.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 6.5 mm)",
+  "rule 4: A1.stator x link_45.insert_heads at (0.0, 65.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: A1.stator x link_56.stop at (0.0, 45.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.7 mm)",
+  "rule 4: A1.xl330 x A4.xl330 at (35.5, -164.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.6 mm)",
+  "rule 4: A1.xl330 x A5.xl330 at (0.0, 65.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.3 mm)",
+  "rule 4: A1.xl330 x A6.joint_stop at (0.0, 0.0, 0.0, -94.5, -34.5, 0.0) deg (pair, overlap about 0.1 mm)",
+  "rule 4: A1.xl330 x link_34.insert_heads at (45.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.8 mm)",
+  "rule 4: A1.xl330 x link_34.plate at (55.5, -164.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+  "rule 4: A1.xl330 x link_34.ribbon at (55.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+  "rule 4: A1.xl330 x link_45.insert_heads at (0.0, 25.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+  "rule 4: A1.xl330 x link_45.plate at (0.0, 25.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+  "rule 4: A1.xl330 x link_56.stop at (0.0, 55.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: A2.joint_stop x A5.stator at (0.0, 0.0, -34.5, 65.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x A5.xl330 at (0.0, 0.0, -34.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x A6.stator at (0.0, 0.0, -44.5, 115.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x A6.xl330 at (0.0, 0.0, 5.5, -94.5, 0.0, 0.0) deg (pair, overlap about 0.4 mm)",
+  "rule 4: A2.joint_stop x link_56.pad at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x link_56.plate at (0.0, 0.0, -44.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x link_56.ribbon at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.joint_stop x link_56.rotor_heads at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 0.2 mm)",
+  "rule 4: A2.stator x A5.joint_stop at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.stator x A6.joint_stop at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.stator x A6.stator at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 6.6 mm)",
+  "rule 4: A2.stator x A6.xl330 at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 3.1 mm)",
+  "rule 4: A2.stator x link_56.insert_heads at (0.0, 0.0, -34.5, 95.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: A2.stator x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 4.0 mm)",
+  "rule 4: A2.stator x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 8.0 mm)",
+  "rule 4: A2.stator x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 4.0 mm)",
+  "rule 4: A2.stator x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A2.stator x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: A2.xl330 x A6.joint_stop at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A2.xl330 x A6.stator at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 2.4 mm)",
+  "rule 4: A2.xl330 x A6.xl330 at (0.0, 0.0, 0.0, -104.5, 95.5, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A2.xl330 x link_34.ribbon at (0.0, -164.5, -14.5, 0.0, 0.0, 0.0) deg (pair, overlap about 4.2 mm)",
+  "rule 4: A2.xl330 x link_56.insert_heads at (0.0, 0.0, -34.5, 105.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: A2.xl330 x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+  "rule 4: A2.xl330 x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.5 mm)",
+  "rule 4: A2.xl330 x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+  "rule 4: A2.xl330 x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A2.xl330 x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 4.2 mm)",
+  "rule 4: A5.joint_stop x link_12.pad at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A5.joint_stop x link_12.ribbon at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A5.joint_stop x link_12.top at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.3 mm)",
+  "rule 4: A5.joint_stop x link_23.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 0.6 mm)",
+  "rule 4: A5.stator x link_23.stop at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: A5.xl330 x link_23.rotor_heads at (0.0, 0.0, -34.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A5.xl330 x link_23.stop at (0.0, 0.0, -34.5, 55.5, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+  "rule 4: A6.joint_stop x link_12.pad at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+  "rule 4: A6.joint_stop x link_12.plate at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+  "rule 4: A6.joint_stop x link_12.ribbon at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A6.joint_stop x link_23.ribbon at (0.0, 0.0, 0.0, -164.5, -24.5, 0.0) deg (pair, overlap about 2.9 mm)",
+  "rule 4: A6.stator x link_12.insert_heads at (0.0, 0.0, 0.0, -114.5, 95.5, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: A6.stator x link_12.rotor_heads at (0.0, 0.0, 5.5, -104.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A6.stator x link_23.pad at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 6.5 mm)",
+  "rule 4: A6.stator x link_23.rotor_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A6.stator x link_23.stop at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: A6.stator x link_23.top at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: A6.stator x link_34.insert_heads at (0.0, 0.0, 0.0, -164.5, 125.5, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: A6.xl330 x link_12.insert_heads at (0.0, 0.0, 0.0, -114.5, 95.5, 0.0) deg (pair, overlap about 2.3 mm)",
+  "rule 4: A6.xl330 x link_12.plate at (0.0, 0.0, 0.0, -134.5, 95.5, 0.0) deg (pair, overlap about 1.3 mm)",
+  "rule 4: A6.xl330 x link_12.stop at (0.0, 0.0, 0.0, -104.5, 15.5, 0.0) deg (pair, overlap about 2.3 mm)",
+  "rule 4: A6.xl330 x link_23.pad at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 2.2 mm)",
+  "rule 4: A6.xl330 x link_23.rotor_heads at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: A6.xl330 x link_23.stop at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: A6.xl330 x link_23.top at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 0.1 mm)",
+  "rule 4: A6.xl330 x link_34.insert_heads at (0.0, 0.0, 0.0, -164.5, 164.5, 0.0) deg (pair, overlap about 0.1 mm)",
+  "rule 4: A6.xl330 x link_34.ribbon at (0.0, 0.0, 0.0, -164.5, 25.5, 0.0) deg (pair, overlap about 2.7 mm)",
+  "rule 4: link_12.insert_heads x link_56.insert_heads at (0.0, 0.0, 0.0, -94.5, 65.5, 0.0) deg (pair, overlap about 0.7 mm)",
+  "rule 4: link_12.insert_heads x link_56.plate at (0.0, 0.0, 0.0, -134.5, 85.5, 0.0) deg (pair, overlap about 1.4 mm)",
+  "rule 4: link_12.pad x link_56.insert_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.0 mm)",
+  "rule 4: link_12.pad x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 5.5 mm)",
+  "rule 4: link_12.plate x link_56.insert_heads at (0.0, 0.0, 0.0, -104.5, 15.5, 0.0) deg (pair, overlap about 2.5 mm)",
+  "rule 4: link_12.plate x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.4 mm)",
+  "rule 4: link_12.plate x link_56.stop at (0.0, 0.0, 0.0, -154.5, -114.5, 0.0) deg (pair, overlap about 0.4 mm)",
+  "rule 4: link_12.ribbon x link_56.insert_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+  "rule 4: link_12.ribbon x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 5.5 mm)",
+  "rule 4: link_12.ribbon x link_56.stop at (0.0, 0.0, 0.0, -154.5, -114.5, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: link_12.rotor_heads x link_56.insert_heads at (0.0, 0.0, -44.5, 125.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_12.rotor_heads x link_56.ribbon at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_12.stop x link_34.insert_heads at (0.0, -114.5, -4.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: link_12.stop x link_56.stop at (0.0, 0.0, 0.0, -144.5, -114.5, 0.0) deg (pair, overlap about 1.7 mm)",
+  "rule 4: link_12.top x link_45.insert_heads at (0.0, 75.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.8 mm)",
+  "rule 4: link_12.top x link_56.insert_heads at (0.0, 0.0, -4.5, -84.5, 0.0, 0.0) deg (pair, overlap about 2.5 mm)",
+  "rule 4: link_12.top x link_56.stop at (0.0, 125.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 2.0 mm)",
+  "rule 4: link_23.pad x link_56.insert_heads at (0.0, 0.0, -34.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: link_23.pad x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: link_23.pad x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 8.0 mm)",
+  "rule 4: link_23.pad x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: link_23.pad x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.pad x link_56.stop at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: link_23.pad x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: link_23.rotor_heads x link_56.pad at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.rotor_heads x link_56.plate at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.rotor_heads x link_56.ribbon at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.rotor_heads x link_56.stop at (0.0, 0.0, 5.5, -144.5, 0.0, 0.0) deg (pair, overlap about 0.6 mm)",
+  "rule 4: link_23.rotor_heads x link_56.top at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.stop x link_56.insert_heads at (0.0, 0.0, 5.5, -54.5, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+  "rule 4: link_23.stop x link_56.pad at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 1.7 mm)",
+  "rule 4: link_23.stop x link_56.plate at (0.0, 0.0, -34.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: link_23.stop x link_56.rotor_heads at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 0.9 mm)",
+  "rule 4: link_23.stop x link_56.top at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+  "rule 4: link_23.top x link_56.insert_heads at (0.0, 0.0, -34.5, 115.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+  "rule 4: link_23.top x link_56.pad at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: link_23.top x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: link_23.top x link_56.ribbon at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+  "rule 4: link_23.top x link_56.rotor_heads at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+  "rule 4: link_23.top x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 0.4 mm)",
+  "rule 4: link_34.plate x link_56.insert_heads at (0.0, 0.0, 0.0, -144.5, 95.5, 0.0) deg (pair, overlap about 0.7 mm)",
+  "rule 4: link_34.plate x link_56.plate at (0.0, 0.0, 0.0, -164.5, 95.5, 0.0) deg (pair, overlap about 2.6 mm)",
+  "rule 4: link_34.ribbon x link_56.insert_heads at (0.0, 0.0, 0.0, -164.5, 15.5, 0.0) deg (pair, overlap about 3.0 mm)",
+  "rule 4: link_34.ribbon x link_56.stop at (0.0, 0.0, 0.0, 125.5, -94.5, 0.0) deg (pair, overlap about 0.8 mm)",
+  "rule 4: A1.joint_stop x A5.xl330 at (-104.4, -101.4, 19.6, -134.3, 130.3, 60.1) deg (random, overlap about 0.7 mm)",
+  "rule 4: A1.joint_stop x link_56.top at (-70.1, 45.2, -3.3, -125.6, -146.4, -78.1) deg (random, overlap about 2.5 mm)",
+  "rule 4: A2.joint_stop x link_56.top at (12.0, -1.4, 7.7, -151.1, 102.2, 106.2) deg (random, overlap about 2.9 mm)",
+  "rule 4: A2.stator x link_56.stop at (121.7, -110.7, -37.6, 65.8, -90.5, 175.3) deg (random, overlap about 2.8 mm)",
+  "rule 4: A2.xl330 x link_56.stop at (121.7, -110.7, -37.6, 65.8, -90.5, 175.3) deg (random, overlap about 2.8 mm)",
+  "rule 4: A6.joint_stop x link_12.top at (39.4, -1.4, -25.9, 54.9, 151.0, -133.1) deg (random, overlap about 0.3 mm)",
+  "rule 4: A6.joint_stop x link_23.pad at (-106.2, 61.4, -14.8, 127.0, 161.7, -174.7) deg (random, overlap about 2.9 mm)",
+  "rule 4: A6.joint_stop x link_23.rotor_heads at (-79.1, -94.9, -15.1, 32.5, 162.8, -115.1) deg (random, overlap about 0.3 mm)",
+  "rule 4: A6.joint_stop x link_23.stop at (64.3, -147.3, 14.8, -76.8, -15.3, 88.8) deg (random, overlap about 0.2 mm)",
+  "rule 4: A6.joint_stop x link_23.top at (10.4, -146.3, 17.4, -95.0, -14.8, -94.9) deg (random, overlap about 1.0 mm)",
+  "rule 4: link_12.insert_heads x link_56.ribbon at (87.6, -124.0, 6.1, -126.2, 67.5, -33.2) deg (random, overlap about 1.6 mm)",
+  "rule 4: link_23.rotor_heads x link_56.insert_heads at (-16.3, -3.1, -24.3, 128.4, -153.7, 121.4) deg (random, overlap about 0.2 mm)",
+  "rule 4: link_23.stop x link_56.ribbon at (26.9, 66.0, 11.1, -119.0, -15.1, 19.8) deg (random, overlap about 1.8 mm)",
+  "rule 4: link_23.top x link_56.stop at (-0.1, -150.0, 11.7, -147.8, -14.9, 77.6) deg (random, overlap about 1.1 mm)"
+ ],
+ "rules": {
+  "1": {
+   "codes": [
+    "R1 crash: first-joint seed (first_hint, EXO-524)",
+    "R1 budget: axis-sign enumeration not finished"
+   ],
+   "links": [
+    {
+     "connected": true,
+     "name": "link_12",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "name": "link_23",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "name": "link_34",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "name": "link_45",
+     "problems": [],
+     "status": "planned"
+    },
+    {
+     "connected": true,
+     "name": "link_56",
+     "problems": [],
+     "status": "planned"
+    }
+   ],
+   "links_needed": 5,
+   "links_planned": 5,
+   "pass": false,
+   "reasons": [
+    "crash (first module seed): sweepgen.first_hint seeds [0.0, 0.0, 1.0] for joint1, parallel to its axis (0.000, 0.000, 1.000): armgen.module_frame raises ValueError (EXO-524)",
+    "budget: 6 of 16 axis-sign combinations tried in 1587 s of CPU (budget 1800 s of CPU; 1690 s wall)"
+   ]
+  },
+  "2": {
+   "axes": {
+    "fk_poses": 25,
+    "fk_worst_angle_rad": 2.9802322387695312e-08,
+    "fk_worst_off_line_mm": 1.4510780572443112e-13,
+    "joints": [
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "joint1",
+      "module": "A1",
+      "off_line_mm": 0.0,
+      "slide_mm": 0.0
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "joint2",
+      "module": "A2",
+      "off_line_mm": 1.4210854715202004e-14,
+      "slide_mm": 0.0
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "joint3",
+      "module": "A3",
+      "off_line_mm": 2.951479954452811e-14,
+      "slide_mm": 24.50000000066113
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "joint4",
+      "module": "A4",
+      "off_line_mm": 2.812542197807192e-14,
+      "slide_mm": 57.00000000066112
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": -1,
+      "joint": "joint5",
+      "module": "A5",
+      "off_line_mm": 2.842170943040401e-14,
+      "slide_mm": 0.0
+     },
+     {
+      "angle_rad": 0.0,
+      "axis_sign": 1,
+      "joint": "joint6",
+      "module": "A6",
+      "off_line_mm": 0.0,
+      "slide_mm": 31.550781249999957
+     }
+    ],
+    "pass": true,
+    "reasons": []
+   },
+   "encoder": {
+    "joints": [
+     {
+      "module": "A1",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the lower stop contact of link_12"
+     },
+     {
+      "module": "A2",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the lower stop contact of link_23"
+     },
+     {
+      "module": "A3",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the lower stop contact of link_34"
+     },
+     {
+      "module": "A4",
+      "pass": true,
+      "sign": 1,
+      "zero_reference": "the lower stop contact of link_45"
+     },
+     {
+      "module": "A5",
+      "pass": true,
+      "sign": -1,
+      "zero_reference": "the lower stop contact of link_56"
+     },
+     {
+      "module": "A6",
+      "pass": false,
+      "sign": 1,
+      "why": "no physical zero reference: the link goes on the rotor in any of four positions (EXO-370) and no stop of this joint is carried by a link, so nothing in the plan fixes the encoder offset"
+     }
+    ],
+    "pass": false,
+    "reasons": [
+     "A6 (joint6): no physical zero reference: the link goes on the rotor in any of four positions (EXO-370) and no stop of this joint is carried by a link, so nothing in the plan fixes the encoder offset"
+    ]
+   },
+   "end_mount": {
+    "pass": false,
+    "reasons": [
+     "no end mount: nothing on the last joint's rotor carries the URDF tip frame (link6); gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none"
+    ]
+   },
+   "pass": false
+  },
+  "3": {
+   "classes": {
+    "over_cap": 0,
+    "stop": 0,
+    "turns": 6
+   },
+   "codes": [
+    "R3 needs more than one turn or no stop",
+    "R3 needs more than one turn or no stop",
+    "R3 needs more than one turn or no stop",
+    "R3 needs more than one turn or no stop",
+    "R3 needs more than one turn or no stop",
+    "R3 needs more than one turn or no stop"
+   ],
+   "coverage_mean": 0.40664943881588683,
+   "degrees_lost": 4079.5779513082334,
+   "joints": [
+    {
+     "carrier": "link_12",
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 0.2879793265790643,
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        164.99999999999991,
+        195.00000000000003
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": -180.0
+     },
+     "device_free": false,
+     "device_interval_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "engagement_mm": {
+      "axial": 3.2,
+      "radial": 4.949999999999999
+     },
+     "joint": "joint1",
+     "module": "A1",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg"
+     ],
+     "range_lost_deg": 815.9155902616467,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "stop_travel_deg": 329.9999999999999,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    },
+    {
+     "carrier": "link_23",
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 0.2879793265790643,
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        164.99999999999991,
+        195.00000000000003
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": -180.0
+     },
+     "device_free": false,
+     "device_interval_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "engagement_mm": {
+      "axial": 3.2,
+      "radial": 4.949999999999999
+     },
+     "joint": "joint2",
+     "module": "A2",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg"
+     ],
+     "range_lost_deg": 815.9155902616467,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "stop_travel_deg": 329.9999999999999,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    },
+    {
+     "carrier": "link_34",
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 0.2879793265790643,
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        164.99999999999991,
+        195.00000000000003
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": -180.0
+     },
+     "device_free": false,
+     "device_interval_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "engagement_mm": {
+      "axial": 3.2,
+      "radial": 4.949999999999999
+     },
+     "joint": "joint3",
+     "module": "A3",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg"
+     ],
+     "range_lost_deg": 815.9155902616467,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "stop_travel_deg": 329.9999999999999,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    },
+    {
+     "carrier": "link_45",
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 0.2879793265790643,
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        164.99999999999991,
+        195.00000000000003
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": -180.0
+     },
+     "device_free": false,
+     "device_interval_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "engagement_mm": {
+      "axial": 3.2,
+      "radial": 4.949999999999999
+     },
+     "joint": "joint4",
+     "module": "A4",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg"
+     ],
+     "range_lost_deg": 815.9155902616467,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "stop_travel_deg": 329.9999999999999,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    },
+    {
+     "carrier": "link_56",
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 0.2879793265790643,
+     "dead_wedge": {
+      "lost_intervals_deg": [
+       [
+        164.99999999999991,
+        195.00000000000003
+       ]
+      ],
+      "stop_interval_centre_deg": -2.842170943040401e-14,
+      "urdf_midpoint_deg": 0.0,
+      "wedge_centre_deg": -180.0
+     },
+     "device_free": false,
+     "device_interval_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "engagement_mm": {
+      "axial": 3.2,
+      "radial": 4.949999999999999
+     },
+     "joint": "joint5",
+     "module": "A5",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg"
+     ],
+     "range_lost_deg": 815.9155902616467,
+     "stop_contacts_deg": [
+      -164.99999999999997,
+      164.99999999999991
+     ],
+     "stop_travel_deg": 329.9999999999999,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    },
+    {
+     "carrier": null,
+     "class": "turns",
+     "class_name": "360 deg or more, or continuous",
+     "codes": [
+      "R3 needs more than one turn or no stop"
+     ],
+     "coverage": 1.0,
+     "device_free": true,
+     "device_interval_deg": null,
+     "joint": "joint6",
+     "module": "A6",
+     "pass": false,
+     "problems": [
+      "needs more than one turn or no stop (1145.9 deg)"
+     ],
+     "range_lost_deg": 0.0,
+     "urdf_lower_deg": -572.9577951308232,
+     "urdf_range_deg": 1145.9155902616465,
+     "urdf_upper_deg": 572.9577951308232,
+     "would_pass_at_cap": {
+      "340": false,
+      "350": false
+     }
+    }
+   ],
+   "joints_full_range": 0,
+   "joints_total": 6,
+   "pass": false,
+   "reasons": [
+    "A1 (joint1): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+    "A2 (joint2): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+    "A3 (joint3): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+    "A4 (joint4): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+    "A5 (joint5): needs more than one turn or no stop (1145.9 deg); the plan stops it after 330.0 deg",
+    "A6 (joint6): needs more than one turn or no stop (1145.9 deg)"
+   ],
+   "would_pass_at_cap": {
+    "340": false,
+    "350": false
+   }
+  },
+  "4": {
+   "alone": {
+    "joint1": {
+     "blocked_deg": [],
+     "first_contact": {
+      "down": null,
+      "up": null
+     },
+     "free_share": 1.0,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "joint2": {
+     "blocked_deg": [
+      [
+       -164.5,
+       -16.5
+      ],
+      [
+       115.5,
+       139.5
+      ],
+      [
+       145.5,
+       153.5
+      ],
+      [
+       164.5,
+       164.5
+      ]
+     ],
+     "first_contact": {
+      "down": {
+       "by": [
+        "link_12.pad x link_23.ribbon"
+       ],
+       "deg": -14.87
+      },
+      "up": {
+       "by": [
+        "A1.xl330 x link_56.insert_heads"
+       ],
+       "deg": 114.06
+      }
+     },
+     "free_share": 0.3918844984802433,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "joint3": {
+     "blocked_deg": [
+      [
+       -36.5,
+       -2.5
+      ]
+     ],
+     "first_contact": {
+      "down": {
+       "by": [
+        "link_12.plate x link_34.plate"
+       ],
+       "deg": -0.78
+      },
+      "up": null
+     },
+     "free_share": 0.5023708206686929,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "joint4": {
+     "blocked_deg": [
+      [
+       -164.5,
+       -62.5
+      ],
+      [
+       117.5,
+       164.5
+      ]
+     ],
+     "first_contact": {
+      "down": {
+       "by": [
+        "link_12.pad x link_56.plate",
+        "link_12.ribbon x link_56.plate"
+       ],
+       "deg": -60.59
+      },
+      "up": {
+       "by": [
+        "link_34.ribbon x link_45.plate"
+       ],
+       "deg": 117.47
+      }
+     },
+     "free_share": 0.5412158054711248,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "joint5": {
+     "blocked_deg": [
+      [
+       5.5,
+       164.5
+      ]
+     ],
+     "first_contact": {
+      "down": null,
+      "up": {
+       "by": [
+        "link_45.plate x link_56.plate"
+       ],
+       "deg": 4.47
+      }
+     },
+     "free_share": 0.5135866261398178,
+     "full_turn": false,
+     "reference_deg": 0.0,
+     "samples": 167,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -164.49999999999997,
+      164.49999999999991
+     ]
+    },
+    "joint6": {
+     "blocked_deg": [],
+     "free_share": 1.0,
+     "full_turn": true,
+     "reference_deg": 0.0,
+     "samples": 180,
+     "step_deg": 2.0,
+     "swept_deg": [
+      -180.0,
+      180.0
+     ]
+    }
+   },
+   "body_pair_checks": 127801,
+   "codes": [
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, one joint alone",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, neighbouring joints",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose",
+    "R4 collision, random whole-arm pose"
+   ],
+   "collision_free_share_random": 0.241,
+   "evaluated": true,
+   "exempt_pairs": [
+    "A1.joint_stop x link_12.stop",
+    "A1.joint_stop x link_12.top",
+    "A1.stator x link_12.top",
+    "A1.xl330 x link_12.top",
+    "A2.joint_stop x link_23.stop",
+    "A2.joint_stop x link_23.top",
+    "A2.stator x link_23.top",
+    "A2.xl330 x link_23.top",
+    "A3.joint_stop x link_34.stop",
+    "A3.joint_stop x link_34.top",
+    "A3.stator x link_34.top",
+    "A3.xl330 x link_34.top",
+    "A4.joint_stop x link_45.stop",
+    "A4.joint_stop x link_45.top",
+    "A4.stator x link_45.top",
+    "A4.xl330 x link_45.top",
+    "A5.joint_stop x link_56.stop",
+    "A5.joint_stop x link_56.top",
+    "A5.stator x link_56.top",
+    "A5.xl330 x link_56.top"
+   ],
+   "free_range_alone_mean": 0.6581762917933132,
+   "home_collisions": [],
+   "pass": false,
+   "poses": {
+    "home": 1,
+    "pair": 5848,
+    "random": 2000,
+    "single": 1015
+   },
+   "reasons": [
+    "A1.joint_stop x A5.stator at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+    "A1.joint_stop x A6.stator at (0.0, 0.0, 0.0, -78.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "A1.joint_stop x link_56.pad at (0.0, 0.0, 0.0, -138.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "A1.joint_stop x link_56.plate at (0.0, 0.0, 0.0, -102.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "A1.joint_stop x link_56.ribbon at (0.0, 0.0, 0.0, -138.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+    "A1.stator x A4.xl330 at (0.0, -118.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "A1.stator x A5.joint_stop at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+    "A1.stator x A5.stator at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.9 mm)",
+    "A1.stator x A6.joint_stop at (0.0, 0.0, 0.0, -84.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "A1.stator x A6.stator at (0.0, 0.0, 0.0, -64.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+    "A1.stator x A6.xl330 at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "A1.stator x link_23.ribbon at (0.0, -26.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+    "A1.stator x link_34.insert_heads at (0.0, -110.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A1.stator x link_34.plate at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "A1.stator x link_34.ribbon at (0.0, -82.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "A1.stator x link_45.plate at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A1.stator x link_56.insert_heads at (0.0, 149.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+    "A1.stator x link_56.pad at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 2.9 mm)",
+    "A1.stator x link_56.plate at (0.0, 145.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "A1.stator x link_56.ribbon at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "A1.stator x link_56.rotor_heads at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "A1.stator x link_56.top at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A1.xl330 x A5.joint_stop at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A1.xl330 x A5.stator at (0.0, 0.0, 0.0, -118.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+    "A1.xl330 x A6.stator at (0.0, 0.0, 0.0, -66.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "A1.xl330 x A6.xl330 at (0.0, 0.0, 0.0, -80.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A1.xl330 x link_23.ribbon at (0.0, -40.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.2 mm)",
+    "A1.xl330 x link_56.insert_heads at (0.0, 115.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+    "A1.xl330 x link_56.pad at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "A1.xl330 x link_56.plate at (0.0, 117.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "A1.xl330 x link_56.ribbon at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 3.5 mm)",
+    "A1.xl330 x link_56.rotor_heads at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A1.xl330 x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "A2.joint_stop x link_45.insert_heads at (0.0, 0.0, 0.0, -142.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A2.joint_stop x link_45.plate at (0.0, 0.0, 0.0, -146.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "A2.stator x A4.xl330 at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.6 mm)",
+    "A2.stator x A5.stator at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A2.stator x A5.xl330 at (0.0, 0.0, 0.0, -94.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "A2.stator x link_34.insert_heads at (0.0, 0.0, -4.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+    "A2.stator x link_45.plate at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "A2.xl330 x A4.stator at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 4.0 mm)",
+    "A2.xl330 x A4.xl330 at (0.0, 0.0, -10.5, 0.0, 0.0, 0.0) deg (single, overlap about 4.9 mm)",
+    "A2.xl330 x A5.stator at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "A2.xl330 x A5.xl330 at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+    "A2.xl330 x link_34.insert_heads at (0.0, 0.0, -8.5, 0.0, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+    "A2.xl330 x link_34.plate at (0.0, 0.0, -6.5, 0.0, 0.0, 0.0) deg (single, overlap about 6.3 mm)",
+    "A2.xl330 x link_45.plate at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A4.stator x A6.joint_stop at (0.0, 0.0, 0.0, 0.0, 105.5, 0.0) deg (single, overlap about 0.1 mm)",
+    "A4.stator x A6.stator at (0.0, 0.0, 0.0, 0.0, 105.5, 0.0) deg (single, overlap about 0.3 mm)",
+    "A4.stator x link_12.insert_heads at (0.0, 0.0, -4.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+    "A4.xl330 x A6.joint_stop at (0.0, 0.0, 0.0, 0.0, 109.5, 0.0) deg (single, overlap about 0.4 mm)",
+    "A4.xl330 x A6.stator at (0.0, 0.0, 0.0, 0.0, 107.5, 0.0) deg (single, overlap about 0.8 mm)",
+    "A4.xl330 x A6.xl330 at (0.0, 0.0, 0.0, 0.0, 135.5, 0.0) deg (single, overlap about 0.8 mm)",
+    "A4.xl330 x link_12.insert_heads at (0.0, 0.0, -8.5, 0.0, 0.0, 0.0) deg (single, overlap about 3.0 mm)",
+    "A4.xl330 x link_12.pad at (0.0, -112.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "A4.xl330 x link_12.plate at (0.0, -94.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "A4.xl330 x link_12.ribbon at (0.0, -104.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "A4.xl330 x link_12.stop at (0.0, -122.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "A5.stator x link_12.pad at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "A5.stator x link_12.plate at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A5.stator x link_12.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "A5.stator x link_12.rotor_heads at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "A5.stator x link_12.stop at (0.0, 0.0, 0.0, -128.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A5.stator x link_12.top at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 2.7 mm)",
+    "A5.stator x link_23.pad at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+    "A5.stator x link_23.ribbon at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A5.stator x link_23.rotor_heads at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "A5.stator x link_23.top at (0.0, 0.0, 0.0, -118.5, 0.0, 0.0) deg (single, overlap about 1.3 mm)",
+    "A5.stator x link_34.ribbon at (0.0, 0.0, 0.0, 123.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "A5.xl330 x link_12.pad at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A5.xl330 x link_12.ribbon at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A5.xl330 x link_12.rotor_heads at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "A5.xl330 x link_12.stop at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A5.xl330 x link_12.top at (0.0, 0.0, 0.0, -126.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "A5.xl330 x link_23.pad at (0.0, 0.0, 0.0, -96.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+    "A5.xl330 x link_23.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "A5.xl330 x link_23.top at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "A6.joint_stop x link_34.plate at (0.0, 0.0, 0.0, 0.0, 123.5, 0.0) deg (single, overlap about 0.2 mm)",
+    "A6.joint_stop x link_34.ribbon at (0.0, 0.0, 0.0, -156.5, 0.0, 0.0) deg (single, overlap about 2.2 mm)",
+    "A6.joint_stop x link_45.ribbon at (0.0, 0.0, 0.0, 0.0, 61.5, 0.0) deg (single, overlap about 0.3 mm)",
+    "A6.stator x link_12.pad at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "A6.stator x link_12.plate at (0.0, 0.0, 0.0, -70.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "A6.stator x link_12.ribbon at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "A6.stator x link_12.stop at (0.0, 0.0, 0.0, -82.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "A6.stator x link_12.top at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 3.1 mm)",
+    "A6.stator x link_23.ribbon at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "A6.stator x link_34.plate at (0.0, 0.0, 0.0, 0.0, 107.5, 0.0) deg (single, overlap about 0.3 mm)",
+    "A6.stator x link_34.ribbon at (0.0, 0.0, 0.0, -146.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+    "A6.stator x link_45.ribbon at (0.0, 0.0, 0.0, 0.0, 57.5, 0.0) deg (single, overlap about 0.5 mm)",
+    "A6.xl330 x link_12.pad at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 3.2 mm)",
+    "A6.xl330 x link_12.ribbon at (0.0, 0.0, 0.0, -72.5, 0.0, 0.0) deg (single, overlap about 3.2 mm)",
+    "A6.xl330 x link_12.rotor_heads at (0.0, 0.0, 0.0, -78.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "A6.xl330 x link_12.top at (0.0, 0.0, 0.0, -76.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "A6.xl330 x link_23.ribbon at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "A6.xl330 x link_34.plate at (0.0, 0.0, 0.0, 0.0, 129.5, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.insert_heads x link_45.plate at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "link_12.pad x link_23.ribbon at (0.0, -16.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "link_12.pad x link_34.insert_heads at (0.0, -128.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "link_12.pad x link_34.plate at (0.0, -88.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.pad x link_34.ribbon at (0.0, -88.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.pad x link_45.insert_heads at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_12.pad x link_45.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_12.pad x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+    "link_12.pad x link_56.plate at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 2.6 mm)",
+    "link_12.pad x link_56.rotor_heads at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.pad x link_56.stop at (0.0, 0.0, 0.0, -148.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "link_12.pad x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+    "link_12.plate x link_34.plate at (0.0, -28.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "link_12.plate x link_34.ribbon at (0.0, -42.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.plate x link_45.plate at (0.0, 0.0, 0.0, -96.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "link_12.plate x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.3 mm)",
+    "link_12.plate x link_56.plate at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.ribbon x link_34.insert_heads at (0.0, -100.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.ribbon x link_34.plate at (0.0, -68.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.ribbon x link_34.ribbon at (0.0, -64.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.ribbon x link_45.insert_heads at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_12.ribbon x link_45.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_12.ribbon x link_56.pad at (0.0, 0.0, 0.0, -130.5, 0.0, 0.0) deg (single, overlap about 1.7 mm)",
+    "link_12.ribbon x link_56.plate at (0.0, 0.0, 0.0, -62.5, 0.0, 0.0) deg (single, overlap about 2.7 mm)",
+    "link_12.ribbon x link_56.rotor_heads at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_12.ribbon x link_56.top at (0.0, 0.0, 0.0, -124.5, 0.0, 0.0) deg (single, overlap about 2.3 mm)",
+    "link_12.rotor_heads x link_23.ribbon at (0.0, -18.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "link_12.rotor_heads x link_45.insert_heads at (0.0, 0.0, 0.0, -114.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.rotor_heads x link_45.plate at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.rotor_heads x link_56.pad at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.rotor_heads x link_56.plate at (0.0, 0.0, 0.0, -68.5, 0.0, 0.0) deg (single, overlap about 0.5 mm)",
+    "link_12.rotor_heads x link_56.stop at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "link_12.rotor_heads x link_56.top at (0.0, 0.0, 0.0, -136.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.stop x link_34.plate at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_12.stop x link_34.ribbon at (0.0, -86.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_12.stop x link_45.plate at (0.0, 0.0, 0.0, -122.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "link_12.stop x link_56.pad at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "link_12.stop x link_56.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "link_12.stop x link_56.ribbon at (0.0, 0.0, 0.0, -144.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "link_12.top x link_23.ribbon at (0.0, -26.5, 0.0, 0.0, 0.0, 0.0) deg (single, overlap about 0.8 mm)",
+    "link_12.top x link_45.plate at (0.0, 0.0, 0.0, -112.5, 0.0, 0.0) deg (single, overlap about 0.4 mm)",
+    "link_12.top x link_56.pad at (0.0, 0.0, 0.0, -132.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_12.top x link_56.plate at (0.0, 0.0, 0.0, -74.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_12.top x link_56.ribbon at (0.0, 0.0, 0.0, -132.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_12.top x link_56.rotor_heads at (0.0, 0.0, 0.0, -140.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_12.top x link_56.top at (0.0, 0.0, 0.0, -126.5, 0.0, 0.0) deg (single, overlap about 1.5 mm)",
+    "link_23.pad x link_45.insert_heads at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 1.8 mm)",
+    "link_23.pad x link_45.plate at (0.0, 0.0, 0.0, -100.5, 0.0, 0.0) deg (single, overlap about 1.6 mm)",
+    "link_23.ribbon x link_45.insert_heads at (0.0, 0.0, 0.0, -120.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "link_23.ribbon x link_45.plate at (0.0, 0.0, 0.0, -116.5, 0.0, 0.0) deg (single, overlap about 1.2 mm)",
+    "link_23.ribbon x link_56.insert_heads at (0.0, 0.0, 0.0, -102.5, 0.0, 0.0) deg (single, overlap about 0.2 mm)",
+    "link_23.ribbon x link_56.pad at (0.0, 0.0, 0.0, 133.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "link_23.ribbon x link_56.plate at (0.0, 0.0, 0.0, -106.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "link_23.ribbon x link_56.ribbon at (0.0, 0.0, 0.0, 143.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_23.ribbon x link_56.rotor_heads at (0.0, 0.0, 0.0, 139.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_23.ribbon x link_56.stop at (0.0, 0.0, 0.0, 137.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "link_23.ribbon x link_56.top at (0.0, 0.0, 0.0, 141.5, 0.0, 0.0) deg (single, overlap about 2.2 mm)",
+    "link_23.rotor_heads x link_45.plate at (0.0, 0.0, 0.0, -114.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "link_23.stop x link_45.insert_heads at (0.0, 0.0, 0.0, -98.5, 0.0, 0.0) deg (single, overlap about 0.9 mm)",
+    "link_23.stop x link_45.plate at (0.0, 0.0, 0.0, -100.5, 0.0, 0.0) deg (single, overlap about 0.7 mm)",
+    "link_23.top x link_45.insert_heads at (0.0, 0.0, 0.0, -104.5, 0.0, 0.0) deg (single, overlap about 0.3 mm)",
+    "link_23.top x link_45.plate at (0.0, 0.0, 0.0, -108.5, 0.0, 0.0) deg (single, overlap about 1.1 mm)",
+    "link_34.ribbon x link_45.plate at (0.0, 0.0, 0.0, 117.5, 0.0, 0.0) deg (single, overlap about 0.1 mm)",
+    "link_34.ribbon x link_56.pad at (0.0, 0.0, 0.0, 123.5, 0.0, 0.0) deg (single, overlap about 0.6 mm)",
+    "link_34.ribbon x link_56.plate at (0.0, 0.0, 0.0, 139.5, 0.0, 0.0) deg (single, overlap about 1.0 mm)",
+    "link_34.ribbon x link_56.ribbon at (0.0, 0.0, 0.0, 127.5, 0.0, 0.0) deg (single, overlap about 1.4 mm)",
+    "link_45.plate x link_56.plate at (0.0, 0.0, 0.0, 0.0, 5.5, 0.0) deg (single, overlap about 0.6 mm)",
+    "A1.joint_stop x A4.xl330 at (-164.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+    "A1.joint_stop x A6.xl330 at (0.0, 0.0, 0.0, -94.5, -44.5, 0.0) deg (pair, overlap about 1.2 mm)",
+    "A1.joint_stop x link_23.ribbon at (-104.5, -74.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.1 mm)",
+    "A1.joint_stop x link_34.plate at (-164.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+    "A1.joint_stop x link_34.ribbon at (-164.5, -124.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+    "A1.joint_stop x link_45.insert_heads at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.4 mm)",
+    "A1.joint_stop x link_45.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.9 mm)",
+    "A1.joint_stop x link_56.stop at (0.0, 0.0, 0.0, -134.5, 85.5, 0.0) deg (pair, overlap about 0.4 mm)",
+    "A1.stator x A5.xl330 at (0.0, 65.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 6.5 mm)",
+    "A1.stator x link_45.insert_heads at (0.0, 65.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+    "A1.stator x link_56.stop at (0.0, 45.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.7 mm)",
+    "A1.xl330 x A4.xl330 at (35.5, -164.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.6 mm)",
+    "A1.xl330 x A5.xl330 at (0.0, 65.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.3 mm)",
+    "A1.xl330 x A6.joint_stop at (0.0, 0.0, 0.0, -94.5, -34.5, 0.0) deg (pair, overlap about 0.1 mm)",
+    "A1.xl330 x link_34.insert_heads at (45.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.8 mm)",
+    "A1.xl330 x link_34.plate at (55.5, -164.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+    "A1.xl330 x link_34.ribbon at (55.5, -154.5, 0.0, 0.0, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+    "A1.xl330 x link_45.insert_heads at (0.0, 25.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+    "A1.xl330 x link_45.plate at (0.0, 25.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+    "A1.xl330 x link_56.stop at (0.0, 55.5, -34.5, 0.0, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "A2.joint_stop x A5.stator at (0.0, 0.0, -34.5, 65.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x A5.xl330 at (0.0, 0.0, -34.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x A6.stator at (0.0, 0.0, -44.5, 115.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x A6.xl330 at (0.0, 0.0, 5.5, -94.5, 0.0, 0.0) deg (pair, overlap about 0.4 mm)",
+    "A2.joint_stop x link_56.pad at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x link_56.plate at (0.0, 0.0, -44.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x link_56.ribbon at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.joint_stop x link_56.rotor_heads at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 0.2 mm)",
+    "A2.stator x A5.joint_stop at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.stator x A6.joint_stop at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.stator x A6.stator at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 6.6 mm)",
+    "A2.stator x A6.xl330 at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 3.1 mm)",
+    "A2.stator x link_56.insert_heads at (0.0, 0.0, -34.5, 95.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+    "A2.stator x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 4.0 mm)",
+    "A2.stator x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 8.0 mm)",
+    "A2.stator x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 4.0 mm)",
+    "A2.stator x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A2.stator x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "A2.xl330 x A6.joint_stop at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A2.xl330 x A6.stator at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 2.4 mm)",
+    "A2.xl330 x A6.xl330 at (0.0, 0.0, 0.0, -104.5, 95.5, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A2.xl330 x link_34.ribbon at (0.0, -164.5, -14.5, 0.0, 0.0, 0.0) deg (pair, overlap about 4.2 mm)",
+    "A2.xl330 x link_56.insert_heads at (0.0, 0.0, -34.5, 105.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+    "A2.xl330 x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+    "A2.xl330 x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.5 mm)",
+    "A2.xl330 x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+    "A2.xl330 x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A2.xl330 x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 4.2 mm)",
+    "A5.joint_stop x link_12.pad at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A5.joint_stop x link_12.ribbon at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A5.joint_stop x link_12.top at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.3 mm)",
+    "A5.joint_stop x link_23.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 0.6 mm)",
+    "A5.stator x link_23.stop at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "A5.xl330 x link_23.rotor_heads at (0.0, 0.0, -34.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A5.xl330 x link_23.stop at (0.0, 0.0, -34.5, 55.5, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+    "A6.joint_stop x link_12.pad at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 0.3 mm)",
+    "A6.joint_stop x link_12.plate at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 1.1 mm)",
+    "A6.joint_stop x link_12.ribbon at (0.0, 0.0, -54.5, 125.5, 0.0, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A6.joint_stop x link_23.ribbon at (0.0, 0.0, 0.0, -164.5, -24.5, 0.0) deg (pair, overlap about 2.9 mm)",
+    "A6.stator x link_12.insert_heads at (0.0, 0.0, 0.0, -114.5, 95.5, 0.0) deg (pair, overlap about 0.8 mm)",
+    "A6.stator x link_12.rotor_heads at (0.0, 0.0, 5.5, -104.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A6.stator x link_23.pad at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 6.5 mm)",
+    "A6.stator x link_23.rotor_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A6.stator x link_23.stop at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "A6.stator x link_23.top at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "A6.stator x link_34.insert_heads at (0.0, 0.0, 0.0, -164.5, 125.5, 0.0) deg (pair, overlap about 3.0 mm)",
+    "A6.xl330 x link_12.insert_heads at (0.0, 0.0, 0.0, -114.5, 95.5, 0.0) deg (pair, overlap about 2.3 mm)",
+    "A6.xl330 x link_12.plate at (0.0, 0.0, 0.0, -134.5, 95.5, 0.0) deg (pair, overlap about 1.3 mm)",
+    "A6.xl330 x link_12.stop at (0.0, 0.0, 0.0, -104.5, 15.5, 0.0) deg (pair, overlap about 2.3 mm)",
+    "A6.xl330 x link_23.pad at (0.0, 0.0, -44.5, 95.5, 0.0, 0.0) deg (pair, overlap about 2.2 mm)",
+    "A6.xl330 x link_23.rotor_heads at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "A6.xl330 x link_23.stop at (0.0, 0.0, -34.5, 85.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "A6.xl330 x link_23.top at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 0.1 mm)",
+    "A6.xl330 x link_34.insert_heads at (0.0, 0.0, 0.0, -164.5, 164.5, 0.0) deg (pair, overlap about 0.1 mm)",
+    "A6.xl330 x link_34.ribbon at (0.0, 0.0, 0.0, -164.5, 25.5, 0.0) deg (pair, overlap about 2.7 mm)",
+    "link_12.insert_heads x link_56.insert_heads at (0.0, 0.0, 0.0, -94.5, 65.5, 0.0) deg (pair, overlap about 0.7 mm)",
+    "link_12.insert_heads x link_56.plate at (0.0, 0.0, 0.0, -134.5, 85.5, 0.0) deg (pair, overlap about 1.4 mm)",
+    "link_12.pad x link_56.insert_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.0 mm)",
+    "link_12.pad x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 5.5 mm)",
+    "link_12.plate x link_56.insert_heads at (0.0, 0.0, 0.0, -104.5, 15.5, 0.0) deg (pair, overlap about 2.5 mm)",
+    "link_12.plate x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.4 mm)",
+    "link_12.plate x link_56.stop at (0.0, 0.0, 0.0, -154.5, -114.5, 0.0) deg (pair, overlap about 0.4 mm)",
+    "link_12.ribbon x link_56.insert_heads at (0.0, 0.0, -44.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+    "link_12.ribbon x link_56.ribbon at (0.0, 0.0, -54.5, 75.5, 0.0, 0.0) deg (pair, overlap about 5.5 mm)",
+    "link_12.ribbon x link_56.stop at (0.0, 0.0, 0.0, -154.5, -114.5, 0.0) deg (pair, overlap about 0.8 mm)",
+    "link_12.rotor_heads x link_56.insert_heads at (0.0, 0.0, -44.5, 125.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_12.rotor_heads x link_56.ribbon at (0.0, 0.0, -54.5, 85.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_12.stop x link_34.insert_heads at (0.0, -114.5, -4.5, 0.0, 0.0, 0.0) deg (pair, overlap about 0.8 mm)",
+    "link_12.stop x link_56.stop at (0.0, 0.0, 0.0, -144.5, -114.5, 0.0) deg (pair, overlap about 1.7 mm)",
+    "link_12.top x link_45.insert_heads at (0.0, 75.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 1.8 mm)",
+    "link_12.top x link_56.insert_heads at (0.0, 0.0, -4.5, -84.5, 0.0, 0.0) deg (pair, overlap about 2.5 mm)",
+    "link_12.top x link_56.stop at (0.0, 125.5, -24.5, 0.0, 0.0, 0.0) deg (pair, overlap about 2.0 mm)",
+    "link_23.pad x link_56.insert_heads at (0.0, 0.0, -34.5, 105.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "link_23.pad x link_56.pad at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+    "link_23.pad x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 8.0 mm)",
+    "link_23.pad x link_56.ribbon at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 3.0 mm)",
+    "link_23.pad x link_56.rotor_heads at (0.0, 0.0, -44.5, 55.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.pad x link_56.stop at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "link_23.pad x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "link_23.rotor_heads x link_56.pad at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.rotor_heads x link_56.plate at (0.0, 0.0, -44.5, 75.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.rotor_heads x link_56.ribbon at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.rotor_heads x link_56.stop at (0.0, 0.0, 5.5, -144.5, 0.0, 0.0) deg (pair, overlap about 0.6 mm)",
+    "link_23.rotor_heads x link_56.top at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.stop x link_56.insert_heads at (0.0, 0.0, 5.5, -54.5, 0.0, 0.0) deg (pair, overlap about 0.5 mm)",
+    "link_23.stop x link_56.pad at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 1.7 mm)",
+    "link_23.stop x link_56.plate at (0.0, 0.0, -34.5, 75.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "link_23.stop x link_56.rotor_heads at (0.0, 0.0, -34.5, 35.5, 0.0, 0.0) deg (pair, overlap about 0.9 mm)",
+    "link_23.stop x link_56.top at (0.0, 0.0, -34.5, 45.5, 0.0, 0.0) deg (pair, overlap about 2.8 mm)",
+    "link_23.top x link_56.insert_heads at (0.0, 0.0, -34.5, 115.5, 0.0, 0.0) deg (pair, overlap about 2.7 mm)",
+    "link_23.top x link_56.pad at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "link_23.top x link_56.plate at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "link_23.top x link_56.ribbon at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 5.0 mm)",
+    "link_23.top x link_56.rotor_heads at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 1.0 mm)",
+    "link_23.top x link_56.top at (0.0, 0.0, -44.5, 65.5, 0.0, 0.0) deg (pair, overlap about 0.4 mm)",
+    "link_34.plate x link_56.insert_heads at (0.0, 0.0, 0.0, -144.5, 95.5, 0.0) deg (pair, overlap about 0.7 mm)",
+    "link_34.plate x link_56.plate at (0.0, 0.0, 0.0, -164.5, 95.5, 0.0) deg (pair, overlap about 2.6 mm)",
+    "link_34.ribbon x link_56.insert_heads at (0.0, 0.0, 0.0, -164.5, 15.5, 0.0) deg (pair, overlap about 3.0 mm)",
+    "link_34.ribbon x link_56.stop at (0.0, 0.0, 0.0, 125.5, -94.5, 0.0) deg (pair, overlap about 0.8 mm)",
+    "A1.joint_stop x A5.xl330 at (-104.4, -101.4, 19.6, -134.3, 130.3, 60.1) deg (random, overlap about 0.7 mm)",
+    "A1.joint_stop x link_56.top at (-70.1, 45.2, -3.3, -125.6, -146.4, -78.1) deg (random, overlap about 2.5 mm)",
+    "A2.joint_stop x link_56.top at (12.0, -1.4, 7.7, -151.1, 102.2, 106.2) deg (random, overlap about 2.9 mm)",
+    "A2.stator x link_56.stop at (121.7, -110.7, -37.6, 65.8, -90.5, 175.3) deg (random, overlap about 2.8 mm)",
+    "A2.xl330 x link_56.stop at (121.7, -110.7, -37.6, 65.8, -90.5, 175.3) deg (random, overlap about 2.8 mm)",
+    "A6.joint_stop x link_12.top at (39.4, -1.4, -25.9, 54.9, 151.0, -133.1) deg (random, overlap about 0.3 mm)",
+    "A6.joint_stop x link_23.pad at (-106.2, 61.4, -14.8, 127.0, 161.7, -174.7) deg (random, overlap about 2.9 mm)",
+    "A6.joint_stop x link_23.rotor_heads at (-79.1, -94.9, -15.1, 32.5, 162.8, -115.1) deg (random, overlap about 0.3 mm)",
+    "A6.joint_stop x link_23.stop at (64.3, -147.3, 14.8, -76.8, -15.3, 88.8) deg (random, overlap about 0.2 mm)",
+    "A6.joint_stop x link_23.top at (10.4, -146.3, 17.4, -95.0, -14.8, -94.9) deg (random, overlap about 1.0 mm)",
+    "link_12.insert_heads x link_56.ribbon at (87.6, -124.0, 6.1, -126.2, 67.5, -33.2) deg (random, overlap about 1.6 mm)",
+    "link_23.rotor_heads x link_56.insert_heads at (-16.3, -3.1, -24.3, 128.4, -153.7, 121.4) deg (random, overlap about 0.2 mm)",
+    "link_23.stop x link_56.ribbon at (26.9, 66.0, 11.1, -119.0, -15.1, 19.8) deg (random, overlap about 1.8 mm)",
+    "link_23.top x link_56.stop at (-0.1, -150.0, 11.7, -147.8, -14.9, 77.6) deg (random, overlap about 1.1 mm)"
+   ],
+   "reference_pose_deg": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot_self_collision": {
+    "could_tell": false,
+    "scope": "robot base-to-tip chain links, non-adjacent pairs, own GJK",
+    "why_not": "link base_link has mesh collision geometry"
+   },
+   "statement": "295 colliding part pairs found in 8864 poses",
+   "swept_deg": [
+    [
+     -164.5,
+     164.5,
+     false
+    ],
+    [
+     -164.5,
+     164.5,
+     false
+    ],
+    [
+     -164.5,
+     164.5,
+     false
+    ],
+    [
+     -164.5,
+     164.5,
+     false
+    ],
+    [
+     -164.5,
+     164.5,
+     false
+    ],
+    [
+     -180.0,
+     180.0,
+     true
+    ]
+   ],
+   "witnesses": [
+    {
+     "depth_mm": 0.51,
+     "kind": "single",
+     "pair": "A1.joint_stop x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -124.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.51,
+     "kind": "single",
+     "pair": "A1.joint_stop x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -78.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.49,
+     "kind": "single",
+     "pair": "A1.joint_stop x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -138.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.56,
+     "kind": "single",
+     "pair": "A1.joint_stop x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -102.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.1,
+     "kind": "single",
+     "pair": "A1.joint_stop x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -138.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.67,
+     "kind": "single",
+     "pair": "A1.stator x A4.xl330",
+     "pose_deg": [
+      0.0,
+      -118.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.59,
+     "kind": "single",
+     "pair": "A1.stator x A5.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -120.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.86,
+     "kind": "single",
+     "pair": "A1.stator x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.14,
+     "kind": "single",
+     "pair": "A1.stator x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -84.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.3,
+     "kind": "single",
+     "pair": "A1.stator x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -64.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.81,
+     "kind": "single",
+     "pair": "A1.stator x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -72.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.13,
+     "kind": "single",
+     "pair": "A1.stator x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -26.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.19,
+     "kind": "single",
+     "pair": "A1.stator x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      -110.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.12,
+     "kind": "single",
+     "pair": "A1.stator x link_34.plate",
+     "pose_deg": [
+      0.0,
+      -86.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.72,
+     "kind": "single",
+     "pair": "A1.stator x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -82.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.23,
+     "kind": "single",
+     "pair": "A1.stator x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.12,
+     "kind": "single",
+     "pair": "A1.stator x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      149.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.87,
+     "kind": "single",
+     "pair": "A1.stator x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.58,
+     "kind": "single",
+     "pair": "A1.stator x link_56.plate",
+     "pose_deg": [
+      0.0,
+      145.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.77,
+     "kind": "single",
+     "pair": "A1.stator x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -120.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "A1.stator x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -128.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.3,
+     "kind": "single",
+     "pair": "A1.stator x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -120.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.17,
+     "kind": "single",
+     "pair": "A1.xl330 x A5.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -120.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.29,
+     "kind": "single",
+     "pair": "A1.xl330 x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -118.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.47,
+     "kind": "single",
+     "pair": "A1.xl330 x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -66.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.19,
+     "kind": "single",
+     "pair": "A1.xl330 x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -80.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.19,
+     "kind": "single",
+     "pair": "A1.xl330 x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -40.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.49,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      115.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.77,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.15,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.plate",
+     "pose_deg": [
+      0.0,
+      117.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.48,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.23,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -128.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.81,
+     "kind": "single",
+     "pair": "A1.xl330 x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -124.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.21,
+     "kind": "single",
+     "pair": "A2.joint_stop x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -142.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.58,
+     "kind": "single",
+     "pair": "A2.joint_stop x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -146.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.63,
+     "kind": "single",
+     "pair": "A2.stator x A4.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -6.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.26,
+     "kind": "single",
+     "pair": "A2.stator x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.65,
+     "kind": "single",
+     "pair": "A2.stator x A5.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -94.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "single",
+     "pair": "A2.stator x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -4.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.63,
+     "kind": "single",
+     "pair": "A2.stator x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -98.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.95,
+     "kind": "single",
+     "pair": "A2.xl330 x A4.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -6.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 4.9,
+     "kind": "single",
+     "pair": "A2.xl330 x A4.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -10.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.41,
+     "kind": "single",
+     "pair": "A2.xl330 x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.61,
+     "kind": "single",
+     "pair": "A2.xl330 x A5.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.69,
+     "kind": "single",
+     "pair": "A2.xl330 x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -8.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 6.27,
+     "kind": "single",
+     "pair": "A2.xl330 x link_34.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -6.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.28,
+     "kind": "single",
+     "pair": "A2.xl330 x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -108.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "single",
+     "pair": "A4.stator x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      105.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.33,
+     "kind": "single",
+     "pair": "A4.stator x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      105.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "single",
+     "pair": "A4.stator x link_12.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -4.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.42,
+     "kind": "single",
+     "pair": "A4.xl330 x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      109.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.76,
+     "kind": "single",
+     "pair": "A4.xl330 x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      107.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.84,
+     "kind": "single",
+     "pair": "A4.xl330 x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      135.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "single",
+     "pair": "A4.xl330 x link_12.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -8.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.69,
+     "kind": "single",
+     "pair": "A4.xl330 x link_12.pad",
+     "pose_deg": [
+      0.0,
+      -112.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "single",
+     "pair": "A4.xl330 x link_12.plate",
+     "pose_deg": [
+      0.0,
+      -94.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.94,
+     "kind": "single",
+     "pair": "A4.xl330 x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      -104.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.46,
+     "kind": "single",
+     "pair": "A4.xl330 x link_12.stop",
+     "pose_deg": [
+      0.0,
+      -122.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.77,
+     "kind": "single",
+     "pair": "A5.stator x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.34,
+     "kind": "single",
+     "pair": "A5.stator x link_12.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.77,
+     "kind": "single",
+     "pair": "A5.stator x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "A5.stator x link_12.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.29,
+     "kind": "single",
+     "pair": "A5.stator x link_12.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -128.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.73,
+     "kind": "single",
+     "pair": "A5.stator x link_12.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.06,
+     "kind": "single",
+     "pair": "A5.stator x link_23.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -108.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.19,
+     "kind": "single",
+     "pair": "A5.stator x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "A5.stator x link_23.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -130.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.33,
+     "kind": "single",
+     "pair": "A5.stator x link_23.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -118.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.23,
+     "kind": "single",
+     "pair": "A5.stator x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      123.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.26,
+     "kind": "single",
+     "pair": "A5.xl330 x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.26,
+     "kind": "single",
+     "pair": "A5.xl330 x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "A5.xl330 x link_12.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.28,
+     "kind": "single",
+     "pair": "A5.xl330 x link_12.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -136.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.59,
+     "kind": "single",
+     "pair": "A5.xl330 x link_12.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -126.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.65,
+     "kind": "single",
+     "pair": "A5.xl330 x link_23.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -96.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.4,
+     "kind": "single",
+     "pair": "A5.xl330 x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.75,
+     "kind": "single",
+     "pair": "A5.xl330 x link_23.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.24,
+     "kind": "single",
+     "pair": "A6.joint_stop x link_34.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      123.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.24,
+     "kind": "single",
+     "pair": "A6.joint_stop x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -156.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.31,
+     "kind": "single",
+     "pair": "A6.joint_stop x link_45.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      61.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.89,
+     "kind": "single",
+     "pair": "A6.stator x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -62.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.33,
+     "kind": "single",
+     "pair": "A6.stator x link_12.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -70.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.88,
+     "kind": "single",
+     "pair": "A6.stator x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -62.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.89,
+     "kind": "single",
+     "pair": "A6.stator x link_12.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -82.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.14,
+     "kind": "single",
+     "pair": "A6.stator x link_12.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -68.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.42,
+     "kind": "single",
+     "pair": "A6.stator x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.32,
+     "kind": "single",
+     "pair": "A6.stator x link_34.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      107.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.52,
+     "kind": "single",
+     "pair": "A6.stator x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -146.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.53,
+     "kind": "single",
+     "pair": "A6.stator x link_45.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      57.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.17,
+     "kind": "single",
+     "pair": "A6.xl330 x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -72.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.17,
+     "kind": "single",
+     "pair": "A6.xl330 x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -72.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "A6.xl330 x link_12.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -78.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.95,
+     "kind": "single",
+     "pair": "A6.xl330 x link_12.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -76.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.65,
+     "kind": "single",
+     "pair": "A6.xl330 x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.03,
+     "kind": "single",
+     "pair": "A6.xl330 x link_34.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      129.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.8,
+     "kind": "single",
+     "pair": "link_12.insert_heads x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.49,
+     "kind": "single",
+     "pair": "link_12.pad x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -16.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.75,
+     "kind": "single",
+     "pair": "link_12.pad x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      -128.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.34,
+     "kind": "single",
+     "pair": "link_12.pad x link_34.plate",
+     "pose_deg": [
+      0.0,
+      -88.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.34,
+     "kind": "single",
+     "pair": "link_12.pad x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -88.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.42,
+     "kind": "single",
+     "pair": "link_12.pad x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.12,
+     "kind": "single",
+     "pair": "link_12.pad x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.66,
+     "kind": "single",
+     "pair": "link_12.pad x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -130.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.57,
+     "kind": "single",
+     "pair": "link_12.pad x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -62.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.27,
+     "kind": "single",
+     "pair": "link_12.pad x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -136.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.24,
+     "kind": "single",
+     "pair": "link_12.pad x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -148.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.27,
+     "kind": "single",
+     "pair": "link_12.pad x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -124.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.43,
+     "kind": "single",
+     "pair": "link_12.plate x link_34.plate",
+     "pose_deg": [
+      0.0,
+      -28.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.26,
+     "kind": "single",
+     "pair": "link_12.plate x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -42.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.88,
+     "kind": "single",
+     "pair": "link_12.plate x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -96.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.34,
+     "kind": "single",
+     "pair": "link_12.plate x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -130.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.3,
+     "kind": "single",
+     "pair": "link_12.plate x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -68.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.02,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      -100.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.31,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_34.plate",
+     "pose_deg": [
+      0.0,
+      -68.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.28,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -64.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.38,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.12,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.66,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -130.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.73,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -62.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.27,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -136.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.27,
+     "kind": "single",
+     "pair": "link_12.ribbon x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -124.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.59,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -18.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -114.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.54,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -68.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.2,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_12.rotor_heads x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -136.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.12,
+     "kind": "single",
+     "pair": "link_12.stop x link_34.plate",
+     "pose_deg": [
+      0.0,
+      -86.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.12,
+     "kind": "single",
+     "pair": "link_12.stop x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -86.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.76,
+     "kind": "single",
+     "pair": "link_12.stop x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -122.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.44,
+     "kind": "single",
+     "pair": "link_12.stop x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.38,
+     "kind": "single",
+     "pair": "link_12.stop x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.44,
+     "kind": "single",
+     "pair": "link_12.stop x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.76,
+     "kind": "single",
+     "pair": "link_12.top x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      -26.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.4,
+     "kind": "single",
+     "pair": "link_12.top x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -112.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.41,
+     "kind": "single",
+     "pair": "link_12.top x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -132.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "single",
+     "pair": "link_12.top x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -74.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.41,
+     "kind": "single",
+     "pair": "link_12.top x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -132.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_12.top x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -140.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.49,
+     "kind": "single",
+     "pair": "link_12.top x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -126.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.83,
+     "kind": "single",
+     "pair": "link_23.pad x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -98.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.62,
+     "kind": "single",
+     "pair": "link_23.pad x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -100.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.89,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -120.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.18,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -116.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.19,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -102.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.63,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      133.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.64,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -106.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.39,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      143.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      139.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.93,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      137.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.25,
+     "kind": "single",
+     "pair": "link_23.ribbon x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      141.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.89,
+     "kind": "single",
+     "pair": "link_23.rotor_heads x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -114.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.87,
+     "kind": "single",
+     "pair": "link_23.stop x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -98.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.65,
+     "kind": "single",
+     "pair": "link_23.stop x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -100.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.28,
+     "kind": "single",
+     "pair": "link_23.top x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.06,
+     "kind": "single",
+     "pair": "link_23.top x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -108.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.15,
+     "kind": "single",
+     "pair": "link_34.ribbon x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      117.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.58,
+     "kind": "single",
+     "pair": "link_34.ribbon x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      123.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.04,
+     "kind": "single",
+     "pair": "link_34.ribbon x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      139.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.45,
+     "kind": "single",
+     "pair": "link_34.ribbon x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      127.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.59,
+     "kind": "single",
+     "pair": "link_45.plate x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      5.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.47,
+     "kind": "pair",
+     "pair": "A1.joint_stop x A4.xl330",
+     "pose_deg": [
+      -164.5,
+      -154.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.18,
+     "kind": "pair",
+     "pair": "A1.joint_stop x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -94.5,
+      -44.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_23.ribbon",
+     "pose_deg": [
+      -104.5,
+      -74.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.75,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_34.plate",
+     "pose_deg": [
+      -164.5,
+      -154.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.75,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_34.ribbon",
+     "pose_deg": [
+      -164.5,
+      -124.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.36,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.86,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_45.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.44,
+     "kind": "pair",
+     "pair": "A1.joint_stop x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -134.5,
+      85.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 6.48,
+     "kind": "pair",
+     "pair": "A1.stator x A5.xl330",
+     "pose_deg": [
+      0.0,
+      65.5,
+      -24.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "pair",
+     "pair": "A1.stator x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      65.5,
+      -24.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.72,
+     "kind": "pair",
+     "pair": "A1.stator x link_56.stop",
+     "pose_deg": [
+      0.0,
+      45.5,
+      -34.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.56,
+     "kind": "pair",
+     "pair": "A1.xl330 x A4.xl330",
+     "pose_deg": [
+      35.5,
+      -164.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.28,
+     "kind": "pair",
+     "pair": "A1.xl330 x A5.xl330",
+     "pose_deg": [
+      0.0,
+      65.5,
+      -34.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.1,
+     "kind": "pair",
+     "pair": "A1.xl330 x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -94.5,
+      -34.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.8,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_34.insert_heads",
+     "pose_deg": [
+      45.5,
+      -154.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.13,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_34.plate",
+     "pose_deg": [
+      55.5,
+      -164.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.31,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_34.ribbon",
+     "pose_deg": [
+      55.5,
+      -154.5,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.08,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      25.5,
+      -34.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.53,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_45.plate",
+     "pose_deg": [
+      0.0,
+      25.5,
+      -34.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "A1.xl330 x link_56.stop",
+     "pose_deg": [
+      0.0,
+      55.5,
+      -34.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x A5.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x A5.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      115.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.4,
+     "kind": "pair",
+     "pair": "A2.joint_stop x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      5.5,
+      -94.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.joint_stop x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.22,
+     "kind": "pair",
+     "pair": "A2.joint_stop x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.stator x A5.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.stator x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 6.61,
+     "kind": "pair",
+     "pair": "A2.stator x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.06,
+     "kind": "pair",
+     "pair": "A2.stator x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.95,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 8.0,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.95,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "A2.stator x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A2.xl330 x A6.joint_stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.41,
+     "kind": "pair",
+     "pair": "A2.xl330 x A6.stator",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.03,
+     "kind": "pair",
+     "pair": "A2.xl330 x A6.xl330",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 4.21,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      -164.5,
+      -14.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.67,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.46,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.67,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 4.2,
+     "kind": "pair",
+     "pair": "A2.xl330 x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A5.joint_stop x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A5.joint_stop x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.27,
+     "kind": "pair",
+     "pair": "A5.joint_stop x link_12.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.58,
+     "kind": "pair",
+     "pair": "A5.joint_stop x link_23.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "A5.stator x link_23.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      45.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "A5.xl330 x link_23.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.3,
+     "kind": "pair",
+     "pair": "A5.xl330 x link_23.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.27,
+     "kind": "pair",
+     "pair": "A6.joint_stop x link_12.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      125.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.1,
+     "kind": "pair",
+     "pair": "A6.joint_stop x link_12.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      125.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A6.joint_stop x link_12.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      125.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "pair",
+     "pair": "A6.joint_stop x link_23.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      -24.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.85,
+     "kind": "pair",
+     "pair": "A6.stator x link_12.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -114.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "A6.stator x link_12.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      5.5,
+      -104.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 6.51,
+     "kind": "pair",
+     "pair": "A6.stator x link_23.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.98,
+     "kind": "pair",
+     "pair": "A6.stator x link_23.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "A6.stator x link_23.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "A6.stator x link_23.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "pair",
+     "pair": "A6.stator x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      125.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.34,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_12.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -114.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.32,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_12.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -134.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.27,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_12.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      15.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.22,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_23.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      95.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_23.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_23.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.11,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_23.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.13,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      164.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.73,
+     "kind": "pair",
+     "pair": "A6.xl330 x link_34.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      25.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.74,
+     "kind": "pair",
+     "pair": "link_12.insert_heads x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -94.5,
+      65.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.43,
+     "kind": "pair",
+     "pair": "link_12.insert_heads x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -134.5,
+      85.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.96,
+     "kind": "pair",
+     "pair": "link_12.pad x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.54,
+     "kind": "pair",
+     "pair": "link_12.pad x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.46,
+     "kind": "pair",
+     "pair": "link_12.plate x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -104.5,
+      15.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.45,
+     "kind": "pair",
+     "pair": "link_12.plate x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.43,
+     "kind": "pair",
+     "pair": "link_12.plate x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -154.5,
+      -114.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.67,
+     "kind": "pair",
+     "pair": "link_12.ribbon x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.54,
+     "kind": "pair",
+     "pair": "link_12.ribbon x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.78,
+     "kind": "pair",
+     "pair": "link_12.ribbon x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -154.5,
+      -114.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_12.rotor_heads x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      125.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_12.rotor_heads x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -54.5,
+      85.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.85,
+     "kind": "pair",
+     "pair": "link_12.stop x link_34.insert_heads",
+     "pose_deg": [
+      0.0,
+      -114.5,
+      -4.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.71,
+     "kind": "pair",
+     "pair": "link_12.stop x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      -114.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.84,
+     "kind": "pair",
+     "pair": "link_12.top x link_45.insert_heads",
+     "pose_deg": [
+      0.0,
+      75.5,
+      -24.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.55,
+     "kind": "pair",
+     "pair": "link_12.top x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -4.5,
+      -84.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.03,
+     "kind": "pair",
+     "pair": "link_12.top x link_56.stop",
+     "pose_deg": [
+      0.0,
+      125.5,
+      -24.5,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.8,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      105.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.95,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 8.0,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.95,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.97,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      55.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      35.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "link_23.pad x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_23.rotor_heads x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_23.rotor_heads x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_23.rotor_heads x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.64,
+     "kind": "pair",
+     "pair": "link_23.rotor_heads x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      5.5,
+      -144.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_23.rotor_heads x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      45.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.5,
+     "kind": "pair",
+     "pair": "link_23.stop x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      5.5,
+      -54.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.73,
+     "kind": "pair",
+     "pair": "link_23.stop x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      35.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.78,
+     "kind": "pair",
+     "pair": "link_23.stop x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      75.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.86,
+     "kind": "pair",
+     "pair": "link_23.stop x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      35.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "pair",
+     "pair": "link_23.stop x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      45.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.7,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -34.5,
+      115.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.pad",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 5.0,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.ribbon",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 1.0,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.rotor_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.41,
+     "kind": "pair",
+     "pair": "link_23.top x link_56.top",
+     "pose_deg": [
+      0.0,
+      0.0,
+      -44.5,
+      65.5,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.66,
+     "kind": "pair",
+     "pair": "link_34.plate x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -144.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 2.56,
+     "kind": "pair",
+     "pair": "link_34.plate x link_56.plate",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      95.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 3.0,
+     "kind": "pair",
+     "pair": "link_34.ribbon x link_56.insert_heads",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      -164.5,
+      15.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.76,
+     "kind": "pair",
+     "pair": "link_34.ribbon x link_56.stop",
+     "pose_deg": [
+      0.0,
+      0.0,
+      0.0,
+      125.5,
+      -94.5,
+      0.0
+     ]
+    },
+    {
+     "depth_mm": 0.69,
+     "kind": "random",
+     "pair": "A1.joint_stop x A5.xl330",
+     "pose_deg": [
+      -104.395,
+      -101.417,
+      19.575,
+      -134.269,
+      130.315,
+      60.101
+     ]
+    },
+    {
+     "depth_mm": 2.45,
+     "kind": "random",
+     "pair": "A1.joint_stop x link_56.top",
+     "pose_deg": [
+      -70.068,
+      45.222,
+      -3.321,
+      -125.593,
+      -146.412,
+      -78.129
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "random",
+     "pair": "A2.joint_stop x link_56.top",
+     "pose_deg": [
+      12.001,
+      -1.392,
+      7.745,
+      -151.08,
+      102.201,
+      106.188
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "random",
+     "pair": "A2.stator x link_56.stop",
+     "pose_deg": [
+      121.677,
+      -110.742,
+      -37.555,
+      65.828,
+      -90.475,
+      175.307
+     ]
+    },
+    {
+     "depth_mm": 2.79,
+     "kind": "random",
+     "pair": "A2.xl330 x link_56.stop",
+     "pose_deg": [
+      121.677,
+      -110.742,
+      -37.555,
+      65.828,
+      -90.475,
+      175.307
+     ]
+    },
+    {
+     "depth_mm": 0.32,
+     "kind": "random",
+     "pair": "A6.joint_stop x link_12.top",
+     "pose_deg": [
+      39.4,
+      -1.447,
+      -25.891,
+      54.914,
+      150.979,
+      -133.113
+     ]
+    },
+    {
+     "depth_mm": 2.94,
+     "kind": "random",
+     "pair": "A6.joint_stop x link_23.pad",
+     "pose_deg": [
+      -106.2,
+      61.426,
+      -14.806,
+      127.005,
+      161.699,
+      -174.74
+     ]
+    },
+    {
+     "depth_mm": 0.26,
+     "kind": "random",
+     "pair": "A6.joint_stop x link_23.rotor_heads",
+     "pose_deg": [
+      -79.089,
+      -94.866,
+      -15.08,
+      32.486,
+      162.795,
+      -115.075
+     ]
+    },
+    {
+     "depth_mm": 0.21,
+     "kind": "random",
+     "pair": "A6.joint_stop x link_23.stop",
+     "pose_deg": [
+      64.276,
+      -147.28,
+      14.75,
+      -76.774,
+      -15.341,
+      88.759
+     ]
+    },
+    {
+     "depth_mm": 0.98,
+     "kind": "random",
+     "pair": "A6.joint_stop x link_23.top",
+     "pose_deg": [
+      10.442,
+      -146.305,
+      17.42,
+      -94.995,
+      -14.78,
+      -94.855
+     ]
+    },
+    {
+     "depth_mm": 1.63,
+     "kind": "random",
+     "pair": "link_12.insert_heads x link_56.ribbon",
+     "pose_deg": [
+      87.563,
+      -124.048,
+      6.104,
+      -126.231,
+      67.517,
+      -33.213
+     ]
+    },
+    {
+     "depth_mm": 0.24,
+     "kind": "random",
+     "pair": "link_23.rotor_heads x link_56.insert_heads",
+     "pose_deg": [
+      -16.342,
+      -3.139,
+      -24.291,
+      128.421,
+      -153.717,
+      121.381
+     ]
+    },
+    {
+     "depth_mm": 1.76,
+     "kind": "random",
+     "pair": "link_23.stop x link_56.ribbon",
+     "pose_deg": [
+      26.894,
+      66.038,
+      11.089,
+      -119.041,
+      -15.128,
+      19.784
+     ]
+    },
+    {
+     "depth_mm": 1.08,
+     "kind": "random",
+     "pair": "link_23.top x link_56.stop",
+     "pose_deg": [
+      -0.106,
+      -150.029,
+      11.654,
+      -147.791,
+      -14.935,
+      77.645
+     ]
+    }
+   ]
+  },
+  "5": {
+   "bed_fit_all": false,
+   "codes": [],
+   "links": [
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       58.5,
+       75.2,
+       79.8
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_12",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      }
+     ],
+     "screws_covered": [],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 3.0005122503690558,
+      "mating": 3.0005122503690558
+     },
+     "web_min": 3.0005122503690558
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": false,
+       "straight": false
+      },
+      "extent_mm": [
+       11.6,
+       59.2,
+       319.6
+      ],
+      "fits": false
+     },
+     "bends": [],
+     "name": "link_23",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      }
+     ],
+     "screws_covered": [],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 3.000237149597222,
+      "mating": 3.000259471520213
+     },
+     "web_min": 3.000237149597222
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": false,
+       "straight": false
+      },
+      "extent_mm": [
+       11.6,
+       59.1,
+       307.5
+      ],
+      "fits": false
+     },
+     "bends": [],
+     "name": "link_34",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 7.550000000000001
+      },
+      {
+       "bound": "actuator opening",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 8.05
+      }
+     ],
+     "screws_covered": [],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 3.0001184974292094,
+      "mating": 3.0001184974291952
+     },
+     "web_min": 3.0001184974291952
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       76.5,
+       92.0,
+       132.8
+      ],
+      "fits": true
+     },
+     "bends": [
+      {
+       "inside_wall_r": 5.0,
+       "r": 31.0,
+       "segment": 1,
+       "turn_deg": 63.465801284680616
+      }
+     ],
+     "name": "link_45",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.1500000000000075
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.15
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.1500000000000075
+      }
+     ],
+     "screws_covered": [],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 13.065510414801704,
+      "mating": 13.065510414801704
+     },
+     "web_min": 13.065510414801704
+    },
+    {
+     "bed": {
+      "H2S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "P1S": {
+       "diagonal": true,
+       "straight": true
+      },
+      "extent_mm": [
+       54.0,
+       62.0,
+       121.5
+      ],
+      "fits": true
+     },
+     "bends": [],
+     "name": "link_56",
+     "opening_to_ribbon": {},
+     "rings": [
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 0.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "hole at 180",
+       "face": "pad outer",
+       "hole_deg": 90.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 90",
+       "face": "pad outer",
+       "hole_deg": 180.0,
+       "ring": 12.356349186104044
+      },
+      {
+       "bound": "hole at 0",
+       "face": "pad outer",
+       "hole_deg": 270.0,
+       "ring": 12.356349186104048
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 0.0,
+       "ring": 6.150000000000004
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 180.0,
+       "ring": 6.150000000000004
+      },
+      {
+       "bound": "plate outline",
+       "face": "free",
+       "insert_deg": 270.0,
+       "ring": 6.1500000000000075
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 0.0,
+       "ring": 6.150000000000004
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 180.0,
+       "ring": 6.150000000000004
+      },
+      {
+       "bound": "plate outline",
+       "face": "mating",
+       "insert_deg": 270.0,
+       "ring": 6.1500000000000075
+      }
+     ],
+     "screws_covered": [],
+     "section_model_twist_deg": 0.0,
+     "web": {
+      "free": 13.06551041480169,
+      "mating": 13.06551041480169
+     },
+     "web_min": 13.06551041480169
+    }
+   ],
+   "pass": true,
+   "reasons": []
+  }
+ },
+ "score_time_s": 355.5,
+ "seed_rule_applied": true,
+ "set": "test",
+ "solve": {
+  "combos_total": 16,
+  "combos_tried": 6,
+  "free_signs": [
+   "A1",
+   "A2",
+   "A3",
+   "A4"
+  ],
+  "stopped_by_budget": true
+ },
+ "urdf": "arms/arx_l5/L5.urdf",
+ "verdict": "FAILED"
+}

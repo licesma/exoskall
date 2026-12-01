@@ -369,6 +369,10 @@ class GenV0Adapter(object):
                 'end_mount_why': ('gen-v0 has an end link only for G1\'s right arm '
                                   '(BuildArmGen.G1_SPEC end_link); the generic spec has none')}
 
+    def section_normal(self, sg, p, roll):
+        _d, n = self.s._seg_frame(sg, p)
+        return n
+
     def route_geometry(self, route, RA, tA_mm, has_stop):
         """One planned route as neutral geometry, every point and direction in WORLD."""
         g, s = self.g, self.s
@@ -384,20 +388,24 @@ class GenV0Adapter(object):
         def w_dir(da):
             return _f(_mv(RA, da))
 
-        def n_at(sg, p):
-            _d, n = s._seg_frame(sg, p)
+        rolls = route.get('roll') or [(0.0, 0.0)] * len(route['path'])
+
+        def n_at(sg, p, roll):
+            n = self.section_normal(sg, p, roll)
             return w_dir(a_of(n))
 
         segs = []
-        for sg in route['path']:
+        for sg, roll in zip(route['path'], rolls):
             if sg[0] == 'line':
                 segs.append({'type': 'line', 'p0': w_pt(a_of(sg[1])), 'p1': w_pt(a_of(sg[2])),
-                             'n0': n_at(sg, sg[1]), 'n1': n_at(sg, sg[2])})
+                             'n0': n_at(sg, sg[1], roll), 'n1': n_at(sg, sg[2], roll)})
             else:
                 _k, p0, pm, p1, c, r = sg
                 segs.append({'type': 'arc', 'p0': w_pt(a_of(p0)), 'pm': w_pt(a_of(pm)),
                              'p1': w_pt(a_of(p1)), 'c': w_pt(a_of(c)), 'r': _f(r),
-                             'n0': n_at(sg, p0), 'n1': n_at(sg, p1)})
+                             'n0': n_at(sg, p0, roll), 'n1': n_at(sg, p1, roll)})
+            if roll[0] != 0.0 or roll[1] != 0.0:
+                segs[-1]['roll_rad'] = _f([float(roll[0]), float(roll[1])])
         num = route['numbers']
         Rt = route.get('R_t') or route['R_b']
         t_ab = num['t_ab']
@@ -449,9 +457,11 @@ class GenV0Adapter(object):
             'frame_a': {'R': _f(RA), 't': _f(tA_mm)},
             'centre_line': segs,
             'section': {'width': route['width'], 'thickness': route['thickness'],
-                        'convention': 'n = the thickness direction at each end of a segment; '
-                                      'the width direction is tangent x n; on an arc n turns '
-                                      'with the tangent about the arc axis'},
+                        'convention': 'n = the thickness direction at each end of a segment '
+                                      '(the planner\'s own section model); the width direction '
+                                      'is tangent x n; on an arc n turns with the tangent about '
+                                      'the arc axis; roll_rad (r0, r1) on a straight turns the '
+                                      'section about the tangent, linearly from r0 to r1'},
             'pad': {'r': route['pad_r'], 'z': [0.0, max(g.PAD_T, g.ROTOR_PAD_T)],
                     'outline_xy': None if pad_outline is None else _f(pad_outline),
                     'outline': None if not route.get('pad_outline') else
@@ -484,7 +494,75 @@ class GenV0Adapter(object):
         }
 
 
-ADAPTERS = {'gen-v0': GenV0Adapter}
+class GenV1Adapter(GenV0Adapter):
+    """Planner at tag gen-v1 (commit 47ec39b, EXO-526): the same enumeration hooks, then
+    `sweepgen.plan_at` for the taken answer (its own plan as data). Routes may carry a roll
+    per segment (one twist zone on a straight). The planner's own range gate (`plan['range']`)
+    is recorded as `planner_range_gate` for comparison only; the scorer does not read it."""
+
+    name = 'gen-v1'
+
+    def section_normal(self, sg, p, roll):
+        import pairgen
+        _d, n, _w = pairgen.rolled_frame(sg, p, roll)
+        return n
+
+    def build_plan(self, spec, joints, by_child, shift, links, order, best):
+        g, s = self.g, self.s
+        plan = s.plan_at(spec, best['combo'], best['slides'], gate=True)
+        frames, signs, stops = plan['frames'], plan['signs'], plan['stops']
+        spins = plan.get('spins') or {}
+
+        def world_t(lab):
+            return [(frames[lab][1][i] + shift[i]) * 1000.0 for i in range(3)]
+        mods = []
+        for j in s.spec_joints(spec):
+            lab = j['label']
+            jd = joints[j['name']]
+            lj = None
+            if lab in spec['limited']:
+                lj = g.limited_joint(dict(jd, name=j['name']), signs[lab], g.ROTOR_PAD_R)
+            mods.append({
+                'label': lab, 'joint': j['name'], 'axis_sign': signs[lab],
+                'slide': _f(float(best['slides'].get(lab, 0.0))),
+                'spin': _f(float(spins.get(lab) or 0.0)),
+                'R': _f(frames[lab][0]), 't': _f(world_t(lab)),
+                'planner_limits_rad': None if lj is None else _f([lj['lower'], lj['upper']]),
+                'planner_capped': None if lj is None else bool(lj['capped']),
+                'planner_stop': None if lj is None else {
+                    'centre_deg': _f(lj['stop_angle']), 'half_deg': _f(lj['stop_half'])},
+            })
+        out_links = []
+        for row in plan['links']:
+            a = row['a']
+            o = {'name': row['name'], 'a': a, 'b': row['b'], 'pad_r': row['pad_r'],
+                 'width': row['width']}
+            if row.get('route') is None:
+                o.update(status='refused', reason=row.get('refused') or 'no route')
+            else:
+                o.update(status='planned')
+                o.update(self.route_geometry(row['route'], frames[a][0], world_t(a),
+                                             a in stops))
+                rt = row['route']
+                o['planner_reported'].update(dict(
+                    (k, _f(rt.get(k)) if isinstance(rt.get(k), (int, float, list, tuple))
+                     else rt.get(k)) for k in ('roll_deg', 'twist_len', 'twist_rate',
+                                               'absorbed_tilt_mm', 'absorbed_step_mm',
+                                               'max_bend_deg', 'n_bends', 'u_mode',
+                                               'snap_bound') if k in rt))
+            out_links.append(o)
+        try:
+            gate = json.loads(json.dumps(plan.get('range'), default=str))
+        except Exception as e:
+            gate = {'unserialisable': str(e)}
+        return {'modules': mods, 'links': out_links, 'end_mount': None,
+                'end_mount_why': ('gen-v1 has an end link only for G1\'s right arm; the '
+                                  'generic spec has none'),
+                'planner_range_gate': gate,
+                'planner_range_gate_note': 'recorded for comparison; the scorer never reads it'}
+
+
+ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter}
 
 
 def main(argv=None):

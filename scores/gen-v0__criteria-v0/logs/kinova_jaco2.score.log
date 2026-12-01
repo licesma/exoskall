@@ -1,0 +1,2 @@
+| 12 | kinova_jaco2 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 2/6 | FAIL | pass | 5/5 | 1.000 | 1.000 | 1.000 | 0.995 | 0.994 | 1013 | R1 budget: axis-sign enumeration not finished |
+v1: FAILED, rule 4 0.995, 1+2(no end)+3a+5 False

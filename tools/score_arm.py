@@ -781,6 +781,13 @@ def transported(link):
             if norm(sub(p1, p0)) > 1e-12:
                 tt = unit(sub(p1, p0))
                 n = unit(sub(n, mul(tt, dot(n, tt))))
+                da = seg_roll(sg)
+                if da:
+                    # a twist zone: the section turns about the tangent along the straight
+                    n1 = mv(rod(tt, da), n)
+                    out.append((n, n1))
+                    n = n1
+                    continue
             out.append((n, n))
         else:
             c, r, kax, e1, e2, theta = arc_info(sg)
@@ -789,6 +796,12 @@ def transported(link):
             out.append((n0, n1))
             n = n1
     return out
+
+
+def seg_roll(sg):
+    """The roll (rad) the section turns through along a straight: r1 - r0 of `roll_rad`."""
+    r = sg.get('roll_rad')
+    return (float(r[1]) - float(r[0])) if r else 0.0
 
 
 def section_model_twist(link):
@@ -815,14 +828,21 @@ def ribbon_pieces(link):
             if L < 1e-9:
                 continue
             t = unit(sub(p1, p0))
-            n = n_start
-            wd = cross(t, n)
-            k = max(1, int(math.ceil(L / LINE_PIECE_MM)))
+            da = seg_roll(sg)
+            k = max(1, int(math.ceil(L / LINE_PIECE_MM)),
+                    int(math.ceil(abs(math.degrees(da)) / 1.0)))
             for j in range(k):
                 a = add(p0, mul(sub(p1, p0), j / float(k)))
                 b = add(p0, mul(sub(p1, p0), (j + 1) / float(k)))
-                out.append((mul(add(a, b), 0.5), from_cols(t, wd, n), (L / k / 2.0, W / 2.0,
-                                                                        T / 2.0), si))
+                n = mv(rod(t, da * (j + 0.5) / k), n_start) if da else n_start
+                wd = cross(t, n)
+                # a twisting piece: its section turns by da / k; the box at the middle
+                # section is grown to cover the corners at both ends
+                hd = abs(da) / k / 2.0
+                gt = W / 2.0 * math.sin(hd)
+                gw = T / 2.0 * math.sin(hd)
+                out.append((mul(add(a, b), 0.5), from_cols(t, wd, n),
+                            (L / k / 2.0, W / 2.0 + gw, T / 2.0 + gt), si))
         else:
             c, r, kax, e1, e2, theta = arc_info(sg)
             n0 = n_start
@@ -860,9 +880,11 @@ def section_walk(link, step):
             if Ln < 1e-12:
                 continue
             tt = unit(sub(p1, p0))
+            da = seg_roll(sg)
             k = max(1, int(math.ceil(Ln / step)))
             for j in range(k + 1):
-                out.append((add(p0, mul(sub(p1, p0), j / float(k))), tt, n0, cross(tt, n0)))
+                n = mv(rod(tt, da * j / float(k)), n0) if da else n0
+                out.append((add(p0, mul(sub(p1, p0), j / float(k))), tt, n, cross(tt, n)))
         else:
             c, r, kax, e1, e2, theta = arc_info(sg)
             k = max(1, int(math.ceil(r * theta / step)))

@@ -1,0 +1,198 @@
+{
+ "planner_tag": "gen-v0",
+ "planner_root": "/tmp/exo535/gen-v0",
+ "budget_s": 1800.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 6600.0,
+ "jobs": 5,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_fr3",
+    "franka_panda",
+    "kinova_gen3",
+    "kuka_iiwa14",
+    "sawyer",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "xarm7"
+   ],
+   "started": "2026-11-30 17:29:29"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "flexiv_rizon4",
+    "kinova_jaco2",
+    "koch_v11",
+    "piper"
+   ],
+   "started": "2026-11-30 18:15:26"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-11-30 18:21:50"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "ur10e",
+    "ur3e"
+   ],
+   "started": "2026-11-30 18:22:18"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "flexiv_rizon4",
+    "kinova_gen3",
+    "koch_v11",
+    "sawyer",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "yam"
+   ],
+   "started": "2026-11-30 18:22:28"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "arx_l5",
+    "kuka_iiwa7",
+    "xarm6"
+   ],
+   "started": "2026-11-30 18:24:11"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kuka_iiwa14",
+    "unitree_z1",
+    "xarm7"
+   ],
+   "started": "2026-11-30 18:43:51"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "fanuc_lrmate200id",
+    "franka_fr3",
+    "galaxea_a1"
+   ],
+   "started": "2026-11-30 18:44:47"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "franka_panda",
+    "kinova_gen3",
+    "piper",
+    "sawyer",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "xarm7"
+   ],
+   "started": "2026-11-30 19:13:28"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "franka_panda",
+    "kinova_gen3",
+    "piper",
+    "sawyer",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "xarm7"
+   ],
+   "started": "2026-11-30 19:13:37"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "arx_l5",
+    "flexiv_rizon4",
+    "kinova_jaco2",
+    "koch_v11",
+    "kuka_iiwa7",
+    "ur10e",
+    "ur3e",
+    "xarm6",
+    "yam"
+   ],
+   "started": "2026-11-30 19:26:12"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "dobot_cr5",
+    "lite6",
+    "mycobot_280",
+    "open_manipulator_x"
+   ],
+   "started": "2026-11-30 19:27:37"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "abb_irb120",
+    "doosan_m1013"
+   ],
+   "started": "2026-11-30 19:41:23"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "fanuc_lrmate200id",
+    "franka_fr3",
+    "galaxea_a1",
+    "kuka_iiwa14",
+    "unitree_z1"
+   ],
+   "started": "2026-11-30 19:41:28"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "lite6",
+    "mycobot_280"
+   ],
+   "started": "2026-11-30 20:06:49"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "dobot_cr5",
+    "doosan_m1013",
+    "open_manipulator_x"
+   ],
+   "started": "2026-11-30 20:13:23"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "abb_irb120"
+   ],
+   "started": "2026-11-30 20:20:06"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-11-30 20:37:03"
+  }
+ ]
+}

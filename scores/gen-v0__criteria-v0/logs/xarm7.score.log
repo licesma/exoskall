@@ -1,0 +1,2 @@
+| 8 | xarm7 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | FAIL | FAIL | 6/6 | 1.000 | 1.000 | 0.764 | 0.440 | 0.594 | 1122 | R1 budget: axis-sign enumeration not finished |
+v1: FAILED, rule 4 0.903, 1+2(no end)+3a+5 False

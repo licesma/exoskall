@@ -1,0 +1,2 @@
+| 6 | kuka_iiwa14 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | pass | pass | 6/6 | 1.000 | 1.000 | 0.912 | 0.912 | 1.000 | 1262 | R1 budget: axis-sign enumeration not finished |
+v1: FAILED, rule 4 1.0, 1+2(no end)+3a+5 False

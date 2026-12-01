@@ -1,0 +1,2 @@
+| 14 | flexiv_rizon4 | FAILED | FAIL | FAIL (p/F/F) | FAIL | 3/7 | FAIL | FAIL | 6/6 | 1.000 | 0.997 | 0.838 | 0.837 | 0.999 | 1259 | R1 crash: first-joint seed (first_hint, EXO-524) |
+v1: FAILED, rule 4 0.9965, 1+2(no end)+3a+5 False

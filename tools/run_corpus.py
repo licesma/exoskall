@@ -191,6 +191,10 @@ def write_summary(out, corpus, meta):
     w('')
     w('# Baseline: generator %s, criteria v0, plan-level (EXO-535)' % meta['planner_tag'])
     w('')
+    w('Criteria v0 (the five rules approved first, EXO-528) were replaced during this run by '
+      'criteria v1, the headline result: `../gen-v0__criteria-v1/summary.md`. This table is the '
+      'same run scored with v0, kept for comparison.')
+    w('')
     w('**%d of %d reproduced** (headline set, plan-level: judged on the planner\'s geometry, '
       'no CAD, no print).' % (n_rep, len(head)))
     w('')

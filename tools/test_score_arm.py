@@ -311,6 +311,20 @@ class PlantedFaults(unittest.TestCase):
         by = dict((j['module'], j) for j in S.rule3a(S.rule3(d, m, u))['joints'])
         self.assertEqual([by['A%d' % k]['passes'] for k in range(1, 7)], [True] * 5 + [False])
 
+    def test_roll_turns_the_section(self):
+        # gen-v1 routes may roll the section along a straight (one twist zone)
+        d = copy.deepcopy(BASE)
+        L = link(d, 'link_23')
+        sg = L['centre_line'][0]
+        sg['roll_rad'] = [0.0, 0.5]
+        (n0, n1), = S.transported(L)
+        tt = S.unit(S.sub(tuple(sg['p1']), tuple(sg['p0'])))
+        self.assertAlmostEqual(S.dot(n0, n1), math.cos(0.5), places=9)
+        self.assertAlmostEqual(S.dot(S.cross(n0, n1), tt), math.sin(0.5), places=9)
+        self.assertGreaterEqual(len(S.ribbon_pieces(L)), 29)      # one piece per degree
+        walk = S.section_walk(L, 10.0)
+        self.assertAlmostEqual(S.dot(walk[-1][2], n1), 1.0, places=9)
+
     def test_gjk_basics(self):
         I = S.I3
         a = S.Prim('box', (1.0, 1.0, 1.0), I, (0.0, 0.0, 0.0))
