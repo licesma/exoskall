@@ -1,9 +1,31 @@
 """Where rule 2's verdict, numbers and reasons sit on a stored scorer-3 card pair (v0: criteria
-v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
-builder keeps it in step with the names check() reports."""
+v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; kept in step
+with the names check() reports."""
 
-# checker reason code -> scorer-3 code, where the checker renames or splits one (none yet)
-CODE_MAP = {}
+# checker reason code -> scorer-3 code. scorer-3 counted one code per reason line under three
+# names (score_arm.card_v1); the checker names each fault. scorer-3 had no code for a module
+# record that differs (its rule 1 failed it) nor for a part it could not judge.
+CODE_MAP = {
+    'R2a module not on its corpus joint': 'R2 axis off the URDF axis',
+    'R2a joint does not turn': 'R2 axis off the URDF axis',
+    'R2a axis not parallel to the URDF axis': 'R2 axis off the URDF axis',
+    'R2a axis off the URDF axis line': 'R2 axis off the URDF axis',
+    'R2a axis sign against the frame': 'R2 axis off the URDF axis',
+    'R2a posed axes leave the robot\'s': 'R2 axis off the URDF axis',
+    'R2b no zero reference': 'R2 encoder zero undefined (joint without a stop)',
+    'R2b stop does not engage': 'R2 encoder zero undefined (joint without a stop)',
+    'R2b stop has no contact angle': 'R2 encoder zero undefined (joint without a stop)',
+    'R2c no end link': 'R2 no end mount',
+    'R2c end link refused': 'R2 no end mount',
+    'R2c end link not on the last rotor': 'R2 no end mount',
+    'R2c no mount block': 'R2 no end mount',
+    'R2c flange off the mount face': 'R2 no end mount',
+    'R2c flange outside the mount face': 'R2 no end mount',
+    'R2c mount face not along the tool': 'R2 no end mount',
+    'R2c tool side not free': 'R2 no end mount',
+    'R2c flange holes not at the pattern': 'R2 no end mount',
+    'R2c dowel pin not at the pattern': 'R2 no end mount',
+}
 
 
 def stored_verdict(v0, v1):
@@ -15,19 +37,22 @@ def stored_numbers(v0, v1):
     """Rule 2's numbers on the stored card, under the names check() reports them."""
     r = v1['rules']['2']
     ax, enc, em = r.get('axes') or {}, r.get('encoder') or {}, r.get('end_mount') or {}
-    out = {'axes_pass': ax.get('pass'), 'encoder_pass': enc.get('pass'),
-           'end_mount_pass': em.get('pass')}
+    out = {'axes_pass': ax.get('pass'), 'encoder_zero_pass': enc.get('pass'),
+           'gripper_mount_pass': em.get('pass')}
     joints = ax.get('joints') or []
     if joints:
         out['axes_worst_angle_rad'] = max(j['angle_rad'] for j in joints)
         out['axes_worst_off_line_mm'] = max(j['off_line_mm'] for j in joints)
-    for k in ('fk_worst_angle_rad', 'fk_worst_off_line_mm'):
+    for k in ('fk_poses', 'fk_worst_angle_rad', 'fk_worst_off_line_mm'):
         if k in ax:
             out[k] = ax[k]
+    if enc.get('joints'):
+        out['joints'] = len(enc['joints'])
+        out['joints_with_zero_reference'] = sum(1 for j in enc['joints'] if j.get('pass'))
     if 'face_off_mm' in em:
-        out['end_mount_face_off_mm'] = em['face_off_mm']
+        out['mount_face_off_mm'] = em['face_off_mm']
     if 'face_to_tool_direction_deg' in em:
-        out['end_mount_face_to_tool_direction_deg'] = em['face_to_tool_direction_deg']
+        out['mount_face_to_tool_deg'] = em['face_to_tool_direction_deg']
     return out
 
 
