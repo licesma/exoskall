@@ -1,0 +1,592 @@
+"""EXO-527: joint and axis-pair statistics for the static arm corpus in arms/.
+
+    python3 tools/corpus_stats.py                    # one table per arm + the corpus summary
+    python3 tools/corpus_stats.py --summary          # the summary only
+    python3 tools/corpus_stats.py --write-md         # also (re)write arms/corpus_stats.md
+    python3 tools/corpus_stats.py --check            # sanity check every URDF and the index
+    python3 tools/corpus_stats.py --arm ur5e         # one arm
+    python3 tools/corpus_stats.py --probe F.urdf     # list every joint of any URDF
+
+Standard library only, its own URDF parser and its own forward kinematics; nothing is
+imported from fusion_scripts/ (this is an independent view of the corpus, not the generator).
+
+What it computes, for each arm in arms/corpus.json:
+  - forward kinematics at the zero pose (every joint at 0) from the index's base link to its
+    tip link: each arm joint's origin p and unit axis u in the base frame (URDF rpy is
+    R = Rz(yaw) Ry(pitch) Rx(roll); a joint frame at q = 0 is its child link frame);
+  - for every consecutive pair of arm joints (i, j):
+      angle   the angle between u_i and u_j, 0..180 deg (signed axes, as the URDF has them);
+      dist    the distance between the two axis LINES (the common normal length, DH 'a');
+      along_i, along_j   where the common normal meets each axis, measured from that joint's
+              origin along its own axis (DH 'd' like); for parallel axes the common normal is
+              not unique, so along_i = 0 and along_j = the offset of joint j's origin from it,
+              and gap = |(p_j - p_i) . u_i| is the offset between the two origins along the
+              common direction;
+      class   'square'    the axes are within 0.01 rad of 90 deg (any distance),
+              'parallel'  within 0.01 rad of 0 or 180 deg and dist >= 1 mm,
+              'coaxial'   within 0.01 rad of 0 or 180 deg and dist < 1 mm,
+              'int-obl'   intersecting oblique: neither of the above and dist < 1 mm,
+              'skew-obl'  skew oblique: neither of the above and dist >= 1 mm,
+              'prismatic' either joint is prismatic (a prismatic axis is a direction, not a
+                          line, so only the angle is meaningful).
+  - spacing indicators against the CURRENT joint module (.knuth/docs/exo-joint.md: stator
+    outer radius 27 mm; along its axis the module spans the stator underside z -24.5 to the
+    rotor pad outer face z +8.0 = 32.5 mm, and the XL330's back sticks out a further 12 mm to
+    z -36.5, 44.5 mm overall). These are GEOMETRIC INDICATORS AT THE ZERO POSE, NOT A VERDICT:
+    the planner can slide a module along its axis, so only the planner can say whether a pair
+    is really unbuildable.
+      (a) PAR<56   parallel pairs whose axis lines are closer than 2 x 27 + 2 = 56 mm;
+      (b) D<27     any revolute pair whose axis lines pass within 27 mm of each other
+                   (includes the coaxial and intersecting ones);
+      (c) INT      intersecting pairs (square or oblique, dist < 1 mm): the two modules
+                   must be slid apart along their axes; along_i / along_j say where the
+                   common point sits from each joint origin;
+      (d) COAX     coaxial or near coaxial pairs (parallel, dist < 27 mm, so the two module
+                   footprints overlap seen along the axis): the gap along the axis between
+                   the two joint origins, and GAP<32.5 when it is shorter than one module.
+                   URDF joint origins along an axis are a modelling choice, so this gap is
+                   only as good as where the URDF author put them.
+  - per joint flags: '>330' a limited revolute joint whose range exceeds 330 deg (one module
+    stop caps a joint at 330 deg), 'cont' continuous (no limits at all), 'prism' prismatic,
+    'mimic', 'no0' the limit range excludes q = 0.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+INDEX = os.path.join(REPO, 'arms', 'corpus.json')
+STATS_MD = os.path.join(REPO, 'arms', 'corpus_stats.md')
+
+ANG_TOL = 0.01          # rad: square / parallel tolerance
+LINE_TOL = 1.0e-3       # m: intersecting / coaxial tolerance (1 mm)
+MAX_RANGE_DEG = 330.0   # one module stop caps a joint's range here
+
+# current module (.knuth/docs/exo-joint.md); indicators only
+MODULE_R_MM = 27.0
+PAR_CLEAR_MM = 2 * MODULE_R_MM + 2.0     # 56
+MODULE_H_MM = 24.5 + 8.0                 # 32.5: stator underside -24.5 .. rotor pad face +8.0
+MODULE_H_ACT_MM = 36.5 + 8.0             # 44.5: with the XL330 back at -36.5
+
+CLASSES = ('square', 'parallel', 'coaxial', 'int-obl', 'skew-obl', 'prismatic')
+
+
+# ---------------------------------------------------------------- small linear algebra
+def vsub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def vadd(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def vscale(a, s):
+    return (a[0] * s, a[1] * s, a[2] * s)
+
+
+def dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def norm(a):
+    return math.sqrt(dot(a, a))
+
+
+def mat_mul(A, B):
+    return tuple(tuple(sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3))
+                 for i in range(3))
+
+
+def mat_vec(A, v):
+    return tuple(A[i][0] * v[0] + A[i][1] * v[1] + A[i][2] * v[2] for i in range(3))
+
+
+def rpy_matrix(r, p, y):
+    """URDF fixed-axis roll, pitch, yaw: R = Rz(y) Ry(p) Rx(r)."""
+    cr, sr = math.cos(r), math.sin(r)
+    cp, sp = math.cos(p), math.sin(p)
+    cy, sy = math.cos(y), math.sin(y)
+    return ((cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr),
+            (sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr),
+            (-sp, cp * sr, cp * cr))
+
+
+IDENTITY = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+# ---------------------------------------------------------------- URDF parsing
+class UrdfError(Exception):
+    pass
+
+
+def _floats(text, n, default):
+    if text is None:
+        return default
+    parts = text.split()
+    if len(parts) != n:
+        raise UrdfError('expected %d numbers, got %r' % (n, text))
+    return tuple(float(x) for x in parts)
+
+
+def parse_urdf(path):
+    """Return {'name', 'links': set, 'joints': {name: dict}} from a URDF file.
+
+    Only <joint> and <link> elements that are direct children of <robot> count (xacro
+    output also carries <joint name=...> inside <transmission> and <ros2_control>)."""
+    with open(path, 'rb') as f:
+        raw = f.read()
+    head = raw[:4096].upper()
+    if b'<!DOCTYPE' in head or b'<!ENTITY' in raw.upper():
+        raise UrdfError('DOCTYPE / ENTITY declarations are refused')
+    root = ET.fromstring(raw)
+    if root.tag != 'robot':
+        raise UrdfError('root element is <%s>, not <robot>' % root.tag)
+    links = set()
+    for el in root.findall('link'):
+        links.add(el.get('name'))
+    joints = {}
+    for el in root.findall('joint'):
+        name = el.get('name')
+        if name in joints:
+            raise UrdfError('duplicate joint %s' % name)
+        jtype = el.get('type')
+        parent = el.find('parent')
+        child = el.find('child')
+        if parent is None or child is None:
+            raise UrdfError('joint %s lacks parent or child' % name)
+        origin = el.find('origin')
+        xyz = _floats(origin.get('xyz') if origin is not None else None, 3, (0.0, 0.0, 0.0))
+        rpy = _floats(origin.get('rpy') if origin is not None else None, 3, (0.0, 0.0, 0.0))
+        axis_el = el.find('axis')
+        axis_given = axis_el is not None and axis_el.get('xyz') is not None
+        axis = _floats(axis_el.get('xyz') if axis_given else None, 3, (1.0, 0.0, 0.0))
+        lim = el.find('limit')
+        lower = upper = None
+        if lim is not None:
+            lower = float(lim.get('lower')) if lim.get('lower') is not None else None
+            upper = float(lim.get('upper')) if lim.get('upper') is not None else None
+        mimic = el.find('mimic')
+        joints[name] = {
+            'name': name, 'type': jtype, 'parent': parent.get('link'),
+            'child': child.get('link'), 'xyz': xyz, 'rpy': rpy, 'axis': axis,
+            'axis_given': axis_given, 'has_limit': lim is not None,
+            'lower': lower, 'upper': upper,
+            'mimic': mimic.get('joint') if mimic is not None else None,
+        }
+    return {'name': root.get('name'), 'links': links, 'joints': joints}
+
+
+def chain(model, base, tip):
+    """Joints from base link to tip link, in order (fixed ones included)."""
+    by_child = {}
+    for j in model['joints'].values():
+        if j['child'] in by_child:
+            raise UrdfError('link %s has two parent joints' % j['child'])
+        by_child[j['child']] = j
+    out = []
+    link = tip
+    seen = set()
+    while link != base:
+        if link in seen or link not in by_child:
+            raise UrdfError('no joint chain from %s up to %s (stopped at %s)'
+                            % (tip, base, link))
+        seen.add(link)
+        j = by_child[link]
+        out.append(j)
+        link = j['parent']
+    out.reverse()
+    return out
+
+
+def movable(j):
+    return j['type'] in ('revolute', 'continuous', 'prismatic')
+
+
+def zero_pose_frames(joint_chain):
+    """Base-frame origin and unit axis of every joint in the chain at q = 0."""
+    R, p = IDENTITY, (0.0, 0.0, 0.0)
+    out = {}
+    for j in joint_chain:
+        p = vadd(p, mat_vec(R, j['xyz']))
+        R = mat_mul(R, rpy_matrix(*j['rpy']))
+        a = j['axis']
+        n = norm(a)
+        u = mat_vec(R, vscale(a, 1.0 / n)) if n > 0 else (0.0, 0.0, 0.0)
+        out[j['name']] = {'p': p, 'u': u, 'R': R}
+    return out
+
+
+# ---------------------------------------------------------------- joints and pairs
+def joint_row(j):
+    """Type, limits in degrees and flags for one joint."""
+    t = j['type']
+    lo = math.degrees(j['lower']) if j['lower'] is not None else None
+    hi = math.degrees(j['upper']) if j['upper'] is not None else None
+    flags = []
+    rng = None
+    if t == 'continuous':
+        flags.append('cont')
+    elif t == 'revolute' and lo is not None and hi is not None:
+        rng = hi - lo
+        if rng > MAX_RANGE_DEG:
+            flags.append('>330')
+    if t == 'prismatic':
+        flags.append('prism')
+        lo = j['lower'] * 1000.0 if j['lower'] is not None else None   # mm, not deg
+        hi = j['upper'] * 1000.0 if j['upper'] is not None else None
+        rng = hi - lo if lo is not None and hi is not None else None
+    if j['mimic']:
+        flags.append('mimic')
+    if j['lower'] is not None and j['upper'] is not None and t != 'continuous':
+        if j['lower'] > 1e-9 or j['upper'] < -1e-9:
+            flags.append('no0')
+    return {'name': j['name'], 'type': t, 'lower': lo, 'upper': hi, 'range': rng,
+            'unit': 'mm' if t == 'prismatic' else 'deg', 'flags': flags}
+
+
+def pair_metrics(ji, jj, fi, fj):
+    """Geometry of the consecutive axis pair (joint i, joint j) at the zero pose."""
+    pi_, ui = fi['p'], fi['u']
+    pj, uj = fj['p'], fj['u']
+    c = max(-1.0, min(1.0, dot(ui, uj)))
+    angle = math.degrees(math.acos(c))
+    folded = math.acos(min(1.0, abs(c)))            # 0..pi/2
+    w = vsub(pj, pi_)
+    n = cross(ui, uj)
+    sn = norm(n)
+    out = {'i': ji['name'], 'j': jj['name'], 'angle': angle}
+    prism = ji['type'] == 'prismatic' or jj['type'] == 'prismatic'
+    parallel = folded < ANG_TOL
+    if parallel:
+        across = vsub(w, vscale(ui, dot(w, ui)))
+        dist = norm(across)
+        along_i = 0.0
+        along_j = -dot(w, uj)
+        gap = abs(dot(w, ui))
+    else:
+        dist = abs(dot(w, n)) / sn
+        # closest points p_i + t_i u_i and p_j + t_j u_j
+        b = dot(ui, uj)
+        d = dot(ui, w)
+        e = dot(uj, w)
+        den = 1.0 - b * b
+        along_i = (d - b * e) / den
+        along_j = (b * d - e) / den
+        gap = None
+    if prism:
+        cls = 'prismatic'
+    elif parallel:
+        cls = 'coaxial' if dist < LINE_TOL else 'parallel'
+    elif abs(folded - math.pi / 2) < ANG_TOL:
+        cls = 'square'
+    else:
+        cls = 'int-obl' if dist < LINE_TOL else 'skew-obl'
+    out.update({'class': cls, 'dist': dist * 1000.0, 'along_i': along_i * 1000.0,
+                'along_j': along_j * 1000.0,
+                'gap': gap * 1000.0 if gap is not None else None})
+    ind = []
+    if not prism:
+        dmm = dist * 1000.0
+        if cls == 'parallel' and dmm < PAR_CLEAR_MM:
+            ind.append('PAR<56')
+        if dmm < MODULE_R_MM:
+            ind.append('D<27')
+        if cls in ('square', 'int-obl') and dist < LINE_TOL:
+            ind.append('INT')
+        if parallel and dmm < MODULE_R_MM:
+            ind.append('COAX')
+            if gap * 1000.0 < MODULE_H_MM:
+                ind.append('GAP<32.5')
+    out['ind'] = ind
+    return out
+
+
+def analyse(entry):
+    """Everything corpus_stats reports for one index entry."""
+    path = os.path.join(REPO, entry['urdf'])
+    model = parse_urdf(path)
+    ch = chain(model, entry['base_link'], entry['tip_link'])
+    frames = zero_pose_frames(ch)
+    arm = [model['joints'][n] for n in entry['arm_joints']]
+    rows = [joint_row(j) for j in arm]
+    pairs = [pair_metrics(arm[k], arm[k + 1], frames[arm[k]['name']],
+                          frames[arm[k + 1]['name']]) for k in range(len(arm) - 1)]
+    return {'model': model, 'chain': ch, 'frames': frames, 'arm': arm, 'rows': rows,
+            'pairs': pairs}
+
+
+# ---------------------------------------------------------------- sanity check
+def check_entry(entry):
+    """Problems found for one arm (empty list = clean)."""
+    probs = []
+    path = os.path.join(REPO, entry['urdf'])
+    if not os.path.exists(path):
+        return ['URDF missing: %s' % entry['urdf']]
+    try:
+        model = parse_urdf(path)
+    except (UrdfError, ET.ParseError, ValueError) as e:
+        return ['parse: %s' % e]
+    for j in model['joints'].values():
+        for end in ('parent', 'child'):
+            if j[end] not in model['links']:
+                probs.append('joint %s %s link %s not declared' % (j['name'], end, j[end]))
+    for ln in (entry['base_link'], entry['tip_link']):
+        if ln not in model['links']:
+            probs.append('link %s not in URDF' % ln)
+    try:
+        ch = chain(model, entry['base_link'], entry['tip_link'])
+    except UrdfError as e:
+        return probs + ['chain: %s' % e]
+    on_chain = [j['name'] for j in ch if movable(j)]
+    if on_chain != list(entry['arm_joints']):
+        probs.append('movable joints on the chain %s != index arm_joints %s'
+                     % (on_chain, entry['arm_joints']))
+    if len(entry['arm_joints']) != entry['dof']:
+        probs.append('dof %s != %d arm joints' % (entry['dof'], len(entry['arm_joints'])))
+    for n in entry['arm_joints']:
+        j = model['joints'][n]
+        if j['type'] in ('revolute', 'prismatic'):
+            if not j['has_limit'] or j['lower'] is None or j['upper'] is None:
+                probs.append('%s: %s without lower/upper limit' % (n, j['type']))
+            elif j['lower'] >= j['upper']:
+                probs.append('%s: lower %g >= upper %g' % (n, j['lower'], j['upper']))
+        if not j['axis_given']:
+            probs.append('%s: no <axis>, URDF default (1 0 0) used' % n)
+        if abs(norm(j['axis']) - 1.0) > 1e-6:
+            probs.append('%s: axis %s is not unit length (|a| = %.9f)'
+                         % (n, j['axis'], norm(j['axis'])))
+    for n in entry.get('gripper_joints', []) + entry.get('other_joints', []):
+        if n not in model['joints'] or not movable(model['joints'][n]):
+            probs.append('listed non-arm joint %s is not a movable joint' % n)
+    listed = set(entry['arm_joints']) | set(entry.get('gripper_joints', [])) | \
+        set(entry.get('other_joints', []))
+    unlisted = sorted(n for n, j in model['joints'].items() if movable(j) and n not in listed)
+    if unlisted:
+        probs.append('movable joints in no list: %s' % unlisted)
+    # the index's joint table must agree with the URDF
+    for rec in entry.get('joints', []):
+        j = model['joints'].get(rec['name'])
+        if j is None:
+            probs.append('index joint %s not in URDF' % rec['name'])
+            continue
+        row = joint_row(j)
+        if row['type'] != rec['type']:
+            probs.append('%s: index type %s, URDF %s' % (rec['name'], rec['type'], row['type']))
+        for k in ('lower', 'upper'):
+            a, b = row[k], rec.get(k)
+            if (a is None) != (b is None) or (a is not None and abs(a - b) > 1e-3):
+                probs.append('%s: index %s %s, URDF %s' % (rec['name'], k, b, a))
+        if sorted(row['flags']) != sorted(rec.get('flags', [])):
+            probs.append('%s: index flags %s, URDF %s' % (rec['name'], rec.get('flags'),
+                                                          row['flags']))
+    return probs
+
+
+# ---------------------------------------------------------------- output
+def fmt(v, nd=1):
+    if v is None:
+        return '-'
+    s = '%.*f' % (nd, v)
+    return '0.0' if s in ('-0.0', '-0') else s
+
+
+def arm_tables(entry, res):
+    lines = []
+    lines.append('## %s (%s %s), %d DOF, %s, set %s'
+                 % (entry['key'], entry['maker'], entry['name'], entry['dof'],
+                    entry['family'], entry['set']))
+    lines.append('base %s, tip %s, URDF %s' % (entry['base_link'], entry['tip_link'],
+                                              entry['urdf']))
+    lines.append('')
+    lines.append('| joint | type | lower | upper | range | p at q=0 (mm) | u at q=0 | flags |')
+    lines.append('|---|---|---:|---:|---:|---|---|---|')
+    for j, r in zip(res['arm'], res['rows']):
+        f = res['frames'][j['name']]
+        lines.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            j['name'], r['type'] + ('' if r['unit'] == 'deg' else ' (mm)'),
+            fmt(r['lower']), fmt(r['upper']), fmt(r['range']),
+            ' '.join(fmt(c * 1000.0) for c in f['p']),
+            ' '.join(fmt(c, 3) for c in f['u']), ' '.join(r['flags']) or ''))
+    lines.append('')
+    lines.append('| pair | class | angle deg | dist mm | along_i mm | along_j mm | gap mm '
+                 '| indicators |')
+    lines.append('|---|---|---:|---:|---:|---:|---:|---|')
+    for p in res['pairs']:
+        lines.append('| %s / %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            p['i'], p['j'], p['class'], fmt(p['angle'], 2),
+            '-' if p['class'] == 'prismatic' else fmt(p['dist']),
+            '-' if p['class'] == 'prismatic' else fmt(p['along_i']),
+            '-' if p['class'] == 'prismatic' else fmt(p['along_j']),
+            fmt(p['gap']), ' '.join(p['ind'])))
+    lines.append('')
+    return lines
+
+
+def summary_row(entry, res):
+    cls = {c: 0 for c in CLASSES}
+    for p in res['pairs']:
+        cls[p['class']] += 1
+    ind = {k: 0 for k in ('PAR<56', 'D<27', 'INT', 'COAX', 'GAP<32.5')}
+    for p in res['pairs']:
+        for k in p['ind']:
+            ind[k] += 1
+    fl = {k: sum(1 for r in res['rows'] if k in r['flags'])
+          for k in ('>330', 'cont', 'prism', 'mimic', 'no0')}
+    return {'key': entry['key'], 'dof': entry['dof'], 'family': entry['family'],
+            'set': entry['set'], 'cls': cls, 'ind': ind, 'flags': fl}
+
+
+SUM_HEAD = ('| arm | DOF | family | square | parallel | coaxial | int-obl | skew-obl | prism '
+            '| >330 | cont | prism j | mimic | no0 | PAR<56 | D<27 | INT | COAX | GAP<32.5 |')
+SUM_RULE = '|---|---:|---|' + '---:|' * 16
+
+
+def summary_lines(rows, title):
+    lines = [title, '', SUM_HEAD, SUM_RULE]
+    tot = None
+    for s in rows:
+        vals = [s['cls'][c] for c in CLASSES] + \
+            [s['flags'][k] for k in ('>330', 'cont', 'prism', 'mimic', 'no0')] + \
+            [s['ind'][k] for k in ('PAR<56', 'D<27', 'INT', 'COAX', 'GAP<32.5')]
+        tot = vals if tot is None else [a + b for a, b in zip(tot, vals)]
+        lines.append('| %s | %d | %s | %s |' % (s['key'], s['dof'], s['family'],
+                                               ' | '.join(str(v) for v in vals)))
+    if tot is not None:
+        lines.append('| **total (%d arms)** | %d | | %s |'
+                     % (len(rows), sum(s['dof'] for s in rows),
+                        ' | '.join('**%d**' % v for v in tot)))
+    lines.append('')
+    return lines
+
+
+def legend_lines():
+    return [
+        'Pair classes (consecutive arm joints, zero pose): square = axes within 0.01 rad of '
+        '90 deg; parallel = within 0.01 rad of 0 or 180 deg and lines >= 1 mm apart; coaxial '
+        '= parallel and < 1 mm apart; int-obl / skew-obl = any other angle, lines < 1 mm / '
+        '>= 1 mm apart; prism = a pair with a prismatic joint (angle only). Joint flags: '
+        '>330 = limited revolute range over 330 deg; cont = continuous; prism j = prismatic '
+        'joints; mimic = mimic arm joints; no0 = limit range excludes q = 0.',
+        '',
+        'Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the axis '
+        'from the stator underside z -24.5 to the rotor pad face z +8.0, 44.5 mm with the '
+        'XL330 back; .knuth/docs/exo-joint.md). GEOMETRIC INDICATORS AT THE ZERO POSE, NOT A '
+        'VERDICT: the planner can slide modules along their axes, so only the planner can say '
+        'whether a pair is unbuildable. PAR<56 = parallel pairs whose axis lines are closer '
+        'than 2 x 27 + 2 = 56 mm; D<27 = pairs whose axis lines pass within 27 mm (includes '
+        'coaxial and intersecting); INT = intersecting pairs (square or oblique, < 1 mm), the '
+        'modules must be slid apart along their axes; COAX = coaxial or near coaxial pairs '
+        '(parallel, < 27 mm apart); GAP<32.5 = of those, the gap along the axis between the '
+        'two URDF joint origins is under one module height (origins along an axis are the URDF '
+        'author\'s choice).',
+        '',
+    ]
+
+
+def load_index():
+    with open(INDEX) as f:
+        return json.load(f)
+
+
+def run(args):
+    idx = load_index()
+    entries = idx['arms']
+    if args.arm:
+        entries = [e for e in entries if e['key'] == args.arm]
+        if not entries:
+            sys.exit('no arm %s in %s' % (args.arm, INDEX))
+    out = []
+    rows = {'test': [], 'development': []}
+    skipped = []
+    for e in entries:
+        if not os.path.exists(os.path.join(REPO, e['urdf'])):
+            skipped.append(e)
+            continue
+        res = analyse(e)
+        if not args.summary:
+            out += arm_tables(e, res)
+        rows[e['set']].append(summary_row(e, res))
+    out += legend_lines()
+    out += summary_lines(rows['test'], '## Summary, test set')
+    if rows['development']:
+        out += summary_lines(rows['development'], '## Development set (not in the test totals)')
+    if skipped:
+        out.append('Not vendored (no URDF in the repo, see its SOURCE.md): ' +
+                   ', '.join(e['key'] for e in skipped))
+        out.append('')
+    print('\n'.join(out))
+    if args.write_md:
+        md = ['<!-- Generated by tools/corpus_stats.py --write-md from arms/corpus.json; do not '
+              'edit by hand. -->', '', '# Static arm corpus: axis pair statistics (EXO-527)', '']
+        md += legend_lines()
+        md += summary_lines(rows['test'], '## Summary, test set')
+        if rows['development']:
+            md += summary_lines(rows['development'],
+                                '## Development set (not in the test totals)')
+        if skipped:
+            md.append('Not vendored (no URDF in the repo, see its SOURCE.md): ' +
+                      ', '.join(e['key'] for e in skipped))
+            md.append('')
+        md.append('Per arm tables: `python3 tools/corpus_stats.py`.')
+        with open(STATS_MD, 'w') as f:
+            f.write('\n'.join(md) + '\n')
+
+
+def run_check():
+    idx = load_index()
+    bad = 0
+    for e in idx['arms']:
+        path = os.path.join(REPO, e['urdf'])
+        if not os.path.exists(path) and not e.get('vendored', True):
+            print('%-14s not vendored (licence), skipped' % e['key'])
+            continue
+        probs = check_entry(e)
+        print('%-14s %s' % (e['key'], 'ok' if not probs else 'PROBLEMS'))
+        for p in probs:
+            print('    ' + p)
+        bad += bool(probs)
+    print('%d arm(s) with problems' % bad)
+    return bad
+
+
+def run_probe(path):
+    model = parse_urdf(path)
+    print('robot %s: %d links, %d joints' % (model['name'], len(model['links']),
+                                             len(model['joints'])))
+    children = {j['child'] for j in model['joints'].values()}
+    roots = sorted(model['links'] - children)
+    print('root link(s): %s' % roots)
+    for j in model['joints'].values():
+        r = joint_row(j)
+        print('  %-34s %-10s %-28s -> %-28s axis %-18s %s %s %s' % (
+            j['name'], j['type'], j['parent'], j['child'],
+            ' '.join('%g' % a for a in j['axis']), fmt(r['lower']), fmt(r['upper']),
+            ' '.join(r['flags'])))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--arm')
+    ap.add_argument('--summary', action='store_true')
+    ap.add_argument('--write-md', action='store_true')
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe')
+    args = ap.parse_args()
+    if args.probe:
+        run_probe(args.probe)
+    elif args.check:
+        sys.exit(1 if run_check() else 0)
+    else:
+        run(args)
+
+
+if __name__ == '__main__':
+    main()
