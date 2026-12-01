@@ -68,6 +68,7 @@ LAND_WEB, RIM_MARGIN, MIN_RUN, BEND_R, WALL_R_MIN = 3.0, 1.0, 1.0, 15.0, 5.0
 DRIVER_R, DRIVER_L = 3.5, 30.0       # straight screwdriver path: REPORT ONLY (EXO-526)
 HEAD_R, HEAD_H = G.ROTOR_CBORE_R, 3.0  # a screw head's envelope: O6.2, 3.0 over its seat
 FLAT_TOL = 0.05                      # mm: a step or tilt under this is flat (the solver's rule)
+MIN_SECTION_W = 10.0                 # EXO-608: the narrowest section the checker accepts (mm)
 BEND_CAP_DEG = 135.0                 # EXO-578: no arc may turn more (the solver's stated default)
 ELBOW_R_IN = 3.0                     # mm: the EXO-151/183 inside round where a face entry meets
                                      # its plate (the collar), a stated default
@@ -406,6 +407,29 @@ def check(R_ab, t_ab, pad_r, route, spin_deg):
     segs = path_a(route)
     rolls = route.get('roll')
     samples, joints, arcs, end_frame = transport(segs, rolls=rolls)
+    # 0. EXO-608 (Codex EXO-574 mutations): the route's own claims about itself
+    det = (Rt[0][0] * (Rt[1][1] * Rt[2][2] - Rt[1][2] * Rt[2][1])
+           - Rt[0][1] * (Rt[1][0] * Rt[2][2] - Rt[1][2] * Rt[2][0])
+           + Rt[0][2] * (Rt[1][0] * Rt[2][1] - Rt[1][1] * Rt[2][0]))
+    if det < 0.0:
+        bad.append('the plate frame is left-handed (a reflected plate)')
+    if abs(route.get('pad_r', pad_r) - pad_r) > TOL:
+        bad.append('the route\'s rotor pad is r %.3f, the pair\'s is r %.3f'
+                   % (route.get('pad_r'), pad_r))
+    if route['width'] < MIN_SECTION_W - TOL:
+        bad.append('a %.3f mm wide section, under the %.1f mm minimum' % (route['width'],
+                                                                         MIN_SECTION_W))
+    if rolls:
+        for k_sg in range(len(rolls) - 1):
+            if abs(rolls[k_sg][1] - rolls[k_sg + 1][0]) > 1e-9:
+                bad.append('the section turns %.1f deg at a join (a roll jump between '
+                           'segments %d and %d)' % (math.degrees(abs(rolls[k_sg][1]
+                                                                   - rolls[k_sg + 1][0])),
+                                                    k_sg, k_sg + 1))
+                break
+        if abs(rolls[0][0]) > 1e-9:
+            bad.append('the section starts rolled %.1f deg off the pad plane'
+                       % math.degrees(rolls[0][0]))
     # 1. the section is the pad's own thickness and starts flush in the pad plane
     if abs(route['thickness'] - PAD_T) > TOL:
         bad.append('section depth %.3f is not the pad thickness' % route['thickness'])

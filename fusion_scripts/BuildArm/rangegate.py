@@ -441,6 +441,8 @@ def bodies(plan):
         B[k].append(_sector('%s.jointstop' % lab, F, *JOINT_STOP))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
+        if L.get('route') is None:
+            continue          # EXO-608: a refused link builds no pad, stop or screws
         a = L['a']
         k = order.index(a) + 1
         F = _frame_mm(plan, a)
@@ -469,6 +471,8 @@ def bodies(plan):
         if st:
             B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], E['pad_r'],
                                  st.get('stop_h', g.STOP_H))
+        if E.get('tool'):
+            B[k].append(Hull('%s.tool' % E['name'], [_to_world(F, c) for c in E['tool']['corners']]))
         z0, z1 = E['mount_z']
         for pc in E['mount_pieces']:
             pts = [_to_world(F, (x, y, z)) for (x, y) in pc for z in (z0, z1)]
@@ -484,6 +488,20 @@ def _intended(a, b):
 
 
 # ---------------- kinematics ----------------
+def tool_contacts_at_rest(plan):
+    """EXO-608: what the end link's tool box touches at the reference pose (any body)."""
+    Bs = bodies(plan)
+    nb = len(Bs)
+    M = motions(plan, {})
+    hits = []
+    for a_, b_ in contacts(Bs, M, [(i, k) for i in range(nb) for k in range(i + 1, nb)]):
+        if a_.endswith('.tool'):
+            hits.append(b_)
+        elif b_.endswith('.tool'):
+            hits.append(a_)
+    return hits
+
+
 def reference_pose(plan):
     """EXO-578 (Fable, EXO-582): the pose a joint is HELD at while others move - 0 where its
     URDF range contains 0, else the limit nearest 0 (Panda joint4, FR3, Jaco2: q = 0 is
@@ -491,8 +509,8 @@ def reference_pose(plan):
     {label: rad}; a joint without limits is held at 0."""
     out = {}
     for j in plan['joints']:
-        lo, hi = j.get('lower'), j.get('upper')
-        out[j['label']] = 0.0 if lo is None else min(max(0.0, lo), hi)
+        w = _device_range(j, plan) if j.get('lower') is not None else None
+        out[j['label']] = 0.0 if w is None else min(max(0.0, w[0]), w[1])
     return out
 
 
@@ -548,6 +566,8 @@ def contacts(Bs, M, pairs, home=None):
     `home` is given, the pairs already in contact at q = 0, reported apart). EXO-578: the
     whole body pair is rejected on bounding spheres, then each proxy pair on spheres and on
     its home box moved with its body, before GJK; the answer is the same."""
+    import sweepgen as _s
+    _s.add_work(_s.WORK_POSE)
     hits = []
     moved = {}
 
@@ -605,7 +625,7 @@ def _intervals(samples):
 
 
 def range_gate(plan, step=STEP_DEG, pair_step=PAIR_STEP_DEG, refine=REFINE_DEG, pairs=True,
-               triple_step=TRIPLE_STEP_DEG, poses=()):
+               triple_step=TRIPLE_STEP_DEG, poses=(), random_poses=300):
     """Per joint: the FREE and LOST parts of its URDF range with the planned arm, and a witness
     pose and the touching proxies for each lost interval; then every pair of neighbouring
     joints on a `pair_step` grid and (`triple_step`, None to skip) every three consecutive
@@ -626,10 +646,15 @@ def range_gate(plan, step=STEP_DEG, pair_step=PAIR_STEP_DEG, refine=REFINE_DEG, 
                          % (step, refine, pair_step,
                             '' if not (pairs and triple_step) else
                             ', three consecutive joints every %.0f deg' % triple_step)}
+    import sweepgen as _s
+    out['truncated'] = None
     for k, j in enumerate(J):
         lo, hi = j['lower'], j['upper']
         if lo is None:
             continue
+        if _s.out_of_budget():
+            out['truncated'] = 'the planning budget ended before joint %s' % j['label']
+            break
         pr = _pairs_across(n, [k])
 
         def hit_at(a):
@@ -699,20 +724,32 @@ def range_gate(plan, step=STEP_DEG, pair_step=PAIR_STEP_DEG, refine=REFINE_DEG, 
                     wit = {'pose_deg': dict(zip(labs, dg)), 'touching': sorted(set(h))}
         return {'joints': tuple(labs), 'poses': total, 'contact_poses': hit, 'box_deg': box,
                 'witness': wit, 'already_lost': already}
-    if pairs:
+    if pairs and not out['truncated']:
         for k in range(len(J) - 1):
             if J[k]['lower'] is None or J[k + 1]['lower'] is None:
                 continue
+            if _s.out_of_budget():
+                out['truncated'] = 'the planning budget ended in the neighbour pairs'
+                break
             out['pairs'].append(joint_grid((k, k + 1), pair_step))
-        if triple_step:
+        if triple_step and not out['truncated']:
             for k in range(len(J) - 2):
                 if any(J[i]['lower'] is None for i in (k, k + 1, k + 2)):
                     continue
+                if _s.out_of_budget():
+                    out['truncated'] = 'the planning budget ended in the triples'
+                    break
                 out['triples'].append(joint_grid((k, k + 1, k + 2), triple_step))
     for q in poses:
         h = contacts(Bs, motions(plan, dict((lab, math.radians(v)) for lab, v in q.items())),
                      [(i, k) for i in range(n) for k in range(i + 1, n)], home)
         out['poses'].append({'pose_deg': dict(q), 'touching': sorted(set(h))})
+    # EXO-608 (Codex: a four-joint fold no subset grid sees): whole-arm configurations at
+    # random inside the stops, every joint moving at once
+    if random_poses and not out['truncated'] and not _s.out_of_budget():
+        cv, st = coverage(plan, n=random_poses, seed=COV_SEED + 1, Bs=Bs)
+        out['random'] = {'samples': random_poses, 'free_share': cv,
+                         'touching': st.get('touching'), 'incomplete': st.get('incomplete')}
     return out
 
 
@@ -754,6 +791,13 @@ def describe(gate):
         else:
             out.append('  %s jointly: none of %d grid poses touch (beyond the single-joint '
                        'losses)' % (' + '.join(p['joints']), p['poses']))
+    rd = gate.get('random')
+    if rd:
+        out.append('  %d whole-arm configurations at random inside the stops: %.3f free; most '
+                   'often touching %s' % (rd['samples'], rd['free_share'], ', '.join(
+                       '%s x %s (%d)' % (a[0], a[1], c) for a, c in (rd['touching'] or [])[:3])))
+    if gate.get('truncated'):
+        out.append('  TRUNCATED: %s' % gate['truncated'])
     for p in gate.get('poses', []):
         out.append('  at %s: %s' % (', '.join('%s %.1f' % kv for kv in p['pose_deg'].items()),
                                     'free' if not p['touching'] else 'TOUCHES ' + ', '.join(
@@ -841,30 +885,57 @@ COV_ROUNDS = 3
 COV_GAIN_MIN = 0.005       # a move must raise the screened coverage by this much
 
 
-def _device_range(j):
-    """The range the device's stops allow a joint: the URDF's, capped like `limited_joint`
-    (radians), or None for a joint without limits."""
+def _device_range(j, plan=None):
+    """The range the device's stops allow a joint (radians): the window its stop was sized for
+    (`stops[label]['window']`, EXO-608), else the URDF's capped like `limited_joint`; None
+    for a joint without limits."""
     if j.get('lower') is None:
         return None
+    st = ((plan or {}).get('stops') or {}).get(j['label']) or {}
+    if st.get('window'):
+        return tuple(st['window'])
     jj, _capped, _why = g.capped_joint({'lower': j['lower'], 'upper': j['upper'],
                                         'name': j.get('name', '?')})
     return jj['lower'], jj['upper']
 
 
+def _wrap_into(a, window):
+    """`a` moved by whole turns into [lo, hi], or None when no turn of it lies there."""
+    lo, hi = window
+    k = math.ceil((lo - a) / (2.0 * math.pi) - 1e-12)
+    b = a + 2.0 * math.pi * k
+    return b if b <= hi + 1e-12 else None
+
+
+def plan_complete(plan):
+    """Every link and the end link planned?"""
+    E = plan.get('end_link')
+    return (all(L['route'] is not None for L in plan['links'])
+            and not (E is not None and E.get('refused')))
+
+
 def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
-    """The share of joint configurations drawn uniformly inside the URDF limits (a joint
-    without limits over a full turn) that the device takes with NOTHING touching except the
-    stops, all body pairs included (static interference counts at every pose), and inside
-    every stop (a capped joint loses its dead wedge). A configuration-space proxy for rule 4's
-    pose coverage (EXO-528), on this module's proxies. Returns (share, stats): stats names
-    the touching proxies and modules by count, and the configurations used."""
+    """EXO-608: the share of ROBOT configurations, drawn uniformly inside the URDF limits (a
+    joint without limits over a full turn), whose flange pose the device takes with NOTHING
+    touching except the stops, all body pairs included (static interference counts at every
+    pose). The device takes a pose when every joint, moved by whole turns (the same forward
+    kinematics), lies inside its stops (`_device_range`: the URDF range or the module's
+    capped window); other inverse kinematics branches are not searched (a lower bound). An
+    INCOMPLETE plan (a refused link or end link) covers nothing: 0. A configuration-space
+    estimate of rule 4 (EXO-528) on this module's proxies. Returns (share, stats)."""
     import random
+    stats = {'samples': n, 'free': 0, 'seed': seed, 'touching': [], 'modules': [],
+             'outside_stops': 0}
+    if not plan_complete(plan):
+        stats['incomplete'] = 'a refused link or end link: the plan builds no arm'
+        return 0.0, stats
     Bs = Bs or bodies(plan)
     nb = len(Bs)
     pairs = [(i, k) for i in range(nb) for k in range(i + 1, nb)]
     rnd = random.Random(seed)
     J = plan['joints']
-    free, touch, mods = 0, {}, {}
+    windows = dict((j['label'], _device_range(j, plan)) for j in J)
+    free, touch, mods, outside = 0, {}, {}, 0
     link_ends = dict((L['name'], (L['a'], L['b'])) for L in plan['links'])
     E = plan.get('end_link')
     if E is not None:
@@ -873,14 +944,16 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
         q, inside = {}, True
         for j in J:
             if j.get('lower') is None:
-                q[j['label']] = rnd.uniform(-math.pi, math.pi)
-                continue
-            a = rnd.uniform(j['lower'], j['upper'])
-            q[j['label']] = a
-            dr = _device_range(j)
-            if not (dr[0] - 1e-12 <= a <= dr[1] + 1e-12):
+                a = rnd.uniform(-math.pi, math.pi)
+            else:
+                a = rnd.uniform(j['lower'], j['upper'])
+            w = windows[j['label']]
+            b = a if w is None else _wrap_into(a, w)
+            if b is None:
                 inside = False
+            q[j['label']] = a if b is None else b
         if not inside:
+            outside += 1
             continue
         hits = contacts(Bs, motions(plan, q), pairs)
         if not hits:
@@ -893,9 +966,10 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
                 for m in (link_ends.get(lab) or (lab,)):
                     if m in plan['order']:
                         mods[m] = mods.get(m, 0) + 1
-    return free / float(n), {'samples': n, 'free': free, 'seed': seed,
-                             'touching': sorted(touch.items(), key=lambda kv: -kv[1])[:12],
-                             'modules': sorted(mods.items(), key=lambda kv: -kv[1])}
+    stats.update(free=free, outside_stops=outside,
+                 touching=sorted(touch.items(), key=lambda kv: -kv[1])[:12],
+                 modules=sorted(mods.items(), key=lambda kv: -kv[1]))
+    return free / float(n), stats
 
 
 def coverage_repair(make, plan, rep=None, slide_max=None):
@@ -918,6 +992,23 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
     def refused(p):
         return (sum(L['route'] is None for L in p['links']),
                 int(bool(p.get('end_link') and p['end_link'].get('refused'))))
+
+    def take(best):
+        """Accept the round's best move if it helps: (plan, coverage, stats) or None."""
+        if best is None or best[0] < cov0 + COV_GAIN_MIN:
+            return None
+        rec['rounds'].append({'module': best[1], 'slide': best[2],
+                              'coverage_screen_before': cov0,
+                              'coverage_screen_after': best[0]})
+        rec['rows'].append({'pair': (best[1], best[1]), 'gap0': None, 'why': '',
+                            'candidates': [], 'taken': {'module': best[1], 'slide': best[2]},
+                            'trigger': ('EXO-578: sliding %s %+.1f mm more along its own '
+                                        'axis raises the pose coverage on %d screening '
+                                        'configurations from %.3f to %.3f'
+                                        % (best[1], best[2], COV_SCREEN, cov0, best[0]))})
+        rep(rec['rows'][-1]['trigger'])
+        return best[3], best[0], best[4]
+    best = None
     try:
         for _r in range(COV_ROUNDS):
             named = [m for m, _c in st0['modules'][:COV_MODULES]]
@@ -943,20 +1034,16 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                     cv, st = coverage(trial, n=COV_SCREEN)
                     if best is None or (cv, -abs(ds)) > (best[0], -abs(best[2])):
                         best = (cv, lab, ds, trial, st)
-            if best is None or best[0] < cov0 + COV_GAIN_MIN:
+            got = take(best)
+            best = None
+            if got is None:
                 break
-            rec['rounds'].append({'module': best[1], 'slide': best[2],
-                                  'coverage_screen_before': cov0,
-                                  'coverage_screen_after': best[0]})
-            rec['rows'].append({'pair': (best[1], best[1]), 'gap0': None, 'why': '',
-                                'candidates': [], 'taken': {'module': best[1], 'slide': best[2]},
-                                'trigger': ('EXO-578: sliding %s %+.1f mm more along its own '
-                                            'axis raises the pose coverage on %d screening '
-                                            'configurations from %.3f to %.3f'
-                                            % (best[1], best[2], COV_SCREEN, cov0, best[0]))})
-            rep(rec['rows'][-1]['trigger'])
-            cur, cov0, st0 = best[3], best[0], best[4]
+            cur, cov0, st0 = got
     except s.BudgetExceeded:
+        # EXO-608 (Codex): a move already evaluated when the budget ends is kept
         rec['stopped'] = 'budget'
+        got = take(best)
+        if got is not None:
+            cur, cov0, st0 = got
     rec['coverage_screen_after'] = cov0
     return cur, rec

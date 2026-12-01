@@ -290,6 +290,57 @@ finally:
 ok('bend cap: no general link turns an arc over %.0f deg (the pair above: %.1f)'
    % (P.BEND_MAX_DEG, rs['max_bend_deg']), rs['max_bend_deg'] <= P.BEND_MAX_DEG + 1e-9)
 
+# ---- EXO-608 items 2, 3, 7 (fast) ----
+ok('EXO-608 3: a robot angle is matched by whole turns into the stop window (720 deg joint)',
+   abs(RG._wrap_into(math.radians(300.0), (math.radians(-165.0), math.radians(165.0)))
+       - math.radians(-60.0)) < 1e-12
+   and RG._wrap_into(math.radians(175.0), (math.radians(-165.0), math.radians(165.0))) is None)
+fake = {'links': [{'name': 'link_A12', 'a': 'A1', 'b': 'A2', 'route': None}], 'end_link': None}
+cv0, st0 = RG.coverage(fake, n=10)
+ok('EXO-608 2: an incomplete plan (a refused link) covers nothing, and says why',
+   cv0 == 0.0 and 'incomplete' in st0, st0.get('incomplete'))
+import importlib                                          # noqa: E402
+import BuildArm as BA                                     # noqa: E402
+_repo = BA.REPO_DIR
+try:
+    BA.REPO_DIR = '/nonexistent'
+    y_missing = BuildArmGen._yam_entry_spec()
+finally:
+    BA.REPO_DIR = _repo
+ok('EXO-608 7: BuildArmGen (and so G1 and Luna) imports without arms/corpus.json; YAM says '
+   'it is unavailable', 'unavailable' in y_missing, y_missing.get('unavailable', '')[:60])
+pr_ = []
+th60 = math.radians(60.0)
+s._level_change(pr_, (0.0, 0.0, 4.0), (math.cos(th60), math.sin(th60)), 60.0, 15.0)
+want = (-math.cos(th60), -math.sin(th60), 0.0)
+errs = [math.degrees(math.acos(min(1.0, abs(sum(a_ * b_ for a_, b_ in zip(
+    want, s._seg_frame(sg, pt)[1])))))) for sg, pt in ((pr_[0], pr_[0][3]), (pr_[1], pr_[1][1]),
+                                                       (pr_[2], pr_[2][1]))]
+ok('EXO-608 7: the section normal on a vertical riser after a 60 deg lateral departure is the '
+   'level change\'s own (Codex: a 60 deg jump)', max(errs) < 1e-6, str([round(e, 3)
+                                                                       for e in errs]))
+import copy                                               # noqa: E402
+Rm, tm = T.pair(0.0, 90.0, 32.5, 150.0)
+rm, fm = s.spin_check(Rm, tm, 26.0, 52.0)
+
+
+def mutant(fun):
+    z = copy.deepcopy(rm)
+    fun(z)
+    return T.check(Rm, tm, 26.0, z, fm['spin'])[0]
+
+
+def jump(z):
+    pts = [(x, 0.0, 4.0) for x in (0.0, 60.0, 90.0, 150.0)]
+    z.update(path=[('line', a_, b_) for a_, b_ in zip(pts, pts[1:])],
+             roll=[(0.0, 0.0), (math.radians(80.0),) * 2, (0.0, 0.0)])
+caught = [not mutant(f) for f in (
+    lambda z: z.update(R_t=[[-row[0], row[1], row[2]] for row in z['R_t']]),
+    lambda z: z.update(pad_r=5.0), lambda z: z.update(width=0.2), jump)]
+ok('EXO-608 7: the checker catches the four route mutations it let pass (reflected plate, '
+   'r 5 pad, 0.2 mm width, 80 deg section jump); the unmutated route passes',
+   all(caught) and T.check(Rm, tm, 26.0, rm, fm['spin'])[0], str(caught))
+
 if not FAST:
     # ---- items 4 and 7 on YAM: Codex's two gate poses, coverage, plan as plain data ----
     plan47 = s.plan_at(spec, {'Y1': -1}, {'Y2': 29.728515625, 'Y3': -74.02851562536082,
@@ -300,6 +351,13 @@ if not FAST:
         return dict(('Y%d' % (i + 2), math.radians(x)) for i, x in enumerate(v))
     ok('item 4: Codex\'s false hit (203, 24, -73, 51) is gone with the real stator sector',
        not RG.pose_contacts(plan47, qd(203, 24, -73, 51)))
+    ok('EXO-608 7: Codex\'s four-joint fold (155, 10, -35, -45) touches (Y12 ribbon into the '
+       'Y56 plate), seen at that pose', bool(RG.pose_contacts(plan47, qd(155, 10, -35, -45))))
+    Et = plan['end_link']
+    names_t = set(p_.name for body in RG.bodies(plan) for p_ in body)
+    ok('EXO-608 5: the end link carries the %s mm tool box, in the gate\'s bodies'
+       % (Et['tool'] and Et['tool']['size']), Et['tool'] is not None
+       and 'end_Y6.tool' in names_t)
     Bs = RG.bodies(plan47)
     k6 = plan47['order'].index('Y6') + 1
     Bs[k6] += RG._rotor_heads('Y6', RG._frame_mm(plan47, 'Y6'))

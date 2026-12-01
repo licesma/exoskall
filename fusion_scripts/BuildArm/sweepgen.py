@@ -36,11 +36,26 @@ class BudgetExceeded(Exception):
     the best complete plan it already has)."""
 
 
-_DEADLINE = [None]        # process CPU seconds, set by `plan_arm` for the length of one search
+_DEADLINE = [None]        # WORK units (below), set by `plan_arm` for the length of one search
+# EXO-608: the budget is counted in WORK, not in clock time, so the same budget gives the same
+# plan on any machine and on a repeat: one unit is about one CPU second on the laptop this
+# was measured on (route sizings, coverage and gate poses are what costs). Stated weights:
+WORK = [0.0]
+WORK_SQUARE_ROUTE = 0.2     # one square-solver sizing (a memo miss)
+WORK_GENERAL_ROUTE = 1.5    # one general-solver sizing
+WORK_POSE = 0.004           # one whole-arm contact test (coverage, gate)
+
+
+def add_work(units):
+    WORK[0] += units
+
+
+def out_of_budget():
+    return _DEADLINE[0] is not None and WORK[0] > _DEADLINE[0]
 
 
 def check_deadline():
-    if _DEADLINE[0] is not None and time.process_time() > _DEADLINE[0]:
+    if out_of_budget():
         raise BudgetExceeded('the planning budget is spent')
 
 
@@ -214,6 +229,9 @@ def _level_change(segs, p0, dh, drop, r):
         e1 = (e1[0] + dh[0] * mid * math.cos(th), e1[1] + dh[1] * mid * math.cos(th),
               e1[2] + ds * mid * math.sin(th))
         segs.append(('line', segs[-1][3], e1))
+        # EXO-608 (Codex: a 60 deg section-normal jump on a vertical riser): the riser's
+        # vertical plane is the level change's own, through `dh`
+        _riser_plane(segs[-1], dh)
     c2 = (e1[0] + dh[0] * r * math.sin(th), e1[1] + dh[1] * r * math.sin(th),
           e1[2] - ds * r * math.cos(th))
     e2 = (p0[0] + dh[0] * adv, p0[1] + dh[1] * adv, p0[2] + drop)
@@ -334,6 +352,21 @@ def _plan_alpha(w_off, r_plan, s_limit):
     return hi
 
 
+_RISER_H = {}
+
+
+def _riser_plane(sg, dh):
+    """Remember the horizontal direction of the vertical plane a vertical straight lies in."""
+    if len(_RISER_H) > 20000:
+        _RISER_H.clear()
+    n = math.hypot(dh[0], dh[1])
+    _RISER_H[_riser_key(sg)] = (dh[0] / n, dh[1] / n, 0.0)
+
+
+def _riser_key(sg):
+    return (tuple(round(v, 9) for v in sg[1]), tuple(round(v, 9) for v in sg[2]))
+
+
 def _seg_frame(sg, p):
     """(tangent d, section depth axis n) of a path segment at a sampled point, in (s, w, z).
 
@@ -362,7 +395,7 @@ def _seg_frame(sg, p):
         n = [-dz * d[0], -dz * d[1], 1.0 - dz * dz]
         nn = math.sqrt(sum(v * v for v in n))
         return d, [v / nn for v in n]
-    h = [1.0, 0.0, 0.0]
+    h = list(_RISER_H.get(_riser_key(sg), (1.0, 0.0, 0.0))) if npl is None else [1.0, 0.0, 0.0]
     if npl is not None:
         for q in (sg[1], sg[3]):
             dq = g.cross(npl, [q[i] - sg[4][i] for i in range(3)])
@@ -473,14 +506,16 @@ ROUTE_MEMO_MAX = 4096           # square routes kept per process (EXO-526: the s
 
 def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
-                landings=LANDINGS, plate_check=True, share=None):
+                landings=LANDINGS, plate_check=True, share=None, window=None):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
-    shallow copy of the same answer, or raises the same refusal (EXO-526)."""
+    shallow copy of the same answer, or raises the same refusal (EXO-526). `window` (the
+    joint's travel the stop was sized for, EXO-608) does not change the route."""
     key = (tuple(tuple(round(v, 12) for v in r) for r in R_ab),
            tuple(round(v, 9) for v in t_ab), pad_r, width, thickness, web,
            stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
     hit = _ROUTE_MEMO.get(key)
     if hit is None:
+        add_work(WORK_SQUARE_ROUTE if is_square(R_ab, t_ab) else WORK_GENERAL_ROUTE)
         try:
             hit = (_sweep_route(R_ab, t_ab, pad_r, width, thickness, web, stop_angle,
                                 stop_half, stop_h, stop_why, landings, plate_check, share),
@@ -2664,14 +2699,18 @@ def joint_stops(spec, joints, links, signs):
         # EXO-578: the end link carries the last joint's stop like any link
         links = list(links) + [('end', spec_joints(spec)[-1]['label'], None, g.ROTOR_PAD_R,
                                 None)]
+    windows = spec.get('stop_windows') or {}
     for name, a, b, pad_r, width in links:
         if a not in spec['limited'] or a not in by_label:
             continue
         jd = by_label[a]
-        lj = g.limited_joint(dict(joints[jd['name']], name=jd['name']), signs[a],
-                                  pad_r)
+        jw = dict(joints[jd['name']], name=jd['name'])
+        if a in windows:
+            # EXO-608: the module's travel placed where it costs least (`place_wedges`)
+            jw['lower'], jw['upper'] = windows[a]
+        lj = g.limited_joint(jw, signs[a], pad_r)
         out[a] = {'stop_angle': lj['stop_angle'], 'stop_half': lj['stop_half'],
-                  'stop_h': lj['stop_h'],
+                  'stop_h': lj['stop_h'], 'window': (lj['lower'], lj['upper']),
                   'stop_why': ('EXO-204/EXO-208: sized from %s\'s URDF limits %+.4f .. '
                                '%+.4f rad (range %.4f rad = %.3f deg) beside the module\'s '
                                '%.3f deg joint stop, axis_sign %+d; built as ONE block of '
@@ -3205,6 +3244,9 @@ END_SLOT_HALF = max(g.ROTOR_CBORE_R + END_SLOT_CLEAR,
                     g.HOLE_R + g.HOLE_FLAT_RING) + END_RING_MARGIN    # 3.7: ring 2.1
 END_HUB = g.ROTOR_HOLE_RADIUS - END_SLOT_HALF                          # 7.3
 END_H_MIN = g.ROTOR_PAD_T + END_MOUNT_T                                # 16: face over the rotor face
+TOOL_BOX = (60.0, 80.0, 100.0)   # EXO-608: the default tool on the mount (mm: along the flange's
+                                 # reference axis, across it, out along the tool axis), a stand-in
+                                 # for the gripper; spec 'tool_box' overrides, None for no tool
 END_CHANNEL_TURNS = tuple([0.0] + [sg * 2.5 * k for k in range(1, 25) for sg in (1.0, -1.0)])
                             # deg tried per channel, smallest turn first (to +-60)
 # ISO 9409-1 flange sizes (pitch circle d1 -> holes, thread, dowel pin diameter d3), the rows
@@ -3608,6 +3650,21 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                                             'a rotor screw'))},
            'refused': refused}
     out['rings'] = end_link_rings(out)
+    tb = spec.get('tool_box', TOOL_BOX)
+    if tb:
+        # the tool stand-in: a box on the face, out along +Z, turned to the flange's clocking
+        bx, by, bz = tb
+        c, sn = math.cos(math.radians(phi)), math.sin(math.radians(phi))
+        corners = []
+        for sx in (-0.5, 0.5):
+            for sy in (-0.5, 0.5):
+                for z in (loc[2], loc[2] + bz):
+                    x, y = sx * bx, sy * by
+                    corners.append((loc[0] + c * x - sn * y, loc[1] + sn * x + c * y, z))
+        out['tool'] = {'size': list(tb), 'corners': corners,
+                       'why': 'spec tool_box' if 'tool_box' in spec else 'TOOL_BOX default'}
+    else:
+        out['tool'] = None
     bad = [r for r in out['rings'] if r['ring'] < g.HOLE_FLAT_RING - 1e-9]
     if out['refused']:
         pass
@@ -3715,34 +3772,121 @@ def plan_rank(plan, k=0):
             round(sum(abs(v) for v in plan['slides'].values()), 6), k)
 
 
+SETBACKS = (20.0, 40.0, 60.0, 80.0, 100.0)   # EXO-608: mm further back the last module is tried
+                                            # when a link at it or the end link is refused
+
+
+def setback(spec, combo, slides, plan):
+    """EXO-608 (item 4; SO-101's link_A45): when the plan is incomplete at the last module
+    (a link landing on it, or its end link, refused), slide that module further back from the
+    flange - its mount block grows by the same - SETBACKS mm at a time, and return the first
+    complete plan, or None. The slide bound (the face at least END_H_MIN under the flange)
+    only ever allows going back."""
+    import rangegate
+    last = plan['order'][-1]
+    E = plan.get('end_link')
+    stuck = [L for L in plan['links'] if L['route'] is None and last in (L['a'], L['b'])]
+    if not stuck and not (E is not None and E.get('refused')):
+        return None
+    for d in SETBACKS:
+        check_deadline()
+        sl = dict(slides)
+        sl[last] = sl.get(last, 0.0) - d
+        p2 = plan_at(spec, combo, sl)
+        if rangegate.plan_complete(p2):
+            return p2
+    return None
+
+
+def place_wedges(spec, combo, plan, steps=12):
+    """EXO-608 (item 6): where a joint's URDF range is over what the module can stop (330 deg,
+    an owner decision left as it is), its window of travel is PLACED where the pose coverage
+    is highest instead of on the URDF midpoint: `steps` positions across the range (for a
+    full turn or more, around the turn), screened on `rangegate.coverage`'s configurations
+    one joint at a time. Returns (spec with 'stop_windows', record)."""
+    import rangegate
+    windows, rec = dict(spec.get('stop_windows') or {}), []
+    cur = dict(plan)
+    cur['stops'] = dict((k, dict(v)) for k, v in plan['stops'].items())
+    for j in plan['joints']:
+        lab, lo, hi = j['label'], j.get('lower'), j.get('upper')
+        if lo is None or lab not in cur['stops'] or hi - lo <= g.MAX_LIMITED_RANGE + 1e-9:
+            continue
+        span = g.MAX_LIMITED_RANGE
+        if hi - lo >= 2.0 * math.pi:
+            starts = [lo + 2.0 * math.pi * i / steps for i in range(steps)]
+        else:
+            starts = [lo + (hi - lo - span) * i / (steps - 1) for i in range(steps)]
+        best = None
+        for s0 in starts:
+            check_deadline()
+            cur['stops'][lab]['window'] = (s0, s0 + span)
+            cv, _st = rangegate.coverage(cur, n=rangegate.COV_SCREEN)
+            mid_off = abs((s0 + span / 2.0) - (lo + hi) / 2.0)
+            if best is None or (cv, -mid_off) > (best[0], -best[2]):
+                best = (cv, s0, mid_off)
+        cur['stops'][lab]['window'] = (best[1], best[1] + span)
+        windows[lab] = (best[1], best[1] + span)
+        rec.append({'joint': lab, 'window_deg': [math.degrees(best[1]),
+                                                 math.degrees(best[1] + span)],
+                    'coverage_screen': best[0]})
+    return dict(spec, stop_windows=windows), rec
+
+
+GATE_RESERVE = 0.15      # EXO-608: the share of plan_arm's budget kept for the final coverage
+                         # and range gate, which run INSIDE the budget
+
+
+def plan_status(plan):
+    """EXO-608: (status, refused, joints_without_stop). 'complete' only when every link and
+    the end link planned and every limited joint has a stop on a planned carrier (a joint
+    without limits counts when an index mark gives its zero)."""
+    refused = [L['name'] for L in plan['links'] if L['route'] is None]
+    E = plan.get('end_link')
+    if E is not None and E.get('refused'):
+        refused.append(E['name'])
+    carriers = set(L['a'] for L in plan['links'] if L['route'] is not None)
+    if E is not None and not E.get('refused'):
+        carriers.add(E['a'])
+    nostop = [j['label'] for j in plan['joints']
+              if j['label'] not in carriers or (j.get('lower') is not None
+                                                 and not plan['stops'].get(j['label'])
+                                                 and not (E and E['a'] == j['label']
+                                                          and E.get('index')))]
+    return ('complete' if not refused and not nostop else 'partial'), refused, nostop
+
+
 def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
-    """THE ENTRY POINT for planning one arm from a spec, without Fusion (EXO-526, any-time
-    since EXO-578). `budget_s` is the process CPU seconds it may spend (None: no limit); it
-    always returns a COMPLETE plan - the best one found when the budget ran out, never nothing.
+    """THE ENTRY POINT for planning one arm from a spec, without Fusion (EXO-526; any-time
+    since EXO-578; EXO-608: honest, monotone, budgeted by work).
 
-      1. quick: every free axis-sign combination gets a body-only slide solve and one sizing
-         pass (`quick_answer`), ranked by `plan_rank` (links planned, POSE COVERAGE, centre
-         line), in combination order, until the budget runs out (at least one);
-      2. full: in the quick ranking's order, `solve_axis_signs` for one combination at a time
-         (slides solved against the routes, flatten slides), each kept if its `plan_rank`
-         beats the best; a combination the budget cuts is dropped whole;
-      3. improve (`improve`): the chosen combination's slides are improved ONCE by pose
-         coverage (`rangegate.coverage_repair`), not per combination;
-      4. the final plan (`plan_at`) and, with `gate`, its range gate.
+    `budget_s` is counted in WORK units (about CPU seconds on the reference laptop, see
+    WORK_*), so the same budget returns the same plan anywhere. The schedule is FIXED and a
+    budget only cuts it short; every plan evaluated on the way is kept and the best by
+    `plan_rank` is returned, so more budget never returns a worse plan:
 
-    The dict is `plan_at`'s (frames, links with routes, end_link, ...) plus `slide_rows` and
-    `search` {budget_s, cpu_s, combos_total, quick [k, key], full [k, key], taken_k,
-    taken_from ('quick' or 'full'), stopped_by_budget, phase_cpu_s, improve}. For plain data
-    with no objects inside use `plan_data(plan)`. A spec with planner 'legacy' (G1, Luna) is
-    refused: those are planned by `legacy_g1luna` through BuildArmGen."""
+      1. one sign combination (the first) is solved IN FULL (`solve_axis_signs`: slides against
+         the routes, flatten slides), whatever the budget - never nothing - then improved by
+         pose coverage (`rangegate.coverage_repair`; improvements found when the budget ends
+         are kept);
+      2. every combination gets a quick answer (body-only slides, one sizing pass), in order;
+      3. the others are solved in full and improved, in the quick ranking's order;
+      4. the last GATE_RESERVE of the budget: the best plan's pose coverage and range gate
+         (the gate stops at the budget and says so).
+
+    The returned plan is NOT necessarily complete: `plan['status']` is 'complete' only when
+    every link and the end link planned and every limited joint has a stop (`plan_status`),
+    with `plan['refused']` and `plan['joints_without_stop']` naming what is missing; `search`
+    records the work done (finished: every combination solved in full and improved).
+    A spec with planner 'legacy' (G1, Luna) is refused."""
     if spec.get('planner') == 'legacy':
         raise ValueError('%s is planned by the frozen legacy planner (legacy_g1luna, through '
                          'BuildArmGen.build_arm), not by plan_arm' % spec.get('key'))
+    import rangegate
     rep = rep or (lambda line: None)
-    c0 = time.process_time()
-    deadline = None if budget_s is None else c0 + budget_s
-    # the search phases stop with IMPROVE_SHARE of the budget left for the improvement
-    search_deadline = None if budget_s is None else c0 + budget_s * (1.0 - IMPROVE_SHARE)
+    c0, w0 = time.process_time(), WORK[0]
+    deadline = None if budget_s is None else w0 + budget_s
+    search_deadline = None if budget_s is None else w0 + budget_s * (1.0 - GATE_RESERVE)
     joints, by_child = g.parse_urdf(spec['urdf'])
     origin, _a = g.joint_world_pose(spec['origin_at'], joints, by_child)
     off = spec.get('offset', (0.0, 0.0, 0.0))
@@ -3752,79 +3896,131 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     _seed, _labels, table = seed_frames(spec, joints, by_child, shift)
     free = sorted(lab for lab, f in table.items() if f['solved'])
     n = 2 ** len(free)
-    search = {'budget_s': budget_s, 'combos_total': n, 'quick': [], 'full': [],
-              'stopped_by_budget': False, 'phase_cpu_s': {}}
+    search = {'budget_s': budget_s, 'budget_unit': 'work (see sweepgen.WORK_*)',
+              'combos_total': n, 'quick': [], 'full': [], 'improved': [],
+              'stopped_by_budget': False, 'phase_cpu_s': {}, 'phase_work': {}}
+    best = [None]          # (key, plan, rows, k, source)
 
     def combo_of(k):
         return dict((lab, 1 if (k >> i) & 1 == 0 else -1) for i, lab in enumerate(free))
 
-    def spent(final=False):
-        d = deadline if final else search_deadline
-        return d is not None and time.process_time() > d
-    best = None           # (key, k, combo, slides, rows, source)
+    def consider(plan, rows, k, source):
+        key = tuple(plan_rank(plan, k)[:-1]) + (k,)
+        if best[0] is None or key < best[0][0]:
+            best[0] = (key, plan, rows, k, source)
+        return key
+
+    def full_and_improve(k, solve_cut, improve_cut):
+        """One combination in full (cut at `solve_cut`), then improved (cut at `improve_cut`,
+        keeping what it found); returns False when the budget cut either."""
+        _DEADLINE[0] = solve_cut
+        try:
+            _f, combo, slides, rows = solve_axis_signs(spec, joints, by_child, shift, links,
+                                                       table, lambda line: None, order,
+                                                       only=[k], scores=[])
+        except BudgetExceeded:
+            _DEADLINE[0] = None
+            return False
+        plan = plan_at(spec, combo, slides)
+        search['full'].append([k, list(consider(plan, rows, k, 'full'))])
+        _DEADLINE[0] = improve_cut
+        try:
+            p2 = setback(spec, combo, slides, plan)
+        except BudgetExceeded:
+            p2 = None
+        _DEADLINE[0] = None
+        if p2 is not None:
+            plan, slides = p2, p2['slides']
+            search.setdefault('setback', []).append([k, slides.get(order[-1])])
+            consider(plan, rows, k, 'setback')
+        if improve:
+            _DEADLINE[0] = improve_cut
+            try:
+                plan2, imp = rangegate.coverage_repair(
+                    lambda sl: plan_at(spec, combo, sl), plan, rep=rep,
+                    slide_max=end_slide_max(spec, joints, by_child,
+                                            axis_signs_of(spec, combo, table)) or {})
+            finally:
+                _DEADLINE[0] = None
+            if imp.get('rounds'):
+                search['improved'].append([k, list(consider(plan2, rows + imp.get('rows', []),
+                                                            k, 'improved')),
+                                           imp.get('stopped')])
+            if imp.get('stopped') == 'budget':
+                return False
+        _DEADLINE[0] = None
+        return True
+    # 1. the first combination in full - never nothing
+    done = set()
+    if not full_and_improve(0, None, search_deadline):
+        search['stopped_by_budget'] = True
+    done.add(0)
+    search['phase_work']['first_full'] = WORK[0] - w0
+    # 2. quick answers for every combination
     quick = []
+    w1 = WORK[0]
     for k in range(n):
-        if quick and spent():
+        if search_deadline is not None and WORK[0] > search_deadline:
             search['stopped_by_budget'] = True
             break
-        key, sl, _p = quick_answer(spec, joints, by_child, shift, table, combo_of(k))
-        key = tuple(key[:-1]) + (k,)
-        quick.append((key, k, sl))
-        search['quick'].append([k, list(key)])
-        if best is None or key < best[0]:
-            best = (key, k, combo_of(k), sl, [], 'quick')
-    search['phase_cpu_s']['quick'] = time.process_time() - c0
-    c1 = time.process_time()
-    _DEADLINE[0] = search_deadline
-    try:
-        for key0, k, _sl in sorted(quick):
-            if spent():
+        qkey, sl, qplan = quick_answer(spec, joints, by_child, shift, table, combo_of(k))
+        qkey = tuple(qkey[:-1]) + (k,)
+        quick.append((qkey, k))
+        search['quick'].append([k, list(qkey)])
+        consider(qplan, [], k, 'quick')
+    search['phase_work']['quick'] = WORK[0] - w1
+    # 3. the others in full, in the quick ranking's order
+    w2 = WORK[0]
+    if not search['stopped_by_budget']:
+        for _qk, k in sorted(quick):
+            if k in done:
+                continue
+            if search_deadline is not None and WORK[0] > search_deadline:
                 search['stopped_by_budget'] = True
                 break
-            sc = []
-            try:
-                _f, combo, slides, rows = solve_axis_signs(spec, joints, by_child, shift,
-                                                           links, table, lambda line: None,
-                                                           order, only=[k], scores=sc)
-            except BudgetExceeded:
+            if not full_and_improve(k, search_deadline, search_deadline):
                 search['stopped_by_budget'] = True
                 break
-            key = tuple(plan_rank(plan_at(spec, combo, slides), k)[:-1]) + (k,)
-            search['full'].append([k, list(key)])
-            if key < best[0]:
-                best = (key, k, combo, slides, rows, 'full')
-    finally:
-        _DEADLINE[0] = None
-    search['phase_cpu_s']['full'] = time.process_time() - c1
-    key, k, combo, slides, rows, source = best
-    search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
-    c2 = time.process_time()
-    plan = plan_at(spec, combo, slides)
-    if improve and not spent(final=True):
-        import rangegate
-        _DEADLINE[0] = deadline
+            done.add(k)
+    search['phase_work']['full'] = WORK[0] - w2
+    # EXO-608 (item 6): the best plan's capped joints get their window placed by coverage
+    key, plan, rows, k, source = best[0]
+    if any(j.get('lower') is not None and j['upper'] - j['lower'] > g.MAX_LIMITED_RANGE + 1e-9
+           for j in plan['joints']) and not search['stopped_by_budget']:
+        _DEADLINE[0] = search_deadline
         try:
-            plan, imp = rangegate.coverage_repair(
-                lambda sl: plan_at(spec, combo, sl), plan, rep=rep,
-                slide_max=end_slide_max(spec, joints, by_child,
-                                        axis_signs_of(spec, combo, table)) or {})
+            spec_w, wrec = place_wedges(spec, plan['combo'], plan)
+            p2 = plan_at(spec_w, plan['combo'], plan['slides'])
+            search['wedges'] = wrec
+            consider(p2, rows, k, 'wedges')
+        except BudgetExceeded:
+            search['stopped_by_budget'] = True
         finally:
             _DEADLINE[0] = None
-        search['improve'] = imp
-        rows = rows + imp.get('rows', [])
-    search['phase_cpu_s']['improve'] = time.process_time() - c2
+    search['finished'] = len(done) == n and not search['stopped_by_budget']
+    key, plan, rows, k, source = best[0]
+    search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
     plan['slide_rows'] = rows
-    import rangegate
-    c3 = time.process_time()
-    cov, st = rangegate.coverage(plan)
-    plan['coverage'] = {'share': cov, 'stats': st,
-                        'what': 'configurations inside the URDF limits and the stops with '
-                                'nothing touching but the stops (rangegate.coverage)'}
-    if gate:
-        plan['range'] = rangegate.range_gate(plan)
+    # 4. the reserve: coverage and gate of the plan returned, inside the budget
+    w3, c3 = WORK[0], time.process_time()
+    _DEADLINE[0] = deadline
+    try:
+        cov, st = rangegate.coverage(plan)
+        plan['coverage'] = {'share': cov, 'stats': st,
+                            'what': 'robot configurations inside the URDF limits the device '
+                                    'takes - joints matched modulo a turn inside its stops - '
+                                    'with nothing touching but the stops '
+                                    '(rangegate.coverage); 0 for an incomplete plan'}
+        if gate:
+            plan['range'] = rangegate.range_gate(plan)
+    finally:
+        _DEADLINE[0] = None
+    search['phase_work']['gate'] = WORK[0] - w3
     search['phase_cpu_s']['gate'] = time.process_time() - c3
     search['cpu_s'] = time.process_time() - c0
+    search['work'] = WORK[0] - w0
     plan['search'] = search
+    plan['status'], plan['refused'], plan['joints_without_stop'] = plan_status(plan)
     return plan
 
 
@@ -3864,7 +4060,11 @@ def plan_data(plan):
       end_link {name, a, joint, status, reason, frame_a {R, t}, pad, stop_block,
         mount {outline_xy, pieces_xy, z [pad top, face], frame 'module a'}} or None;
       end_mount {joint, link, R, t, face_normal, pattern, pattern_why, carrier} or None:
-        the frame the end mount face holds (the corpus tip link's)."""
+        the frame the end mount face holds (the robot's tool flange);
+      EXO-608: status 'complete' | 'partial', refused [names], joints_without_stop [labels],
+        stop_windows_deg {label: [lo, hi]} (where a capped joint's travel was placed), and in
+        end_link: mount.holes / pin / pattern / clocking_deg / channels, rings, index (the
+        zero reference of a joint with no stop), outward, tool {size, corners}."""
     shift = plan['shift']
     out = {'format': PLAN_DATA_FORMAT, 'key': plan.get('key'), 'urdf': plan.get('urdf'),
            'units': 'mm and deg unless a key says otherwise',
@@ -3995,6 +4195,15 @@ def plan_data(plan):
         'share': cov['share'], 'samples': cov['stats']['samples'],
         'touching': _jf(cov['stats']['touching']), 'what': cov['what']}
     out['search'] = _jf(plan.get('search'))
+    # EXO-608: the top-level verdict of the plan itself
+    st, refused, nostop = plan_status(plan)
+    out['status'], out['refused'], out['joints_without_stop'] = st, refused, nostop
+    out['stop_windows_deg'] = dict((lab, [math.degrees(v['window'][0]), math.degrees(v['window'][1])])
+                                   for lab, v in plan['stops'].items() if v.get('window'))
+    if out.get('end_link') is not None and E is not None:
+        out['end_link']['tool'] = None if not E.get('tool') else {
+            'size': E['tool']['size'], 'corners': [list(c) for c in E['tool']['corners']],
+            'frame': 'module a', 'why': E['tool']['why']}
     return _jf(out)
 
 
@@ -4031,6 +4240,14 @@ def plan_at(spec, combo, slides, gate=False):
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
+    E = plan['end_link']
+    if E is not None and not E.get('refused') and E.get('tool'):
+        import rangegate
+        hits = rangegate.tool_contacts_at_rest(plan)
+        if hits:
+            E['refused'] = ('the tool side is not free: the %s x %s x %s mm tool on the mount meets '
+                            '%s at the reference pose' % (tuple(E['tool']['size']) +
+                                                         (', '.join(sorted(set(hits))[:3]),)))
     if gate:
         import rangegate
         plan['range'] = rangegate.range_gate(plan)

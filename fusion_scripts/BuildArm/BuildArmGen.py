@@ -264,10 +264,20 @@ YAM_REPORT_PATH = os.path.join(BuildArm.REPO_DIR, 'yam', 'exports', 'buildarm_ya
 # limited joint limited, the end link on the corpus tip link). What follows it is Fusion
 # document options only (name, display offset, report path, optional rounds), not the robot.
 YAM_SOLVED = None
+def _yam_entry_spec():
+    """YAM's spec from arms/corpus.json; None (named) when the corpus is not there, so G1 and
+    Luna import without it (EXO-608, Codex EXO-601)."""
+    cp = os.path.join(BuildArm.REPO_DIR, 'arms', 'corpus.json')
+    try:
+        return sweepgen.spec_from_entry(sweepgen.corpus_entry('yam', cp), cp, prefix='Y')
+    except (IOError, OSError, KeyError, ValueError) as e:
+        return {'key': 'yam', 'unavailable': 'arms/corpus.json: %s' % e, 'derived': [],
+                'links': [], 'fixed': [], 'limited': (), 'urdf': YAM_URDF,
+                'origin_at': 'joint1'}
+
+
 YAM_SPEC = dict(
-    sweepgen.spec_from_entry(
-        sweepgen.corpus_entry('yam', os.path.join(BuildArm.REPO_DIR, 'arms', 'corpus.json')),
-        os.path.join(BuildArm.REPO_DIR, 'arms', 'corpus.json'), prefix='Y'),
+    _yam_entry_spec(),
     name=YAM_ARM_NAME,
     # parked 1.2 m off the G1 shoulder along +Y (Luna is at 0.6), display only
     offset=(0.0, 1.2, 0.0),
