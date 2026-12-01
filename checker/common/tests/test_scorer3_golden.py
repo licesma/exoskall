@@ -1,0 +1,122 @@
+"""checker.common computes exactly what scorer-3 computed, on stored dumps.
+
+fixtures/scorer3_golden.json holds digests of scorer-3's own outputs (tools/score_arm.py at
+df7949b, run once outside the package by EXO-614), for ten stored plans (gen-v0 and gen-v2):
+URDF joints and posed link frames, the proxy model (every part and primitive, exempt pairs,
+axes, placement), body transforms and every body pair's hits at six poses, the measured stop
+intervals, flange, tool direction, joint classes and swept intervals, module record
+differences, ribbons and plate pieces, robot primitive collisions, device collisions at twelve
+poses, and 400 random primitive pairs through GJK and the overlap depth. A digest is a sha256 of
+the repr, so equal digests mean bit-identical numbers. The stops are also compared with planner
+stop windows planted (gen-v3's reference branch, df7949b).
+"""
+import copy
+import json
+import math
+import os
+import random
+import unittest
+
+from checker.common import (collision as C, flange, geometry2d as g2, joint_ranges, model as M,
+                            module, ribbon, robot_collision, stops, transforms as tf)
+from checker.common.testing import stored_arm
+from . import golden as G
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, 'fixtures', 'scorer3_golden.json')) as fh:
+    GOLD = json.load(fh)
+
+
+class Scorer3Golden(unittest.TestCase):
+
+    def test_every_golden_arm(self):
+        for gen, key in G.GOLDEN_ARMS:
+            with self.subTest(arm='%s/%s' % (gen, key)):
+                want = GOLD['arms']['%s/%s' % (gen, key)]
+                arm = stored_arm(key, gen)
+                u, e, m, d = arm.urdf, arm.entry, arm.model, arm.dump
+                self.assertEqual(G.digest(G.urdf_form(u, e)), want['urdf'])
+                self.assertEqual(G.digest(G.model_form(m, d)), want['model'])
+                self.assertEqual(G.digest(G.posed_form(m)), want['posed'])
+                rows = arm.stops()
+                self.assertEqual(G.digest(G.stops_form(rows)), want['stops'])
+                self.assertEqual([r['device_interval_deg'] for r in rows],
+                                 want['stop_intervals'])
+                dw = copy.deepcopy(d)
+                dw['planner_stop_windows_deg'] = G.planted_windows(dw, u, e)
+                self.assertEqual(G.digest(G.windows_form(
+                    stops.joint_stops(M.Model(dw, u, e), u))), want['stops_with_windows'])
+                self.assertEqual([flange.flange_link(u, e), flange.flange_source(u, e)],
+                                 want['flange'])
+                self.assertEqual(G.digest(flange.tool_direction(u, e, m)),
+                                 want['tool_direction'])
+                self.assertEqual(G.digest([(joint_ranges.urdf_class(u.joints[j]),
+                                            joint_ranges.sweep_interval(u.joints[j]))
+                                           for j in e['arm_joints']]), want['ranges'])
+                m2 = copy.deepcopy(d['module'])
+                m2['joint_stop']['lo_deg'] -= 5.0
+                m2['actuator_box']['x'] = [-9.0, 9.0]
+                self.assertEqual([module.module_differences(d['module']),
+                                  module.module_differences(m2)], want['module_differences'])
+                rib = []
+                for L in d['links']:
+                    if L['status'] != 'planned':
+                        continue
+                    ia = m.link_module(L)[0]
+                    FA = m.frames[ia] if ia is not None else m.frames[0]
+                    rib.append((ribbon.transported(L),
+                                ribbon.ribbon_pieces(L, skip_start=ribbon.bore_skip(L, FA)),
+                                ribbon.section_walk(L, 5.0), ribbon.centre_samples(L, 1.0)))
+                    poly = g2.ensure_ccw(g2.simplify_ring(
+                        [tuple(p) for p in L['plate']['outline_xy']], 0.05))
+                    rib.append((poly, g2.convex_pieces(poly)))
+                self.assertEqual(G.digest(rib), want['ribbon_and_outlines'])
+                rm = robot_collision.RobotModel(u, e)
+                self.assertEqual([rm.usable, rm.why], want['robot_primitives'])
+                if rm.usable:
+                    self.assertEqual([rm.collides(q) for q in G.poses(len(e['arm_joints']), 20)],
+                                     want['robot_collides'])
+                self.assertEqual([M.collides(m, q) for q in G.poses(m.n, 12)],
+                                 want['device_collides'])
+
+    def test_primitive_pairs(self):
+        rnd = random.Random(G.POSE_SEED)
+        res = []
+        for _ in range(GOLD['prims']['pairs']):
+            def rp():
+                k = rnd.choice(['box', 'cyl', 'prism', 'sphere'])
+                R = tf.rod(tf.unit((rnd.uniform(-1, 1), rnd.uniform(-1, 1),
+                                    rnd.uniform(-1, 1) + 1e-3)), rnd.uniform(0, 3))
+                t = (rnd.uniform(-6, 6), rnd.uniform(-6, 6), rnd.uniform(-6, 6))
+                if k == 'box':
+                    dd = (rnd.uniform(0.2, 5), rnd.uniform(0.2, 5), rnd.uniform(0.2, 5))
+                elif k == 'cyl':
+                    dd = (rnd.uniform(0.2, 4), -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
+                elif k == 'prism':
+                    ang = sorted(rnd.uniform(0, 2 * math.pi) for _ in range(rnd.randint(3, 7)))
+                    rr = rnd.uniform(0.5, 4)
+                    dd = ([(rr * math.cos(a), rr * math.sin(a)) for a in ang],
+                          -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
+                else:
+                    dd = (rnd.uniform(0.2, 4),)
+                return (k, dd, R, t)
+            a, b = rp(), rp()
+            pa, pb = C.Prim(*a), C.Prim(*b)
+            T = tf.IDENTITY
+            res.append((C.prims_overlap(pa, T, pb, T), C.prims_overlap(pa, T, pb, T, eroded=False),
+                        C.overlap_depth(pa, T, pb, T)))
+        self.assertEqual(sum(1 for r in res if r[0]), GOLD['prims']['overlapping'])
+        self.assertEqual(G.digest(res), GOLD['prims']['digest'])
+
+    def test_engaged_is_scorer3_engagement(self):
+        # scorer-3: rad >= STOP_ENGAGE_MIN_MM and axl >= STOP_ENGAGE_MIN_MM (rule3, rule3a)
+        for gen, key in G.GOLDEN_ARMS:
+            for r in stored_arm(key, gen).stops():
+                eng = r['engagement_mm']
+                self.assertEqual(r['engaged'], bool(eng) and eng['radial'] >= 1.0 and
+                                 eng['axial'] >= 1.0)
+        self.assertEqual(stops.STOP_ENGAGE_MIN_MM, 1.0)
+
+
+if __name__ == '__main__':
+    unittest.main()

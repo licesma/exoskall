@@ -1,0 +1,62 @@
+{
+ "files": {
+  "franka_panda.plan.json": {
+   "bytes": 424488,
+   "end_link": "planned",
+   "gz_bytes": 80378,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned",
+    "link_A67 planned"
+   ],
+   "sha256": "8fd986b0252d37b3bc96f8e9106dc09427cf3fc91df86aa6c01878acb60efcb5",
+   "status": "complete"
+  },
+  "franka_panda.run.json": {
+   "bytes": 555,
+   "gz_bytes": 340,
+   "sha256": "c07d1393a23229892bca5b341009a3821ea687db67fda06929a79b7352e02691"
+  },
+  "so101.plan.json": {
+   "bytes": 237059,
+   "end_link": "planned",
+   "gz_bytes": 50789,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 refused"
+   ],
+   "sha256": "a9658f7a7fcad097387764e489db3feef973f8fc6657414bbba8911884de816c",
+   "status": "partial"
+  },
+  "so101.run.json": {
+   "bytes": 532,
+   "gz_bytes": 328,
+   "sha256": "84b17920e179e1cef2175625953a577ea9a8fa0090f51b453690fa81c10dac08"
+  },
+  "yam.plan.json": {
+   "bytes": 372066,
+   "end_link": "planned",
+   "gz_bytes": 69973,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned"
+   ],
+   "sha256": "b271ebd5c13cc989ba34dd390a7167fdaaf4565147fe9db97a600033eaf255c2",
+   "status": "partial"
+  },
+  "yam.run.json": {
+   "bytes": 528,
+   "gz_bytes": 326,
+   "sha256": "9be16ea5034f2777dedc533466ce8b44be406937214643859b9e1ee34a1c5695"
+  }
+ },
+ "what": "gen-v2 plan dumps (tools/plan_dump.py, GenV2Adapter, tag gen-v2 = 50532db, 1800 s CPU budget), gzipped byte for byte. The only stored plans with an end link. Copied from the untracked scores/gen-v2__criteria-v0__scorer-3/dumps for EXO-614 so the rules' tests do not depend on it; checker/parity.py reads the originals."
+}

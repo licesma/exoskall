@@ -1,0 +1,40 @@
+gen-v0:abb_irb120              ok so far: 0 differing checks, 3 s
+gen-v0:arx_l5                  ok so far: 0 differing checks, 6 s
+gen-v0:dobot_cr5               ok so far: 0 differing checks, 9 s
+gen-v0:doosan_m1013            ok so far: 0 differing checks, 11 s
+gen-v0:fanuc_lrmate200id       ok so far: 0 differing checks, 13 s
+gen-v0:flexiv_rizon4           ok so far: 0 differing checks, 17 s
+gen-v0:franka_fr3              ok so far: 0 differing checks, 21 s
+gen-v0:franka_panda            ok so far: 0 differing checks, 24 s
+gen-v0:galaxea_a1              ok so far: 0 differing checks, 27 s
+gen-v0:kinova_gen3             ok so far: 0 differing checks, 30 s
+gen-v0:kinova_jaco2            ok so far: 0 differing checks, 32 s
+gen-v0:koch_v11                ok so far: 0 differing checks, 35 s
+gen-v0:kuka_iiwa14             ok so far: 0 differing checks, 38 s
+gen-v0:kuka_iiwa7              ok so far: 0 differing checks, 41 s
+gen-v0:lite6                   ok so far: 0 differing checks, 44 s
+gen-v0:mycobot_280             ok so far: 0 differing checks, 46 s
+gen-v0:open_manipulator_x      ok so far: 0 differing checks, 48 s
+gen-v0:piper                   ok so far: 0 differing checks, 50 s
+gen-v0:sawyer                  ok so far: 0 differing checks, 53 s
+gen-v0:so101                   ok so far: 0 differing checks, 56 s
+gen-v0:unitree_z1              ok so far: 0 differing checks, 58 s
+gen-v0:ur10e                   ok so far: 0 differing checks, 61 s
+gen-v0:ur3e                    ok so far: 0 differing checks, 63 s
+gen-v0:ur5e                    ok so far: 0 differing checks, 66 s
+gen-v0:vx300s                  ok so far: 0 differing checks, 68 s
+gen-v0:wx250s                  ok so far: 0 differing checks, 70 s
+gen-v0:xarm6                   ok so far: 0 differing checks, 73 s
+gen-v0:xarm7                   ok so far: 0 differing checks, 76 s
+gen-v0:yam                     ok so far: 0 differing checks, 79 s
+gen-v2:franka_panda            ok so far: 0 differing checks, 83 s
+gen-v2:so101                   ok so far: 0 differing checks, 85 s
+gen-v2:yam                     ok so far: 0 differing checks, 88 s
+gen-v1:yam                     ok so far: 0 differing checks, 89 s
+gen-v1:franka_panda            ok so far: 0 differing checks, 93 s
+gen-v2:yam                     ok so far: 0 differing checks, 97 s
+meshes 21 s
+checks: 82869 kinds: 88 differing: 0
+[('collision.share_material', 531), ('flange.link', 35), ('flange.link.rule', 35), ('flange.source', 35), ('flange.tool_direction', 35), ('g2.area', 177), ('g2.bdist', 7080), ('g2.ccw', 177), ('g2.clip', 7080), ('g2.convex_pieces', 177), ('g2.inradius', 592), ('g2.odist', 7080), ('g2.pip', 7080), ('g2.rect', 7080), ('g2.simplify', 177), ('gjk.depth', 1947), ('gjk.overlap', 3000), ('gjk.overlap.raw', 3000), ('ico', 1), ('mesh.baseline', 1), ('mesh.collides', 40), ('mesh.links', 1), ('mesh.pieces', 1), ('model.attach', 35), ('model.axis', 35), ('model.body_T', 280), ('model.body_sphere', 35), ('model.collides', 280), ('model.collides.adj', 280), ('model.end', 35), ('model.envelope_hits', 280), ('model.exempt', 35), ('model.exempt_list', 35), ('model.frames', 35), ('model.link_parts', 35), ('model.notes', 35), ('model.opening_quad', 354), ('model.p_names', 35), ('model.pair_hits', 6208), ('model.parts', 35), ('module.dims', 35), ('module.dims.mutated', 35), ('offset_convex', 592), ('prim.sig', 3000), ('proxies.face_point', 354), ('ranges.class', 215), ('ranges.sweep', 215), ('ranges.sweep_dev', 175), ('ribbon.arc_info', 106), ('ribbon.bore_skip', 177), ('ribbon.centre', 177), ('ribbon.pieces', 177), ('ribbon.roll.pieces', 177), ('ribbon.roll.transported', 177), ('ribbon.roll.walk', 177), ('ribbon.tangent', 351), ('ribbon.transported', 177), ('ribbon.walk', 177), ('robot.collides', 30), ('robot.usable', 35), ('sampling.grid', 4), ('sampling.wilson', 191), ('stops.carrier', 215), ('stops.contacts', 215), ('stops.device_free', 215), ('stops.device_interval', 215), ('stops.engaged', 215), ('stops.engagement', 215), ('stops.from', 215), ('stops.limits', 215), ('stops.stop_contacts', 1750), ('stops.stop_of', 215), ('stops.window.deg', 215), ('stops.window.from', 215), ('stops.window.interval', 215), ('stops.window.matches', 215), ('tf.frame_along', 2000), ('tf.mt', 2000), ('tf.rod', 2000), ('tf.rot_log', 2000), ('tf.rpy', 2000), ('tf.wrap180', 2000), ('urdf.chain', 386), ('urdf.joint_frame', 2150), ('urdf.joints', 35), ('urdf.link_frame', 3500), ('urdf.links', 35), ('urdf.parent_joint', 35)]
+non-trivial (True / non-empty) outcomes: [('collision.share_material', 417), ('g2.pip', 4593), ('gjk.overlap', 398), ('gjk.overlap.raw', 431), ('mesh.collides', 26), ('model.collides', 137), ('model.collides.adj', 88), ('model.envelope_hits', 69), ('model.pair_hits', 279), ('robot.collides', 5), ('stops.device_free', 40), ('stops.engaged', 175)]
+total 119 s

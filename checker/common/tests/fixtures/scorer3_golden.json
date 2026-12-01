@@ -1,0 +1,672 @@
+{
+ "arms": {
+  "gen-v0/franka_panda": {
+   "device_collides": [
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flange": [
+    "panda_link8",
+    "corpus flange_link"
+   ],
+   "model": "19f0abf14bbc27596117cf2ebe49e3ecb75fa40d8d025a33c68100f33cd817b2",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "409c7500965c6e210842729c4786b330d5e720ae68b3a48ca750de86458c6cac",
+   "ranges": "93f0d0f525c2a87242377d761c402a2eefb4c9dbf7c27caaf6a2935a175d2788",
+   "ribbon_and_outlines": "1dcaf725bb8c2d00fc93593c97397b8fd12b9133ecf9ddcc47157c64c7eb6742",
+   "robot_primitives": [
+    false,
+    "link panda_link0 has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -101.00100012566152,
+     101.00100012566152
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -176.0011755082863,
+     -3.9992454100131667
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -1.0026761414789715,
+     215.00241262284132
+    ],
+    null
+   ],
+   "stops": "61ee25bb34e70522e4c6712880b484521c5249d4b2bfbeae23412e5d246d2508",
+   "stops_with_windows": "119610a62ee080f4eecc3a0d3b6149b91b1aaab9e707c5fdb3943506432dcd2b",
+   "tool_direction": "1662ba9468cfac7b9b2bb1a1bf5c0ef9e4bace6dbd9f3d66eb3fb0164b006101",
+   "urdf": "1dfcab6ae9f78c60f4d5bd72ea51fdba9ab6f20d809f0f3e7e82a4ca310153c4"
+  },
+  "gen-v0/kinova_gen3": {
+   "device_collides": [
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true
+   ],
+   "flange": [
+    "end_effector_link",
+    "corpus flange_link"
+   ],
+   "model": "dd15ca837f98cd7f725089dcdf7b83995b2e511e5c3ed2ce6768d7c802d267df",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "a71e0bd19e7430ef61ff0b6312f6bde3428a5fc263dc4122590142cebdf03fd2",
+   "ranges": "ddf5a9af1dcedfd5616dec58684a1ce7e8b2fdb73fd8716bc8eb1d6f53ef033d",
+   "ribbon_and_outlines": "c3f115d683a3107669df17de7f4645499efa21e817a50401810ede991b704e8b",
+   "robot_primitives": [
+    false,
+    "link base_link has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    null,
+    [
+     -128.34254610930444,
+     128.3425461093044
+    ],
+    null,
+    [
+     -147.25015334862164,
+     147.2501533486215
+    ],
+    null,
+    [
+     -119.74817918234206,
+     119.74817918234204
+    ],
+    null
+   ],
+   "stops": "0c4384290e1ab65548df8211452541f8de5fb0bfa12b8ab66362160029ddc0fe",
+   "stops_with_windows": "a7e61f8267944bf76195104e42d1c8a9f9f2b710043dc0dc21c82dc455a9031e",
+   "tool_direction": "1ad4d4f20242f7299a84bb8ba60dff9607922cc1ba72146c214406ac521cdc1f",
+   "urdf": "d5281b53ff0ff37ef7a073304e8f032203891ec372c33b4c9079926991052c71"
+  },
+  "gen-v0/piper": {
+   "device_collides": [
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    false,
+    true
+   ],
+   "flange": [
+    "link6",
+    "corpus flange_link null: the tip link"
+   ],
+   "model": "e769818fdef8919ef3350ea619dc817b8bdfbd1ce1b7a53f36ec699d3e1dfe88",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "6538debefe8f3f4696a15a67ec6d01d23199ceddf48fa51fbe80b9bf6189fa65",
+   "ranges": "fa4eb1536a9c05ed8f9035f694291dbb33bc5c1566f42b22884b68e833c6a73a",
+   "ribbon_and_outlines": "25792a3f02d82ac4eb6caadf91877a76f5f925143d31098602957bf2cca9fb08",
+   "robot_primitives": [
+    false,
+    "link base_link has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -150.0003507652495,
+     150.0003507652495
+    ],
+    [
+     -2.842149258996951e-14,
+     179.90874767107846
+    ],
+    [
+     -169.9965778153152,
+     2.131606523236851e-14
+    ],
+    [
+     -99.98113525032866,
+     99.98113525032866
+    ],
+    [
+     -69.90085100596038,
+     69.90085100596049
+    ],
+    null
+   ],
+   "stops": "5de2e6b598b3cc225e185c788586e12ac87a6fd7707ad24d57932e96a7606334",
+   "stops_with_windows": "f01f3fb6efbcafe5978cdfd443695e5e1d959a78193e6e6f4ddfe687d2adeadb",
+   "tool_direction": "59e0dfdf62d569cbf999d9c252ca765a273b1108fc1a352c4c4f6a345369b4d7",
+   "urdf": "6e4dd35026aaf252fd1364289b076a9a58c4372ec25a6c1412d884891468bfb0"
+  },
+  "gen-v0/sawyer": {
+   "device_collides": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flange": [
+    "right_hand",
+    "corpus flange_link"
+   ],
+   "model": "a151961d678ea010b206d5cb3b2b44722ef214873a61e224ad91ea504a44a762",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "0e4a8ab66943736077412a965e849b45fa2e3805c1323871e95b5a2c850172a8",
+   "ranges": "6acd0ace89f25c4546bb9f4de7b903ab97e33474f0c3a3d6401da8f20d96e163",
+   "ribbon_and_outlines": "7abc427f1b227fc11c93e0928c324e578d1d9ce17477fe2fba86b357cb53c157",
+   "robot_collides": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true
+   ],
+   "robot_primitives": [
+    true,
+    null
+   ],
+   "stop_intervals": [
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -209.00029387707147,
+     120.99970612292844
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    null
+   ],
+   "stops": "45a9de8e93288fe2bc70126b0b0e3bb24d60c034bb692d7ae9e5e53a3fb8acff",
+   "stops_with_windows": "12f91aae1faefc215341a5331d0f67c31de08046077bff99b416d090526cf2c3",
+   "tool_direction": "f6eaa614bebe62f9e4e1ad4e152f81f22219dc1b415b39a4020f436815fb440d",
+   "urdf": "b97a90753cbd0f08fba557e10dbaa6d35ab841c84847c8ad4fe847cc2a5c8e66"
+  },
+  "gen-v0/ur5e": {
+   "device_collides": [
+    true,
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false
+   ],
+   "flange": [
+    "flange",
+    "corpus flange_link"
+   ],
+   "model": "e542968882673b814f5fbdd06849878737c8a878fcc34edd1bc9afe756b48d60",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "0e2d4b349d96271e83a30ebbd3232a9f2d87421f4843bab9e3199e0e520c49a3",
+   "ranges": "7f3e5a7f30715783bc8aa9a634de48636f13c5aecee6fd51238a347ab91ffd3c",
+   "ribbon_and_outlines": "2186a57c5a4200013ed67540fb289d9bab6844da5785cf30dab4bb0e249a3954",
+   "robot_primitives": [
+    false,
+    "link base_link has no collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    null
+   ],
+   "stops": "61da1b1d1844cb6e3eda997a899af3c065474202d30c9cfe29349b6869ca28e7",
+   "stops_with_windows": "bfbd7244f92cbac85621d03e47bc73eb50f588063d964dce83bac653e1c59258",
+   "tool_direction": "65203b6048fb85afdc49ecbcf3529fea8a1cc368c6a034716f32d7072403b265",
+   "urdf": "9e3927a96936bb2fe241c0fc6b206e7ebbd630c63c52696700f45b505753adab"
+  },
+  "gen-v0/xarm6": {
+   "device_collides": [
+    false,
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false
+   ],
+   "flange": [
+    "link_eef",
+    "corpus flange_link"
+   ],
+   "model": "dd7017b32af9bab9a3a3f9053f5385df06a3d05660a5e4232b74a9a06fdbf4d1",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "fc2ca833a843820484755b05bb52a0473186b9c81647129c5406628b411e8a33",
+   "ranges": "2719b219dbd51e691649c88484674c75a7c022da414cd4b3430e68e07b9e1231",
+   "ribbon_and_outlines": "d0bb342fa9b1fb074dfbdcee4454a622a4d0e72adc9a2a302db7637c6632f384",
+   "robot_primitives": [
+    false,
+    "link link_base has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -117.97201001743652,
+     120.00028061219959
+    ],
+    [
+     -225.00052614787427,
+     10.999643750921543
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -97.00003584226296,
+     180.0
+    ],
+    null
+   ],
+   "stops": "ec2d643eba0d9a54c1b765511749a696c71f325d4aa497ced6d351d94c9c3b48",
+   "stops_with_windows": "6ba735549e12ac538a2f1581ac07aee80a5b27292047f38384c286f842f52f8b",
+   "tool_direction": "2b774b07e8528d37ac981a14d0bf6f07061147216957950d287568f222aa3e23",
+   "urdf": "3aadc0d794fc0bae9b15c8dcced5840a9ed6e720e1d7fdec6f820a98cf1b717b"
+  },
+  "gen-v0/yam": {
+   "device_collides": [
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false
+   ],
+   "flange": [
+    "gripper",
+    "corpus flange_link null: the tip link"
+   ],
+   "model": "92c51fd7d39b7f2c10550457ff201cde9bbc6492576a8c9dfade856d13920d12",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "adeea5de972d53c162f0a8b36030ec9863ae4b7d2500564776bb34d09969e661",
+   "ranges": "a952a59e5d7f1b498fe14066c251a09046e44fc7751d8a857c2716d145c4249c",
+   "ribbon_and_outlines": "a017a3496723cb3a950f953d0f510b9c2fbce5aeba136528ecd36527061b91dc",
+   "robot_primitives": [
+    false,
+    "link base has no collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -149.99977780745434,
+     179.99984796050433
+    ],
+    [
+     -7.105405673557552e-14,
+     209.99991811355412
+    ],
+    [
+     2.842170943040401e-14,
+     179.9998479605043
+    ],
+    [
+     -97.00003584226302,
+     90.00021045914964
+    ],
+    [
+     -90.00021045914971,
+     90.00021045914971
+    ],
+    null
+   ],
+   "stops": "2876e6cc61e4fc5936c62e1ed4774c16d6504781d242c8dc8685cd19fe7f77aa",
+   "stops_with_windows": "ff92d4c58e73103fbb303ae7b5f4358c15211bfbf9226008e007177ce05fcf86",
+   "tool_direction": "87dc5e558004df3715b4dbd8603805a6a909e8b9ddc88393ca393ba47a6e8ca0",
+   "urdf": "2396117b8d87aa099717c765160b847f088f92d47ba58c7e979df74f54012974"
+  },
+  "gen-v2/franka_panda": {
+   "device_collides": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true
+   ],
+   "flange": [
+    "panda_link8",
+    "corpus flange_link"
+   ],
+   "model": "5ba2f60b732a86d9caee50534f10ef4193a1fe290db90ce20e33a2a5d54cb91b",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "dd49f4f8e699e182085bdd07933a22ac5c859e163822b5b617a6f70dfa2dfca0",
+   "ranges": "93f0d0f525c2a87242377d761c402a2eefb4c9dbf7c27caaf6a2935a175d2788",
+   "ribbon_and_outlines": "b3ac5e16b1ff322b16735d8e6757ce4d9e59abac3d7ed1f13f3cd40a51b49e4f",
+   "robot_primitives": [
+    false,
+    "link panda_link0 has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -101.00100012566158,
+     101.00100012566146
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -176.0011755082863,
+     -3.9992454100131667
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ],
+    [
+     -1.0026761414789715,
+     215.00241262284132
+    ],
+    [
+     -164.99999999999997,
+     164.99999999999991
+    ]
+   ],
+   "stops": "6f10a05d21ad9068e03b265d21c0ad82bce5afe77dd8242a0f2a4524acf5e661",
+   "stops_with_windows": "9fdbc611b07fc534ccd57f361c09bb884bbde0fa51dbeb0243f2a1366c6ac5c8",
+   "tool_direction": "1662ba9468cfac7b9b2bb1a1bf5c0ef9e4bace6dbd9f3d66eb3fb0164b006101",
+   "urdf": "1dfcab6ae9f78c60f4d5bd72ea51fdba9ab6f20d809f0f3e7e82a4ca310153c4"
+  },
+  "gen-v2/so101": {
+   "device_collides": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false
+   ],
+   "flange": [
+    "gripper_link",
+    "corpus flange_link null: the tip link"
+   ],
+   "model": "52c1278694510e2a8ec721af27e25685478b8352f831a173baefeff647c9f636",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "bad859ff09304e7d147b9b00df35ad4e4072ec3680df3aef1ef679abef7d130e",
+   "ranges": "cdfb74531058ab374a1b0245563871cb2d2d6d824d9cd8403df0d7490a8a792e",
+   "ribbon_and_outlines": "a6a1d435b20995cb5600d6516ae9ed3bad8f145e55b56933c49628584aa62f0a",
+   "robot_primitives": [
+    false,
+    "link base_link has mesh collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -109.99987525598621,
+     109.9998752559862
+    ],
+    [
+     -100.00004285756803,
+     100.00004285756792
+    ],
+    [
+     -96.82986737710912,
+     96.82986737710912
+    ],
+    null,
+    [
+     -157.21102461697103,
+     162.78934171036457
+    ]
+   ],
+   "stops": "99ce5fbf6dd82db04141796c0b1b27e9b31a096770c151d8552d26e253a3d25f",
+   "stops_with_windows": "bad986be0a149e32adaa401d66fce25604811b926a98b9e9f2746ab7f6f61331",
+   "tool_direction": "7a56a8de8a4cf20753456d86c57f0a8d45c8a675c77a68f8108a62e96a3862f1",
+   "urdf": "9dc640d91543c14327a3a61975b4977c2d459472444257760d5fa32c5afb8740"
+  },
+  "gen-v2/yam": {
+   "device_collides": [
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    false,
+    false
+   ],
+   "flange": [
+    "gripper",
+    "corpus flange_link null: the tip link"
+   ],
+   "model": "caa6e90da23d6833fac96b08ff12f399e42ac63b3a9e89e0456c3cb77d04f1dc",
+   "module_differences": [
+    [],
+    [
+     "actuator_box.x.0: doc -10.0, dump -9.0",
+     "actuator_box.x.1: doc 10.0, dump 9.0",
+     "joint_stop.lo_deg: doc 160.50225, dump 155.50225"
+    ]
+   ],
+   "posed": "9c055db3b574e087115ea5fd2b1fe0122d0be5f6002ce4c77195ec3927e3df59",
+   "ranges": "a952a59e5d7f1b498fe14066c251a09046e44fc7751d8a857c2716d145c4249c",
+   "ribbon_and_outlines": "4068794ef2158c93eb07f5295b886908e9ad54b1befe5cf7a84f7926087b55cb",
+   "robot_primitives": [
+    false,
+    "link base has no collision geometry"
+   ],
+   "stop_intervals": [
+    [
+     -149.99977780745434,
+     179.99984796050433
+    ],
+    [
+     -7.815948409317652e-14,
+     209.99991811355412
+    ],
+    [
+     -4.973799150320701e-14,
+     179.9998479605042
+    ],
+    [
+     -97.00003584226302,
+     90.00021045914964
+    ],
+    [
+     -90.00021045914971,
+     90.00021045914971
+    ],
+    [
+     -120.00028061219959,
+     120.00028061219957
+    ]
+   ],
+   "stops": "e6d694857866a40d7fa8388230b77137ef947e06d28055832b10949c27ea2217",
+   "stops_with_windows": "cd31a05db4678f071ea63e2969dc22f9d267f566573c099213f0f63be75e8e11",
+   "tool_direction": "87dc5e558004df3715b4dbd8603805a6a909e8b9ddc88393ca393ba47a6e8ca0",
+   "urdf": "2396117b8d87aa099717c765160b847f088f92d47ba58c7e979df74f54012974"
+  }
+ },
+ "prims": {
+  "digest": "fd17113c19a1f4db7a9cf90a108a2d291dc62a2eaea154bdb8096424b16cd3be",
+  "overlapping": 71,
+  "pairs": 400,
+  "seed": 614
+ },
+ "source": "tools/score_arm.py at df7949b (scorer-3), generated by EXO-614"
+}
