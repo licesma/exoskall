@@ -80,7 +80,8 @@ class Base(unittest.TestCase):
     def test_base(self):
         d = copy.deepcopy(BASE)
         m, u = model_of(d)
-        self.assertTrue(S.rule1(d, m, None)['pass'])
+        # every link plans and is one body; gen-v0 builds no end link (owner rule 1, 2026-12-01)
+        self.assertEqual(S.rule1(d, m, None)['codes'], ['R1 end link missing'])
         r2 = S.rule2(d, m, u, ENTRY)
         self.assertTrue(r2['axes']['pass'])
         self.assertFalse(r2['end_mount']['pass'])          # gen-v0 has no end mount
@@ -410,12 +411,12 @@ class CodexAudit(unittest.TestCase):
         r2 = S.rule2(d, m, u, e)
         r3a = S.rule3a(S.rule3(d, m, u))
         self.assertFalse(r1['pass'])
-        self.assertIn('R1 budget: axis-sign enumeration not finished', r1['codes'])
+        self.assertNotIn('R1 budget: axis-sign enumeration not finished', r1['codes'])
         self.assertTrue(set(r1['codes']) & {'R1 extra link',
                                             'R1 link not between consecutive modules'})
         self.assertFalse(r2['end_mount']['pass'])
         self.assertFalse(r3a['pass'])
-        self.assertEqual(r1['provenance']['label'], 'native, cut short')
+        self.assertEqual(r1['provenance']['label'], 'native, stopped by budget')
 
     def test_missing_and_extra_links(self):
         d = copy.deepcopy(BASE)
@@ -819,6 +820,53 @@ class EndLink(unittest.TestCase):
         bad = [x for x in S.rule5(d, m)['reasons'] if 'end_A7' in x]
         self.assertEqual(len(bad), 4, bad)
         self.assertTrue(all('end_A7.mount' in x for x in bad))
+
+
+
+class OwnerRule1(unittest.TestCase):
+    """Rule 1 as the owner set it on 2026-12-01: the plan returned within the budget must be
+    complete and valid, end link included; the search status is information."""
+
+    def with_end_link(self, status='planned'):
+        d = copy.deepcopy(BASE)
+        m0, _u = model_of(d)
+        F = m0.frames[-1]
+        hub = [[-7.5, -7.5], [7.5, -7.5], [7.5, 7.5], [-7.5, 7.5]]
+        d['end_link'] = {'name': 'end_A6', 'a': 'A6', 'status': status,
+                         'reason': None if status == 'planned' else 'planted refusal',
+                         'frame_a': {'R': [list(r) for r in F[0]], 't': list(F[1])},
+                         'pad': {'r': 26.0, 'z': [0.0, 8.0]}, 'stop_block': None,
+                         'mount': {'outline_xy': hub, 'pieces_xy': [hub], 'z': [8.0, 20.0]}}
+        return d
+
+    def test_stopped_by_budget_passes_with_a_complete_plan(self):
+        d = self.with_end_link()
+        d['status'] = 'partial'
+        d['solve'] = dict(d.get('solve') or {}, combos_tried=4, combos_total=32,
+                          stopped_by_budget=True)
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertTrue(r1['pass'], r1['reasons'])
+        self.assertEqual(r1['provenance']['label'], 'native, stopped by budget')
+        self.assertTrue(r1['provenance']['counts_in_headline'])
+        self.assertEqual(r1['provenance']['search']['combos_fully_solved'], 4)
+
+    def test_end_link_refused_or_off_its_pad_fails(self):
+        d = self.with_end_link('refused')
+        m, u = model_of(d)
+        self.assertIn('R1 end link refused', S.rule1(d, m, None)['codes'])
+        d = self.with_end_link()
+        d['end_link']['mount']['z'] = [9.0, 20.0]          # a 1 mm gap over the pad
+        m, u = model_of(d)
+        self.assertIn('R1 link not one connected body', S.rule1(d, m, None)['codes'])
+
+    def test_rescued_plan_still_fails(self):
+        d = self.with_end_link()
+        d['seed'] = {'crash_without_seed': 'planted', 'events': [{'joint': 'A1'}]}
+        m, u = model_of(d)
+        r1 = S.rule1(d, m, None)
+        self.assertIn('R1 crash: first-joint seed (first_hint, EXO-524)', r1['codes'])
+        self.assertFalse(r1['provenance']['counts_in_headline'])
 
 
 if __name__ == '__main__':

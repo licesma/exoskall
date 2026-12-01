@@ -125,6 +125,47 @@ def phase_score(a, corpus_path, arms):
         list(ex.map(job, todo))
 
 
+def phase_rederive(a, corpus_path, arms):
+    """Stored scorecards brought to the owner's rule 1 of 2026-12-01 (score_arm.rederive_rule1):
+    rule 1 recomputed from each dump, verdicts and provenance updated, nothing else re-run."""
+    sys.path.insert(0, HERE)
+    import score_arm as S
+    dumps = a.dumps or os.path.join(a.out, 'dumps')
+    for e in arms:
+        key = e['key']
+        p0 = os.path.join(a.out, key + '.json')
+        p1 = os.path.join(a.out_v1, key + '.json') if a.out_v1 else None
+        dp = os.path.join(dumps, key + '.plan.json')
+        if not (os.path.isfile(p0) and os.path.isfile(dp)):
+            continue
+        with open(p0) as fh:
+            c0 = json.load(fh)
+        c1 = None
+        if p1 and os.path.isfile(p1):
+            with open(p1) as fh:
+                c1 = json.load(fh)
+        if c0.get('scorer_failed') or c0.get('scorer') != S.SCORER_VERSION:
+            continue
+        with open(dp) as fh:
+            dump = json.load(fh)
+        timeout = None
+        rp = os.path.join(dumps, key + '.run.json')
+        if os.path.isfile(rp):
+            with open(rp) as fh:
+                timeout = json.load(fh).get('killed_at_s')
+        urdf = os.path.normpath(os.path.join(os.path.dirname(corpus_path), '..', e['urdf']))
+        before = (c0.get('verdict'), c1.get('verdict') if c1 else None)
+        S.rederive_rule1(c0, c1, dump, urdf, e, timeout)
+        for pth, c in ((p0, c0), (p1, c1)):
+            if c is not None:
+                with open(pth + '.tmp', 'w') as fh:
+                    json.dump(c, fh, indent=1, sort_keys=True)
+                os.replace(pth + '.tmp', pth)
+        print('rederive %-20s rule 1 %s; v0 %s -> %s; v1 %s -> %s' % (
+            key, 'pass' if c0['rules']['1']['pass'] else 'FAIL', before[0], c0['verdict'],
+            before[1], c1['verdict'] if c1 else None), flush=True)
+
+
 def _load_cards(out, corpus):
     cards = {}
     for e in corpus['arms']:
@@ -247,7 +288,8 @@ def write_summary(out, corpus, meta):
         return sum(1 for c in ok if f(c))
     w('| rule | pass |')
     w('|---|---:|')
-    w('| 1 every link plans (no refusal, crash, timeout, budget; one connected body) | %d |'
+    w('| 1 every link and the end link built (complete within the budget; no refusal, crash; '
+      'one connected body each) | %d |'
       % cnt(lambda c: c['rules']['1']['pass']))
     w('| 2 axes, encoder zero, end mount (all three) | %d |' % cnt(lambda c: c['rules']['2']['pass']))
     w('| 2a module axis lines on the URDF axes | %d |'
@@ -567,19 +609,19 @@ def glance(c):
     r = c['rules']
     prov = c.get('provenance') or {}
     shipped = bool(prov.get('counts_in_headline'))
-    if shipped:
-        why = 'yes'
+    se = prov.get('search') or {}
+    srch = '%s of %s solved in full%s%s' % (
+        prov.get('combos_tried'), prov.get('combos_total'),
+        ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
+        ', stopped by budget' if prov.get('cut_short') else '')
+    if prov.get('label') == 'no plan':
+        why = 'no plan'
+    elif prov.get('rescued'):
+        why = 'crash, rescued by the adapter seed (%s)' % srch
+    elif prov.get('crashed'):
+        why = 'crash (%s)' % srch
     else:
-        bits = []
-        if prov.get('rescued'):
-            bits.append('seed crash')
-        if prov.get('crashed'):
-            bits.append('crash')
-        if prov.get('cut_short'):
-            bits.append('budget %s/%s' % (prov.get('combos_tried'), prov.get('combos_total')))
-        if prov.get('label') == 'no plan':
-            bits = ['no plan']
-        why = 'no: ' + ', '.join(bits or [prov.get('label', '?')])
+        why = 'runs (%s)' % srch
     rows = r['1'].get('links') or []
     planned = sum(1 for x in rows if x.get('status') == 'planned')
     valid = sum(1 for x in rows if x.get('status') == 'planned' and x.get('connected')
@@ -607,8 +649,8 @@ def glance(c):
 def write_glance(w, cards, groups, budget):
     w('## At a glance: one row per arm (Fable\'s reading, EXO-592, re-scored)')
     w('')
-    w('Columns: the unmodified generator runs as shipped (no seed rescue, its search finished '
-      'within the budget); links planned and valid under rule 1; axes on the URDF axes (2a); '
+    w('Columns: the unmodified generator runs (no crash, no seed rescue; its search status as '
+      'information); links planned and valid under rule 1 (the end link is its own column); axes on the URDF axes (2a); '
       'every joint but the last held inside its URDF limits by an engaging stop (3a); rule 4 '
       'with its 95 %% interval; rule 5; an end link (the end mount, a stop and an encoder zero '
       'on the last joint). %s.' % (budget[0].upper() + budget[1:]))
@@ -617,14 +659,14 @@ def write_glance(w, cards, groups, budget):
         sc = [cards.get(e['key']) for e in group if e.get('in_scope')]
         sc = [c for c in sc if c and not c.get('scorer_failed')]
         gl = [glance(c) for c in sc]
-        w('**%s**: runs as shipped %d; links planned and valid %d; axes %d; stops on the other '
+        w('**%s**: generator runs %d; links planned and valid %d; axes %d; stops on the other '
           'joints %d; rule 4 >= 95 %% %d; rule 5 %d; end link %d (of %d scored).'
           % (title, sum(g['shipped'] for g in gl), sum(g['links_ok'] for g in gl),
              sum(g['axes'] for g in gl), sum(g['other_stops'] for g in gl),
              sum(g['r4'] for g in gl), sum(g['r5'] for g in gl), sum(g['end'] for g in gl),
              len(gl)))
         w('')
-        w('| rank | arm | runs as shipped | links | axes | stops on the other joints | '
+        w('| rank | arm | generator | links | axes | stops on the other joints | '
           'rule 4 [95 % interval] | rule 5 | end link |')
         w('|---:|---|---|---|---|---|---|---|---|')
         for e in group:
@@ -817,8 +859,11 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
             em = c['rules']['2'].get('end_mount') or {}
             s_ = em.get('flange_source') or 'pinned rule (no corpus flange_link)'
             srcs.setdefault(s_, []).append('%s %s' % (c['arm'], em.get('flange_link', '?')))
-    w('Robot flange frame (rule 2c\'s mount check and rule 4\'s target): %s.' % '; '.join(
-        '%s for %d arms (%s)' % (k, len(v), ', '.join(sorted(v))) for k, v in sorted(srcs.items())))
+    w('Flange frame: one definition for robot and device and for every generator version. '
+      'Rule 2c checks the device\'s mount face against it; rule 4 samples the robot\'s flange '
+      'pose and asks the device to carry the same frame, fixed on its last rotor. Source: %s.'
+      % '; '.join('%s for %d arms (%s)' % (k, len(v), ', '.join(sorted(v)))
+                  for k, v in sorted(srcs.items())))
     w('')
     write_glance(w, cards, (('Headline (%d)' % len(head), head),
                             ('Extended', ext), ('Development arm', dev)), budget)
@@ -826,19 +871,23 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       'no CAD, no print). Scorer %s; %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
                                                                  else '?'), budget))
     w('')
-    w('Only candidates the unmodified generator returned with its axis-sign search finished '
-      '("native, finished": %d of %d headline arms) count as passes below; a plan the adapter '
-      'rescued with its first-joint seed or one whose search the budget cut short is scored '
-      'and shown, labelled, but never counted as a pass of anything.'
-      % (len(ok), len(head)))
+    w('Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget '
+      'must be complete and valid: every link and the end link present, each one connected '
+      'body reaching its interfaces, none refused. A crash, a refusal, a missing or '
+      'disconnected link, or no complete plan within the budget fails it. Whether the search '
+      'finished or the budget stopped it is information (the "generator" column). A plan the '
+      'adapter rescued with its first-joint seed fails rule 1 (the unmodified generator '
+      'crashed); it is scored and shown so the other rules have numbers. Native candidates: '
+      '%d of %d headline arms.' % (len(ok), len(head)))
     w('')
     w('By candidate (%s):' % budget)
     w('')
     w('| candidate | arms | R1 | R2 | R2 without end mount | R3a | R4 >= 95 % | R5 | '
       'rule 4 mean |')
     w('|---|---:|---:|---:|---:|---:|---:|---:|---:|')
-    for lab in ('native, finished', 'native, cut short', 'rescued, finished',
-                'rescued, cut short', 'no plan'):
+    for lab in ('native, finished', 'native, stopped by budget', 'rescued, finished',
+                'rescued, stopped by budget', 'native, cut short', 'rescued, cut short',
+                'no plan'):
         grp = [c for c in ok_all if (c.get('provenance') or {}).get('label') == lab]
         if not grp:
             continue
@@ -876,7 +925,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
         return sum(1 for c in ok if f(c))
     w('| rule | pass |')
     w('|---|---:|')
-    w('| 1 every link plans (no refusal, crash, timeout, budget; one connected body) | %d |'
+    w('| 1 every link and the end link built (complete within the budget; no refusal, crash; '
+      'one connected body each) | %d |'
       % cnt(lambda c: c['rules']['1']['pass']))
     w('| 2 axes, encoder zero and end mount | %d |' % cnt(lambda c: c['rules']['2']['pass']))
     w('| 2 without the end mount (axes and encoder zero) | %d |'
@@ -974,7 +1024,8 @@ def main(argv=None):
     ap.add_argument('--planner-tag', required=True)
     ap.add_argument('--corpus', default=os.path.join(REPO, 'arms', 'corpus.json'))
     ap.add_argument('--out', required=True)
-    ap.add_argument('--phase', default='all', choices=['plan', 'score', 'summary', 'all'])
+    ap.add_argument('--phase', default='all',
+                    choices=['plan', 'score', 'rederive', 'summary', 'all'])
     ap.add_argument('--jobs', type=int, default=2)
     ap.add_argument('--budget', type=float, default=2700.0,
                     help='planner time budget per arm, s of process CPU time (plan_dump stops '
@@ -1024,6 +1075,8 @@ def main(argv=None):
         phase_plan(a, corpus_path, arms)
     if a.phase in ('score', 'all'):
         phase_score(a, corpus_path, arms)
+    if a.phase == 'rederive':
+        phase_rederive(a, corpus_path, arms)
     if a.phase in ('summary', 'all'):
         old['v0_dirname'] = os.path.basename(a.out)
         old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''

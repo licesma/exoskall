@@ -1507,7 +1507,9 @@ TANGENT_TOL_DEG = 0.5         # rule 1: the centre line turns at most this much 
 
 def provenance(dump):
     """Where the scored candidate came from, from the solve and seed records (not from the
-    failure list): native or rescued by the adapter's seed, search finished or cut short."""
+    failure list): native or rescued by the adapter's seed (the unmodified generator crashed),
+    search finished or stopped by the budget (information: the plan is what the generator
+    returns within the common budget)."""
     solve = dump.get('solve') or {}
     seed = dump.get('seed') or {}
     tried, total = solve.get('combos_tried'), solve.get('combos_total')
@@ -1521,10 +1523,13 @@ def provenance(dump):
         label = 'no plan'
     else:
         label = '%s, %s' % ('rescued' if rescued else 'native',
-                            'cut short' if cut else 'finished')
+                            'stopped by budget' if cut else 'finished')
     return {'label': label, 'rescued': rescued, 'cut_short': cut, 'crashed': crashed,
             'combos_tried': tried, 'combos_total': total,
-            'counts_in_headline': label == 'native, finished' and not crashed}
+            'search': {'combos_fully_solved': tried, 'combos_total': total,
+                       'cpu_s': dump.get('cpu_s'), 'budget_s': solve.get('budget_s'),
+                       'stopped_by_budget': cut},
+            'counts_in_headline': label != 'no plan' and not rescued and not crashed}
 
 
 def rule1(dump, model, timeout):
@@ -1539,10 +1544,6 @@ def rule1(dump, model, timeout):
                 and f.get('where') != 'first module seed'] or ['status %s' % dump.get('status')]
         reasons.append('crash: %s' % '; '.join(msgs))
         codes.append('R1 crash')
-    if prov['cut_short']:
-        reasons.append('budget: %s of %s axis-sign combinations tried'
-                       % (prov['combos_tried'], prov['combos_total']))
-        codes.append('R1 budget: axis-sign enumeration not finished')
     if timeout:
         reasons.append('timeout: the planner was stopped at %.0f s (hard limit); the plan '
                        'scored is the best one written before that' % timeout)
@@ -1606,8 +1607,90 @@ def rule1(dump, model, timeout):
                                % (len(got), i + 1, j + 1, ', '.join(got)))
                 codes.append('R1 extra link')
         planned = sum(1 for (i, j), got in pairs.items() if len(got) == 1)
+        why = end_link_problem(dump, model)
+        if why:
+            reasons.append(why[1])
+            codes.append(why[0])
     return {'pass': not reasons, 'reasons': reasons, 'codes': codes, 'links_planned': planned,
-            'links_needed': need, 'links': links_out, 'provenance': prov}
+            'links_needed': need, 'links': links_out, 'provenance': prov,
+            'end_link_ok': model is not None and not end_link_problem(dump, model),
+            'rule': RULE1_TEXT}
+
+
+RULE1_TEXT = ('rule 1 (owner, 2026-12-01): the plan the generator returns within the common '
+              'budget must be complete and valid: every link and the end link present, each one '
+              'connected body reaching its interfaces, none refused; a crash (the unmodified '
+              'generator, so an adapter-rescued plan fails), a refusal, a missing or '
+              'disconnected link, or no complete plan within the budget fails it; the search '
+              'status is information')
+
+
+def end_link_problem(dump, model):
+    """(code, text) when the end link is not present and valid, else None."""
+    E = dump.get('end_link')
+    if not E:
+        return ('R1 end link missing', 'no end link: nothing on the last joint\'s rotor '
+                'carries the mount (%s)' % (dump.get('end_mount_why') or 'not planned'))
+    if E.get('status') != 'planned':
+        return ('R1 end link refused', 'end link refused: %s' % (E.get('reason') or '?'))
+    if model.end_link is None or model.end_attach != model.n - 1:
+        return ('R1 link not between consecutive modules',
+                'the end link\'s pad sits on no rotor or not on the last joint\'s')
+    mo = E.get('mount') or {}
+    pz1 = max(E['pad']['z'])
+    if not mo.get('pieces_xy') or min(mo['z']) > pz1 + CONNECT_TOL_MM or any(
+            math.hypot(x, y) > float(E['pad']['r']) + CONNECT_TOL_MM
+            for pc in mo['pieces_xy'] for x, y in pc):
+        return ('R1 link not one connected body',
+                'the end link\'s mount block does not stand on its pad')
+    return None
+
+
+def rederive_rule1(card, v1, dump, urdf_path, entry, timeout=None):
+    """Stored cards (criteria v0 and v1 of one run) brought to the owner's rule 1 of
+    2026-12-01 without re-scoring: rule 1 is recomputed from the dump (seconds; the budget
+    clause is gone, the end link is required), then the verdicts, the rule 1 reasons and codes
+    and the provenance; nothing else is re-run. Changes both cards in place."""
+    urdf = Urdf(urdf_path)
+    dump.setdefault('arm_joints', list(entry['arm_joints']))
+    with open(urdf_path, 'rb') as fh:
+        sha = hashlib.sha256(fh.read()).hexdigest()
+    model = None
+    if dump.get('urdf_sha256') and dump['urdf_sha256'] != sha:
+        dump['_urdf_mismatch'] = ('the plan was made for a URDF of sha256 %s..., the file scored '
+                                  'is %s...: scored as no plan' % (dump['urdf_sha256'][:12],
+                                                                   sha[:12]))
+    elif dump.get('modules') and dump.get('links') is not None:
+        model = Model(dump, urdf, entry)
+    r1 = rule1(dump, model, timeout)
+    for c in (card, v1):
+        if c is None or c.get('scorer_failed'):
+            continue
+        c['rules']['1'] = r1
+        c['provenance'] = r1['provenance']
+        rest = [x for x in c['reasons'] if not x.startswith('rule 1: ')]
+        c['reasons'] = ['rule 1: ' + w for w in r1['reasons']] + rest
+        cnt = dict((k, v) for k, v in c.get('reason_code_counts', {}).items()
+                   if not k.startswith('R1'))
+        for code in r1['codes']:
+            cnt[code] = cnt.get(code, 0) + 1
+        c['reason_code_counts'] = dict(sorted(cnt.items()))
+        c['reason_codes'] = sorted(cnt)
+        c['rule1_rederived'] = ('rule 1 recomputed from the dump under the owner rule of '
+                                '2026-12-01; nothing else re-run')
+    if card is not None and not card.get('scorer_failed'):
+        card['verdict'] = 'REPRODUCED' if all(card['rules'][k]['pass'] for k in '12345') \
+            else 'FAILED'
+    if v1 is not None and not v1.get('scorer_failed'):
+        r = v1['rules']
+        placeholder = r['4'].get('scoreable') is False
+        v1['verdict'] = ('REPRODUCED' if all(r[k]['pass'] for k in '12345') else
+                         'NOT SCOREABLE (rule 4)' if (placeholder and all(
+                             r[k]['pass'] for k in '1235')) else 'FAILED')
+        v1['passes_1_2noend_3a_5'] = bool(r['1']['pass'] and r['2']['pass_without_end_mount']
+                                          and r['3']['pass'] and r['5']['pass'])
+    return card, v1
+
 
 
 def link_material(L, model, ia, ib):
@@ -2980,7 +3063,8 @@ class Workspace(object):
     joint move (a sampled path check: a blockage thinner than that step can be missed).
     7 joint arms get twice C_IK_SEEDS2.
     OUTCOMES per target: covered (a collision-free witness reachable from home), blocked (a
-    collision-free witness, none joined to home), reached only in collision, no solution
+    collision-free witness, none joined to home, or the robot's own shape fits the stops but
+    lies beyond a joint's blockage), reached only in collision, no solution
     found (the search gave up), proven unreachable (farther from module 1's axis point than
     the device's reach bound). C_pose_cf (rule 4) counts covered only: a lower bound; the
     unresolved share is published beside it. C_pos_cf is pointwise (no path check)."""
@@ -3348,6 +3432,12 @@ class Workspace(object):
                         continue
             if len(checked) >= C_CF_TRIES:
                 break
+        if not reached and with_collisions and getattr(self, 'stop_iv', None) is not None \
+                and self.stop_iv != self.dev_iv and self.to_box(qd) is None:
+            # the robot's own shape fits the stops but lies beyond a joint's blockage
+            sb = self.to_box(qd, self.stop_iv)
+            if sb is not None and self.confirm(sb, T, C_POSE_TOL_MM, C_POSE_TOL_DEG)[0]:
+                state['free_unreached'] = True
         return {'status': 'blocked' if state['free_unreached'] else
                 ('colliding' if reached else 'unresolved'), 'same_shape': same, 'q': None}
 
