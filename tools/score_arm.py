@@ -47,6 +47,7 @@ CAP_DEG = 330.0               # rule 3: today's single-turn cap (reported class 
 HYPOTHETICAL_CAPS = (340.0, 350.0)
 CONNECT_TOL_MM = 1e-3         # rule 1: consecutive centre line segments must meet
 PLATE_SEAT_TOL_MM = 0.1       # rule 1: plate mating face vs stator underside at the inserts
+MEAS_TOL_MM = 1e-6            # rule 5: numerical tolerance on every threshold
 WEB_MIN_MM = 3.0              # rule 5
 RING_MIN_MM = 2.0             # rule 5
 BEND_R_MIN_MM = 15.0          # rule 5: centre line radius of any bend
@@ -54,7 +55,8 @@ BEND_WALL_MIN_MM = 5.0        # rule 5: radius left on the inside wall of any be
 M3_HEAD_R = 2.75              # ISO 4762 M3 head O5.5 x 3.0 (.knuth/docs/exo-joint.md)
 M3_HEAD_H = 3.0
 INSERT_HEAD_CLEAR = 0.25      # rule 5: radial clearance asked round an insert screw head
-BED_MM = 256.0                # information only
+BEDS = {'P1S': (256.0, 256.0, 256.0),   # information only: Bambu P1S
+        'H2S': (340.0, 320.0, 340.0)}   # Bambu H2S (Bambu's H2S FAQ); --bed adds or replaces
 SWEEP_MARGIN_DEG = 0.5        # rule 4: stay this far inside each limit
 SINGLE_STEP_DEG = 2.0         # rule 4: one joint alone
 PAIR_STEP_DEG = 10.0          # rule 4: neighbouring joints jointly, on a grid
@@ -65,15 +67,20 @@ ARC_PIECE_DEG = 3.0           # proxy: a bend is boxes of at most this much turn
 LINE_PIECE_MM = 40.0          # proxy: a straight is boxes of at most this length
 SECTOR_PIECE_DEG = 10.0       # proxy: stop blocks are convex pieces of at most this arc
 OUTLINE_TOL_MM = 0.05         # proxy: plate and pad outlines simplified to this
-WS_ROBOT_SAMPLES = 1000       # graded: robot configurations, uniform in the URDF limits
-WS_DEVICE_SAMPLES = 20000     # graded: device configurations, uniform in its stop intervals
-WS_SEED = 5352
-WS_POS_TOL_MM = 2.0           # graded: a tip position counts as reached within this
-WS_ROT_TOL_DEG = 2.0          # graded: ... and a tip orientation within this
-WS_IK_ITERS = 40              # graded: damped least squares steps per start
-WS_IK_STARTS = 3              # graded: nearest device samples tried as starts (plus the clamp)
-WS_CELL_MM = 20.0             # graded: voxel size of the device tip position hash
-WS_ROT_SCALE_MM = 100.0       # graded: orientation error weighted as this many mm per rad
+C_POSE_SAMPLES = 2000         # coverage (EXO-549 names): R shapes for C_conf and C_pose
+C_POS_ROBOT_SAMPLES = 8000    # coverage: R shapes whose tool points make the C_pos voxels
+C_POS_VOXEL_DIV = 40.0        # coverage: C_pos voxel edge = reach / this (EXO-549)
+C_POS_IK_SEEDS = 3            # coverage: least squares seeds for a voxel not yet reached
+C_DEVICE_SAMPLES = 60000      # coverage: G shapes (inside the stops and the URDF limits)
+C_TASK_SAMPLES = 500          # coverage: R shapes inside the task region, by rejection
+C_TASK_MAX_DRAWS = 60000
+C_SEED = 5352
+C_POSE_TOL_MM = 1.0           # coverage: same tip pose within this (EXO-549) ...
+C_POSE_TOL_DEG = 0.5          # ... and this
+C_IK_SEEDS = 20               # coverage: seeds per C_pose / C_task sample (EXO-549: 20)
+C_IK_ITERS = 40               # coverage: damped least squares steps per seed
+C_HASH_MM = 20.0              # coverage: hash cell of the device tool points (search only)
+C_ROT_SCALE_MM = 100.0        # coverage: orientation error weighted as this many mm per rad
 PLA_G_CM3 = 1.24              # mass estimate, printed parts 100 % solid (upper bound)
 XL330_G = 18.0                # mass estimate: ROBOTIS XL330 (datasheet, not measured here)
 BEARING_G = 26.0              # mass estimate: 30 x 42 x 7 ball bearing (catalogue typical)
@@ -738,19 +745,58 @@ def sector_pieces(ang_c, half, r_in, r_out, z0, z1, piece_deg=SECTOR_PIECE_DEG):
     return out
 
 
+def transported(link):
+    """Per segment (n at its start, n at its end, the planner's own n0 and n1). The builder
+    sweeps ONE W x T rectangle from the path start with Fusion's perpendicular orientation
+    (BuildArmGen.build_ribbon at gen-v0): zero twist. So the section is the first segment's
+    n0 carried along the path: constant on a straight, turned with the tangent about the
+    axis of an arc. The dumped per-segment normals are the planner's own section model,
+    kept only to report how far it departs from the swept section."""
+    out = []
+    n = None
+    for sg in link['centre_line']:
+        if n is None:
+            n = tuple(sg['n0'])
+        if sg['type'] == 'line':
+            p0, p1 = tuple(sg['p0']), tuple(sg['p1'])
+            if norm(sub(p1, p0)) > 1e-12:
+                tt = unit(sub(p1, p0))
+                n = unit(sub(n, mul(tt, dot(n, tt))))
+            out.append((n, n))
+        else:
+            c, r, kax, e1, e2, theta = arc_info(sg)
+            n0 = unit(sub(n, mul(e2, dot(n, e2))))
+            n1 = mv(rod(kax, theta), n0)
+            out.append((n0, n1))
+            n = n1
+    return out
+
+
+def section_model_twist(link):
+    """Largest angle (deg) between the swept section and the planner's own per-segment
+    section model at a segment end (information)."""
+    worst = 0.0
+    for (a, b), sg in zip(transported(link), link['centre_line']):
+        for u, v in ((a, sg['n0']), (b, sg['n1'])):
+            worst = max(worst, math.degrees(math.acos(max(-1.0, min(1.0, abs(dot(u, tuple(v))))))))
+    return worst
+
+
 def ribbon_pieces(link):
     """Boxes covering the swept W x T section: (centre, R cols (t, wd, n), half, seg index)."""
     W = float(link['section']['width'])
     T = float(link['section']['thickness'])
     out = []
+    frames = transported(link)
     for si, sg in enumerate(link['centre_line']):
+        n_start = frames[si][0]
         if sg['type'] == 'line':
             p0, p1 = tuple(sg['p0']), tuple(sg['p1'])
             L = norm(sub(p1, p0))
             if L < 1e-9:
                 continue
             t = unit(sub(p1, p0))
-            n = unit(sub(tuple(sg['n0']), mul(t, dot(tuple(sg['n0']), t))))
+            n = n_start
             wd = cross(t, n)
             k = max(1, int(math.ceil(L / LINE_PIECE_MM)))
             for j in range(k):
@@ -759,15 +805,8 @@ def ribbon_pieces(link):
                 out.append((mul(add(a, b), 0.5), from_cols(t, wd, n), (L / k / 2.0, W / 2.0,
                                                                         T / 2.0), si))
         else:
-            c, r = tuple(sg['c']), float(sg['r'])
-            p0, pm = tuple(sg['p0']), tuple(sg['pm'])
-            e1 = unit(sub(p0, c))
-            kax = unit(cross(sub(p0, c), sub(pm, c)))
-            e2 = cross(kax, e1)
-            vm = sub(pm, c)
-            half_ang = math.atan2(dot(vm, e2), dot(vm, e1))
-            theta = 2.0 * half_ang
-            n0 = tuple(sg['n0'])
+            c, r, kax, e1, e2, theta = arc_info(sg)
+            n0 = n_start
             m = max(1, int(math.ceil(math.degrees(theta) / ARC_PIECE_DEG - 1e-9)))
             dlt = theta / m
             for j in range(m):
@@ -787,6 +826,33 @@ def ribbon_pieces(link):
                 centre = add(mul(add(Pa, Pb), 0.5), mul(radial, sag / 2.0))
                 out.append((centre, from_cols(tan, wd, n),
                             (chord / 2.0 + ext, W / 2.0 + sag / 2.0, T / 2.0 + sag / 2.0), si))
+    return out
+
+
+def section_walk(link, step):
+    """(point, tangent, n, wd) of the swept section every `step` mm along the path."""
+    out = []
+    frames = transported(link)
+    for si, sg in enumerate(link['centre_line']):
+        n0 = frames[si][0]
+        if sg['type'] == 'line':
+            p0, p1 = tuple(sg['p0']), tuple(sg['p1'])
+            Ln = norm(sub(p1, p0))
+            if Ln < 1e-12:
+                continue
+            tt = unit(sub(p1, p0))
+            k = max(1, int(math.ceil(Ln / step)))
+            for j in range(k + 1):
+                out.append((add(p0, mul(sub(p1, p0), j / float(k))), tt, n0, cross(tt, n0)))
+        else:
+            c, r, kax, e1, e2, theta = arc_info(sg)
+            k = max(1, int(math.ceil(r * theta / step)))
+            for j in range(k + 1):
+                f = theta * j / k
+                pt = add(c, add(mul(e1, r * math.cos(f)), mul(e2, r * math.sin(f))))
+                tt = add(mul(e1, -math.sin(f)), mul(e2, math.cos(f)))
+                n = mv(rod(kax, f), n0)
+                out.append((pt, tt, n, cross(tt, n)))
     return out
 
 
@@ -1089,15 +1155,25 @@ def urdf_class(j):
     return 'stop', rng
 
 
-def sweep_interval(j):
-    """(a, b, reference, full_turn) in deg for rule 4. A joint of 360 deg or more, or a
-    continuous one, is swept over one full turn (the geometry repeats); any other over its
-    URDF range less SWEEP_MARGIN_DEG at each end. The reference pose is the URDF zero, or the
-    nearest swept angle to it when zero is outside the swept range."""
+def sweep_interval(j, dev=None):
+    """(a, b, reference, full_turn) in deg for rule 4: the part of the URDF range the device
+    can move through, less SWEEP_MARGIN_DEG at each end. `dev` is the device's stop interval
+    (rule 3's contacts) or None for a joint the plan gives no stop. A joint of 360 deg or more,
+    or continuous, with no stop is swept over one full turn (the geometry repeats). Collisions
+    beyond a stop the plan puts inside the URDF range are not swept: that lost range is rule
+    3's. The reference pose is the URDF zero, or the nearest swept angle to it."""
     cls, _rng = urdf_class(j)
-    if cls == 'turns':
-        return -180.0, 180.0, 0.0, True
-    lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
+    if dev is None:
+        if cls == 'turns':
+            return -180.0, 180.0, 0.0, True
+        lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
+    elif cls == 'turns':
+        lo, hi = dev
+    else:
+        lo = max(math.degrees(j['lower']), dev[0])
+        hi = min(math.degrees(j['upper']), dev[1])
+        if hi - lo < 2.0 * SWEEP_MARGIN_DEG:
+            lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
     a, b = lo + SWEEP_MARGIN_DEG, hi - SWEEP_MARGIN_DEG
     return a, b, min(max(0.0, a), b), False
 
@@ -1370,8 +1446,14 @@ def stop_of(model, lab):
     return None, None
 
 
-def intervals(model, urdf, names):
-    return [sweep_interval(urdf.joints[jn]) for jn in names]
+def intervals(model, urdf, names, r3=None):
+    rows = dict((r['joint'], r) for r in (r3 or {}).get('joints', []))
+    out = []
+    for jn in names:
+        r = rows.get(jn)
+        out.append(sweep_interval(urdf.joints[jn], None if r is None or r['device_free']
+                                  else r.get('device_interval_deg')))
+    return out
 
 
 def rule3(dump, model, urdf):
@@ -1434,7 +1516,7 @@ def rule3(dump, model, urdf):
                                            int(m['axis_sign']), js, 0.0)
                 row['drawn_pose_outside_range'] = True
                 row['stop_gap_at_drawn_pose_deg'] = gz
-        if sb is None:
+        if sb is None and cls != 'turns':
             if L is None:
                 problems.append(('R3 last joint: no stop carrier',
                                  'no link carries its stop (last joint, no end mount)'))
@@ -1463,7 +1545,7 @@ def rule3(dump, model, urdf):
                     problems.append(('R3 stop not at the URDF limit',
                                      'stops at %+.3f / %+.3f deg, URDF %+.3f / %+.3f, %.3f deg '
                                      'lost' % (achieved[0], achieved[1], lo, hi, lost)))
-        elif cls == 'over_cap':
+        elif cls == 'over_cap' and sb is not None:
             problems.insert(0, ('R3 over the 330 deg cap, under 360',
                                 'over the 330 deg cap but under 360 (%.3f deg)' % rng))
         # the URDF travel the stops leave (collisions are rule 4's); no stop = no limit
@@ -1478,6 +1560,19 @@ def rule3(dump, model, urdf):
             cov = max(0.0, min(achieved[1], hi) - max(achieved[0], lo)) / urange
         row['coverage'] = cov
         row['range_lost_deg'] = urange * (1.0 - cov)
+        if achieved is not None and lo is not None:
+            # EXO-556: where the plan put the dead wedge (the URDF angles its stops exclude)
+            dn, up = achieved
+            if rng is not None and rng >= 360.0 - 1e-9:
+                lostiv = [[up, dn + 360.0]] if up - dn < 360.0 - 1e-9 else []
+            else:
+                lostiv = [x for x in ([lo, dn], [up, hi]) if x[1] - x[0] > STOP_TOL_DEG]
+            row['dead_wedge'] = {'lost_intervals_deg': lostiv,
+                                 'stop_interval_centre_deg': (dn + up) / 2.0,
+                                 'urdf_midpoint_deg': (lo + hi) / 2.0,
+                                 'wedge_centre_deg': None if not lostiv else
+                                 wrap180((lostiv[0][0] + lostiv[0][1]) / 2.0)
+                                 if len(lostiv) == 1 else None}
         row['device_interval_deg'] = None if sb is None else (
             None if achieved is None else [achieved[0], achieved[1]])
         row['device_free'] = sb is None
@@ -1507,13 +1602,13 @@ def rule3(dump, model, urdf):
             'coverage_mean': sum(r['coverage'] for r in joints) / max(1, len(joints))}
 
 
-def rule4(dump, model, urdf):
+def rule4(dump, model, urdf, r3=None):
     if model is None:
         return {'pass': False, 'reasons': ['no plan'], 'codes': ['R4 no plan'],
                 'evaluated': False}
     names = dump['arm_joints']
     n = model.n
-    iv = intervals(model, urdf, names)
+    iv = intervals(model, urdf, names, r3)
     ref = [math.radians(v[2]) for v in iv]
     witnesses = {}
     counts = {'home': 0, 'single': 0, 'pair': 0, 'random': 0}
@@ -1702,8 +1797,8 @@ def rule5(dump, model):
         for face, fz in (('free', P['free_face_z']), ('mating', P['mating_face_z'])):
             foot = []
             if L.get('attach') == 'face':
-                foot = [f for f in ribbon_footprint(L, PR, PO, fz)
-                        if any(point_in_poly(v, poly) for v in f)]
+                foot = [sgm for sgm in ribbon_footprint(L, PR, PO, fz)
+                        if point_in_poly(sgm[0], poly) or point_in_poly(sgm[1], poly)]
             quad = [face_point(FB, PR, PO, (x, y), fz) for x, y in
                     ((ox[0], oy[0]), (ox[1], oy[0]), (ox[1], oy[1]), (ox[0], oy[1]))]
             wmin, outside = None, False
@@ -1728,11 +1823,10 @@ def rule5(dump, model):
                     for s in range(steps):
                         p = (a[0] + (b[0] - a[0]) * s / (steps - 1.0),
                              a[1] + (b[1] - a[1]) * s / (steps - 1.0))
-                        d = min(poly_dist_or_inside(p, f) for f in foot)
+                        d = footprint_dist(p, foot)
                         dr = d if dr is None or d < dr else dr
-                for f in foot:
-                    if any(point_in_poly(v, quad) for v in f):
-                        dr = min(dr, -0.0)
+                if any(point_in_poly(a, quad) or point_in_poly(b, quad) for a, b in foot):
+                    dr = -dr
                 to_ribbon[face] = dr
             # insert rings on this face
             centres = []
@@ -1749,8 +1843,7 @@ def rule5(dump, model):
                         bounds.append(('insert at %.0f' % a2,
                                        math.hypot(c3[0] - c2[0], c3[1] - c2[1]) - ins['hole_r']))
                 if foot:
-                    bounds.append(('ribbon footprint', min(poly_dist_or_inside(c2, f)
-                                                           for f in foot)))
+                    bounds.append(('ribbon footprint', footprint_dist(c2, foot)))
                 why, d = min(bounds, key=lambda t: t[1])
                 rings_p.append({'face': face, 'insert_deg': a, 'ring': d - ins['hole_r'],
                                 'bound': why})
@@ -1758,7 +1851,7 @@ def rule5(dump, model):
         row['opening_to_ribbon'] = to_ribbon
         wm = min(list(webs.values()) + list(to_ribbon.values()))
         row['web_min'] = wm
-        if wm < WEB_MIN_MM - 1e-9:
+        if wm < WEB_MIN_MM - MEAS_TOL_MM:
             reasons.append('%s: web %.3f mm round the actuator opening (need %.1f; plate free '
                            'face %.3f, mating face %.3f%s)'
                            % (L['name'], wm, WEB_MIN_MM, webs['free'], webs['mating'],
@@ -1785,7 +1878,7 @@ def rule5(dump, model):
                        'bound': why})
         row['rings'] = rr + rings_p
         rmin = min(r['ring'] for r in row['rings'])
-        if rmin < RING_MIN_MM - 1e-9:
+        if rmin < RING_MIN_MM - MEAS_TOL_MM:
             worst = min(row['rings'], key=lambda r: r['ring'])
             reasons.append('%s: screw ring %.3f mm (need %.1f) at %s, bounded by the %s'
                            % (L['name'], rmin, RING_MIN_MM,
@@ -1797,11 +1890,13 @@ def rule5(dump, model):
         W = float(L['section']['width'])
         Tk = float(L['section']['thickness'])
         bends = []
+        frames = transported(L)
+        row['section_model_twist_deg'] = section_model_twist(L)
         for k, sg in enumerate(L['centre_line']):
             if sg['type'] != 'arc':
                 continue
             c, r, kax, e1, e2, theta = arc_info(sg)
-            n0 = unit(tuple(sg['n0']))
+            n0 = frames[k][0]
             t0 = e2
             wd = cross(t0, n0)
             to_c = mul(e1, -1.0)
@@ -1809,7 +1904,7 @@ def rule5(dump, model):
             wall = r - support
             bends.append({'segment': k, 'r': r, 'turn_deg': math.degrees(theta),
                           'inside_wall_r': wall})
-            if r < BEND_R_MIN_MM - 1e-9 or wall < BEND_WALL_MIN_MM - 1e-9:
+            if r < BEND_R_MIN_MM - MEAS_TOL_MM or wall < BEND_WALL_MIN_MM - MEAS_TOL_MM:
                 reasons.append('%s: bend %d has centre line r %.2f and inside wall r %.2f '
                                '(need %.1f and %.1f)' % (L['name'], k, r, wall, BEND_R_MIN_MM,
                                                          BEND_WALL_MIN_MM))
@@ -1867,31 +1962,34 @@ def face_point(FB, PR, PO, xy_b, fz):
     return (loc[0], loc[1])
 
 
-def ribbon_footprint(L, PR, PO, fz):
-    """Convex polygons (plate x, y) where the ribbon boxes cross the plate face z = fz."""
+def ribbon_footprint(L, PR, PO, fz, step=0.05):
+    """Where the swept ribbon crosses the plate face z = fz (plate frame), as short 2D
+    segments: each section rectangle, every `step` mm along the path, cut by the face."""
+    W = float(L['section']['width'])
+    T = float(L['section']['thickness'])
+    zp = col(PR, 2)
     out = []
-    for (c, R, h, _si) in ribbon_pieces(L):
+    for p, _tt, n, wd in section_walk(L, step):
+        # skip sections far from the face plane
+        if abs(dot(sub(p, PO), zp) - fz) > math.hypot(W, T):
+            continue
+        cs = []
+        for sw, sn in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            q = add(p, add(mul(wd, sw * W / 2.0), mul(n, sn * T / 2.0)))
+            cs.append(mtv(PR, sub(q, PO)))
         pts = []
-        corners = []
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                for sz in (-1, 1):
-                    w = add(c, mv(R, (sx * h[0], sy * h[1], sz * h[2])))
-                    corners.append(mtv(PR, sub(w, PO)))
-        edges = []
-        for i in range(8):
-            for j in range(i + 1, 8):
-                if bin(i ^ j).count('1') == 1:
-                    edges.append((i, j))
-        # corner index bits follow (sx, sy, sz) order of creation
-        for i, j in edges:
-            a, b = corners[i], corners[j]
+        for k in range(4):
+            a, b = cs[k], cs[(k + 1) % 4]
             if (a[2] - fz) * (b[2] - fz) <= 0 and abs(a[2] - b[2]) > 1e-12:
                 s = (fz - a[2]) / (b[2] - a[2])
                 pts.append((a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s))
-        if len(pts) >= 3:
-            out.append(hull2d(pts))
+        if len(pts) >= 2:
+            out.append((pts[0], pts[-1]))
     return out
+
+
+def footprint_dist(p, segs):
+    return min(seg_dist(p, a, b) for a, b in segs)
 
 
 def hull2d(pts):
@@ -1938,7 +2036,11 @@ def envelope_hits(model, env, T_env, skip, Ts):
 
 
 def bed_fit(model, L):
-    """Information: the link's proxy extent in its own frame A and in its plate frame."""
+    """Information: the link laid on its largest face (the thinnest of the six axis
+    directions of frame A and of the plate frame taken as up), its footprint the minimum area
+    rectangle in that plane (1 deg steps), and whether it fits each bed in BEDS lying
+    straight (along the bed edges) or at any angle in the bed plane (on the diagonal, 0.5 deg
+    steps). Proxy extents; rounds left out."""
     pts = []
     for part in model.parts:
         if not part.name.startswith(L['name'] + '.') or part.role in ('rotor_heads',
@@ -1947,14 +2049,44 @@ def bed_fit(model, L):
         for p in part.prims:
             pts.extend(prim_vertices(p))
     ia = model._label_index(L['a'])
-    best = None
     PR = tuple(tuple(float(v) for v in r) for r in L['plate']['R'])
-    for R in (model.frames[ia][0], PR):
-        loc = [mtv(R, v) for v in pts]
-        ext = sorted(max(v[k] for v in loc) - min(v[k] for v in loc) for k in range(3))
-        if best is None or ext[2] < best[2]:
-            best = ext
-    return {'extent_mm': [round(v, 1) for v in best], 'fits': best[2] <= BED_MM}
+    best = None
+    for R0 in (model.frames[ia][0], PR):
+        for k in range(3):
+            up = col(R0, k)
+            e1 = col(R0, (k + 1) % 3)
+            e2 = cross(up, e1)
+            hs = [dot(v, up) for v in pts]
+            h = max(hs) - min(hs)
+            if best is not None and h > best[0] + 1e-9:
+                continue
+            xy = [(dot(v, e1), dot(v, e2)) for v in pts]
+            for s in range(90):
+                c, sn = math.cos(math.radians(s)), math.sin(math.radians(s))
+                xs = [x * c + y * sn for x, y in xy]
+                ys = [-x * sn + y * c for x, y in xy]
+                a_, b_ = max(xs) - min(xs), max(ys) - min(ys)
+                l, w = max(a_, b_), min(a_, b_)
+                cand = (h, l * w, l, w)
+                if best is None or (cand[0] < best[0] - 1e-9) or \
+                        (abs(cand[0] - best[0]) <= 1e-9 and cand[1] < best[1]):
+                    best = cand
+    h, _area, l, w = best
+    out = {'extent_mm': [round(h, 1), round(w, 1), round(l, 1)]}
+    for name, (bx, by, bz) in sorted(BEDS.items()):
+        straight = h <= bz and ((l <= bx and w <= by) or (l <= by and w <= bx))
+        diag = straight
+        if h <= bz and not straight:
+            for s in range(1, 180):
+                th = math.radians(0.5 * s)
+                if (l * math.cos(th) + w * math.sin(th) <= bx
+                        and l * math.sin(th) + w * math.cos(th) <= by):
+                    diag = True
+                    break
+        out[name] = {'straight': straight, 'diagonal': diag}
+    out['fits'] = all(v['straight'] or v['diagonal'] for k, v in out.items()
+                      if k in BEDS)
+    return out
 
 
 def prim_vertices(p):
@@ -1979,7 +2111,7 @@ def prim_vertices(p):
     return out
 
 
-def graded(dump, model, r1, r3, r4, ws):
+def graded(dump, model, r1, r3, r4, ws, r5):
     g = {'links_planned': r1['links_planned'], 'links_needed': r1['links_needed'],
          'links_share': (r1['links_planned'] / float(r1['links_needed'])
                          if r1['links_needed'] else None)}
@@ -1988,10 +2120,9 @@ def graded(dump, model, r1, r3, r4, ws):
         g['range_coverage'] = r3['coverage_mean']
         g['degrees_lost'] = r3['degrees_lost']
     if ws and ws.get('evaluated'):
-        for k in ('workspace_position', 'workspace_pose', 'configuration',
-                  'workspace_position_collision_free', 'workspace_pose_collision_free',
-                  'configuration_collision_free'):
-            if k in ws:
+        for k in ('C_pos', 'C_pose', 'C_conf', 'C_task', 'C_pose_cf', 'C_conf_cf', 'C_task_cf',
+                  'C_conf_closed_form'):
+            if ws.get(k) is not None:
                 g[k] = ws[k]
     if r4.get('evaluated'):
         g['collision_free_share'] = r4['collision_free_share_random']
@@ -2010,6 +2141,18 @@ def graded(dump, model, r1, r3, r4, ws):
         g['links_mass_g'] = round(printed_links, 1)
         planned = sum(1 for L in model.links if L['status'] == 'planned')
         g['printed_parts'] = planned + 2 * n
+        beds = [L['bed'] for L in r5.get('links', []) if L.get('bed')]
+        if beds:
+            g['longest_link_mm'] = max(b['extent_mm'][2] for b in beds)
+            names = [L['name'] for L in r5.get('links', []) if L.get('bed')]
+            g['longest_link'] = names[max(range(len(beds)),
+                                          key=lambda i: beds[i]['extent_mm'][2])]
+            for pn in sorted(BEDS):
+                g['bed_%s_all_straight' % pn] = all(b[pn]['straight'] for b in beds)
+                g['bed_%s_all_fit' % pn] = all(b[pn]['straight'] or b[pn]['diagonal']
+                                               for b in beds)
+                g['bed_%s_fit_neither' % pn] = [n for n, b in zip(names, beds)
+                                                if not (b[pn]['straight'] or b[pn]['diagonal'])]
         g['parts_total'] = planned + 4 * n
         g['screws'] = planned * 7
     return g
@@ -2101,20 +2244,38 @@ def mt(R):
 
 
 class Workspace(object):
-    """End effector workspace and configuration coverage (graded scores, owner 2026-11-30).
+    """Coverage scores, named and defined as in EXO-549 (graded, beside the strict verdict).
 
-    Robot: N configurations uniform inside the ORIGINAL URDF limits (a joint with more than
-    one turn over its whole range, a continuous one over one turn), tip = the corpus tip link
-    by this file's URDF forward kinematics. Device: the exo's own product of exponentials
-    carrying the same tip frame, each joint inside its stop interval (rule 3's contacts; a
-    joint with no stop turns freely)."""
+    Shapes: one angle per arm joint. R = shapes inside the ORIGINAL URDF limits (no robot
+    collision model here: the URDFs carry meshes). D = shapes inside the device's stop
+    intervals (rule 3's contacts; a joint the plan leaves without a stop turns freely).
+    G = R and D; the `_cf` variants also require the device to touch only at its stops (the
+    rule 4 proxies, checked on the one device shape found, so they are lower bounds).
+    Tool point: the origin of the corpus tip link; robot side by this file's URDF FK, device
+    side by the exo's own product of exponentials carrying the same tip frame.
+      C_conf  share of R samples whose shape is in D, each joint modulo a full turn (exact per
+              sample, no search);
+      C_pose  share of R samples whose tip pose (within C_POSE_TOL_MM and C_POSE_TOL_DEG) some
+              shape in D reaches: the same shape first, then damped least squares bounded to
+              D from the clamped shape and the nearest device samples (C_IK_SEEDS in all);
+      C_pos   tool point voxels (edge = reach / C_POS_VOXEL_DIV) holding an R sample, the
+              share of them reached from D: a same-shape sample, a device sample in the
+              voxel, or least squares into D to the voxel's R point within half an edge;
+      C_task  C_pose over the task region, each coarse cell (reach / 10, tool axis in 45 deg
+              bins) counted once: base +x half, 0.25 to 0.85 of reach from the base origin,
+              0 to 0.5 of reach above the base plane, tool axis (the last joint's axis)
+              within 45 deg of straight down or of horizontal forward.
+    Every number is a sampled estimate except C_conf's per-sample test; C_pose, C_pos and
+    C_task are lower bounds (a search that misses counts as not reached)."""
 
     def __init__(self, model, urdf, entry, r3):
         self.model, self.urdf = model, urdf
         self.names = list(entry['arm_joints'])
         self.tip = entry['tip_link']
         self.T_tip0 = urdf.link_frame(self.tip, {})
+        self.T_base = urdf.link_frame(entry['base_link'], {})
         self.n = len(self.names)
+        self.chain = urdf.chain(self.tip)
         self.robot_iv = []
         for jn in self.names:
             j = urdf.joints[jn]
@@ -2132,17 +2293,27 @@ class Workspace(object):
                 a, b = row['device_interval_deg']
                 self.dev_iv.append((a, b, b - a >= 360.0 - 1e-9))
 
-    def robot_tip(self, qd):
-        return self.urdf.link_frame(self.tip, dict(zip(self.names, [math.radians(v)
-                                                                    for v in qd])))
+    # -- kinematics --
+    def robot_fk(self, qd):
+        """Robot tip frame and the last arm joint's world axis at shape qd (deg)."""
+        q = dict(zip(self.names, [math.radians(v) for v in qd]))
+        T = (I3, (0.0, 0.0, 0.0))
+        axis = None
+        last = self.names[-1]
+        for jn in self.chain:
+            T = compose(T, self.urdf.joints[jn]['origin'])
+            if jn == last:
+                axis = mv(T[0], self.urdf.joints[jn]['axis'])
+            T = compose(T, self.urdf.motion(jn, q.get(jn, 0.0)))
+        return T, axis
 
     def device_fk(self, qd):
         Ts = self.model.body_T([math.radians(v) for v in qd])
         return Ts, compose(Ts[-1], self.T_tip0)
 
+    # -- shape sets --
     def to_box(self, qd):
-        """The same arm shape inside the device intervals (angles equal modulo a full turn),
-        or None."""
+        """The same arm shape inside D (each angle equal modulo 360 deg), or None."""
         out = []
         for v, iv in zip(qd, self.dev_iv):
             if iv is None:
@@ -2165,7 +2336,6 @@ class Workspace(object):
             if free:
                 out.append(wrap180(v))
                 continue
-            # the representative of v (mod 360) nearest the interval, clamped into it
             best = None
             for k in range(-3, 4):
                 w = v + 360.0 * k
@@ -2174,6 +2344,15 @@ class Workspace(object):
                     best = (abs(c - w), c)
             out.append(best[1])
         return out
+
+    def in_robot(self, qd):
+        for v, (a, b) in zip(qd, self.robot_iv):
+            if b - a >= 360.0 - 1e-9:
+                continue
+            k = math.ceil((a - v) / 360.0 - 1e-12)
+            if v + 360.0 * k > b + 1e-9:
+                return False
+        return True
 
     def collides(self, qd):
         Ts = self.model.body_T([math.radians(v) for v in qd])
@@ -2184,25 +2363,24 @@ class Workspace(object):
                     return True
         return False
 
-    def ik(self, target, q0, full):
-        """Damped least squares on the device's own axes, every step clamped into the stop
-        intervals. Returns (q, position error mm, orientation error deg)."""
+    def ik(self, target, q0, full, tol_mm, tol_deg):
+        """Damped least squares on the device's own axes, each step clamped into D.
+        Returns (shape, position error mm, orientation error deg)."""
         q = list(q0)
         lam = 5.0
-        for _ in range(WS_IK_ITERS):
+        for _ in range(C_IK_ITERS):
             Ts, T = self.device_fk(q)
             ep = sub(target[1], T[1])
             er = rot_log(mm(target[0], mt(T[0])))
             pe, re_ = norm(ep), math.degrees(norm(er))
-            if pe <= WS_POS_TOL_MM * 0.5 and (not full or re_ <= WS_ROT_TOL_DEG * 0.5):
+            if pe <= tol_mm * 0.5 and (not full or re_ <= tol_deg * 0.5):
                 return q, pe, re_
             cols = []
             for i in range(self.n):
                 w = mv(Ts[i][0], self.model.axis[i])
                 pi = xf(Ts[i], self.model.frames[i][1])
-                jp = cross(w, sub(T[1], pi))
-                cols.append((jp, mul(w, WS_ROT_SCALE_MM)))
-            e = list(ep) + (list(mul(er, WS_ROT_SCALE_MM)) if full else [])
+                cols.append((cross(w, sub(T[1], pi)), mul(w, C_ROT_SCALE_MM)))
+            e = list(ep) + (list(mul(er, C_ROT_SCALE_MM)) if full else [])
             m = len(e)
             J = [[(c[0][r] if r < 3 else c[1][r - 3]) for c in cols] for r in range(m)]
             JJ = [[sum(J[r][k] * J[s][k] for k in range(self.n)) + (lam * lam if r == s else 0.0)
@@ -2219,97 +2397,195 @@ class Workspace(object):
         return q, norm(sub(target[1], T[1])), math.degrees(norm(rot_log(mm(target[0],
                                                                         mt(T[0])))))
 
+    # -- the scores --
     def run(self, with_collisions=True):
         if any(iv is None for iv in self.dev_iv):
             return {'evaluated': False, 'why': 'a joint has an empty stop interval'}
-        rnd = random.Random(WS_SEED)
-        robot = [[rnd.uniform(a, b) for a, b in self.robot_iv] for _ in range(WS_ROBOT_SAMPLES)]
-        # dense device sample, positions hashed in WS_CELL_MM voxels
-        rnd2 = random.Random(WS_SEED + 1)
-        dev = []
-        grid_ = {}
-        for _ in range(WS_DEVICE_SAMPLES):
+        t0 = time.time()
+        rnd = random.Random(C_SEED)
+        base_o = self.T_base[1]
+        Rb = self.T_base[0]
+        # R samples for C_pos (and the reach)
+        rs = []
+        for _ in range(C_POS_ROBOT_SAMPLES):
+            qd = [rnd.uniform(a, b) for a, b in self.robot_iv]
+            T, ax = self.robot_fk(qd)
+            rs.append((qd, T, ax))
+        reach = max(norm(sub(T[1], base_o)) for _q, T, _a in rs)
+        # device samples, inside D and R (G), hashed by tool point
+        rnd2 = random.Random(C_SEED + 1)
+        dev, grid_ = [], {}
+        tries = 0
+        while len(dev) < C_DEVICE_SAMPLES and tries < 4 * C_DEVICE_SAMPLES:
+            tries += 1
             qd = [rnd2.uniform(iv[0], iv[1]) for iv in self.dev_iv]
+            if not self.in_robot(qd):
+                continue
             _Ts, T = self.device_fk(qd)
             dev.append((qd, T))
-            key = tuple(int(math.floor(v / WS_CELL_MM)) for v in T[1])
+            key = tuple(int(math.floor(v / C_HASH_MM)) for v in T[1])
             grid_.setdefault(key, []).append(len(dev) - 1)
 
-        def nearest(p, k):
-            c = tuple(int(math.floor(v / WS_CELL_MM)) for v in p)
+        def nearest(T, k):
+            p = T[1]
+            c = tuple(int(math.floor(v / C_HASH_MM)) for v in p)
             found = []
-            for ring in range(0, 6):
+            for ring in range(0, 8):
                 found = []
                 for dx in range(-ring, ring + 1):
                     for dy in range(-ring, ring + 1):
                         for dz in range(-ring, ring + 1):
                             found.extend(grid_.get((c[0] + dx, c[1] + dy, c[2] + dz), ()))
-                if len(found) >= k:
+                if len(found) >= 3 * k:
                     break
-            found.sort(key=lambda i: norm(sub(dev[i][1][1], p)))
+
+            def score_(i):
+                Td = dev[i][1]
+                return norm(sub(Td[1], p)) + C_ROT_SCALE_MM * norm(rot_log(mm(T[0],
+                                                                             mt(Td[0]))))
+            found.sort(key=score_)
             return found[:k]
 
-        cfg = pos = pose = 0
-        cfg_cf = pos_cf = pose_cf = 0
         col_cache = {}
 
         def free_at(qd):
-            if not with_collisions:
-                return True
             key = tuple(round(v, 6) for v in qd)
             if key not in col_cache:
                 col_cache[key] = not self.collides(qd)
             return col_cache[key]
-        for qd in robot:
-            T = self.robot_tip(qd)
+
+        def pose_reached(qd, T):
+            """(shape in D reaching T within the C_pose tolerances, or None, same_shape)."""
             box = self.to_box(qd)
             if box is not None:
-                cfg += 1
-                pos += 1
-                pose += 1
-                if free_at(box):
-                    cfg_cf += 1
-                    pos_cf += 1
-                    pose_cf += 1
+                return box, True
+            seeds = [self.clamp(qd)] + [dev[i][0] for i in nearest(T, C_IK_SEEDS - 1)]
+            for s in seeds:
+                q, pe, re_ = self.ik(T, s, True, C_POSE_TOL_MM, C_POSE_TOL_DEG)
+                if pe <= C_POSE_TOL_MM and re_ <= C_POSE_TOL_DEG:
+                    return q, False
+            return None, False
+        # C_conf and C_pose on their own R sample
+        rnd3 = random.Random(C_SEED + 2)
+        n_conf = n_pose = n_conf_cf = n_pose_cf = 0
+        for _ in range(C_POSE_SAMPLES):
+            qd = [rnd3.uniform(a, b) for a, b in self.robot_iv]
+            T, _ax = self.robot_fk(qd)
+            q, same = pose_reached(qd, T)
+            if same:
+                n_conf += 1
+            if q is not None:
+                n_pose += 1
+                if with_collisions and free_at(q):
+                    n_pose_cf += 1
+                    if same:
+                        n_conf_cf += 1
+        # C_task: R samples in the task region, by rejection, cells counted once
+        cells = {}
+        down = mv(Rb, (0.0, 0.0, -1.0))
+        fwd = mv(Rb, (1.0, 0.0, 0.0))
+        rnd4 = random.Random(C_SEED + 3)
+        got = draws = 0
+        while got < C_TASK_SAMPLES and draws < C_TASK_MAX_DRAWS:
+            draws += 1
+            qd = [rnd4.uniform(a, b) for a, b in self.robot_iv]
+            T, ax = self.robot_fk(qd)
+            loc = mtv(Rb, sub(T[1], base_o))
+            rr = norm(loc)
+            if not (loc[0] > 0.0 and 0.25 * reach <= rr <= 0.85 * reach
+                    and 0.0 <= loc[2] <= 0.5 * reach):
                 continue
-            starts = [self.clamp(qd)] + [dev[i][0] for i in nearest(T[1], WS_IK_STARTS)]
-            got_pos = got_pose = None
-            for s in starts:
-                q, pe, re_ = self.ik(T, s, full=True)
-                if pe <= WS_POS_TOL_MM and got_pos is None:
-                    got_pos = q
-                if pe <= WS_POS_TOL_MM and re_ <= WS_ROT_TOL_DEG:
-                    got_pose = q
+            a_dn = math.degrees(math.acos(max(-1.0, min(1.0, dot(ax, down)))))
+            a_fw = math.degrees(math.acos(max(-1.0, min(1.0, dot(ax, fwd)))))
+            if min(a_dn, a_fw) > 45.0:
+                continue
+            got += 1
+            axl = mtv(Rb, ax)
+            el = math.degrees(math.asin(max(-1.0, min(1.0, axl[2]))))
+            az = math.degrees(math.atan2(axl[1], axl[0]))
+            key = tuple(int(math.floor(v / (reach / 10.0))) for v in loc) + (
+                int(math.floor((el + 90.0) / 45.0)), int(math.floor((az + 180.0) / 45.0)))
+            q, _same = pose_reached(qd, T)
+            c = cells.setdefault(key, [0, 0, 0])
+            c[0] += 1
+            if q is not None:
+                c[1] += 1
+                if with_collisions and free_at(q):
+                    c[2] += 1
+        c_task = (sum(v[1] / float(v[0]) for v in cells.values()) / len(cells)) if cells \
+            else None
+        c_task_cf = (sum(v[2] / float(v[0]) for v in cells.values()) / len(cells)) \
+            if (cells and with_collisions) else None
+        # C_pos: tool point voxels of edge reach / C_POS_VOXEL_DIV
+        edge = reach / C_POS_VOXEL_DIV
+        vox = {}
+        for qd, T, _ax in rs:
+            k = tuple(int(math.floor(v / edge)) for v in T[1])
+            vox.setdefault(k, []).append((qd, T))
+        reached = set()
+        for k, items in vox.items():
+            if any(self.to_box(qd) is not None for qd, _T in items):
+                reached.add(k)
+        for qd, T in dev:
+            k = tuple(int(math.floor(v / edge)) for v in T[1])
+            if k in vox:
+                reached.add(k)
+        ik_tried = ik_found = 0
+        for k, items in vox.items():
+            if k in reached:
+                continue
+            qd, T = items[0]
+            ik_tried += 1
+            seeds = [self.clamp(qd)] + [dev[i][0] for i in nearest(T, C_POS_IK_SEEDS - 1)]
+            for s in seeds:
+                _q, pe, _re = self.ik(T, s, False, edge / 2.0, 180.0)
+                if pe <= edge / 2.0:
+                    reached.add(k)
+                    ik_found += 1
                     break
-            if got_pos is None:
-                for s in starts:
-                    q, pe, _r = self.ik(T, s, full=False)
-                    if pe <= WS_POS_TOL_MM:
-                        got_pos = q
-                        break
-            if got_pos is not None:
-                pos += 1
-                if free_at(got_pos):
-                    pos_cf += 1
-            if got_pose is not None:
-                pose += 1
-                if free_at(got_pose):
-                    pose_cf += 1
-        N = float(WS_ROBOT_SAMPLES)
-        out = {'evaluated': True, 'robot_samples': WS_ROBOT_SAMPLES,
-               'device_samples': WS_DEVICE_SAMPLES, 'seed': WS_SEED,
-               'position_tol_mm': WS_POS_TOL_MM, 'orientation_tol_deg': WS_ROT_TOL_DEG,
-               'workspace_position': pos / N, 'workspace_pose': pose / N,
-               'configuration': cfg / N,
+        N = float(C_POSE_SAMPLES)
+        out = {'evaluated': True, 'definitions': 'EXO-549 (see Workspace docstring)',
+               'C_conf': n_conf / N, 'C_pose': n_pose / N,
+               'C_pos': len(reached) / float(len(vox)), 'C_task': c_task,
+               'C_conf_closed_form': self.conf_closed_form(),
+               'reach_mm': reach, 'C_pos_voxel_mm': edge, 'C_pos_voxels': len(vox),
+               'C_pos_robot_samples': C_POS_ROBOT_SAMPLES, 'C_pos_ik_tried': ik_tried,
+               'C_pos_ik_found': ik_found, 'device_samples': len(dev),
+               'C_pose_samples': C_POSE_SAMPLES, 'C_task_samples': got,
+               'C_task_draws': draws, 'C_task_cells': len(cells), 'seed': C_SEED,
+               'pose_tol_mm': C_POSE_TOL_MM, 'pose_tol_deg': C_POSE_TOL_DEG,
                'device_intervals_deg': [None if iv is None else [round(iv[0], 3),
                                                                  round(iv[1], 3)]
                                         for iv in self.dev_iv]}
         if with_collisions:
-            out.update({'workspace_position_collision_free': pos_cf / N,
-                        'workspace_pose_collision_free': pose_cf / N,
-                        'configuration_collision_free': cfg_cf / N,
+            out.update({'C_conf_cf': n_conf_cf / N, 'C_pose_cf': n_pose_cf / N,
+                        'C_task_cf': c_task_cf, 'C_pos_cf': None,
+                        'C_pos_cf_why': 'not included: one collision check per voxel is too '
+                                        'costly in pure Python',
                         'collision_checks': len(col_cache)})
+        out['time_s'] = round(time.time() - t0, 1)
         return out
+
+    def conf_closed_form(self):
+        """C_conf with stops only, in closed form: the product over joints of the share of
+        the URDF interval whose angles (modulo 360 deg) lie in the stop interval; equal to
+        EXO-549's stop range / min(URDF range, 360) when the stop interval lies inside the
+        URDF interval."""
+        p = 1.0
+        for (a, b), iv in zip(self.robot_iv, self.dev_iv):
+            if iv is None:
+                return 0.0
+            if iv[2]:
+                continue
+            da, db = iv[0], iv[1]
+            if b - a >= 360.0 - 1e-9:
+                p *= min(1.0, (db - da) / 360.0)
+                continue
+            inside = 0.0
+            for k in range(-3, 4):
+                inside += max(0.0, min(b, db + 360.0 * k) - max(a, da + 360.0 * k))
+            p *= min(1.0, inside / (b - a))
+        return p
 
 
 # ---------------- the scorecard ----------------
@@ -2329,7 +2605,7 @@ def score(dump, urdf_path, entry, timeout=None, coverage=True):
     r1 = rule1(dump, model, timeout)
     r2 = rule2(dump, model, urdf, entry)
     r3 = rule3(dump, model, urdf)
-    r4 = rule4(dump, model, urdf)
+    r4 = rule4(dump, model, urdf, r3)
     r5 = rule5(dump, model)
     ws = None
     if model is not None and coverage:
@@ -2363,7 +2639,7 @@ def score(dump, urdf_path, entry, timeout=None, coverage=True):
         'seed_rule_applied': bool(dump.get('seed', {}).get('events')),
         'verdict': verdict, 'reasons': reasons, 'reason_codes': sorted(set(codes)),
         'reason_code_counts': dict((c, codes.count(c)) for c in sorted(set(codes))),
-        'rules': rules, 'coverage': ws, 'graded': graded(dump, model, r1, r3, r4, ws),
+        'rules': rules, 'coverage': ws, 'graded': graded(dump, model, r1, r3, r4, ws, r5),
         'flags': {'placeholder_limits': 'placeholder' in notes.lower(),
                   'joints_range_excludes_zero': list(entry.get('flags', {}).get(
                       'excludes_zero', [])),
@@ -2382,13 +2658,14 @@ def parameters():
     g = globals()
     keys = ['AXIS_ANG_TOL_RAD', 'AXIS_POS_TOL_MM', 'FK_CHECK_POSES', 'STOP_TOL_DEG',
             'STOP_ENGAGE_MIN_MM', 'CAP_DEG', 'HYPOTHETICAL_CAPS', 'CONNECT_TOL_MM',
-            'PLATE_SEAT_TOL_MM', 'WEB_MIN_MM', 'RING_MIN_MM', 'BEND_R_MIN_MM',
-            'BEND_WALL_MIN_MM', 'M3_HEAD_R', 'M3_HEAD_H', 'INSERT_HEAD_CLEAR', 'BED_MM',
+            'PLATE_SEAT_TOL_MM', 'MEAS_TOL_MM', 'WEB_MIN_MM', 'RING_MIN_MM', 'BEND_R_MIN_MM',
+            'BEND_WALL_MIN_MM', 'M3_HEAD_R', 'M3_HEAD_H', 'INSERT_HEAD_CLEAR', 'BEDS',
             'SWEEP_MARGIN_DEG', 'SINGLE_STEP_DEG', 'PAIR_STEP_DEG', 'RANDOM_POSES',
             'RANDOM_SEED', 'COLLISION_TOL_MM', 'ARC_PIECE_DEG', 'LINE_PIECE_MM',
             'SECTOR_PIECE_DEG', 'OUTLINE_TOL_MM', 'PLA_G_CM3', 'XL330_G', 'BEARING_G',
-            'WS_ROBOT_SAMPLES', 'WS_DEVICE_SAMPLES', 'WS_SEED', 'WS_POS_TOL_MM',
-            'WS_ROT_TOL_DEG', 'WS_IK_ITERS', 'WS_IK_STARTS', 'WS_CELL_MM', 'WS_ROT_SCALE_MM']
+            'C_POSE_SAMPLES', 'C_POS_ROBOT_SAMPLES', 'C_POS_VOXEL_DIV', 'C_POS_IK_SEEDS',
+            'C_DEVICE_SAMPLES', 'C_TASK_SAMPLES', 'C_TASK_MAX_DRAWS', 'C_SEED', 'C_POSE_TOL_MM',
+            'C_POSE_TOL_DEG', 'C_IK_SEEDS', 'C_IK_ITERS', 'C_HASH_MM', 'C_ROT_SCALE_MM']
     out = dict((k, g[k]) for k in keys)
     out['proxies'] = PROXIES
     return out
@@ -2410,7 +2687,7 @@ PROXIES = ('module stator: solid cylinder r 27, z -24.5..-4 (module frame); actu
 
 
 TABLE_HEAD = ('| rank | arm | verdict | R1 | R2 (axes/encoder/end) | R3 | joints full range | '
-              'R4 | R5 | links | workspace pos | workspace pose | config | config coll-free | '
+              'R4 | R5 | links | C_pos | C_pose | C_conf | C_conf_cf | '
               'collision-free poses | moving mass g | first reason |')
 
 
@@ -2433,8 +2710,8 @@ def table_row(card):
                                    r['3'].get('joints_total', 0)),
                pf('4'), pf('5'),
                '%s/%s' % (g.get('links_planned'), g.get('links_needed')),
-               num('workspace_position'), num('workspace_pose'), num('configuration'),
-               num('configuration_collision_free'), num('collision_free_share'),
+               num('C_pos'), num('C_pose'), num('C_conf'),
+               num('C_conf_cf'), num('collision_free_share'),
                num('moving_mass_g', '%.0f'), top))
 
 
@@ -2445,11 +2722,16 @@ def main(argv=None):
     ap.add_argument('--arm', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--urdf', help='override the URDF path (tests only)')
+    ap.add_argument('--bed', action='append', default=[],
+                    help='NAME=XxYxZ mm, adds or replaces a printer bed (information only)')
     ap.add_argument('--no-coverage', action='store_true',
                     help='skip the workspace / configuration coverage (tests only)')
     ap.add_argument('--timeout-s', type=float, default=None,
                     help='the planner run was killed at this many seconds (run_corpus)')
     a = ap.parse_args(argv)
+    for b in a.bed:
+        nm, dims = b.split('=')
+        BEDS[nm] = tuple(float(v) for v in dims.lower().split('x'))
     with open(a.corpus) as fh:
         corpus = json.load(fh)
     entry = [e for e in corpus['arms'] if e['key'] == a.arm][0]

@@ -32,8 +32,9 @@ it by name; the plan made with the seed is still scored so the other rules have 
 THE TIME BUDGET. The planner tries 2^n axis-sign combinations (n = the signs its rule leaves
 free). They are run one at a time through the planner's own `only` / `scores` hooks
 (`tools/luna_solve.py` does the same), in the planner's order k = 0, 1, ...; a new combination
-is started only while the elapsed time plus the slowest combination so far stays inside
-`--budget` seconds. The best key over the combinations tried is the planner's own rule
+is started only while the CPU time used so far plus the slowest combination's CPU time stays
+inside `--budget` seconds. CPU time of this process, not wall clock, so the verdict does not
+depend on what else the machine is running; both are recorded. The best key over the combinations tried is the planner's own rule
 (`axis_sign_key`), so with every combination tried the plan is exactly what
 `solve_axis_signs` returns. A dump with fewer than 2^n tried is status `partial` and the
 scorer fails rule 1 for it ("budget"). After every combination that improves the best key the
@@ -222,16 +223,19 @@ class GenV0Adapter(object):
         free = sorted(lab for lab, f in table.items() if f['solved'])
         n_combo = 2 ** len(free)
         scores, crashes, slowest, best = [], [], 0.0, None
+        c0 = time.process_time()
         solve = {'free_signs': free, 'combos_total': n_combo, 'combos_tried': 0,
-                 'budget_s': budget, 'per_combo_s': [], 'crashes': crashes}
+                 'budget_s': budget, 'budget_clock': 'process CPU time',
+                 'per_combo_s': [], 'per_combo_cpu_s': [], 'crashes': crashes}
         base_dump['solve'] = solve
         stopped_by_budget = False
         for k in range(n_combo):
-            el = time.time() - t0
+            el = time.process_time() - c0
             if k > 0 and el + slowest > budget:
                 stopped_by_budget = True
                 break
             tk = time.time()
+            ck = time.process_time()
             sc = []
             try:
                 s.solve_axis_signs(spec, joints, by_child, shift, links, table,
@@ -240,8 +244,10 @@ class GenV0Adapter(object):
                 crashes.append({'k': k, 'error': '%s: %s' % (type(e).__name__, e),
                                 'trace': traceback.format_exc()[-1500:]})
             dt = time.time() - tk
-            slowest = max(slowest, dt)
+            dc = time.process_time() - ck
+            slowest = max(slowest, dc)
             solve['per_combo_s'].append(round(dt, 3))
+            solve['per_combo_cpu_s'].append(round(dc, 3))
             solve['combos_tried'] = k + 1
             for r in sc:
                 scores.append(r)
@@ -284,12 +290,14 @@ class GenV0Adapter(object):
                              'message': dump['seed']['crash_without_seed']})
         if status == 'partial':
             failures.append({'kind': 'budget', 'message': '%d of %d axis-sign combinations '
-                             'tried in %.0f s (budget %.0f s)'
+                             'tried in %.0f s of CPU (budget %.0f s of CPU; %.0f s wall)'
                              % (solve['combos_tried'], solve['combos_total'],
-                                time.time() - t0, solve['budget_s'])})
+                                sum(solve.get('per_combo_cpu_s') or solve['per_combo_s']),
+                                solve['budget_s'], time.time() - t0)})
         dump['status'] = status if plan is not None else 'crash'
         dump['failures'] = failures
         dump['time_s'] = time.time() - t0
+        dump['cpu_s'] = time.process_time()
         if plan is not None:
             dump.update(plan)
             for L in plan['links']:

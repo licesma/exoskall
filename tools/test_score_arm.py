@@ -162,13 +162,13 @@ class PlantedFaults(unittest.TestCase):
         # baseline: every joint narrowed to a few degrees, rule 4 finds nothing
         d = copy.deepcopy(BASE)
         m, u = model_of(d, urdf_with(NARROW, 'narrow.urdf'))
-        r4 = S.rule4(d, m, u)
+        r4 = S.rule4(d, m, u, S.rule3(d, m, u))
         self.assertTrue(r4['pass'], r4['reasons'][:3])
         # planted: joint5's range opened to -30 deg, where link_45 and link_56 meet
         lim = dict(NARROW)
         lim['joint5'] = (-math.radians(30), math.radians(5))
         m, u = model_of(d, urdf_with(lim, 'j5.urdf'))
-        r4 = S.rule4(d, m, u)
+        r4 = S.rule4(d, m, u, S.rule3(d, m, u))
         self.assertFalse(r4['pass'])
         self.assertEqual(r4['home_collisions'], [])
         self.assertTrue(any('link_45' in w['pair'] and 'link_56' in w['pair']
@@ -182,7 +182,7 @@ class PlantedFaults(unittest.TestCase):
         n = math.sqrt(sum(c * c for c in dv))
         a2['t'] = [a2['t'][i] + dv[i] * 30.0 / n for i in range(3)]
         m, u = model_of(d, urdf_with(NARROW, 'narrow.urdf'))
-        r4 = S.rule4(d, m, u)
+        r4 = S.rule4(d, m, u, S.rule3(d, m, u))
         self.assertFalse(r4['pass'])
         self.assertTrue(r4['home_collisions'])
 
