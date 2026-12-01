@@ -22,7 +22,9 @@ The three things that are non-negotiable and how each is met:
   * the actuator cutout is cleared                 - `LAND_WEB` is solved into the landing
       height, not asserted afterwards
 """
+import json
 import math
+import os
 
 import armgen as g
 
@@ -2453,31 +2455,48 @@ def spec_links(spec):
     return [(L['name'], L['a'], L['b'], L['pad_r'], L['width']) for L in spec['links']]
 
 
+def off_axis_seed(cands, axis):
+    """The first candidate direction with at least 0.2 of itself off `axis` (twice the margin
+    `armgen.module_frame` refuses below), or world +X / +Y / +Z if none: a +Y seed that never
+    makes `module_frame` raise (EXO-578)."""
+    for c in list(cands) + [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]:
+        n = math.sqrt(g.dot(c, c))
+        if n < 1e-12:
+            continue
+        d = g.dot(c, axis)
+        off = math.sqrt(max(0.0, n * n - d * d))
+        if off >= 0.2 * n:
+            return list(c)
+    raise ValueError('no seed direction is off the axis %r' % (axis,))
+
+
 def first_hint(spec, label, name, joints, by_child):
     """The +Y seed for a module that NO link arrives at - the first joint of the chain.
 
     EXO-150 fixes a module's spin by pointing its encoder at the direction the link arrives
     from, and `solve_spins` says in as many words that the first joint is nobody's stator
     end: it keeps the pose its `y_hint` seeds. On G1 that seed is the pose measured in the
-    exo STEP. Luna has no measured pose, so the seed is taken from the URDF the same way the
-    rule takes everything else: +Y points along the arm, at the first joint DOWN THE CHAIN
-    whose origin is not this joint's own (R1 and R2 are coincident, so it is R3), projected
-    off the axis by `module_frame`. Where even that is parallel to the axis it falls back to
-    world +Z and says so. This is a DEFAULT, reported at every run, not a measurement."""
+    exo STEP. Without a measured pose the seed is taken from the URDF: +Y points along the
+    arm, at the first joint DOWN THE CHAIN whose origin lies off this joint's axis.
+    EXO-578: where every later origin lies on the axis (a vertical first joint with the next
+    joints straight above it, 15 corpus arms), the next joint's own axis seeds it, else
+    world +X / +Y / +Z, whichever is off the axis; it never falls back to a direction along
+    the axis (that made `module_frame` raise). A DEFAULT, reported at every run."""
     t, ax = g.joint_world_pose(name, joints, by_child)
-    for j in spec_joints(spec):
-        if j['label'] == label:
-            continue
+    later = [j for j in spec_joints(spec) if j['label'] != label]
+    for j in later:
         t2, _a = g.joint_world_pose(j['name'], joints, by_child)
         d = [t2[i] - t[i] for i in range(3)]
-        if math.sqrt(g.dot(d, d)) > 1e-9:
-            if abs(g.dot(g.unit(d), ax)) <= 0.9:
-                return d, ('DEFAULT (EXO-218): no link arrives at %s, so its +Y seeds along '
-                           'the arm, at %s - the first joint down the chain with an origin '
-                           'of its own' % (label, j['label']))
-            break
-    return [0.0, 0.0, 1.0], ('DEFAULT (EXO-218): no link arrives at %s and the arm leaves '
-                             'it along its own axis, so its +Y seeds on world +Z' % label)
+        if math.sqrt(g.dot(d, d)) > 1e-9 and abs(g.dot(g.unit(d), ax)) <= 0.9:
+            return d, ('DEFAULT (EXO-218): no link arrives at %s, so its +Y seeds along '
+                       'the arm, at %s - the first joint down the chain with an origin '
+                       'off its axis' % (label, j['label']))
+    axes = [g.joint_world_pose(j['name'], joints, by_child)[1] for j in later[:1]]
+    seed = off_axis_seed(axes, ax)
+    return seed, ('DEFAULT (EXO-578): no link arrives at %s and the arm leaves it along its '
+                  'own axis, so its +Y seeds on %s' % (
+                      label, 'the next joint\'s axis' if axes and seed == list(axes[0])
+                      else 'world %r' % (seed,)))
 
 
 def seed_frames(spec, joints, by_child, shift, rep=None, signs=None, slides=None):
@@ -2516,9 +2535,10 @@ def seed_frames(spec, joints, by_child, shift, rep=None, signs=None, slides=None
             hint = [-v for v in z_prev]
             hint_why = 'the previous module\'s axis, reversed (EXO-160)'
             if abs(g.dot(g.unit(hint), axis)) > 0.9:
-                hint = [0.0, 0.0, 1.0]
+                hint = off_axis_seed([[0.0, 0.0, 1.0]], axis)
                 hint_why = ('the previous module\'s axis is parallel to this one, so the '
-                            'seed falls back to world +Z')
+                            'seed falls back to world %r (EXO-578: never along the axis)'
+                            % (hint,))
         table[j['label']] = {'axis_sign': sign, 'solved': sign is None, 'why': why,
                              'y_hint': hint, 'y_hint_why': hint_why, 'name': j['name']}
         use = signs.get(j['label'], sign or 1)
@@ -2990,6 +3010,56 @@ def describe(route):
         out.append('nearest approach to axis A below z %.1f: %.2f mm (r %.1f + %.1f needed)'
                    % (CLEAR_Z, n['clearance_a'], CLEAR_R, g.MIN_CLEARANCE))
     return out
+
+
+# ---------------- EXO-578: the arm spec, built from a URDF and a corpus entry ----------------
+def spec_from_urdf(urdf, arm_joints, tip_link=None, key=None, prefix='A', base_link=None,
+                   width=None, pad_r=None):
+    """The arm spec every planner entry point takes, from a URDF and the ordered revolute arm
+    joints alone (EXO-578: no spec is written by hand per robot). One `derived` module per
+    arm joint, labels `prefix` + 1.. (zero-padded past 9), all axis signs and spins solved;
+    one link per consecutive pair, `RIBBON_W_DERIVED` wide on the module's r ROTOR_PAD_R pad
+    (EXO-456's derived width); every joint with URDF limits is `limited`; origin at the first
+    arm joint, no display offset; an end link on the last rotor when `tip_link` is given."""
+    joints, _bc = g.parse_urdf(urdf)
+    for n in arm_joints:
+        if n not in joints:
+            raise ValueError('%s is not a joint of %s' % (n, urdf))
+    w = 3 if len(arm_joints) >= 10 else 1
+    labels = ['%s%0*d' % (prefix, w, k + 1) for k in range(len(arm_joints))]
+    width = RIBBON_W_DERIVED if width is None else width
+    pad_r = g.ROTOR_PAD_R if pad_r is None else pad_r
+    links = [{'a': labels[k], 'b': labels[k + 1],
+              'name': 'link_%s%s' % (labels[k], labels[k + 1][len(prefix):]),
+              'width': width, 'pad_r': pad_r,
+              'width_why': 'DERIVED (EXO-456) - 2 x the module rotor pad r %.1f' % pad_r}
+             for k in range(len(labels) - 1)]
+    return {'key': key, 'name': 'generated_%s' % (key or 'arm'), 'urdf': urdf,
+            'origin_at': arm_joints[0], 'offset': (0.0, 0.0, 0.0), 'fixed': [],
+            'derived': [{'label': lab, 'name': n} for lab, n in zip(labels, arm_joints)],
+            'links': links,
+            'limited': tuple(lab for lab, n in zip(labels, arm_joints)
+                             if joints[n]['lower'] is not None
+                             and joints[n]['upper'] is not None),
+            'report': None, 'solved': None, 'tip_link': tip_link, 'base_link': base_link,
+            'end_mount_pattern': None}
+
+
+def spec_from_entry(entry, corpus_path, prefix='A'):
+    """`spec_from_urdf` for an `arms/corpus.json` entry (its URDF path is relative to the
+    repository the corpus sits in)."""
+    root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(corpus_path)), '..'))
+    return spec_from_urdf(os.path.join(root, entry['urdf']), list(entry['arm_joints']),
+                          tip_link=entry.get('tip_link'), key=entry['key'], prefix=prefix,
+                          base_link=entry.get('base_link'))
+
+
+def corpus_entry(key, corpus_path):
+    with open(corpus_path) as fh:
+        for a in json.load(fh)['arms']:
+            if a['key'] == key:
+                return a
+    raise KeyError('%s is not in %s' % (key, corpus_path))
 
 
 # ---------------- EXO-578: the END LINK ----------------

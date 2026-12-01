@@ -105,6 +105,43 @@ if not FAST:
        sl['Y6'] <= -16.0 + 1e-9, str(dict((k, round(v, 3)) for k, v in sl.items())))
     print('     (item 1 plan-level blocks in %.0f s)' % (time.time() - t0))
 
+# ---- item 2: the first joint's seed and the spec built from the corpus ----
+corpus_path = os.path.join(REPO, 'arms', 'corpus.json')
+with open(corpus_path) as fh:
+    corpus = json.load(fh)['arms']
+crash, n_arms = [], 0
+for e in corpus:
+    if not e.get('in_scope') and e['key'] != 'yam':
+        continue
+    n_arms += 1
+    try:
+        sp = s.spec_from_entry(e, corpus_path)
+        jj, bc = g.parse_urdf(sp['urdf'])
+        o, _a = g.joint_world_pose(sp['origin_at'], jj, bc)
+        _f, _l, table = s.seed_frames(sp, jj, bc, o)
+        free = sorted(k for k, v in table.items() if v['solved'])
+        for k in range(2 ** len(free)):
+            combo = dict((lab, 1 if (k >> i) & 1 == 0 else -1) for i, lab in enumerate(free))
+            s.seed_frames(sp, jj, bc, o, signs=combo)
+    except Exception as ex:
+        crash.append('%s: %s' % (e['key'], ex))
+ok('item 2: every in-scope corpus arm and YAM seeds every sign combination without a crash '
+   '(%d arms)' % n_arms, not crash, '; '.join(crash[:3]))
+vertical = [e['key'] for e in corpus if e.get('in_scope') and abs(abs(g.joint_world_pose(
+    e['arm_joints'][0], *g.parse_urdf(os.path.join(REPO, e['urdf'])))[1][2]) - 1.0) < 1e-9]
+ok('item 2: that includes the arms with a vertical first joint (%d)' % len(vertical),
+   len(vertical) >= 15, ', '.join(vertical[:4]))
+import BuildArmGen                                       # noqa: E402
+y = BuildArmGen.YAM_SPEC
+yb = s.spec_from_entry(s.corpus_entry('yam', corpus_path), corpus_path, prefix='Y')
+ok('item 2: YAM_SPEC is the builder\'s output (modules, links, limits, tip) plus Fusion '
+   'document options', all(y[k] == yb[k] for k in ('derived', 'links', 'limited', 'tip_link',
+                                                     'origin_at', 'fixed')),
+   ', '.join(sorted(k for k in y if k not in yb or y[k] != yb[k])))
+ok('item 2: the first-joint seed never lies along the axis (world Z axis, arm straight up)',
+   abs(g.dot(g.unit(s.off_axis_seed([[0.0, 0.0, 1.0]], [0.0, 0.0, 1.0])), [0.0, 0.0, 1.0]))
+   < 0.98)
+
 print()
 if fails:
     print('FAILED (%d): %s' % (len(fails), fails))
