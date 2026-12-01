@@ -2314,9 +2314,10 @@ RACE_CLAMP_MAX_MM3 = 300.0
 
 
 def link_rotor_label(link_name):
-    """The joint label whose ROTOR a link is bolted to: `g_link_12` -> J1, `g_link_R45` -> R4."""
+    """The joint label whose ROTOR a link is bolted to: `g_link_12` -> J1, `g_link_R45` -> R4,
+    `g_link_Y23` -> Y2 (EXO-472: any one-letter arm prefix keeps its letter; it read 'JY')."""
     tail = link_name.split('link_', 1)[1]
-    return ('R' + tail[1]) if tail.startswith('R') else ('J' + tail[0])
+    return (tail[0] + tail[1]) if tail[:1].isalpha() else ('J' + tail[0])
 
 
 def race_clamp_keys(design, links, mods):
