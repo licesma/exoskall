@@ -15,3 +15,4 @@
 - Changed after expansion: absolute scratch paths that `$(find pkg)` put into the output (mesh filenames, a gazebo parameter file) were rewritten to `package://<pkg>/...`, and a `file://` or `file:///` scheme in front of them was dropped. Nothing else was edited; xacro's own banner names the upstream file.
 - Not copied: meshes. Collision geometry upstream: meshes in https://github.com/frankarobotics/franka_description/tree/7aeeddc: meshes/robots/fr3/collision.
 - Arm joints (base `fr3_link0` to tip `fr3_link7`): `fr3_joint1`, `fr3_joint2`, `fr3_joint3`, `fr3_joint4`, `fr3_joint5`, `fr3_joint6`, `fr3_joint7`.
+- Spot checked (EXO-527): joint origins agree with the Franka DH table and all seven limits with the FR3 column of frankarobotics.github.io/docs/robot_specifications.html (read 2026-11-30) to 1e-4 rad.

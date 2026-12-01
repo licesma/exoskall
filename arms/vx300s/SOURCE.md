@@ -17,3 +17,4 @@
 - Arm joints (base `vx300s/base_link` to tip `vx300s/gripper_link`): `waist`, `shoulder`, `elbow`, `forearm_roll`, `wrist_angle`, `wrist_rotate`.
 - Not arm joints: `gripper`, `left_finger`, `right_finger`.
 - The ALOHA arm pair: ViperX 300 S follower, WidowX 250 S leader (and the BridgeData V2 robot).
+- Spot checked (EXO-527): the axis positions agree with the PoE screw axes on docs.trossenrobotics.com/interbotix_xsarms_docs/specifications/vx300s.html (shoulder z 0.12705, elbow x 0.05955 z 0.42705, wrist angle x 0.35955 m); two limits differ: that page gives shoulder -101..101 and wrist angle -107..130 deg, this URDF -106..72 and -107..128 (waist, elbow and the rolls agree).

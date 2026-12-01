@@ -15,3 +15,4 @@
 - Changed after expansion: absolute scratch paths that `$(find pkg)` put into the output (mesh filenames, a gazebo parameter file) were rewritten to `package://<pkg>/...`, and a `file://` or `file:///` scheme in front of them was dropped. Nothing else was edited; xacro's own banner names the upstream file.
 - Not copied: meshes. Collision geometry upstream: meshes in https://github.com/UniversalRobots/Universal_Robots_ROS2_Description/tree/0eb1a86: meshes/ur3e/collision.
 - Arm joints (base `base_link` to tip `wrist_3_link`): `shoulder_pan_joint`, `shoulder_lift_joint`, `elbow_joint`, `wrist_1_joint`, `wrist_2_joint`, `wrist_3_joint`.
+- Spot checked (EXO-527): d1, a2, a3, d4, d5, d6 agree to 0.1 mm with Universal Robots' published DH table (universal-robots.com, "DH parameters for calculations of kinematics and dynamics", read 2026-11-30).

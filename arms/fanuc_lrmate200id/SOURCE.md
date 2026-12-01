@@ -15,3 +15,4 @@
 - Changed after expansion: absolute scratch paths that `$(find pkg)` put into the output (mesh filenames, a gazebo parameter file) were rewritten to `package://<pkg>/...`, and a `file://` or `file:///` scheme in front of them was dropped. Nothing else was edited; xacro's own banner names the upstream file.
 - Not copied: meshes. Collision geometry upstream: meshes in https://github.com/ros-industrial/fanuc/tree/d8f42bd: fanuc_lrmate200id_support/meshes/lrmate200id/collision.
 - Arm joints (base `base_link` to tip `link_6`): `joint_1`, `joint_2`, `joint_3`, `joint_4`, `joint_5`, `joint_6`.
+- Spot checked (EXO-527): motion ranges J1 340, J2 245, J4 380, J5 250, J6 720 deg agree with FANUC's LR Mate 200iD data; J3 does not (this URDF -70..205 = 275 deg, FANUC lists 420 deg), not resolved. Link lengths not checked.

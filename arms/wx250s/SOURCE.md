@@ -17,3 +17,4 @@
 - Arm joints (base `wx250s/base_link` to tip `wx250s/gripper_link`): `waist`, `shoulder`, `elbow`, `forearm_roll`, `wrist_angle`, `wrist_rotate`.
 - Not arm joints: `gripper`, `left_finger`, `right_finger`.
 - The ALOHA arm pair: ViperX 300 S follower, WidowX 250 S leader (and the BridgeData V2 robot).
+- Spot checked (EXO-527): all six limits equal the Interbotix specification page (docs.trossenrobotics.com/interbotix_xsarms_docs/specifications/wx250s.html, read 2026-11-30), and the axis positions its PoE screw axes (shoulder z 0.11065, elbow x 0.04975 z 0.36065, wrist angle x 0.29975 m).

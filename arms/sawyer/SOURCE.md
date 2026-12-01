@@ -17,3 +17,4 @@
 - Arm joints (base `right_arm_base_link` to tip `right_l6`): `right_j0`, `right_j1`, `right_j2`, `right_j3`, `right_j4`, `right_j5`, `right_j6`.
 - Not arm joints: `head_pan`.
 - head_pan (the screen) is listed under other_joints.
+- right_j6's origin carries a -10 deg pitch, but it is about right_j6's own axis (a zero offset, not a tilt): every consecutive pair is square at the zero pose. The consecutive offsets match the commonly quoted Sawyer DH values (a1 81, d1 317, d2 192.5, d3 400, d4 168.5, d5 400, d6 136.3 mm), quoted from memory, no source fetched.

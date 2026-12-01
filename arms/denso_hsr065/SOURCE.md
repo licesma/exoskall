@@ -8,7 +8,7 @@
 - Upstream ships xacro only. Expanded outside the repo with the stock xacro 2.1.1 (PyPI, in a scratch venv) run through `xacro_find.py`, a scratch wrapper that only replaces `xacro.substitution_args._eval_find` by a lookup in its `--pkg NAME=DIR` arguments (xacro 2.x asks ament_index, not installed) and then calls `xacro.main()`, after reading the xacro files for anything unusual (only arithmetic, string handling, `xacro.load_yaml` of the package's own config files and warnings were found). From the root of a checkout of the commit above:
 
   ```
-  python -I xacro_find.py --pkg denso_robot_descriptions=$PWD/denso_robot_descriptions --pkg denso_robot_moveit_config=denso_robot_moveit_config -- -o hsr065a1_n32.urdf denso_robot_descriptions/urdf/denso_robot.urdf.xacro model:=hsr065a1_n32
+  python -I xacro_find.py --pkg denso_robot_descriptions=$PWD/denso_robot_descriptions --pkg denso_robot_moveit_config=$PWD/denso_robot_moveit_config -- -o hsr065a1_n32.urdf denso_robot_descriptions/urdf/denso_robot.urdf.xacro model:=hsr065a1_n32
   ```
 
   Arguments: model:=hsr065a1_n32.
