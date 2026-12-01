@@ -41,9 +41,11 @@ _DEADLINE = [None]        # WORK units (below), set by `plan_arm` for the length
 # plan on any machine and on a repeat: one unit is about one CPU second on the laptop this
 # was measured on (route sizings, coverage and gate poses are what costs). Stated weights:
 WORK = [0.0]
-WORK_SQUARE_ROUTE = 0.2     # one square-solver sizing (a memo miss)
-WORK_GENERAL_ROUTE = 1.5    # one general-solver sizing
-WORK_POSE = 0.004           # one whole-arm contact test (coverage, gate)
+WORK_SQUARE_ROUTE = 0.5     # one square-solver sizing (a memo miss)
+WORK_GENERAL_ROUTE = 3.0    # one general-solver sizing
+WORK_POSE = 0.015           # one whole-arm contact test (coverage, gate)
+WORK_GAP = 0.01             # one module-to-module body gap (the slide scans)
+# (measured on YAM, EXO-608: plan_at 8.1 s CPU, coverage on 200 configurations 2.9 s)
 
 
 def add_work(units):
@@ -2113,6 +2115,7 @@ def clearing_slide(R_ab, t_ab, which, sign, target, base_a=0.0, base_b=0.0, fits
     def gp(s):
         sa = base_a + (sign * s if which == 'a' else 0.0)
         sb = base_b + (sign * s if which == 'b' else 0.0)
+        add_work(WORK_GAP)
         return module_gap(R_ab, slid_offset(R_ab, t_ab, sa, sb))
 
     def ok(s):
@@ -2146,6 +2149,7 @@ def clearing_slide(R_ab, t_ab, which, sign, target, base_a=0.0, base_b=0.0, fits
 
 def module_pairs(frames, order, slides=None):
     """Every module pair in the chain with its body-to-body gap, nearest first."""
+    add_work(WORK_GAP * len(order) * (len(order) - 1) / 2.0)
     slides = {} if slides is None else slides
     out = []
     for i in range(len(order)):
@@ -3956,6 +3960,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         search['stopped_by_budget'] = True
     done.add(0)
     search['phase_work']['first_full'] = WORK[0] - w0
+    search['phase_cpu_s']['first_full'] = time.process_time() - c0
+    c1 = time.process_time()
     # 2. quick answers for every combination
     quick = []
     w1 = WORK[0]
@@ -3969,6 +3975,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         search['quick'].append([k, list(qkey)])
         consider(qplan, [], k, 'quick')
     search['phase_work']['quick'] = WORK[0] - w1
+    search['phase_cpu_s']['quick'] = time.process_time() - c1
+    c2 = time.process_time()
     # 3. the others in full, in the quick ranking's order
     w2 = WORK[0]
     if not search['stopped_by_budget']:
@@ -3983,6 +3991,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
                 break
             done.add(k)
     search['phase_work']['full'] = WORK[0] - w2
+    search['phase_cpu_s']['full'] = time.process_time() - c2
     # EXO-608 (item 6): the best plan's capped joints get their window placed by coverage
     key, plan, rows, k, source = best[0]
     if any(j.get('lower') is not None and j['upper'] - j['lower'] > g.MAX_LIMITED_RANGE + 1e-9
