@@ -14,8 +14,8 @@ What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 an
     pick the limits;
   * the carrier: the planned link (or end link) whose pad the model placed on module i's rotor
     (checker.common.model, by its measured frame_a), found by module INDEX; a label is read only
-    to name a refused carrier (information); a carrier the model placed by label because the
-    dump has no frame_a is reported as such (`carrier_placement` 'label');
+    to name a refused carrier (information); a record without frame_a is placed nowhere, so it
+    carries no stop (`carrier_placement` is how the carrier was placed);
   * the block: a solid of positive volume (`stop_block_problem`: finite numbers, a positive
     half width, radial and axial extent) attached to its carrier (`stop_attachment`: its face
     on the carrier's pad as the model builds it, within material.FLUSH_TOL_MM over at least
@@ -23,12 +23,15 @@ What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 an
   * the sign: the MEASURED one (checker.common.model: module z against the URDF axis of the
     corpus joint); the dump's `axis_sign` is a claim, reported (`declared_sign`,
     `sign_matches_declared`) for rule 2 to judge;
-  * the travel: the free arc solved from the geometry alone (`free_arc`, closed form), then put
-    on one turn of the joint (`place_turn`: the turn holding the URDF mid-range when that angle
-    is free, else the turn overlapping the URDF range most); the contacts are then walked from
-    inside that turn (`stop_contacts`, scorer-3's search, so stored numbers are unchanged). The
-    planner's stop window (gen-v3 `planner_stop_windows_deg`) is reported and compared
-    (`planner_window_deg`, `planner_window_matches`), never used.
+  * the travel: the free arc solved from the geometry alone in closed form (`free_arc`: the
+    lower contact s (m - c) + H, the upper 360 - 2 H further, m the joint stop's centre, H the
+    two half widths), put on one turn of the joint (`place_turn`: the turn holding the URDF
+    mid-range when that angle is free, else the turn overlapping the URDF range most; so the
+    travel fits inside the limits on some turn exactly when the chosen one does), the turn
+    reported (`turn`, `turn_index`, `turns_in_range`). No search from a reference angle: the
+    contacts equal scorer-3's walk within 1.2e-13 deg on every stored stop. The planner's stop
+    window (gen-v3 `planner_stop_windows_deg`) is reported and compared (`planner_window_deg`,
+    `planner_window_matches`), never used.
 
 Each row's `travel_state` names what the stop does (TRAVEL_STATES). `engaged` (kept for the
 rules written against scorer-3) is true only for a solid, attached block overlapping the joint
@@ -37,33 +40,44 @@ stop by at least STOP_ENGAGE_MIN_MM radially and axially.
 Ported from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement, stop_contacts,
 STOP_ENGAGE_MIN_MM, and the measurement part of `rule3` as `joint_stops`; rows keep scorer-3's
 keys ('joint', 'device_free', 'device_interval_deg', ...). Fixed in EXO-653: carrier by index,
-joint by corpus order, solid and attached blocks, the free arc from geometry (the window and
-the zero reference no longer pick it), the measured sign.
+joint by corpus order, solid and attached blocks, the travel in closed form on the turn that
+fits (the window and the zero reference no longer pick it), the measured sign, a named
+engagement tolerance, one gating (`travel_state`, `held_travel_deg`).
 """
 import math
 
 from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM, stacked_contact
+from .module import DOC_MODULE
 from .transforms import wrap180
+from .urdf import REVOLUTE, REVOLUTE_WITHOUT_LIMITS, TURNING, joint_motion
+from .validate import finite as _finite
 
-CONTACT_STEP_DEG = 0.25       # stop_contacts walks in these steps, then bisects 60 times
+CONTACT_STEP_DEG = 0.25       # stop_contacts (deprecated) walks in these steps, then bisects
+                              # 60 times
 WINDOW_TOL_DEG = 0.01         # a planner stop window agrees with the measured contacts when both
                               # ends lie this close (information only since EXO-653)
 STOP_ENGAGE_MIN_MM = 1.0      # a stop ENGAGES when the two blocks overlap by at least this
                               # radially and axially (scorer-3 rules 2b and 3a; Codex EXO-516:
                               # a block ending at r 20.5 misses the joint stop at r 21.05)
+ENGAGE_TOL_MM = 1e-9          # ... less this, the rounding of the subtraction (Fable EXO-688:
+                              # z [-1.4, 0] overlapped 0.9999999999999999 mm and failed)
 
 # What a joint's stop does, one state per row (`travel_state`), in the order they are decided:
 NOT_A_CORPUS_JOINT = 'not a corpus joint'   # module beyond the corpus arm joints, or a corpus
                                             # joint the URDF does not have
+UNSUPPORTED_MOTION = 'unsupported motion'   # the URDF joint does not turn (prismatic, ...)
+LIMITS_UNKNOWN = 'limits unknown'           # a revolute joint whose URDF has no <limit>
 FREE = 'free'                               # no stop block on the rotor: it turns freely
 NOT_SOLID = 'not solid'                     # the block record is no solid of positive volume
 DETACHED = 'detached'                       # a solid not attached to its carrier's pad
 NOT_ENGAGED = 'not engaged'                 # attached, but misses the joint stop
 BLOCKED = 'blocked'                         # engaged, the blocks overlap all the way round
 HELD = 'held'                               # engaged, with a free arc: contacts_deg is the travel
-TRAVEL_STATES = (NOT_A_CORPUS_JOINT, FREE, NOT_SOLID, DETACHED, NOT_ENGAGED, BLOCKED, HELD)
+TRAVEL_STATES = (NOT_A_CORPUS_JOINT, UNSUPPORTED_MOTION, LIMITS_UNKNOWN, FREE, NOT_SOLID,
+                 DETACHED, NOT_ENGAGED, BLOCKED, HELD)
 
 STOP_FIELDS = ('centre_deg', 'half_deg', 'r_in', 'r_out')
+DOC_JOINT_STOP = DOC_MODULE['joint_stop']   # the joint stop every row is measured against
 
 
 # ------------------------------------------------------------------------------ the carrier
@@ -71,29 +85,27 @@ STOP_FIELDS = ('centre_deg', 'half_deg', 'r_in', 'r_out')
 def stop_carrier(model, i):
     """(record, stop block or None, placement) of what sits on module i's rotor, by module
     index: the planned link whose pad the model placed there, else the end link placed there,
-    else a refused link naming module i's label (no geometry: information only, and only when
-    that label is not shared), else (None, None, None). `placement` is how the model placed it
-    ('frame_a' measured, 'label' for a dump without frame_a; None for a refused record)."""
+    else a refused link or end link naming module i's label (no geometry: information only, and
+    only when that label is not shared), else (None, None, None). `placement` is how the model placed it
+    ('frame_a': measured; None for a refused record)."""
     for L in model.links:
-        if L.get('status') == 'planned' and model.link_module(L)[0] == i:
+        if isinstance(L, dict) and L.get('status') == 'planned' and \
+                model.link_module(L)[0] == i:
             return L, L.get('stop_block'), placement_of(model, L)
     if getattr(model, 'end_link', None) is not None and model.end_attach == i:
         return model.end_link, model.end_link.get('stop_block'), 'frame_a'
     lab = model.mods[i].get('label')
     if sum(1 for m in model.mods if m.get('label') == lab) == 1:
-        for L in model.links:
-            if L.get('status') != 'planned' and L.get('a') == lab:
+        E = model.dump.get('end_link')
+        for L in list(model.links) + [E]:
+            if isinstance(L, dict) and L.get('status') != 'planned' and L.get('a') == lab:
                 return L, None, None
     return None, None, None
 
 
 def placement_of(model, L):
-    """'frame_a' (placed by its measured frame), 'label' (no frame_a: placed by its label a),
-    or None. Reads checker.common.model's record of how it placed the link."""
-    how = getattr(model, 'placement', {}).get(id(L))
-    if how is not None:
-        return how
-    return 'label' if L.get('frame_a') is None else 'frame_a'
+    """How checker.common.model placed the link ('frame_a': by its measured frame)."""
+    return getattr(model, 'placement', {}).get(id(L), 'frame_a')
 
 
 def stop_of(model, i):
@@ -132,14 +144,6 @@ def stop_block_problem(sb):
     if not z0 < z1:
         return 'axial extent z %.6g to %.6g mm' % (z0, z1)
     return None
-
-
-def _finite(v):
-    """v as a finite float, or None (bools, strings, NaN and infinities are not numbers)."""
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return None
-    v = float(v)
-    return v if math.isfinite(v) else None
 
 
 def has_numbers(sb):
@@ -186,9 +190,11 @@ def stop_engagement(sb, js):
 
 def engages(radial, axial):
     """Do two stop blocks overlapping by (radial, axial) mm engage? Both overlaps at least
-    STOP_ENGAGE_MIN_MM (scorer-3: `rad >= STOP_ENGAGE_MIN_MM and axl >= STOP_ENGAGE_MIN_MM`
-    in rule3 and rule3a; rule2's encoder check is its negation)."""
-    return radial >= STOP_ENGAGE_MIN_MM and axial >= STOP_ENGAGE_MIN_MM
+    STOP_ENGAGE_MIN_MM less ENGAGE_TOL_MM (scorer-3: `rad >= STOP_ENGAGE_MIN_MM and axl >=
+    STOP_ENGAGE_MIN_MM` in rule3 and rule3a, with no tolerance; rule2's encoder check is its
+    negation)."""
+    need = STOP_ENGAGE_MIN_MM - ENGAGE_TOL_MM
+    return radial >= need and axial >= need
 
 
 # ------------------------------------------------------------------------------ the travel
@@ -250,7 +256,9 @@ def stop_contacts(c, h, s, js, ref):
     """URDF angles (deg) where the link stop (centre c, half h at q = 0, module frame, turning
     by s * q) meets the joint stop js, going down and up from `ref`. Returns (down, up,
     gap at ref); (None, None, gap) when the blocks already overlap at `ref`. Angles are
-    unwrapped (a contact may lie beyond +-180). Source: score_arm.stop_contacts."""
+    unwrapped (a contact may lie beyond +-180). Source: score_arm.stop_contacts.
+    Deprecated (EXO-653): a search from one reference, which misses the travel when the
+    reference lies in the dead wedge; the rows use the closed form (`free_arc`, `travel`)."""
     m = (js['lo_deg'] + js['hi_deg']) / 2.0
     half_sum = (js['hi_deg'] - js['lo_deg']) / 2.0 + h
 
@@ -279,23 +287,25 @@ def stop_contacts(c, h, s, js, ref):
 
 
 def travel(sb, s, js, lo, hi):
-    """The measured travel of a block of finite numbers: {'free_arc_deg': [start, end] or
-    None, 'turn': how the turn was chosen, 'contacts_deg': [down, up] or None,
-    'contacts_measured_from_deg': where the contact search started}. The search starts at the
-    URDF mid-range when it is free on the chosen turn (scorer-3's reference, same numbers),
-    else at the middle of the turn's free arc."""
+    """The measured travel of a block of finite numbers, in closed form (`free_arc`, placed on
+    a turn by `place_turn`): {'free_arc_deg': [down, up] or None (the blocks fill the circle),
+    'contacts_deg': the same pair (scorer-3's key), 'turn': how the turn was chosen,
+    'turn_index': k, the chosen arc being the one whose lower contact lies in [-180, 180)
+    shifted by 360 k, 'turns_in_range', 'contacts_measured_from_deg': the reference the turn
+    was chosen by (the URDF mid-range, 0 without limits)}. No search: on the 172 stopped joints
+    of the stored dumps this equals scorer-3's 0.25 deg walk and bisection within 1.2e-13 deg
+    (Fable EXO-686, EXO-687; checked again here), without its reference-angle fallbacks."""
     c, h = float(sb['centre_deg']), float(sb['half_deg'])
     arc = free_arc(c, h, s, js)
     mid = 0.0 if lo is None else (lo + hi) / 2.0
     if arc is None:
-        return {'free_arc_deg': None, 'turn': None, 'turns_in_range': None,
-                'contacts_deg': None, 'contacts_measured_from_deg': mid}
+        return {'free_arc_deg': None, 'turn': None, 'turn_index': None,
+                'turns_in_range': None, 'contacts_deg': None, 'contacts_measured_from_deg': mid}
     a, b, how = place_turn(arc, lo, hi)
-    ref = mid if a < mid < b else (a + b) / 2.0
-    dn, up, _g = stop_contacts(c, h, s, js, ref)
-    return {'free_arc_deg': [a, b], 'turn': how, 'turns_in_range': turns_in_range(arc, lo, hi),
-            'contacts_deg': None if dn is None or up is None else [dn, up],
-            'contacts_measured_from_deg': ref}
+    base = (arc[0] + 180.0) % 360.0 - 180.0
+    return {'free_arc_deg': [a, b], 'turn': how, 'turn_index': int(round((a - base) / 360.0)),
+            'turns_in_range': turns_in_range(arc, lo, hi), 'contacts_deg': [a, b],
+            'contacts_measured_from_deg': mid}
 
 
 # ------------------------------------------------------------------------------ the rows
@@ -307,25 +317,31 @@ def corpus_joint(model, i):
 
 
 def limits_deg(j):
-    """(lower, upper) deg of a URDF joint, (None, None) without both limits."""
-    if j is None or j.get('lower') is None or j.get('upper') is None:
+    """(lower, upper) deg of a revolute URDF joint; (None, None) for any other (a continuous
+    joint has no limits; a prismatic joint's are metres, never degrees)."""
+    if j is None or joint_motion(j) != REVOLUTE:
         return None, None
     return math.degrees(j['lower']), math.degrees(j['upper'])
 
 
 def planner_window(model, i):
-    """The planner's stated stop window for module i (gen-v3, keyed by label: a claim), or
-    None."""
+    """The planner's stated stop window for module i (gen-v3, keyed by label: a claim) as two
+    finite numbers, or None (absent or malformed: never an exception)."""
     windows = model.dump.get('planner_stop_windows_deg') or {}
     win = windows.get(model.mods[i].get('label')) if isinstance(windows, dict) else None
-    return list(win) if isinstance(win, (list, tuple)) and len(win) == 2 else None
+    if not isinstance(win, (list, tuple)) or len(win) != 2:
+        return None
+    lo, hi = _finite(win[0]), _finite(win[1])
+    return None if lo is None or hi is None else [lo, hi]
 
 
 def joint_stops(model, urdf):
     """One row per module, in module order, of what its stops do (no verdict):
       index, module (its label, for reading only), joint (the CORPUS joint of that index, None
-      beyond them), declared_joint, joint_matches_declared,
-      urdf_lower_deg / urdf_upper_deg (None for a joint without limits),
+      beyond them), declared_joint, joint_matches_declared, motion (checker.common.urdf
+      .joint_motion: only 'revolute' and 'continuous' are judged),
+      urdf_lower_deg / urdf_upper_deg (a revolute joint's limits; None for any other joint:
+      continuous, prismatic (metres are never reported as degrees), without <limit>),
       carrier (the link whose stop block is on this rotor, else None), carrier_status,
       carrier_placement ('frame_a', 'label' or None),
       stop_block (the dumped record or None), stop_problem (why it is no solid, else None),
@@ -337,7 +353,10 @@ def joint_stops(model, urdf):
       contacts_deg [down, up] or None (no free arc), contacts_measured_from_deg,
       planner_window_deg, planner_window_matches (information, when the dump states a window),
       device_free (no stop block: the joint turns freely),
-      device_interval_deg (the stop contacts, None when free or overlapping; scorer-3's),
+      device_interval_deg (the stop contacts, None when free or overlapping; scorer-3's: a stop
+      that does not hold still narrows it), held_travel_deg (the contacts only when the stop
+      HOLDS the joint, travel_state HELD; else None: the one gating for every rule),
+      turn_index (k: the chosen arc is the one starting in [-180, 180) plus 360 k),
       sign (the MEASURED axis sign), sign_source ('measured', or 'declared' beyond the corpus
       joints), declared_sign (the dump's raw axis_sign), sign_matches_declared,
       travel_state (one of TRAVEL_STATES).
@@ -356,6 +375,7 @@ def stop_row(model, urdf, i):
     declared = m.get('axis_sign')
     row = {'index': i, 'module': m.get('label'), 'joint': jn,
            'declared_joint': m.get('joint'), 'joint_matches_declared': m.get('joint') == jn,
+           'motion': None if j is None else joint_motion(j),
            'urdf_lower_deg': lo, 'urdf_upper_deg': hi,
            'carrier': L['name'] if sb else None,
            'carrier_status': None if L is None else L.get('status'),
@@ -374,6 +394,7 @@ def stop_row(model, urdf, i):
     row['device_free'] = sb is None
     row['device_interval_deg'] = None if sb is None else row['contacts_deg']
     row['travel_state'] = travel_state(row, j)
+    row['held_travel_deg'] = row['contacts_deg'] if row['travel_state'] == HELD else None
     return row
 
 
@@ -403,6 +424,10 @@ def travel_state(row, j):
     """The row's TRAVEL_STATES entry, decided in that order."""
     if row['joint'] is None or j is None:
         return NOT_A_CORPUS_JOINT
+    if row['motion'] == REVOLUTE_WITHOUT_LIMITS:
+        return LIMITS_UNKNOWN
+    if row['motion'] not in TURNING:
+        return UNSUPPORTED_MOTION
     if row['stop_block'] is None:
         return FREE
     if row['stop_problem'] is not None:

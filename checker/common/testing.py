@@ -7,7 +7,8 @@ dumps of all 29 corpus arms), so tests built on them run anywhere the repository
 out. Fixture patches (tests/fixtures/*.json in a rule's directory) record an audit's edited
 dump as the few fields it changed on a stored dump (`apply_patch`).
 
-New in the checker; `urdf_with_limits` is tools/test_score_arm.py's `urdf_with`.
+New in the checker; `urdf_with_limits` is tools/test_score_arm.py's `urdf_with`. EXO-653:
+`judged_against` replaces `forget_urdf_hash`.
 """
 import copy
 import gzip
@@ -17,7 +18,7 @@ import re
 import tempfile
 
 from .arm import DEFAULT_CORPUS, REPO, LoadedArm, corpus_entry, urdf_path_of
-from .urdf import Urdf
+from .urdf import Urdf, file_sha256
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STORED_DUMPS = {
@@ -85,8 +86,17 @@ def urdf_with_limits(limits, base_urdf, name='t.urdf', directory=None):
 
 def forget_urdf_hash(dump):
     """Drop the dump's urdf_sha256, so a test may judge it against an edited URDF (scorer-3's
-    tests predate the hash check and edited the URDF freely)."""
+    tests predate the hash check and edited the URDF freely).
+    Deprecated (EXO-653): the arm's `urdf_identity` is then URDF_HASH_MISSING, which a rule must
+    not pass; use `judged_against` (the dump stamped with the edited file's hash)."""
     dump.pop('urdf_sha256', None)
+    return dump
+
+
+def judged_against(dump, urdf_path):
+    """The dump stamped with the sha256 of `urdf_path`, so a test that judges a plan against
+    an edited URDF says so and the arm's `urdf_identity` is URDF_MATCHES. Returns the dump."""
+    dump['urdf_sha256'] = file_sha256(urdf_path)
     return dump
 
 

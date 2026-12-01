@@ -7,10 +7,12 @@ block of no volume or floating clear of its pad engaged, a planner window decide
 contact existed, and the dump's axis sign turned the block.
 """
 import copy
+import math
 import unittest
 
 from checker.common import stops
-from checker.common.testing import arm_of, stored_arm, stored_dump
+from checker.common.testing import (arm_of, judged_against, stored_arm, stored_dump,
+                                    urdf_with_limits)
 
 CENTRE_MIRROR_DEG = 2 * 348.00225      # EXO-642: a block mirrored to match a flipped sign
 
@@ -155,6 +157,70 @@ class TravelFromGeometry(unittest.TestCase):
         # a turn holding the mid-range is taken; else the turn overlapping the range most
         self.assertEqual(stops.place_turn((10.0, 50.0), -20.0, 20.0)[:2], (10.0, 50.0))
         self.assertEqual(stops.place_turn((200.0, 220.0), -176.0, -4.0)[:2], (-160.0, -140.0))
+
+
+class ClosedFormOnAnyTurn(unittest.TestCase):
+    """Fable EXO-686 (W5), EXO-687 (W6), EXO-688: the travel in closed form, on the turn that
+    fits; a window is a claim; malformed windows, a rounding at 1.0 mm, a negative width."""
+
+    def test_ur5e_wedge_over_mid_range_and_zero_still_holds(self):
+        for x in (164, 166, 170, 180, 194, 196):
+            d = stored_dump('ur5e')
+            d['links'][1]['stop_block']['centre_deg'] += x
+            row = rows_of(d)[1]
+            self.assertEqual(row['travel_state'], stops.HELD, x)
+            dn, up = row['held_travel_deg']
+            self.assertTrue(-360.0 <= dn and up <= 360.0, (x, dn, up))
+
+    def test_a_400_deg_joint_holds_its_travel(self):
+        d = stored_dump('ur5e')
+        sb = d['links'][1]['stop_block']
+        sb.update(half_deg=82.5, centre_deg=168.00225 - 280.0)
+        lim = math.radians(200.0)
+        path = urdf_with_limits({'shoulder_lift_joint': (-lim, lim)}, arm_of(d).urdf_path)
+        row = arm_of(judged_against(d, path), urdf_path=path).stops()[1]
+        self.assertAlmostEqual(row['held_travel_deg'][0], 10.0, places=6)
+        self.assertAlmostEqual(row['held_travel_deg'][1], 190.0, places=6)
+
+    def test_a_window_claim_never_moves_ur5e_a4(self):
+        base = rows_of(stored_dump('ur5e'))[3]['contacts_deg']
+        for win in ([195.0, 360.0], [100.0, 300.0], [-360.0, -359.0], [None, None], [10.0],
+                    'x'):
+            d = stored_dump('ur5e')
+            d['planner_stop_windows_deg'] = {'A4': win}
+            self.assertEqual(rows_of(d)[3]['contacts_deg'], base, win)
+
+    def test_closed_form_equals_scorer3_walk_on_stored_stops(self):
+        for key, gen in (('ur5e', 'gen-v0'), ('kinova_gen3', 'gen-v0'), ('yam', 'gen-v2'),
+                         ('franka_panda', 'gen-v2')):
+            for r in stored_arm(key, gen).stops():
+                if r['contacts_deg'] is None:
+                    continue
+                sb, lo, hi = r['stop_block'], r['urdf_lower_deg'], r['urdf_upper_deg']
+                ref = 0.0 if lo is None else (lo + hi) / 2.0
+                dn, up, _g = stops.stop_contacts(sb['centre_deg'], sb['half_deg'], r['sign'],
+                                                 stops.DOC_JOINT_STOP, ref)
+                self.assertLess(abs(dn - r['contacts_deg'][0]), 1e-12)
+                self.assertLess(abs(up - r['contacts_deg'][1]), 1e-12)
+
+    def test_one_mm_of_engagement_survives_rounding(self):
+        d = stored_dump('yam')
+        d['links'][3]['stop_block']['z'] = [-1.4, 0.0]           # 0.9999999999999999 mm
+        row = rows_of(d)[3]
+        self.assertLess(row['engagement_mm']['axial'], 1.0)
+        self.assertTrue(row['engaged'])
+
+    def test_negative_width_is_no_solid(self):
+        d = stored_dump('yam')
+        d['links'][3]['stop_block']['half_deg'] = -7.4
+        self.assertEqual(rows_of(d)[3]['travel_state'], stops.NOT_SOLID)
+
+    def test_a_refused_end_link_is_named_as_the_carrier(self):
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['end_link']['status'] = 'refused'
+        row = rows_of(d)[-1]
+        self.assertEqual(row['carrier_status'], 'refused')
+        self.assertEqual(row['travel_state'], stops.FREE)
 
 
 class MeasuredSign(unittest.TestCase):

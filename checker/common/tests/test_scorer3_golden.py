@@ -8,7 +8,11 @@ intervals, flange, tool direction, joint classes and swept intervals, module rec
 differences, ribbons and plate pieces, robot primitive collisions, device collisions at twelve
 poses, and 400 random primitive pairs through GJK and the overlap depth. A digest is a sha256 of
 the repr, so equal digests mean bit-identical numbers. The stops are also compared with planner
-stop windows planted: since EXO-653 they change no interval (they no longer pick the branch).
+stop windows planted: since EXO-653 they change no interval (they no longer pick the branch),
+and the contacts, now solved in closed form, are held to scorer-3's within 1e-12 deg.
+Since EXO-653 the robot's primitive model folds in the geometry of links fixed to a chain link;
+for an arm where that adds geometry (Sawyer) every pose scorer-3 found colliding must still
+collide, for the others the outputs are compared as before.
 """
 import copy
 import json
@@ -27,6 +31,33 @@ with open(os.path.join(HERE, 'fixtures', 'scorer3_golden.json')) as fh:
     GOLD = json.load(fh)
 
 
+STOP_CONTACT_TOL_DEG = 1e-12  # closed-form contacts against scorer-3's walk (worst 1.2e-13)
+
+
+def intervals_close(got, want):
+    """Are two lists of stop intervals ([lo, hi] or None) the same within the tolerance?"""
+    if len(got) != len(want):
+        return False
+    for g, w in zip(got, want):
+        if (g is None) != (w is None):
+            return False
+        if g is not None and max(abs(a - b) for a, b in zip(g, w)) > STOP_CONTACT_TOL_DEG:
+            return False
+    return True
+
+
+def folds_fixed_geometry(urdf, entry):
+    """Does any chain link of the robot carry <collision> geometry of a link fixed to it
+    (checker.common.robot_collision.rigid_group, EXO-653)?"""
+    chain = robot_collision.chain_links(urdf, entry)
+    for k, ln in enumerate(chain):
+        for gl, _T in robot_collision.rigid_group(urdf, ln, follow_parents=(k == 0))[1:]:
+            el = urdf.links.get(gl)
+            if el is not None and el.findall('collision'):
+                return True
+    return False
+
+
 class Scorer3Golden(unittest.TestCase):
 
     def test_every_golden_arm(self):
@@ -38,17 +69,23 @@ class Scorer3Golden(unittest.TestCase):
                 self.assertEqual(G.digest(G.urdf_form(u, e)), want['urdf'])
                 self.assertEqual(G.digest(G.model_form(m, d)), want['model'])
                 self.assertEqual(G.digest(G.posed_form(m)), want['posed'])
+                # EXO-653: the stop contacts are solved in closed form; they equal scorer-3's
+                # walk within STOP_CONTACT_TOL_DEG, and with scorer-3's own intervals put back
+                # every other part of the stop rows is bit for bit scorer-3's
                 rows = arm.stops()
-                self.assertEqual(G.digest(G.stops_form(rows)), want['stops'])
-                self.assertEqual([r['device_interval_deg'] for r in rows],
-                                 want['stop_intervals'])
+                self.assertTrue(intervals_close(
+                    [r['device_interval_deg'] for r in rows], want['stop_intervals']))
+                put_back = [dict(r, device_interval_deg=w)
+                            for r, w in zip(rows, want['stop_intervals'])]
+                self.assertEqual(G.digest(G.stops_form(put_back)), want['stops'])
                 # EXO-653: a planner window no longer picks the branch the contacts are measured
                 # from (scorer-3's `stops_with_windows` digest is retired); planting windows
                 # changes no interval, and each window is only reported and compared
                 dw = copy.deepcopy(d)
                 dw['planner_stop_windows_deg'] = G.planted_windows(dw, u, e)
                 rw = stops.joint_stops(M.Model(dw, u, e), u)
-                self.assertEqual([r['device_interval_deg'] for r in rw], want['stop_intervals'])
+                self.assertEqual([r['device_interval_deg'] for r in rw],
+                                 [r['device_interval_deg'] for r in rows])
                 for r in rw:
                     if r.get('planner_window_deg') and r['contacts_deg']:
                         self.assertIn('planner_window_matches', r)
@@ -80,8 +117,15 @@ class Scorer3Golden(unittest.TestCase):
                 rm = robot_collision.RobotModel(u, e)
                 self.assertEqual([rm.usable, rm.why], want['robot_primitives'])
                 if rm.usable:
-                    self.assertEqual([rm.collides(q) for q in G.poses(len(e['arm_joints']), 20)],
-                                     want['robot_collides'])
+                    got = [rm.collides(q) for q in G.poses(len(e['arm_joints']), 20)]
+                    if not folds_fixed_geometry(u, e):
+                        self.assertEqual(got, want['robot_collides'])
+                    else:
+                        # EXO-653: geometry on links FIXED to a chain link (Sawyer's
+                        # right_l1_2, the pedestal under its base) is now part of that body;
+                        # scorer-3 left it out, so every pose it found colliding still collides
+                        self.assertTrue(all(g for g, w in zip(got, want['robot_collides'])
+                                            if w))
                 self.assertEqual([M.collides(m, q) for q in G.poses(m.n, 12)],
                                  want['device_collides'])
 
