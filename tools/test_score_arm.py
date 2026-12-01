@@ -80,8 +80,8 @@ class Base(unittest.TestCase):
     def test_base(self):
         d = copy.deepcopy(BASE)
         m, u = model_of(d)
-        # every link plans and is one body; gen-v0 builds no end link (owner rule 1, 2026-12-01)
-        self.assertEqual(S.rule1(d, m, None)['codes'], ['R1 end link missing'])
+        # every link plans and is one body; gen-v0 plans no end link: rule 2c's (owner, 2026-12-01)
+        self.assertTrue(S.rule1(d, m, None)['pass'])
         r2 = S.rule2(d, m, u, ENTRY)
         self.assertTrue(r2['axes']['pass'])
         self.assertFalse(r2['end_mount']['pass'])          # gen-v0 has no end mount

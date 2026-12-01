@@ -1613,24 +1613,28 @@ def rule1(dump, model, timeout):
             codes.append(why[0])
     return {'pass': not reasons, 'reasons': reasons, 'codes': codes, 'links_planned': planned,
             'links_needed': need, 'links': links_out, 'provenance': prov,
-            'end_link_ok': model is not None and not end_link_problem(dump, model),
+            'end_link': ('none planned (rule 2c)' if not dump.get('end_link') else
+                         'invalid' if (model is None or end_link_problem(dump, model)) else
+                         'planned and valid'),
             'rule': RULE1_TEXT}
 
 
 RULE1_TEXT = ('rule 1 (owner, 2026-12-01): the plan the generator returns within the common '
-              'budget must be complete and valid: every link and the end link present, each one '
+              'budget must be complete and valid: every link between joints present, each one '
               'connected body reaching its interfaces, none refused; a crash (the unmodified '
               'generator, so an adapter-rescued plan fails), a refusal, a missing or '
-              'disconnected link, or no complete plan within the budget fails it; the search '
-              'status is information')
+              'disconnected link, or no complete plan within the budget fails it; an end link a '
+              'version plans must be valid too (refused, disconnected or off its rotor fails '
+              'rule 1), a version that plans none fails only rule 2c and what follows from the '
+              'missing stop (2b, 3a); the search status is information')
 
 
 def end_link_problem(dump, model):
-    """(code, text) when the end link is not present and valid, else None."""
+    """(code, text) when a planned end link is refused, disconnected or off its rotor, else
+    None. A version that plans no end link is judged by rule 2 alone (owner, 2026-12-01)."""
     E = dump.get('end_link')
     if not E:
-        return ('R1 end link missing', 'no end link: nothing on the last joint\'s rotor '
-                'carries the mount (%s)' % (dump.get('end_mount_why') or 'not planned'))
+        return None
     if E.get('status') != 'planned':
         return ('R1 end link refused', 'end link refused: %s' % (E.get('reason') or '?'))
     if model.end_link is None or model.end_attach != model.n - 1:

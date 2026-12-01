@@ -288,8 +288,8 @@ def write_summary(out, corpus, meta):
         return sum(1 for c in ok if f(c))
     w('| rule | pass |')
     w('|---|---:|')
-    w('| 1 every link and the end link built (complete within the budget; no refusal, crash; '
-      'one connected body each) | %d |'
+    w('| 1 every link built (complete within the budget; no refusal, no crash; one connected '
+      'body each; a planned end link valid) | %d |'
       % cnt(lambda c: c['rules']['1']['pass']))
     w('| 2 axes, encoder zero, end mount (all three) | %d |' % cnt(lambda c: c['rules']['2']['pass']))
     w('| 2a module axis lines on the URDF axes | %d |'
@@ -871,10 +871,22 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
       'no CAD, no print). Scorer %s; %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
                                                                  else '?'), budget))
     w('')
+    rep_all = [(e, cards[e['key']]) for e in arms if cards.get(e['key']) and
+               cards[e['key']].get('verdict') == 'REPRODUCED']
+    w('Reproduced under criteria v1, any set: %s.' % ('; '.join(
+        '%s (%s; %s)' % (e['key'], e.get('set') if not e.get('headline') else 'headline',
+                         glance(c)['shipped_txt']) for e, c in rep_all) or 'none'))
+    if meta.get('note'):
+        w('')
+        w('**%s**' % meta['note'])
+    w('')
     w('Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget '
-      'must be complete and valid: every link and the end link present, each one connected '
+      'must be complete and valid: every link between joints present, each one connected '
       'body reaching its interfaces, none refused. A crash, a refusal, a missing or '
-      'disconnected link, or no complete plan within the budget fails it. Whether the search '
+      'disconnected link, or no complete plan within the budget fails it. The end link is '
+      'judged by rule 2 (the gripper mount): a version that plans none fails rule 2c and what '
+      'follows from the missing stop (2b, 3a); an end link a version does plan must be valid '
+      '(refused, disconnected or off its rotor fails rule 1). Whether the search '
       'finished or the budget stopped it is information (the "generator" column). A plan the '
       'adapter rescued with its first-joint seed fails rule 1 (the unmodified generator '
       'crashed); it is scored and shown so the other rules have numbers. Native candidates: '
@@ -925,8 +937,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
         return sum(1 for c in ok if f(c))
     w('| rule | pass |')
     w('|---|---:|')
-    w('| 1 every link and the end link built (complete within the budget; no refusal, crash; '
-      'one connected body each) | %d |'
+    w('| 1 every link built (complete within the budget; no refusal, no crash; one connected '
+      'body each; a planned end link valid) | %d |'
       % cnt(lambda c: c['rules']['1']['pass']))
     w('| 2 axes, encoder zero and end mount | %d |' % cnt(lambda c: c['rules']['2']['pass']))
     w('| 2 without the end mount (axes and encoder zero) | %d |'
@@ -1045,6 +1057,7 @@ def main(argv=None):
     ap.add_argument('--compare-v1', default='',
                     help='OTHER_V1_DIR,OTHER_V0_DIR,LABEL: add a comparison table to the v1 '
                          'summary')
+    ap.add_argument('--note', default='', help='a sentence for the v1 summary header')
     ap.add_argument('--robot-meshes', action='append', default=[],
                     help='ARM=DIR: the robot\'s own mesh files for rule 3b of v1 (data only)')
     a = ap.parse_args(argv)
@@ -1080,6 +1093,7 @@ def main(argv=None):
     if a.phase in ('summary', 'all'):
         old['v0_dirname'] = os.path.basename(a.out)
         old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''
+        old['note'] = a.note
         write_summary(a.out, corpus, old)
         if a.out_v1:
             cmp_ = None
