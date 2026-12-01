@@ -195,8 +195,9 @@ def write_summary(out, corpus, meta):
     w('# Baseline: generator %s, criteria v0, plan-level (EXO-535)' % meta['planner_tag'])
     w('')
     w('Criteria v0 (the five rules approved first, EXO-528) were replaced during the baseline '
-      'run by criteria v1, the headline result: `../%s__criteria-v1/summary.md`. This table is '
-      'the same run scored with v0, kept for comparison.' % meta['planner_tag'])
+      'run by criteria v1, the headline result: `../%s/summary.md`. This table is '
+      'the same run scored with v0, kept for comparison.'
+      % (meta.get('v1_dirname') or '%s__criteria-v1' % meta['planner_tag']))
     w('')
     w('**%d of %d reproduced** (headline set, plan-level: judged on the planner\'s geometry, '
       'no CAD, no print).' % (n_rep, len(head)))
@@ -674,14 +675,14 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
     w('# Baseline: generator %s, criteria v1, plan-level (EXO-535)' % meta['planner_tag'])
     w('')
     w('Criteria v1 (Esteban, 2026-11-30, EXO-528) replace the five rules of v0, which the '
-      'baseline started with; the v0 table of the same run is `../%s__criteria-v0/'
+      'baseline started with; the v0 table of the same run is `../%s/'
       'summary.md`. v1: 1 every link plans; 2 axes, encoder zero and end mount match the URDF '
       '(shown with and without the end mount, which gen-v0 never builds); 3 the device cannot '
       'reach a configuration the robot cannot: 3a joint limits, exact, is the verdict, 3b '
       'robot self-collision is reported only; 4 C_pose over collision-free device shapes, pass '
       'at 95 percent; 5 print and assembly. Dropped as a rule: "nothing touches but the '
       'stops" (its collisions now lower rule 4) and "full range with a stop at each limit" '
-      '(information).' % meta['planner_tag'])
+      '(information).' % (meta.get('v0_dirname') or '%s__criteria-v0' % meta['planner_tag']))
     w('')
     w('**%d of %d reproduced under v1** (headline set, plan-level: the planner\'s geometry, '
       'no CAD, no print). Scorer %s.' % (n_rep, len(head), (ok_all[0].get('scorer') if ok_all
@@ -807,7 +808,8 @@ def write_summary_v1(out, v0_dir, corpus, meta, compare=None):
     w('- "Full range with a stop at each limit" (v0 rule 3) and "nothing touches but the '
       'stops" (v0 rule 4) are kept in each v1 scorecard under `information`, with the dead '
       'wedge per capped joint, the degrees lost, the collision-free share of random poses and '
-      'the witness poses. Full table: `../%s__criteria-v0/summary.md`.' % meta['planner_tag'])
+      'the witness poses. Full table: `../%s/summary.md`.'
+      % (meta.get('v0_dirname') or '%s__criteria-v0' % meta['planner_tag']))
     w('- Rule 4 counts only device shapes the rule 4 proxies find free of collisions, so a '
       'device collision or a joint blocked before its stop lowers the percentage. A shape is '
       'checked for collisions up to %s times per sample (the same shape first, then other '
@@ -879,13 +881,17 @@ def main(argv=None):
     if a.phase in ('score', 'all'):
         phase_score(a, corpus_path, arms)
     if a.phase in ('summary', 'all'):
+        old['v0_dirname'] = os.path.basename(a.out)
+        old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''
         write_summary(a.out, corpus, old)
         if a.out_v1:
             cmp_ = None
             if a.compare_v1:
                 ov1, ov0, lab = a.compare_v1.split(',')
                 cmp_ = (os.path.abspath(ov1), os.path.abspath(ov0), a.planner_tag, lab)
-            write_summary_v1(os.path.abspath(a.out_v1), a.out, corpus, old, cmp_)
+            old['v0_dirname'] = os.path.basename(a.out)
+            old['v1_dirname'] = os.path.basename(a.out_v1)
+            write_summary_v1(os.path.abspath(a.out_v1), a.dumps or a.out, corpus, old, cmp_)
     return 0
 
 
