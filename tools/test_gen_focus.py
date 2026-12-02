@@ -49,9 +49,8 @@ def _spec(key):
     sys.path.insert(0, os.path.join(REPO, 'fusion_scripts', 'BuildArm'))
     import sweepgen as s
     cp = os.path.join(REPO, 'arms', 'corpus.json')
-    if key == 'yam':
-        import BuildArmGen
-        return s, BuildArmGen.YAM_SPEC
+    # EXO-916: every arm from its corpus entry, YAM too (the scored plans use it; the hand
+    # written BuildArmGen.YAM_SPEC labels its joints Y1..Y6)
     return s, s.spec_from_entry(s.corpus_entry(key, cp), cp)
 
 
