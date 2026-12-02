@@ -14,34 +14,33 @@ class RibbonSegments(unittest.TestCase):
 
     def test_line_is_a_prism(self):
         seg = {'type': 'line', 'p0': [0, 0, 0], 'p1': [100, 0, 0], 'n0': [0, 0, 1], 'n1': [0, 0, 1]}
-        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2)
+        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2, seg['n0'])
         self.assertTrue(s.is_valid)
         self.assertAlmostEqual(s.volume, 100 * self.W * self.T, places=6)
         bb = s.bounding_box()
         self.assertAlmostEqual(bb.max.Y - bb.min.Y, self.W, places=9)   # width along d x n
         self.assertAlmostEqual(bb.max.Z - bb.min.Z, self.T, places=9)   # thickness along n
-        self.assertLess(ck['n1_vs_plan_deg'], 1e-9)
+        self.assertLess(ck['dump_n1_off_carried_deg'], 1e-9)
 
     def test_arc_is_a_revolve_with_the_plan_normal(self):
         # a level change: a bend of radius 15 about -y, n turning with the tangent
         r = 15.0
         seg = {'type': 'arc', 'p0': [0, 0, 0], 'pm': [r * math.sin(math.pi / 4), 0, r - r * math.cos(math.pi / 4)],
                'p1': [r, 0, r], 'c': [0, 0, r], 'r': r, 'n0': [0, 0, 1], 'n1': [-1, 0, 0]}
-        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2)
+        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2, seg['n0'])
         self.assertTrue(s.is_valid)
         # Pappus: section area x path of its centroid
         self.assertAlmostEqual(s.volume, self.W * self.T * r * math.pi / 2, places=5)
-        self.assertLess(ck['n1_vs_plan_deg'], 1e-9)
-        self.assertLess(ck['p1_vs_plan_mm'], 1e-9)
+        self.assertLess(ck['dump_n1_off_carried_deg'], 1e-9)
 
     def test_rolled_line_turns_the_section(self):
         roll = math.radians(30.0)
         n1 = [0.0, -math.sin(roll), math.cos(roll)]
         seg = {'type': 'line', 'p0': [0, 0, 0], 'p1': [60, 0, 0], 'n0': [0, 0, 1], 'n1': n1,
                'roll_rad': [0.0, roll]}
-        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2)
+        s, ck = G.ribbon_segment(seg, self.W / 2, self.T / 2, seg['n0'])
         self.assertTrue(s.is_valid)
-        self.assertLess(ck['n1_vs_plan_deg'], 1e-6)
+        self.assertLess(ck['dump_n1_off_carried_deg'], 1e-6)
         # a twisted ruled section keeps the area at every station: volume = area x length
         self.assertAlmostEqual(s.volume, 60 * self.W * self.T, delta=0.002 * 60 * self.W * self.T)
 
@@ -50,7 +49,7 @@ class RibbonSegments(unittest.TestCase):
         a = math.radians(90.0)
         seg = {'type': 'arc', 'p0': [r, 0, 0], 'pm': [r * math.cos(a / 2), r * math.sin(a / 2), 0],
                'p1': [0, r, 0], 'c': [0, 0, 0], 'r': r, 'n0': [0, 0, 1], 'n1': [0, 0, 1]}
-        s, _ck = G.ribbon_segment(seg, self.W / 2, self.T / 2)
+        s, _ck = G.ribbon_segment(seg, self.W / 2, self.T / 2, seg['n0'])
         self.assertTrue(s.is_valid)
         self.assertAlmostEqual(s.volume, self.W * self.T * r * a, places=4)
 

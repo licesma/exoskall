@@ -7,7 +7,8 @@ __pycache__/
 *.glb
 *.brep
 *.html
+*.error.txt
 # a build directory keeps its PNG views and its JSON report; solids are rebuilt on demand
 out/
 *.log
-fusion_compare_*/ours_*.png
+views/fusion_compare_*/ours_*.png

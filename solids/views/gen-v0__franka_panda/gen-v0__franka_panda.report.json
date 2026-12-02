@@ -1,9 +1,10 @@
 {
- "format": "exo-solids-report/1",
+ "format": "exo-solids-report/2",
  "dump": "scores/gen-v0__criteria-v0/dumps/franka_panda.plan.json",
  "arm": "franka_panda",
  "planner_tag": "gen-v0",
  "dump_status": "partial",
+ "planner_plan_status": null,
  "dump_failures": [
   {
    "kind": "crash",
@@ -15,7 +16,7 @@
    "message": "1 of 32 axis-sign combinations tried in 1237 s of CPU (budget 1800 s of CPU; 1325 s wall)"
   }
  ],
- "builder": "solids/exosolid (EXO-633)",
+ "builder": "solids/exosolid (EXO-633, EXO-713)",
  "kernel": "build123d 0.13.0 on OCP 8.0.1.1 (OpenCascade), Python 3.13.7",
  "constants_from_modules": {
   "armgen.py": [
@@ -31,30 +32,435 @@
    "ALIGN_MARK_W",
    "ALIGN_MARK_D",
    "ALIGN_MARK_R_IN",
-   "ALIGN_MARK_R_OUT"
+   "ALIGN_MARK_R_OUT",
+   "equal at gen-v0, gen-v1, gen-v2, gen-v3, HEAD"
   ],
   "BuildArm.py": [
-   "JOIN_OVERLAP"
+   "JOIN_OVERLAP: equal at gen-v0 .. gen-v3, HEAD",
+   "V3_BOLT_HEAD_R, V3_BOLT_HEAD_H = HEAD_R, HEAD_H: equal at gen-v0 .. gen-v3, HEAD"
   ],
   "BuildArmGen.py": [
-   "CUT_EPS (eps = 0.5 in build_link / _rotor_cuts)",
-   "TOP_PROFILE_R0 (r0 = 6.0 in _rotor_adds)",
-   "INDEX_NOTCH (rect r-1.0 .. r+0.5, +-0.5 in build_planned_end_link)"
+   "CUT_EPS (eps = 0.5 in build_link / _rotor_cuts): gen-v0 .. gen-v3, HEAD",
+   "TOP_PROFILE_R0 (r0 = 6.0 in _rotor_adds): gen-v0 .. gen-v3, HEAD",
+   "INDEX_NOTCH (rect r-1.0 .. r+0.5, +-0.5 in build_planned_end_link): gen-v3 and HEAD only (no end link index before gen-v3)"
   ],
   "rangegate.py": [
-   "HEAD_R",
-   "HEAD_H"
+   "HEAD_R, HEAD_H: gen-v2, gen-v3, HEAD (gen-v0 has no rangegate.py; gen-v1's has no HEAD_R)"
   ],
-  "read_at": "af35375 (HEAD when EXO-633 started); equal at gen-v0, gen-v1, gen-v2, gen-v3"
+  "read_at": "af35375 (HEAD when EXO-633 started); rechecked by tests/test_inputs.py Provenance (EXO-713)"
  },
+ "previous_outputs_removed": [
+  "gen-v0__franka_panda.step",
+  "gen-v0__franka_panda_iso_back.png",
+  "gen-v0__franka_panda_side.png",
+  "gen-v0__franka_panda_front.png",
+  "gen-v0__franka_panda.report.json",
+  "gen-v0__franka_panda_top.png",
+  "gen-v0__franka_panda_base.png",
+  "gen-v0__franka_panda_iso.png",
+  "gen-v0__franka_panda_side_other.png",
+  "gen-v0__franka_panda_wrist.png"
+ ],
  "urdf": {
   "path": "arms/franka_panda/panda.urdf",
   "sha256_matches_dump": true
  },
  "module_model": "stand-in from the dump's module block",
+ "module_is_stand_in": true,
+ "screw_heads": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model",
+ "inventory": [
+  {
+   "part": "link_12",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "link_23",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "link_34",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "link_45",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "link_56",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "link_67",
+   "kind": "link",
+   "state": "BUILT"
+  },
+  {
+   "part": "end link",
+   "kind": "end_link",
+   "state": "NOT_IN_PLAN",
+   "why": "gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none"
+  },
+  {
+   "part": "A1 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 stator",
+   "kind": "stator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 joint stop",
+   "kind": "joint_stop",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 rotor face",
+   "kind": "rotor",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 actuator",
+   "kind": "actuator",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 rotor M3 head 1 (link_12)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 rotor M3 head 2 (link_12)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 rotor M3 head 3 (link_12)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A1 rotor M3 head 4 (link_12)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 rotor M3 head 1 (link_23)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 rotor M3 head 2 (link_23)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 rotor M3 head 3 (link_23)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 rotor M3 head 4 (link_23)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 rotor M3 head 1 (link_34)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 rotor M3 head 2 (link_34)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 rotor M3 head 3 (link_34)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 rotor M3 head 4 (link_34)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 rotor M3 head 1 (link_45)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 rotor M3 head 2 (link_45)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 rotor M3 head 3 (link_45)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 rotor M3 head 4 (link_45)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 rotor M3 head 1 (link_56)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 rotor M3 head 2 (link_56)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 rotor M3 head 3 (link_56)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 rotor M3 head 4 (link_56)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 rotor M3 head 1 (link_67)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 rotor M3 head 2 (link_67)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 rotor M3 head 3 (link_67)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 rotor M3 head 4 (link_67)",
+   "kind": "rotor_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 insert M3 head 1 (link_12)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 insert M3 head 2 (link_12)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A2 insert M3 head 3 (link_12)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 insert M3 head 1 (link_23)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 insert M3 head 2 (link_23)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A3 insert M3 head 3 (link_23)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 insert M3 head 1 (link_34)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 insert M3 head 2 (link_34)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A4 insert M3 head 3 (link_34)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 insert M3 head 1 (link_45)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 insert M3 head 2 (link_45)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A5 insert M3 head 3 (link_45)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 insert M3 head 1 (link_56)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 insert M3 head 2 (link_56)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A6 insert M3 head 3 (link_56)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 insert M3 head 1 (link_67)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 insert M3 head 2 (link_67)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  },
+  {
+   "part": "A7 insert M3 head 3 (link_67)",
+   "kind": "insert_head",
+   "state": "BUILT"
+  }
+ ],
  "missing": [
   {
    "part": "end link",
+   "kind": "end_link",
+   "state": "NOT_IN_PLAN",
    "why": "gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has none"
   }
  ],
@@ -78,6 +484,15 @@
    "A6": 0.0,
    "A7": 0.0
   },
+  "drawn_is": "q = 0: the dump records no reference pose",
+  "outside_urdf_limits": [
+   {
+    "joint": "A4",
+    "deg": 0.0,
+    "lower": -176.001176,
+    "upper": -3.99924541
+   }
+  ],
   "rule": "product of exponentials about the URDF joint axes at q = 0 (rangegate.motions); body k turns with joints 1..k"
  },
  "parts": [
@@ -125,12 +540,23 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "n_end": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "dump_n0_off_carried_deg": 0.0,
+      "dump_n1_off_carried_deg": 0.0
      }
     ],
-    "junctions": []
+    "junctions": [],
+    "dump_normals_off_carried_max_deg": 0.0
    },
    "note": null
   },
@@ -178,42 +604,87 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       1.0,
+       6.57909941e-17
+      ],
+      "n_end": [
+       0.0,
+       1.0,
+       6.57909941e-17
+      ],
+      "dump_n0_off_carried_deg": 2.6119164e-16,
+      "dump_n1_off_carried_deg": 2.6119164e-16
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 5.56597069e-14,
-      "p1_vs_plan_mm": 5.95543334e-14,
-      "type": "arc"
+      "type": "arc",
+      "n_start": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "n_end": [
+       0.0,
+       0.08,
+       -0.996794864
+      ],
+      "dump_n0_off_carried_deg": 3.50835465e-15,
+      "dump_n1_off_carried_deg": 5.88402616e-14
      },
      {
-      "n0_square_deg": 1.42108547e-14,
-      "n1_vs_plan_deg": 3.37236241e-14,
-      "p1_vs_plan_mm": 2.13162821e-14,
-      "type": "arc"
+      "type": "arc",
+      "n_start": [
+       0.0,
+       0.08,
+       -0.996794864
+      ],
+      "n_end": [
+       0.0,
+       1.0,
+       -7.49400542e-16
+      ],
+      "dump_n0_off_carried_deg": 1.19270801e-14,
+      "dump_n1_off_carried_deg": 4.64458428e-14
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       1.0,
+       6.24903866e-17
+      ],
+      "n_end": [
+       0.0,
+       1.0,
+       6.24903866e-17
+      ],
+      "dump_n0_off_carried_deg": 7.20807642e-17,
+      "dump_n1_off_carried_deg": 7.20807642e-17
      }
     ],
     "junctions": [
      {
+      "after_segment": 0,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 3.50835465e-15
      },
      {
+      "after_segment": 1,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 1.19270801e-14
      },
      {
+      "after_segment": 2,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 7.20807642e-17
      }
-    ]
+    ],
+    "dump_normals_off_carried_max_deg": 5.88402616e-14
    },
    "note": null
   },
@@ -261,12 +732,23 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "n_end": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "dump_n0_off_carried_deg": 0.0,
+      "dump_n1_off_carried_deg": 0.0
      }
     ],
-    "junctions": []
+    "junctions": [],
+    "dump_normals_off_carried_max_deg": 0.0
    },
    "note": null
   },
@@ -283,7 +765,7 @@
    "bbox_mm": [
     [
      -27.0,
-     -42.0854767,
+     -35.6,
      623.0
     ],
     [
@@ -292,11 +774,11 @@
      970.5
     ]
    ],
-   "faces": 91,
+   "faces": 71,
    "bbox_posed_mm": [
     [
      -27.0,
-     -42.0854767,
+     -35.6,
      623.0
     ],
     [
@@ -314,61 +796,129 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       -1.68156561e-18,
+       -1.0,
+       6.76014303e-17
+      ],
+      "n_end": [
+       -1.68156561e-18,
+       -1.0,
+       6.76014303e-17
+      ],
+      "dump_n0_off_carried_deg": 3.77426458e-16,
+      "dump_n1_off_carried_deg": 3.77426458e-16
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 14.7444005,
-      "p1_vs_plan_mm": 7.10542736e-15,
-      "type": "arc"
+      "type": "arc",
+      "n_start": [
+       1.51130689e-17,
+       -1.0,
+       3.99014863e-18
+      ],
+      "n_end": [
+       0.254454362,
+       -0.08,
+       -0.963770189
+      ],
+      "dump_n0_off_carried_deg": 3.39211983e-15,
+      "dump_n1_off_carried_deg": 14.7444005
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 14.7444005,
-      "p1_vs_plan_mm": 1.0658141e-14,
-      "type": "arc"
+      "type": "arc",
+      "n_start": [
+       0.254454362,
+       -0.08,
+       -0.963770189
+      ],
+      "n_end": [
+       8.81957632e-16,
+       -1.0,
+       9.14883838e-16
+      ],
+      "dump_n0_off_carried_deg": 14.7444005,
+      "dump_n1_off_carried_deg": 7.03262258e-14
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       1.03646047e-15,
+       -1.0,
+       3.296896e-16
+      ],
+      "n_end": [
+       1.03646047e-15,
+       -1.0,
+       3.296896e-16
+      ],
+      "dump_n0_off_carried_deg": 6.13444803e-14,
+      "dump_n1_off_carried_deg": 6.13444803e-14
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 9.03097961e-16,
-      "p1_vs_plan_mm": 1.13686838e-13,
-      "type": "arc"
+      "type": "arc",
+      "n_start": [
+       1.05029287e-15,
+       -1.0,
+       2.77298058e-16
+      ],
+      "n_end": [
+       1.08628234e-15,
+       -1.0,
+       -2.61310175e-30
+      ],
+      "dump_n0_off_carried_deg": 6.1437522e-14,
+      "dump_n1_off_carried_deg": 6.23381958e-14
      },
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       1.08628234e-15,
+       -1.0,
+       0.0
+      ],
+      "n_end": [
+       1.08628234e-15,
+       -1.0,
+       0.0
+      ],
+      "dump_n0_off_carried_deg": 6.23381958e-14,
+      "dump_n1_off_carried_deg": 6.23381958e-14
      }
     ],
     "junctions": [
      {
+      "after_segment": 0,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 3.39211983e-15
      },
      {
+      "after_segment": 1,
       "gap_mm": 0.0,
-      "n_jump_deg": 1.59027734e-15
+      "dump_n1_vs_next_n0_deg": 1.59027734e-15,
+      "dump_next_n0_off_carried_deg": 14.7444005
      },
      {
+      "after_segment": 2,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 6.13444803e-14
      },
      {
+      "after_segment": 3,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 6.1437522e-14
      },
      {
+      "after_segment": 4,
       "gap_mm": 0.0,
-      "n_jump_deg": 0.0
+      "dump_n1_vs_next_n0_deg": 0.0,
+      "dump_next_n0_off_carried_deg": 6.23381958e-14
      }
-    ]
+    ],
+    "dump_normals_off_carried_max_deg": 14.7444005
    },
    "note": null
   },
@@ -416,12 +966,23 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "n_end": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "dump_n0_off_carried_deg": 0.0,
+      "dump_n1_off_carried_deg": 0.0
      }
     ],
-    "junctions": []
+    "junctions": [],
+    "dump_normals_off_carried_max_deg": 0.0
    },
    "note": null
   },
@@ -469,12 +1030,23 @@
    "build_checks": {
     "segments": [
      {
-      "n0_square_deg": 0.0,
-      "n1_vs_plan_deg": 0.0,
-      "type": "line"
+      "type": "line",
+      "n_start": [
+       0.0,
+       -1.0,
+       6.23283102e-17
+      ],
+      "n_end": [
+       0.0,
+       -1.0,
+       6.23283102e-17
+      ],
+      "dump_n0_off_carried_deg": 6.27944668e-17,
+      "dump_n1_off_carried_deg": 6.27944668e-17
      }
     ],
-    "junctions": []
+    "junctions": [],
+    "dump_normals_off_carried_max_deg": 6.27944668e-17
    },
    "note": null
   },
@@ -1636,7 +2208,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A1 rotor M3 head 2 (link_12)",
@@ -1676,7 +2248,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A1 rotor M3 head 3 (link_12)",
@@ -1716,7 +2288,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A1 rotor M3 head 4 (link_12)",
@@ -1756,7 +2328,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 rotor M3 head 1 (link_23)",
@@ -1796,7 +2368,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 rotor M3 head 2 (link_23)",
@@ -1836,7 +2408,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 rotor M3 head 3 (link_23)",
@@ -1876,7 +2448,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 rotor M3 head 4 (link_23)",
@@ -1916,7 +2488,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 rotor M3 head 1 (link_34)",
@@ -1956,7 +2528,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 rotor M3 head 2 (link_34)",
@@ -1996,7 +2568,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 rotor M3 head 3 (link_34)",
@@ -2036,7 +2608,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 rotor M3 head 4 (link_34)",
@@ -2076,7 +2648,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 rotor M3 head 1 (link_45)",
@@ -2116,7 +2688,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 rotor M3 head 2 (link_45)",
@@ -2156,7 +2728,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 rotor M3 head 3 (link_45)",
@@ -2196,7 +2768,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 rotor M3 head 4 (link_45)",
@@ -2236,7 +2808,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 rotor M3 head 1 (link_56)",
@@ -2276,7 +2848,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 rotor M3 head 2 (link_56)",
@@ -2316,7 +2888,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 rotor M3 head 3 (link_56)",
@@ -2356,7 +2928,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 rotor M3 head 4 (link_56)",
@@ -2396,7 +2968,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 rotor M3 head 1 (link_67)",
@@ -2436,7 +3008,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 rotor M3 head 2 (link_67)",
@@ -2476,7 +3048,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 rotor M3 head 3 (link_67)",
@@ -2516,7 +3088,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 rotor M3 head 4 (link_67)",
@@ -2556,7 +3128,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 insert M3 head 1 (link_12)",
@@ -2596,7 +3168,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 insert M3 head 2 (link_12)",
@@ -2636,7 +3208,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A2 insert M3 head 3 (link_12)",
@@ -2676,7 +3248,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 insert M3 head 1 (link_23)",
@@ -2716,7 +3288,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 insert M3 head 2 (link_23)",
@@ -2756,7 +3328,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A3 insert M3 head 3 (link_23)",
@@ -2796,7 +3368,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 insert M3 head 1 (link_34)",
@@ -2836,7 +3408,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 insert M3 head 2 (link_34)",
@@ -2876,7 +3448,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A4 insert M3 head 3 (link_34)",
@@ -2916,7 +3488,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 insert M3 head 1 (link_45)",
@@ -2956,7 +3528,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 insert M3 head 2 (link_45)",
@@ -2996,7 +3568,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A5 insert M3 head 3 (link_45)",
@@ -3036,7 +3608,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 insert M3 head 1 (link_56)",
@@ -3076,7 +3648,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 insert M3 head 2 (link_56)",
@@ -3116,7 +3688,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A6 insert M3 head 3 (link_56)",
@@ -3156,7 +3728,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A7 insert M3 head 1 (link_67)",
@@ -3196,7 +3768,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A7 insert M3 head 2 (link_67)",
@@ -3236,7 +3808,7 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   },
   {
    "name": "A7 insert M3 head 3 (link_67)",
@@ -3276,11 +3848,15 @@
    "one_closed_solid": true,
    "skipped": [],
    "build_checks": null,
-   "note": null
+   "note": "M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model"
   }
  ],
  "all_parts_one_valid_closed_solid": true,
  "parts_not_one_valid_closed_solid": [],
+ "dump_normals_off_carried": {
+  "link_45": 14.7444005
+ },
+ "dump_normals_rule": "drawn: the first n0 carried along the path (the scorer's and the Fusion sweep's section); listed: links whose stored n0 / n1 differ from it by more than 1e-6 deg (read from the dump's vectors, as lines; per segment and junction in parts[].build_checks)",
  "measured": {
   "module_axes_at_drawn_pose": [
    {
@@ -3470,1013 +4046,4255 @@
   "links": {
    "link_12": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 0.0,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 0.0,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 0.0,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 0.0,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 4.37811231e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00175438596,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 16.000 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 5
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998245614,
+       "how": "the loop takes in the rotor end or the plate (65.000 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 3
+      }
+     ],
+     "junctions": [],
+     "n_stations": 3,
+     "n_measured": 2,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "turn_from_carried_max_deg": 0.0,
+     "segments_measured": 1,
+     "segments": 1,
+     "segments_not_measured": [],
+     "junctions_measured": 0
     }
    },
    "link_23": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 4.8985872e-16,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 2.20436424e-16,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 1.86758637e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 9.79717439e-16,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 0.0,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "width_mm": 52.0,
-     "thickness_mm": 8.0,
-     "centre_off_mm": [
-      0.0,
-      3.55271368e-15
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00185185185,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 16.000 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 7
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998148148,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        0.0
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": 0.0
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "start",
+       "f": 0.00223606983,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        -1.77635684e-15
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": -1.77635684e-15
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 1.42108547e-14,
+       "centre_off_mm": [
+        -4.19082356e-30,
+        1.88737914e-14
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": 3.01980663e-14
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "end",
+       "f": 0.99776393,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        2.22044605e-16
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": -3.55271368e-15
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "start",
+       "f": 0.00223606983,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        -9.67113129e-31,
+        5.66213743e-14
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 7.10542736e-15,
+       "thickness_err_mm": -3.55271368e-15
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        3.86357613e-14
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": 3.55271368e-15
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "end",
+       "f": 0.99776393,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        3.37507799e-14
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 7.10542736e-15,
+       "thickness_err_mm": -2.66453526e-14
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "start",
+       "f": 0.000219868501,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        1.77635684e-15
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": 3.55271368e-15
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        0.0,
+        5.32907052e-15
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 0.0,
+       "thickness_err_mm": 1.0658141e-14
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "end",
+       "f": 0.999780131,
+       "how": "the loop takes in the rotor end or the plate (62.600 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 3
+      }
      ],
-     "at": "on a line, 107.1 mm clear of the rotor end and the plate"
+     "junctions": [
+      {
+       "after_segment": 0,
+       "step_deg": 0.0
+      },
+      {
+       "after_segment": 1,
+       "step_deg": 0.0
+      },
+      {
+       "after_segment": 2,
+       "step_deg": 0.0
+      }
+     ],
+     "n_stations": 12,
+     "n_measured": 11,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "width_err_max_mm": 7.10542736e-15,
+     "thickness_err_max_mm": 3.01980663e-14,
+     "turn_from_carried_max_deg": 1.42108547e-14,
+     "segments_measured": 4,
+     "segments": 4,
+     "segments_not_measured": [],
+     "junctions_measured": 3,
+     "junction_step_max_deg": 0.0
     }
    },
    "link_34": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 0.0,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 0.0,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 1.18329136e-30,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 1.18329136e-30,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 9.09300248e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00175438596,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 16.000 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 5
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998245614,
+       "not_measured": "no loop of the section holds the centre line point"
+      }
+     ],
+     "junctions": [],
+     "n_stations": 3,
+     "n_measured": 1,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "turn_from_carried_max_deg": 0.0,
+     "segments_measured": 1,
+     "segments": 1,
+     "segments_not_measured": [],
+     "junctions_measured": 0
     }
    },
    "link_45": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 4.8985872e-16,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 2.20436424e-16,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 4.56180933e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 3.6739404e-15,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 0.0,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "width_mm": 52.0,
-     "thickness_mm": 8.0,
-     "centre_off_mm": [
-      -2.84217094e-14,
-      -5.32907052e-15
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00185185185,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 16.000 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 1.42108547e-14,
+       "edges_used": 7
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998148148,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        -1.42108547e-14,
+        -3.64089649e-31
+       ],
+       "edge_turn_deg": 0.0,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 4.26325641e-14,
+       "thickness_err_mm": 0.0
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "start",
+       "f": 0.00223606983,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        -1.77635684e-15,
+        -8.8817842e-16
+       ],
+       "edge_turn_deg": 2.84217094e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 4.26325641e-14,
+       "thickness_err_mm": 3.55271368e-15
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        2.30926389e-14,
+        -2.79776202e-14
+       ],
+       "edge_turn_deg": -5.68434189e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 8.52651283e-14,
+       "thickness_err_mm": 0.0
+      },
+      {
+       "segment": 1,
+       "type": "arc",
+       "at": "end",
+       "f": 0.99776393,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 2.84217094e-14,
+       "centre_off_mm": [
+        7.10542736e-15,
+        2.22044605e-15
+       ],
+       "edge_turn_deg": 2.84217094e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 3.55271368e-14,
+       "thickness_err_mm": -2.13162821e-14
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "start",
+       "f": 0.00223606983,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 2.84217094e-14,
+       "centre_off_mm": [
+        -1.82044824e-31,
+        4.4408921e-16
+       ],
+       "edge_turn_deg": 2.84217094e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 1.42108547e-14,
+       "thickness_err_mm": -2.22044605e-14
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 4.26325641e-14,
+       "centre_off_mm": [
+        7.10542736e-15,
+        1.17683641e-14
+       ],
+       "edge_turn_deg": 1.13686838e-13,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 2.84217094e-14,
+       "thickness_err_mm": -2.13162821e-14
+      },
+      {
+       "segment": 2,
+       "type": "arc",
+       "at": "end",
+       "f": 0.99776393,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 2.84217094e-14,
+       "centre_off_mm": [
+        1.77635684e-15,
+        1.39888101e-14
+       ],
+       "edge_turn_deg": 1.13686838e-13,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 2.84217094e-14,
+       "thickness_err_mm": -6.57252031e-14
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "start",
+       "f": 0.000190652846,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        -2.13162821e-14,
+        -1.99840144e-15
+       ],
+       "edge_turn_deg": 5.68434189e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 1.27897692e-13,
+       "thickness_err_mm": -1.77635684e-15
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "width_mm": 52.0,
+       "thickness_mm": 8.0,
+       "turn_from_carried_deg": 0.0,
+       "centre_off_mm": [
+        -1.42108547e-14,
+        1.33226763e-15
+       ],
+       "edge_turn_deg": 5.68434189e-14,
+       "edges_used": 4,
+       "how": "the section loop is the ribbon alone",
+       "width_err_mm": 8.52651283e-14,
+       "thickness_err_mm": 3.55271368e-15
+      },
+      {
+       "segment": 3,
+       "type": "line",
+       "at": "end",
+       "f": 0.999809347,
+       "how": "the loop takes in the rotor end or the plate (53.921 x 52.842 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 5.68434189e-14,
+       "edges_used": 4
+      },
+      {
+       "segment": 4,
+       "type": "arc",
+       "at": "start",
+       "f": 0.00624842471,
+       "how": "the loop takes in the rotor end or the plate (54.209 x 52.858 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 5.68434189e-14,
+       "edges_used": 4
+      },
+      {
+       "segment": 4,
+       "type": "arc",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (62.310 x 52.197 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 5.68434189e-14,
+       "edges_used": 4
+      },
+      {
+       "segment": 4,
+       "type": "arc",
+       "at": "end",
+       "f": 0.993751575,
+       "how": "the loop takes in the rotor end or the plate (62.600 x 53.958 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 7.10542736e-14,
+       "edges_used": 4
+      },
+      {
+       "segment": 5,
+       "type": "line",
+       "at": "start",
+       "f": 0.05,
+       "how": "the loop takes in the rotor end or the plate (62.600 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 7.10542736e-14,
+       "edges_used": 3
+      },
+      {
+       "segment": 5,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (62.600 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 7.10542736e-14,
+       "edges_used": 3
+      },
+      {
+       "segment": 5,
+       "type": "line",
+       "at": "end",
+       "f": 0.95,
+       "how": "the loop takes in the rotor end or the plate (62.600 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 7.10542736e-14,
+       "edges_used": 3
+      }
      ],
-     "at": "on a line, 129.3 mm clear of the rotor end and the plate"
+     "junctions": [
+      {
+       "after_segment": 0,
+       "step_deg": 0.0
+      },
+      {
+       "after_segment": 1,
+       "step_deg": 0.0
+      },
+      {
+       "after_segment": 2,
+       "step_deg": 2.84217094e-14
+      },
+      {
+       "after_segment": 3,
+       "step_deg": 0.0
+      },
+      {
+       "after_segment": 4,
+       "step_deg": 0.0
+      }
+     ],
+     "n_stations": 18,
+     "n_measured": 17,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "width_err_max_mm": 1.27897692e-13,
+     "thickness_err_max_mm": 6.57252031e-14,
+     "turn_from_carried_max_deg": 7.10542736e-14,
+     "segments_measured": 6,
+     "segments": 6,
+     "segments_not_measured": [],
+     "junctions_measured": 5,
+     "junction_step_max_deg": 2.84217094e-14
     }
    },
    "link_56": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 0.0,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 0.0,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 3.94430453e-31,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 3.94430453e-31,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 4.37811231e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00158029569,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 13.001 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 5
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998419704,
+       "how": "the loop takes in the rotor end or the plate (65.000 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 3
+      }
+     ],
+     "junctions": [],
+     "n_stations": 3,
+     "n_measured": 2,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "turn_from_carried_max_deg": 0.0,
+     "segments_measured": 1,
+     "segments": 1,
+     "segments_not_measured": [],
+     "junctions_measured": 0
     }
    },
    "link_67": {
     "journal_r_mm": 15.05,
-    "journal_axis_off_mm": 4.8985872e-16,
+    "journal_r_plan_mm": 15.05,
     "pad_r_mm": 26.0,
-    "pad_axis_off_mm": 0.0,
+    "pad_r_plan_mm": 26.0,
     "rotor_holes": {
-     "r_mm": 1.6,
+     "n_plan": 4,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      -8.0,
+      6.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 1.86758637e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ],
+      [
+       -8.0,
+       6.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "counterbores": {
-     "r_mm": 3.1,
+     "n_plan": 4,
+     "r_plan_mm": 3.1,
+     "z_plan_mm": [
+      6.0,
+      8.0
+     ],
+     "depth_rule": "exact",
      "found": 4,
+     "missing": 0,
      "max_pos_err_mm": 9.79717439e-16,
-     "missing": 0
+     "r_measured_mm": [
+      3.1
+     ],
+     "z_measured_mm": [
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ],
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
     "insert_holes": {
-     "r_mm": 1.6,
+     "n_plan": 3,
+     "r_plan_mm": 1.6,
+     "z_plan_mm": [
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ],
+      [
+       -32.5,
+       -24.5,
+       0.001
+      ]
+     ],
+     "depth_rule": "exact",
      "found": 3,
+     "missing": 0,
      "max_pos_err_mm": 5.89361272e-15,
-     "missing": 0
+     "r_measured_mm": [
+      1.6
+     ],
+     "z_measured_mm": [
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ],
+      [
+       -32.5,
+       -24.5
+      ]
+     ],
+     "not_found": [],
+     "blocked": [],
+     "extra_same_radius": 0
     },
+    "plate_faces_z_mm": [
+     -32.5,
+     -24.5
+    ],
     "plate_faces_z_in_b_mm": [
      -32.5,
      -24.5
     ],
+    "plate_z_plan_mm": [
+     -32.5,
+     -24.5
+    ],
+    "dump_plate_tilt_from_module_b_deg": 3.50835465e-15,
     "section": {
-     "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+     "stations": [
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "start",
+       "f": 0.00175438596,
+       "not_measured": "no loop of the section holds the centre line point"
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "mid",
+       "f": 0.5,
+       "how": "the loop takes in the rotor end or the plate (52.000 x 16.000 mm): turn from the ribbon's own face edges, size not measured",
+       "turn_from_carried_deg": 0.0,
+       "edges_used": 6
+      },
+      {
+       "segment": 0,
+       "type": "line",
+       "at": "end",
+       "f": 0.998245614,
+       "not_measured": "no loop of the section holds the centre line point"
+      }
+     ],
+     "junctions": [],
+     "n_stations": 3,
+     "n_measured": 1,
+     "errors": [],
+     "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+     "turn_from_carried_max_deg": 0.0,
+     "segments_measured": 1,
+     "segments": 1,
+     "segments_not_measured": [],
+     "junctions_measured": 0
     }
    }
   }
  },
+ "plan_findings_on_holes": [],
  "meshes": {
   "chord_mm": 0.01,
   "angle_rad": 0.05,
   "merge_mm": 1e-05,
+  "summary": {
+   "parts": 76,
+   "usable": 76,
+   "not_usable": [],
+   "bound": "|mesh - B-rep volume| <= B-rep surface area x chord (0.01 mm)",
+   "worst_diff_over_bound": 0.0603653781,
+   "worst_rel_diff": 0.000103608147
+  },
   "parts": [
    {
     "name": "link_12",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 41827.3711,
     "brep_volume_mm3": 41829.9465,
+    "abs_diff_mm3": -2.57536829,
+    "bound_area_x_chord_mm3": 150.046481,
     "rel_diff": -6.15675731e-05
    },
    {
     "name": "link_23",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 154519.1,
     "brep_volume_mm3": 154523.461,
+    "abs_diff_mm3": -4.3616827,
+    "bound_area_x_chord_mm3": 475.621935,
     "rel_diff": -2.82266697e-05
    },
    {
     "name": "link_34",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 44267.6375,
     "brep_volume_mm3": 44270.7463,
+    "abs_diff_mm3": -3.10879297,
+    "bound_area_x_chord_mm3": 166.110509,
     "rel_diff": -7.02222852e-05
    },
    {
     "name": "link_45",
     "mesh_status": "NoError",
-    "mesh_volume_mm3": 173018.69,
+    "usable": true,
+    "mesh_volume_mm3": 173021.181,
     "brep_volume_mm3": 173025.874,
-    "rel_diff": -4.15154036e-05
+    "abs_diff_mm3": -4.69213887,
+    "bound_area_x_chord_mm3": 529.116967,
+    "rel_diff": -2.71181343e-05
    },
    {
     "name": "link_56",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 43133.4649,
     "brep_volume_mm3": 43136.0402,
+    "abs_diff_mm3": -2.57536829,
+    "bound_area_x_chord_mm3": 153.81406,
     "rel_diff": -5.97034005e-05
    },
    {
     "name": "link_67",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 45624.182,
     "brep_volume_mm3": 45627.3625,
+    "abs_diff_mm3": -3.1804498,
+    "bound_area_x_chord_mm3": 171.12767,
     "rel_diff": -6.97048794e-05
    },
    {
     "name": "A1 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A1 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A1 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A1 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": 7.27595761e-12,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": 4.11536064e-16
    },
    {
     "name": "A2 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A2 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": 0.0,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": 0.0
    },
    {
     "name": "A3 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A3 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": -1.8189894e-11,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": -1.02884016e-15
    },
    {
     "name": "A4 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A4 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": -1.45519152e-11,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": -8.23072128e-16
    },
    {
     "name": "A5 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A5 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": -1.45519152e-11,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": -8.23072128e-16
    },
    {
     "name": "A6 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A6 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840992,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": -3.63797881e-11,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": -2.05768032e-15
    },
    {
     "name": "A7 stator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 46944.6671,
     "brep_volume_mm3": 46949.5314,
+    "abs_diff_mm3": -4.86435394,
+    "bound_area_x_chord_mm3": 80.5818516,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A7 joint stop",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 134.713304,
     "brep_volume_mm3": 134.726023,
+    "abs_diff_mm3": -0.012718615,
+    "bound_area_x_chord_mm3": 1.62973849,
     "rel_diff": -9.44035514e-05
    },
    {
     "name": "A7 rotor face",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 407.108224,
     "brep_volume_mm3": 407.150408,
+    "abs_diff_mm3": -0.0421840991,
+    "bound_area_x_chord_mm3": 20.8099097,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A7 actuator",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 17680.0,
     "brep_volume_mm3": 17680.0,
+    "abs_diff_mm3": 3.63797881e-11,
+    "bound_area_x_chord_mm3": 41.68,
     "rel_diff": 2.05768032e-15
    },
    {
     "name": "A1 rotor M3 head 1 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A1 rotor M3 head 2 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A1 rotor M3 head 3 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A1 rotor M3 head 4 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 rotor M3 head 1 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 rotor M3 head 2 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 rotor M3 head 3 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 rotor M3 head 4 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 rotor M3 head 1 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 rotor M3 head 2 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 rotor M3 head 3 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 rotor M3 head 4 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 rotor M3 head 1 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 rotor M3 head 2 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 rotor M3 head 3 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 rotor M3 head 4 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 rotor M3 head 1 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 rotor M3 head 2 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 rotor M3 head 3 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 rotor M3 head 4 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 rotor M3 head 1 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 rotor M3 head 2 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 rotor M3 head 3 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 rotor M3 head 4 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 insert M3 head 1 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 insert M3 head 2 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A2 insert M3 head 3 (link_12)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 insert M3 head 1 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 insert M3 head 2 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A3 insert M3 head 3 (link_23)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 insert M3 head 1 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 insert M3 head 2 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A4 insert M3 head 3 (link_34)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 insert M3 head 1 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 insert M3 head 2 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A5 insert M3 head 3 (link_45)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 insert M3 head 1 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 insert M3 head 2 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A6 insert M3 head 3 (link_56)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A7 insert M3 head 1 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A7 insert M3 head 2 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    },
    {
     "name": "A7 insert M3 head 3 (link_67)",
     "mesh_status": "NoError",
+    "usable": true,
     "mesh_volume_mm3": 71.2674987,
     "brep_volume_mm3": 71.2748833,
+    "abs_diff_mm3": -0.00738465857,
+    "bound_area_x_chord_mm3": 0.993528677,
     "rel_diff": -0.000103608147
    }
   ]
  },
  "interference": {
   "drawn_pose": {
-   "pairs_tested": 108,
-   "face_contacts_or_zero": 95,
+   "pairs_total": 2850,
+   "pairs_apart": 2728,
+   "pairs_tested": 122,
+   "pairs_skipped_same_module_same_side": 0,
+   "pairs_checked": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     13
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     36
+    ],
+    [
+     0,
+     37
+    ],
+    [
+     0,
+     38
+    ],
+    [
+     0,
+     39
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     41
+    ],
+    [
+     0,
+     58
+    ],
+    [
+     0,
+     59
+    ],
+    [
+     0,
+     60
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     10
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     12
+    ],
+    [
+     1,
+     13
+    ],
+    [
+     1,
+     14
+    ],
+    [
+     1,
+     17
+    ],
+    [
+     1,
+     38
+    ],
+    [
+     1,
+     39
+    ],
+    [
+     1,
+     40
+    ],
+    [
+     1,
+     41
+    ],
+    [
+     1,
+     61
+    ],
+    [
+     1,
+     62
+    ],
+    [
+     1,
+     63
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     14
+    ],
+    [
+     2,
+     15
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     2,
+     17
+    ],
+    [
+     2,
+     18
+    ],
+    [
+     2,
+     19
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     2,
+     21
+    ],
+    [
+     2,
+     42
+    ],
+    [
+     2,
+     43
+    ],
+    [
+     2,
+     44
+    ],
+    [
+     2,
+     45
+    ],
+    [
+     2,
+     46
+    ],
+    [
+     2,
+     47
+    ],
+    [
+     2,
+     48
+    ],
+    [
+     2,
+     49
+    ],
+    [
+     2,
+     64
+    ],
+    [
+     2,
+     65
+    ],
+    [
+     2,
+     66
+    ],
+    [
+     3,
+     14
+    ],
+    [
+     3,
+     15
+    ],
+    [
+     3,
+     16
+    ],
+    [
+     3,
+     17
+    ],
+    [
+     3,
+     18
+    ],
+    [
+     3,
+     19
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     3,
+     21
+    ],
+    [
+     3,
+     22
+    ],
+    [
+     3,
+     25
+    ],
+    [
+     3,
+     42
+    ],
+    [
+     3,
+     43
+    ],
+    [
+     3,
+     44
+    ],
+    [
+     3,
+     45
+    ],
+    [
+     3,
+     46
+    ],
+    [
+     3,
+     47
+    ],
+    [
+     3,
+     48
+    ],
+    [
+     3,
+     49
+    ],
+    [
+     3,
+     67
+    ],
+    [
+     3,
+     68
+    ],
+    [
+     3,
+     69
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     22
+    ],
+    [
+     4,
+     23
+    ],
+    [
+     4,
+     24
+    ],
+    [
+     4,
+     26
+    ],
+    [
+     4,
+     27
+    ],
+    [
+     4,
+     28
+    ],
+    [
+     4,
+     29
+    ],
+    [
+     4,
+     50
+    ],
+    [
+     4,
+     51
+    ],
+    [
+     4,
+     52
+    ],
+    [
+     4,
+     53
+    ],
+    [
+     4,
+     54
+    ],
+    [
+     4,
+     55
+    ],
+    [
+     4,
+     56
+    ],
+    [
+     4,
+     57
+    ],
+    [
+     4,
+     70
+    ],
+    [
+     4,
+     71
+    ],
+    [
+     4,
+     72
+    ],
+    [
+     5,
+     26
+    ],
+    [
+     5,
+     27
+    ],
+    [
+     5,
+     28
+    ],
+    [
+     5,
+     29
+    ],
+    [
+     5,
+     30
+    ],
+    [
+     5,
+     31
+    ],
+    [
+     5,
+     32
+    ],
+    [
+     5,
+     33
+    ],
+    [
+     5,
+     54
+    ],
+    [
+     5,
+     55
+    ],
+    [
+     5,
+     56
+    ],
+    [
+     5,
+     57
+    ],
+    [
+     5,
+     73
+    ],
+    [
+     5,
+     74
+    ],
+    [
+     5,
+     75
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     18,
+     19
+    ],
+    [
+     18,
+     21
+    ],
+    [
+     22,
+     23
+    ],
+    [
+     22,
+     25
+    ],
+    [
+     26,
+     27
+    ],
+    [
+     26,
+     29
+    ],
+    [
+     30,
+     31
+    ],
+    [
+     30,
+     33
+    ]
+   ],
+   "not_checked": [],
+   "counts": {
+    "clear": 47,
+    "design": 19,
+    "contact": 55,
+    "stop contact": 1
+   },
    "rows": [
     {
-     "a": "link_23",
-     "b": "A2 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 0.0,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A4",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A4)"
     },
     {
-     "a": "link_67",
-     "b": "A6 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 4.54747351e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A1",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A1)"
     },
     {
-     "a": "link_34",
-     "b": "A3 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -9.09494702e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A2",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A2)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A5",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A5)"
+    },
+    {
+     "a": "A7 stator",
+     "b": "A7 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A7",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A7)"
+    },
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A3",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A3)"
+    },
+    {
+     "a": "A6 stator",
+     "b": "A6 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A6",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A6)"
     },
     {
      "a": "link_56",
      "b": "A5 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 1.25055521e-11,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
-     "a": "link_45",
-     "b": "A4 stator",
-     "volume_mm3": 2006.46749,
+     "a": "link_34",
+     "b": "A3 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 0.0,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
     },
     {
      "a": "link_12",
      "b": "A1 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 3.41060513e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_45",
+     "b": "A4 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
+    },
+    {
+     "a": "link_23",
+     "b": "A2 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
+    },
+    {
+     "a": "link_67",
+     "b": "A6 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
      "a": "link_23",
      "b": "A2 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -5.68434189e-14,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_45",
-     "b": "A4 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -5.68434189e-14,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
     },
     {
      "a": "link_67",
      "b": "A6 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 5.68434189e-14,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
-     "a": "link_56",
-     "b": "A5 rotor face",
-     "volume_mm3": 334.419302,
+     "a": "link_45",
+     "b": "A4 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.93267624e-12,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_34",
-     "b": "A3 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 6.25277607e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_12",
      "b": "A1 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.93267624e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_34",
+     "b": "A3 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
+    },
+    {
+     "a": "link_56",
+     "b": "A5 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
      "a": "link_45",
      "b": "A4 joint stop",
-     "volume_mm3": 26.0073025,
+     "mesh_mm3": 26.0073025,
+     "mesh_band_mm3": 0.584409482,
      "brep_mm3": 26.0099928,
+     "volume_mm3": 26.0099928,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 0.0,
-     "outside_bearing_room_mm3": 26.0073025,
+     "uncertainty_mm3": 0.584409482,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 26.0099928,
      "class": "stop contact"
     }
    ],
-   "pairs_skipped_same_module_same_side": 21,
    "brep_disagreements": 0,
-   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm); brep_mm3 = OpenCascade BRepAlgoAPI_Common on the same posed solids",
-   "clash_rule": "CLASH: overlap >= 1 mm3 between bodies that are not one module or a module and the link its own rotor carries; sliver: 0.001 to 1 mm3"
+   "face_contacts_or_zero": 102,
+   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm), band = overlap surface area x chord; OpenCascade BRepAlgoAPI_Common where the meshes overlap or come within 2 x chord; the B-rep number when both agree within the band, else the larger of the two, both kept",
+   "clash_rule": "CLASH: >= 1 mm3 outside any design zone (beyond the band when the engines agree); sliver: 0.001 to 1 mm3; design: inside the bearing room or the module envelope, by geometry",
+   "checked_rule": "pairs whose mesh boxes, padded by 2 x chord (0.02 mm), meet; parts with a mesh that is not a closed manifold make their pairs NOT CHECKED",
+   "pose_deg": {
+    "A1": 0.0,
+    "A2": 0.0,
+    "A3": 0.0,
+    "A4": 0.0,
+    "A5": 0.0,
+    "A6": 0.0,
+    "A7": 0.0
+   },
+   "source": "q = 0: the dump records no reference pose",
+   "outside_urdf_limits": [
+    "A4"
+   ]
   },
   "auto: every joint at 25% of its window": {
-   "pairs_tested": 203,
-   "face_contacts_or_zero": 191,
+   "pairs_total": 2850,
+   "pairs_apart": 2630,
+   "pairs_tested": 220,
+   "pairs_skipped_same_module_same_side": 0,
+   "pairs_checked": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     13
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     36
+    ],
+    [
+     0,
+     37
+    ],
+    [
+     0,
+     38
+    ],
+    [
+     0,
+     39
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     41
+    ],
+    [
+     0,
+     58
+    ],
+    [
+     0,
+     59
+    ],
+    [
+     0,
+     60
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     10
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     12
+    ],
+    [
+     1,
+     13
+    ],
+    [
+     1,
+     14
+    ],
+    [
+     1,
+     16
+    ],
+    [
+     1,
+     17
+    ],
+    [
+     1,
+     38
+    ],
+    [
+     1,
+     39
+    ],
+    [
+     1,
+     40
+    ],
+    [
+     1,
+     41
+    ],
+    [
+     1,
+     42
+    ],
+    [
+     1,
+     58
+    ],
+    [
+     1,
+     59
+    ],
+    [
+     1,
+     60
+    ],
+    [
+     1,
+     61
+    ],
+    [
+     1,
+     62
+    ],
+    [
+     1,
+     63
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     14
+    ],
+    [
+     2,
+     15
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     2,
+     17
+    ],
+    [
+     2,
+     18
+    ],
+    [
+     2,
+     19
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     2,
+     21
+    ],
+    [
+     2,
+     42
+    ],
+    [
+     2,
+     43
+    ],
+    [
+     2,
+     44
+    ],
+    [
+     2,
+     45
+    ],
+    [
+     2,
+     46
+    ],
+    [
+     2,
+     47
+    ],
+    [
+     2,
+     48
+    ],
+    [
+     2,
+     49
+    ],
+    [
+     2,
+     61
+    ],
+    [
+     2,
+     63
+    ],
+    [
+     2,
+     64
+    ],
+    [
+     2,
+     65
+    ],
+    [
+     2,
+     66
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     18
+    ],
+    [
+     3,
+     19
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     3,
+     21
+    ],
+    [
+     3,
+     22
+    ],
+    [
+     3,
+     23
+    ],
+    [
+     3,
+     24
+    ],
+    [
+     3,
+     25
+    ],
+    [
+     3,
+     46
+    ],
+    [
+     3,
+     47
+    ],
+    [
+     3,
+     48
+    ],
+    [
+     3,
+     49
+    ],
+    [
+     3,
+     51
+    ],
+    [
+     3,
+     52
+    ],
+    [
+     3,
+     65
+    ],
+    [
+     3,
+     67
+    ],
+    [
+     3,
+     68
+    ],
+    [
+     3,
+     69
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     22
+    ],
+    [
+     4,
+     23
+    ],
+    [
+     4,
+     24
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     4,
+     26
+    ],
+    [
+     4,
+     27
+    ],
+    [
+     4,
+     28
+    ],
+    [
+     4,
+     29
+    ],
+    [
+     4,
+     50
+    ],
+    [
+     4,
+     51
+    ],
+    [
+     4,
+     52
+    ],
+    [
+     4,
+     53
+    ],
+    [
+     4,
+     54
+    ],
+    [
+     4,
+     55
+    ],
+    [
+     4,
+     69
+    ],
+    [
+     4,
+     70
+    ],
+    [
+     4,
+     71
+    ],
+    [
+     4,
+     72
+    ],
+    [
+     5,
+     22
+    ],
+    [
+     5,
+     24
+    ],
+    [
+     5,
+     25
+    ],
+    [
+     5,
+     26
+    ],
+    [
+     5,
+     27
+    ],
+    [
+     5,
+     28
+    ],
+    [
+     5,
+     29
+    ],
+    [
+     5,
+     30
+    ],
+    [
+     5,
+     31
+    ],
+    [
+     5,
+     32
+    ],
+    [
+     5,
+     33
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     5,
+     52
+    ],
+    [
+     5,
+     54
+    ],
+    [
+     5,
+     55
+    ],
+    [
+     5,
+     56
+    ],
+    [
+     5,
+     57
+    ],
+    [
+     5,
+     72
+    ],
+    [
+     5,
+     73
+    ],
+    [
+     5,
+     74
+    ],
+    [
+     5,
+     75
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     14,
+     16
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     14,
+     42
+    ],
+    [
+     14,
+     43
+    ],
+    [
+     14,
+     44
+    ],
+    [
+     14,
+     45
+    ],
+    [
+     14,
+     61
+    ],
+    [
+     14,
+     62
+    ],
+    [
+     14,
+     63
+    ],
+    [
+     16,
+     17
+    ],
+    [
+     16,
+     42
+    ],
+    [
+     16,
+     43
+    ],
+    [
+     16,
+     44
+    ],
+    [
+     16,
+     45
+    ],
+    [
+     17,
+     61
+    ],
+    [
+     18,
+     19
+    ],
+    [
+     18,
+     20
+    ],
+    [
+     18,
+     21
+    ],
+    [
+     18,
+     46
+    ],
+    [
+     18,
+     47
+    ],
+    [
+     18,
+     48
+    ],
+    [
+     18,
+     49
+    ],
+    [
+     18,
+     64
+    ],
+    [
+     18,
+     65
+    ],
+    [
+     18,
+     66
+    ],
+    [
+     19,
+     20
+    ],
+    [
+     20,
+     21
+    ],
+    [
+     20,
+     46
+    ],
+    [
+     20,
+     47
+    ],
+    [
+     20,
+     48
+    ],
+    [
+     20,
+     49
+    ],
+    [
+     21,
+     47
+    ],
+    [
+     22,
+     23
+    ],
+    [
+     22,
+     24
+    ],
+    [
+     22,
+     25
+    ],
+    [
+     22,
+     26
+    ],
+    [
+     22,
+     28
+    ],
+    [
+     22,
+     29
+    ],
+    [
+     22,
+     50
+    ],
+    [
+     22,
+     51
+    ],
+    [
+     22,
+     52
+    ],
+    [
+     22,
+     53
+    ],
+    [
+     22,
+     67
+    ],
+    [
+     22,
+     68
+    ],
+    [
+     22,
+     69
+    ],
+    [
+     23,
+     24
+    ],
+    [
+     23,
+     25
+    ],
+    [
+     23,
+     26
+    ],
+    [
+     24,
+     25
+    ],
+    [
+     24,
+     26
+    ],
+    [
+     24,
+     28
+    ],
+    [
+     24,
+     29
+    ],
+    [
+     24,
+     50
+    ],
+    [
+     24,
+     51
+    ],
+    [
+     24,
+     52
+    ],
+    [
+     24,
+     53
+    ],
+    [
+     25,
+     52
+    ],
+    [
+     25,
+     67
+    ],
+    [
+     25,
+     69
+    ],
+    [
+     26,
+     27
+    ],
+    [
+     26,
+     28
+    ],
+    [
+     26,
+     29
+    ],
+    [
+     26,
+     50
+    ],
+    [
+     26,
+     53
+    ],
+    [
+     26,
+     54
+    ],
+    [
+     26,
+     55
+    ],
+    [
+     26,
+     56
+    ],
+    [
+     26,
+     57
+    ],
+    [
+     26,
+     70
+    ],
+    [
+     26,
+     71
+    ],
+    [
+     26,
+     72
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     29
+    ],
+    [
+     28,
+     29
+    ],
+    [
+     28,
+     54
+    ],
+    [
+     28,
+     55
+    ],
+    [
+     28,
+     56
+    ],
+    [
+     28,
+     57
+    ],
+    [
+     29,
+     53
+    ],
+    [
+     29,
+     54
+    ],
+    [
+     29,
+     70
+    ],
+    [
+     29,
+     72
+    ],
+    [
+     30,
+     31
+    ],
+    [
+     30,
+     32
+    ],
+    [
+     30,
+     33
+    ],
+    [
+     30,
+     73
+    ],
+    [
+     30,
+     75
+    ],
+    [
+     31,
+     32
+    ],
+    [
+     31,
+     33
+    ],
+    [
+     32,
+     33
+    ],
+    [
+     33,
+     73
+    ],
+    [
+     33,
+     74
+    ],
+    [
+     33,
+     75
+    ]
+   ],
+   "not_checked": [],
+   "counts": {
+    "clear": 146,
+    "design": 19,
+    "contact": 55
+   },
    "rows": [
     {
-     "a": "link_34",
-     "b": "A3 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 0.0,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A4",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A4)"
     },
     {
-     "a": "link_67",
-     "b": "A6 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -1.13686838e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A1",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A1)"
     },
     {
-     "a": "link_23",
-     "b": "A2 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -4.54747351e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A2",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A2)"
     },
     {
-     "a": "link_12",
-     "b": "A1 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 1.13686838e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A5",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A5)"
     },
     {
-     "a": "link_45",
-     "b": "A4 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A7 stator",
+     "b": "A7 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 2.04636308e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A7",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A7)"
+    },
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A3",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A3)"
+    },
+    {
+     "a": "A6 stator",
+     "b": "A6 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A6",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A6)"
     },
     {
      "a": "link_56",
      "b": "A5 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -1.13686838e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
      "a": "link_67",
-     "b": "A6 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
+     "b": "A6 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 1.90993887e-11,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
+    },
+    {
+     "a": "link_12",
+     "b": "A1 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_34",
+     "b": "A3 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
+    },
+    {
+     "a": "link_23",
+     "b": "A2 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
+    },
+    {
+     "a": "link_45",
+     "b": "A4 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_23",
      "b": "A2 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 1.13686838e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
+    },
+    {
+     "a": "link_67",
+     "b": "A6 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
      "a": "link_45",
      "b": "A4 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -2.38742359e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_12",
      "b": "A1 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -2.55795385e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
     },
     {
      "a": "link_34",
      "b": "A3 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 5.91171556e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
     },
     {
      "a": "link_56",
      "b": "A5 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.02886588e-11,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     }
    ],
-   "pairs_skipped_same_module_same_side": 21,
    "brep_disagreements": 0,
-   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm); brep_mm3 = OpenCascade BRepAlgoAPI_Common on the same posed solids",
-   "clash_rule": "CLASH: overlap >= 1 mm3 between bodies that are not one module or a module and the link its own rotor carries; sliver: 0.001 to 1 mm3",
+   "face_contacts_or_zero": 201,
+   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm), band = overlap surface area x chord; OpenCascade BRepAlgoAPI_Common where the meshes overlap or come within 2 x chord; the B-rep number when both agree within the band, else the larger of the two, both kept",
+   "clash_rule": "CLASH: >= 1 mm3 outside any design zone (beyond the band when the engines agree); sliver: 0.001 to 1 mm3; design: inside the bearing room or the module envelope, by geometry",
+   "checked_rule": "pairs whose mesh boxes, padded by 2 x chord (0.02 mm), meet; parts with a mesh that is not a closed manifold make their pairs NOT CHECKED",
    "pose_deg": {
     "A1": -82.5,
     "A2": -50.5005001,
@@ -4485,153 +8303,834 @@
     "A5": -82.5,
     "A6": 52.998596,
     "A7": -82.5
-   }
+   },
+   "source": "every joint at one fraction of its window",
+   "outside_urdf_limits": []
   },
   "auto: every joint at 50% of its window": {
-   "pairs_tested": 109,
-   "face_contacts_or_zero": 95,
+   "pairs_total": 2850,
+   "pairs_apart": 2727,
+   "pairs_tested": 123,
+   "pairs_skipped_same_module_same_side": 0,
+   "pairs_checked": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     13
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     36
+    ],
+    [
+     0,
+     37
+    ],
+    [
+     0,
+     38
+    ],
+    [
+     0,
+     39
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     41
+    ],
+    [
+     0,
+     58
+    ],
+    [
+     0,
+     59
+    ],
+    [
+     0,
+     60
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     10
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     12
+    ],
+    [
+     1,
+     13
+    ],
+    [
+     1,
+     14
+    ],
+    [
+     1,
+     17
+    ],
+    [
+     1,
+     38
+    ],
+    [
+     1,
+     39
+    ],
+    [
+     1,
+     40
+    ],
+    [
+     1,
+     41
+    ],
+    [
+     1,
+     61
+    ],
+    [
+     1,
+     62
+    ],
+    [
+     1,
+     63
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     14
+    ],
+    [
+     2,
+     15
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     2,
+     17
+    ],
+    [
+     2,
+     18
+    ],
+    [
+     2,
+     19
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     2,
+     21
+    ],
+    [
+     2,
+     42
+    ],
+    [
+     2,
+     43
+    ],
+    [
+     2,
+     44
+    ],
+    [
+     2,
+     45
+    ],
+    [
+     2,
+     46
+    ],
+    [
+     2,
+     47
+    ],
+    [
+     2,
+     48
+    ],
+    [
+     2,
+     49
+    ],
+    [
+     2,
+     64
+    ],
+    [
+     2,
+     65
+    ],
+    [
+     2,
+     66
+    ],
+    [
+     3,
+     18
+    ],
+    [
+     3,
+     19
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     3,
+     21
+    ],
+    [
+     3,
+     22
+    ],
+    [
+     3,
+     25
+    ],
+    [
+     3,
+     46
+    ],
+    [
+     3,
+     47
+    ],
+    [
+     3,
+     48
+    ],
+    [
+     3,
+     49
+    ],
+    [
+     3,
+     67
+    ],
+    [
+     3,
+     68
+    ],
+    [
+     3,
+     69
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     22
+    ],
+    [
+     4,
+     23
+    ],
+    [
+     4,
+     24
+    ],
+    [
+     4,
+     26
+    ],
+    [
+     4,
+     27
+    ],
+    [
+     4,
+     28
+    ],
+    [
+     4,
+     29
+    ],
+    [
+     4,
+     50
+    ],
+    [
+     4,
+     51
+    ],
+    [
+     4,
+     52
+    ],
+    [
+     4,
+     53
+    ],
+    [
+     4,
+     54
+    ],
+    [
+     4,
+     55
+    ],
+    [
+     4,
+     56
+    ],
+    [
+     4,
+     57
+    ],
+    [
+     4,
+     70
+    ],
+    [
+     4,
+     71
+    ],
+    [
+     4,
+     72
+    ],
+    [
+     5,
+     26
+    ],
+    [
+     5,
+     27
+    ],
+    [
+     5,
+     28
+    ],
+    [
+     5,
+     29
+    ],
+    [
+     5,
+     30
+    ],
+    [
+     5,
+     31
+    ],
+    [
+     5,
+     32
+    ],
+    [
+     5,
+     33
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     5,
+     52
+    ],
+    [
+     5,
+     53
+    ],
+    [
+     5,
+     54
+    ],
+    [
+     5,
+     55
+    ],
+    [
+     5,
+     56
+    ],
+    [
+     5,
+     57
+    ],
+    [
+     5,
+     73
+    ],
+    [
+     5,
+     74
+    ],
+    [
+     5,
+     75
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     18,
+     19
+    ],
+    [
+     18,
+     21
+    ],
+    [
+     22,
+     23
+    ],
+    [
+     22,
+     25
+    ],
+    [
+     26,
+     27
+    ],
+    [
+     26,
+     29
+    ],
+    [
+     30,
+     31
+    ],
+    [
+     30,
+     32
+    ],
+    [
+     30,
+     33
+    ],
+    [
+     30,
+     73
+    ],
+    [
+     30,
+     74
+    ],
+    [
+     32,
+     33
+    ],
+    [
+     33,
+     75
+    ]
+   ],
+   "not_checked": [],
+   "counts": {
+    "clear": 47,
+    "design": 19,
+    "contact": 55,
+    "CLASH": 2
+   },
    "rows": [
     {
-     "a": "link_23",
-     "b": "A2 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 0.0,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A4",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A4)"
     },
     {
-     "a": "link_67",
-     "b": "A6 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 2.27373675e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A1",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A1)"
     },
     {
-     "a": "link_45",
-     "b": "A4 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 4.54747351e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A2",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A2)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A5",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A5)"
+    },
+    {
+     "a": "A7 stator",
+     "b": "A7 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A7",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A7)"
+    },
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A3",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A3)"
+    },
+    {
+     "a": "A6 stator",
+     "b": "A6 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A6",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A6)"
     },
     {
      "a": "link_34",
      "b": "A3 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -9.09494702e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
     },
     {
      "a": "link_12",
      "b": "A1 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 3.41060513e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_23",
+     "b": "A2 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
+    },
+    {
+     "a": "link_45",
+     "b": "A4 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
+    },
+    {
+     "a": "link_67",
+     "b": "A6 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
      "a": "link_56",
      "b": "A5 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 3.63797881e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
      "a": "link_23",
      "b": "A2 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -5.68434189e-14,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_45",
-     "b": "A4 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -5.68434189e-14,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
     },
     {
      "a": "link_67",
      "b": "A6 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -5.68434189e-14,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
-     "a": "link_34",
-     "b": "A3 rotor face",
-     "volume_mm3": 334.419302,
+     "a": "link_45",
+     "b": "A4 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 6.25277607e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_12",
      "b": "A1 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.93267624e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_34",
+     "b": "A3 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
     },
     {
      "a": "link_56",
      "b": "A5 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.98951966e-11,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
      "a": "link_56",
      "b": "link_67",
-     "volume_mm3": 255.783315,
+     "mesh_mm3": 255.783315,
+     "mesh_band_mm3": 3.09378307,
      "brep_mm3": 255.781345,
+     "volume_mm3": 255.781345,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 3.09378307,
+     "outside_zone_mm3": 255.781345,
      "class": "CLASH"
     },
     {
      "a": "link_67",
      "b": "A5 rotor M3 head 1 (link_56)",
-     "volume_mm3": 36.8447359,
+     "mesh_mm3": 36.8447359,
+     "mesh_band_mm3": 0.753953481,
      "brep_mm3": 36.8485536,
+     "volume_mm3": 36.8485536,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 0.753953481,
+     "outside_zone_mm3": 36.8485536,
      "class": "CLASH"
     }
    ],
-   "pairs_skipped_same_module_same_side": 21,
    "brep_disagreements": 0,
-   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm); brep_mm3 = OpenCascade BRepAlgoAPI_Common on the same posed solids",
-   "clash_rule": "CLASH: overlap >= 1 mm3 between bodies that are not one module or a module and the link its own rotor carries; sliver: 0.001 to 1 mm3",
+   "face_contacts_or_zero": 102,
+   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm), band = overlap surface area x chord; OpenCascade BRepAlgoAPI_Common where the meshes overlap or come within 2 x chord; the B-rep number when both agree within the band, else the larger of the two, both kept",
+   "clash_rule": "CLASH: >= 1 mm3 outside any design zone (beyond the band when the engines agree); sliver: 0.001 to 1 mm3; design: inside the bearing room or the module envelope, by geometry",
+   "checked_rule": "pairs whose mesh boxes, padded by 2 x chord (0.02 mm), meet; parts with a mesh that is not a closed manifold make their pairs NOT CHECKED",
    "pose_deg": {
     "A1": 0.0,
     "A2": 0.0,
@@ -4640,169 +9139,1292 @@
     "A5": 0.0,
     "A6": 106.999868,
     "A7": 0.0
-   }
+   },
+   "source": "every joint at one fraction of its window",
+   "outside_urdf_limits": []
   },
   "auto: every joint at 75% of its window": {
-   "pairs_tested": 215,
-   "face_contacts_or_zero": 199,
+   "pairs_total": 2850,
+   "pairs_apart": 2619,
+   "pairs_tested": 231,
+   "pairs_skipped_same_module_same_side": 0,
+   "pairs_checked": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     0,
+     8
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     11
+    ],
+    [
+     0,
+     12
+    ],
+    [
+     0,
+     13
+    ],
+    [
+     0,
+     34
+    ],
+    [
+     0,
+     35
+    ],
+    [
+     0,
+     36
+    ],
+    [
+     0,
+     37
+    ],
+    [
+     0,
+     38
+    ],
+    [
+     0,
+     39
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     0,
+     41
+    ],
+    [
+     0,
+     58
+    ],
+    [
+     0,
+     59
+    ],
+    [
+     0,
+     60
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     10
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     1,
+     12
+    ],
+    [
+     1,
+     13
+    ],
+    [
+     1,
+     14
+    ],
+    [
+     1,
+     16
+    ],
+    [
+     1,
+     17
+    ],
+    [
+     1,
+     18
+    ],
+    [
+     1,
+     21
+    ],
+    [
+     1,
+     38
+    ],
+    [
+     1,
+     39
+    ],
+    [
+     1,
+     40
+    ],
+    [
+     1,
+     41
+    ],
+    [
+     1,
+     44
+    ],
+    [
+     1,
+     58
+    ],
+    [
+     1,
+     59
+    ],
+    [
+     1,
+     60
+    ],
+    [
+     1,
+     61
+    ],
+    [
+     1,
+     62
+    ],
+    [
+     1,
+     63
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     14
+    ],
+    [
+     2,
+     15
+    ],
+    [
+     2,
+     16
+    ],
+    [
+     2,
+     17
+    ],
+    [
+     2,
+     18
+    ],
+    [
+     2,
+     19
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     2,
+     21
+    ],
+    [
+     2,
+     42
+    ],
+    [
+     2,
+     43
+    ],
+    [
+     2,
+     44
+    ],
+    [
+     2,
+     45
+    ],
+    [
+     2,
+     47
+    ],
+    [
+     2,
+     48
+    ],
+    [
+     2,
+     49
+    ],
+    [
+     2,
+     64
+    ],
+    [
+     2,
+     65
+    ],
+    [
+     2,
+     66
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     18
+    ],
+    [
+     3,
+     19
+    ],
+    [
+     3,
+     20
+    ],
+    [
+     3,
+     21
+    ],
+    [
+     3,
+     22
+    ],
+    [
+     3,
+     24
+    ],
+    [
+     3,
+     25
+    ],
+    [
+     3,
+     26
+    ],
+    [
+     3,
+     29
+    ],
+    [
+     3,
+     46
+    ],
+    [
+     3,
+     47
+    ],
+    [
+     3,
+     48
+    ],
+    [
+     3,
+     49
+    ],
+    [
+     3,
+     50
+    ],
+    [
+     3,
+     53
+    ],
+    [
+     3,
+     64
+    ],
+    [
+     3,
+     66
+    ],
+    [
+     3,
+     67
+    ],
+    [
+     3,
+     68
+    ],
+    [
+     3,
+     69
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     22
+    ],
+    [
+     4,
+     23
+    ],
+    [
+     4,
+     24
+    ],
+    [
+     4,
+     25
+    ],
+    [
+     4,
+     26
+    ],
+    [
+     4,
+     27
+    ],
+    [
+     4,
+     28
+    ],
+    [
+     4,
+     29
+    ],
+    [
+     4,
+     33
+    ],
+    [
+     4,
+     50
+    ],
+    [
+     4,
+     51
+    ],
+    [
+     4,
+     52
+    ],
+    [
+     4,
+     53
+    ],
+    [
+     4,
+     56
+    ],
+    [
+     4,
+     57
+    ],
+    [
+     4,
+     67
+    ],
+    [
+     4,
+     70
+    ],
+    [
+     4,
+     71
+    ],
+    [
+     4,
+     72
+    ],
+    [
+     5,
+     22
+    ],
+    [
+     5,
+     23
+    ],
+    [
+     5,
+     24
+    ],
+    [
+     5,
+     25
+    ],
+    [
+     5,
+     26
+    ],
+    [
+     5,
+     27
+    ],
+    [
+     5,
+     28
+    ],
+    [
+     5,
+     29
+    ],
+    [
+     5,
+     30
+    ],
+    [
+     5,
+     31
+    ],
+    [
+     5,
+     32
+    ],
+    [
+     5,
+     33
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     5,
+     51
+    ],
+    [
+     5,
+     52
+    ],
+    [
+     5,
+     53
+    ],
+    [
+     5,
+     54
+    ],
+    [
+     5,
+     55
+    ],
+    [
+     5,
+     56
+    ],
+    [
+     5,
+     57
+    ],
+    [
+     5,
+     70
+    ],
+    [
+     5,
+     73
+    ],
+    [
+     5,
+     74
+    ],
+    [
+     5,
+     75
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     10,
+     11
+    ],
+    [
+     10,
+     12
+    ],
+    [
+     10,
+     13
+    ],
+    [
+     14,
+     15
+    ],
+    [
+     14,
+     16
+    ],
+    [
+     14,
+     17
+    ],
+    [
+     14,
+     42
+    ],
+    [
+     14,
+     43
+    ],
+    [
+     14,
+     44
+    ],
+    [
+     14,
+     45
+    ],
+    [
+     14,
+     61
+    ],
+    [
+     14,
+     62
+    ],
+    [
+     14,
+     63
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     16,
+     17
+    ],
+    [
+     16,
+     42
+    ],
+    [
+     16,
+     43
+    ],
+    [
+     16,
+     44
+    ],
+    [
+     16,
+     45
+    ],
+    [
+     17,
+     62
+    ],
+    [
+     18,
+     19
+    ],
+    [
+     18,
+     20
+    ],
+    [
+     18,
+     21
+    ],
+    [
+     18,
+     46
+    ],
+    [
+     18,
+     47
+    ],
+    [
+     18,
+     48
+    ],
+    [
+     18,
+     49
+    ],
+    [
+     18,
+     64
+    ],
+    [
+     18,
+     65
+    ],
+    [
+     18,
+     66
+    ],
+    [
+     20,
+     21
+    ],
+    [
+     20,
+     46
+    ],
+    [
+     20,
+     47
+    ],
+    [
+     20,
+     48
+    ],
+    [
+     20,
+     49
+    ],
+    [
+     21,
+     64
+    ],
+    [
+     21,
+     65
+    ],
+    [
+     22,
+     23
+    ],
+    [
+     22,
+     24
+    ],
+    [
+     22,
+     25
+    ],
+    [
+     22,
+     26
+    ],
+    [
+     22,
+     28
+    ],
+    [
+     22,
+     29
+    ],
+    [
+     22,
+     50
+    ],
+    [
+     22,
+     51
+    ],
+    [
+     22,
+     52
+    ],
+    [
+     22,
+     53
+    ],
+    [
+     22,
+     57
+    ],
+    [
+     22,
+     67
+    ],
+    [
+     22,
+     68
+    ],
+    [
+     22,
+     69
+    ],
+    [
+     23,
+     24
+    ],
+    [
+     24,
+     25
+    ],
+    [
+     24,
+     26
+    ],
+    [
+     24,
+     28
+    ],
+    [
+     24,
+     29
+    ],
+    [
+     24,
+     50
+    ],
+    [
+     24,
+     51
+    ],
+    [
+     24,
+     52
+    ],
+    [
+     24,
+     53
+    ],
+    [
+     25,
+     26
+    ],
+    [
+     25,
+     29
+    ],
+    [
+     25,
+     50
+    ],
+    [
+     25,
+     53
+    ],
+    [
+     25,
+     67
+    ],
+    [
+     25,
+     68
+    ],
+    [
+     25,
+     69
+    ],
+    [
+     26,
+     27
+    ],
+    [
+     26,
+     28
+    ],
+    [
+     26,
+     29
+    ],
+    [
+     26,
+     50
+    ],
+    [
+     26,
+     51
+    ],
+    [
+     26,
+     53
+    ],
+    [
+     26,
+     54
+    ],
+    [
+     26,
+     55
+    ],
+    [
+     26,
+     56
+    ],
+    [
+     26,
+     57
+    ],
+    [
+     26,
+     70
+    ],
+    [
+     26,
+     71
+    ],
+    [
+     26,
+     72
+    ],
+    [
+     27,
+     28
+    ],
+    [
+     27,
+     29
+    ],
+    [
+     28,
+     29
+    ],
+    [
+     28,
+     54
+    ],
+    [
+     28,
+     55
+    ],
+    [
+     28,
+     56
+    ],
+    [
+     28,
+     57
+    ],
+    [
+     29,
+     53
+    ],
+    [
+     29,
+     56
+    ],
+    [
+     29,
+     57
+    ],
+    [
+     29,
+     70
+    ],
+    [
+     29,
+     71
+    ],
+    [
+     29,
+     72
+    ],
+    [
+     30,
+     31
+    ],
+    [
+     30,
+     32
+    ],
+    [
+     30,
+     33
+    ],
+    [
+     30,
+     73
+    ],
+    [
+     30,
+     74
+    ],
+    [
+     30,
+     75
+    ],
+    [
+     31,
+     33
+    ],
+    [
+     32,
+     33
+    ],
+    [
+     33,
+     73
+    ],
+    [
+     33,
+     75
+    ]
+   ],
+   "not_checked": [],
+   "counts": {
+    "clear": 153,
+    "design": 19,
+    "contact": 55,
+    "CLASH": 4
+   },
    "rows": [
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A4",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A4)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A1",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A1)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A2",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A2)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A5",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A5)"
+    },
+    {
+     "a": "A7 stator",
+     "b": "A7 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A7",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A7)"
+    },
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A3",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A3)"
+    },
+    {
+     "a": "A6 stator",
+     "b": "A6 actuator",
+     "mesh_mm3": 9520.0,
+     "mesh_band_mm3": 28.72,
+     "brep_mm3": 9520.0,
+     "volume_mm3": 9520.0,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 28.72,
+     "zone": "module envelope of A6",
+     "in_zone_mm3": 9520.0,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the module envelope of A6)"
+    },
     {
      "a": "link_67",
      "b": "A6 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 2.27373675e-13,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_56",
-     "b": "A5 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -7.04858394e-12,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_34",
-     "b": "A3 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 2.72848411e-12,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_23",
-     "b": "A2 stator",
-     "volume_mm3": 2006.46749,
-     "brep_mm3": 2006.84369,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 9.09494702e-13,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
     },
     {
      "a": "link_45",
      "b": "A4 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": 1.13686838e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_12",
      "b": "A1 stator",
-     "volume_mm3": 2006.46749,
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
      "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 2006.46749,
-     "outside_bearing_room_mm3": -1.59161573e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_56",
+     "b": "A5 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
+    },
+    {
+     "a": "link_34",
+     "b": "A3 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
+    },
+    {
+     "a": "link_23",
+     "b": "A2 stator",
+     "mesh_mm3": 2006.46749,
+     "mesh_band_mm3": 23.4838431,
+     "brep_mm3": 2006.84369,
+     "volume_mm3": 2006.84369,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 23.4838431,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 2006.84369,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
     },
     {
      "a": "link_56",
      "b": "link_67",
-     "volume_mm3": 525.359158,
+     "mesh_mm3": 525.359158,
+     "mesh_band_mm3": 6.36952517,
      "brep_mm3": 525.318183,
+     "volume_mm3": 525.318183,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 6.36952517,
+     "outside_zone_mm3": 525.318183,
      "class": "CLASH"
-    },
-    {
-     "a": "link_56",
-     "b": "A5 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -2.70574674e-11,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_45",
-     "b": "A4 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.00044417e-11,
-     "class": "design (bearing room)"
     },
     {
      "a": "link_23",
      "b": "A2 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 2.84217094e-12,
-     "class": "design (bearing room)"
-    },
-    {
-     "a": "link_34",
-     "b": "A3 rotor face",
-     "volume_mm3": 334.419302,
-     "brep_mm3": 334.453954,
-     "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -1.36424205e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A2",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A2)"
     },
     {
      "a": "link_67",
      "b": "A6 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": -2.25099939e-11,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A6",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A6)"
+    },
+    {
+     "a": "link_45",
+     "b": "A4 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A4",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A4)"
     },
     {
      "a": "link_12",
      "b": "A1 rotor face",
-     "volume_mm3": 334.419302,
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
      "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
-     "in_bearing_room_mm3": 334.419302,
-     "outside_bearing_room_mm3": 3.0127012e-12,
-     "class": "design (bearing room)"
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A1",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A1)"
+    },
+    {
+     "a": "link_34",
+     "b": "A3 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A3",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A3)"
+    },
+    {
+     "a": "link_56",
+     "b": "A5 rotor face",
+     "mesh_mm3": 334.419302,
+     "mesh_band_mm3": 17.5075995,
+     "brep_mm3": 334.453954,
+     "volume_mm3": 334.453954,
+     "method": "B-rep boolean (the mesh agrees within its band)",
+     "engines_agree": true,
+     "uncertainty_mm3": 17.5075995,
+     "zone": "bearing room of A5",
+     "in_zone_mm3": 334.453954,
+     "outside_zone_mm3": 0.0,
+     "class": "design (inside the bearing room of A5)"
     },
     {
      "a": "link_67",
      "b": "A5 rotor M3 head 3 (link_56)",
-     "volume_mm3": 71.2674987,
+     "mesh_mm3": 71.2674987,
+     "mesh_band_mm3": 0.993466019,
      "brep_mm3": 71.2748833,
+     "volume_mm3": 71.2748833,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 0.993466019,
+     "outside_zone_mm3": 71.2748833,
      "class": "CLASH"
     },
     {
      "a": "link_67",
      "b": "A5 rotor M3 head 1 (link_56)",
-     "volume_mm3": 37.6548416,
+     "mesh_mm3": 37.6548416,
+     "mesh_band_mm3": 0.762677885,
      "brep_mm3": 37.6587435,
+     "volume_mm3": 37.6587435,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 0.762677885,
+     "outside_zone_mm3": 37.6587435,
      "class": "CLASH"
     },
     {
      "a": "link_67",
      "b": "A5 rotor face",
-     "volume_mm3": 10.3514207,
+     "mesh_mm3": 10.3514207,
+     "mesh_band_mm3": 0.675933134,
      "brep_mm3": 10.3514207,
+     "volume_mm3": 10.3514207,
+     "method": "B-rep boolean (the mesh agrees within its band)",
      "engines_agree": true,
+     "uncertainty_mm3": 0.675933134,
+     "outside_zone_mm3": 10.3514207,
      "class": "CLASH"
     }
    ],
-   "pairs_skipped_same_module_same_side": 21,
    "brep_disagreements": 0,
-   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm); brep_mm3 = OpenCascade BRepAlgoAPI_Common on the same posed solids",
-   "clash_rule": "CLASH: overlap >= 1 mm3 between bodies that are not one module or a module and the link its own rotor carries; sliver: 0.001 to 1 mm3",
+   "face_contacts_or_zero": 208,
+   "engine": "mesh boolean (manifold3d) on the kernel tessellation (chord 0.01 mm), band = overlap surface area x chord; OpenCascade BRepAlgoAPI_Common where the meshes overlap or come within 2 x chord; the B-rep number when both agree within the band, else the larger of the two, both kept",
+   "clash_rule": "CLASH: >= 1 mm3 outside any design zone (beyond the band when the engines agree); sliver: 0.001 to 1 mm3; design: inside the bearing room or the module envelope, by geometry",
+   "checked_rule": "pairs whose mesh boxes, padded by 2 x chord (0.02 mm), meet; parts with a mesh that is not a closed manifold make their pairs NOT CHECKED",
    "pose_deg": {
     "A1": 82.5,
     "A2": 50.5005001,
@@ -4811,7 +10433,9 @@
     "A5": 82.5,
     "A6": 161.00114,
     "A7": 82.5
-   }
+   },
+   "source": "every joint at one fraction of its window",
+   "outside_urdf_limits": []
   }
  },
  "windows_deg": {
@@ -4954,8 +10578,78 @@
    "pass": true
   }
  ],
+ "checks": {
+  "axes_vs_urdf": {
+   "state": "PASS",
+   "axis_deg": 7.86958849e-15,
+   "line_mm": 1.56591831e-13,
+   "slide_mm": 1.13686838e-13,
+   "modules_measured": 7,
+   "not_measured": []
+  },
+  "module_order": {
+   "state": "PASS"
+  },
+  "urdf_sha256": {
+   "state": "PASS"
+  },
+  "link_features": {
+   "state": "PASS",
+   "parts_measured": 6
+  },
+  "meshes": {
+   "state": "PASS"
+  },
+  "interference": {
+   "state": "PASS",
+   "poses": 4,
+   "note": "clashes are findings about the plan, not failures of the build"
+  },
+  "stops": {
+   "state": "PASS",
+   "joints": 6
+  }
+ },
+ "failures": [],
+ "partial": false,
+ "result": "COMPLETE: every part the plan names is built and every check that ran passed",
+ "exit_code": 0,
  "step": "gen-v0__franka_panda.step",
- "step_bytes": 1992011,
+ "step_bytes": 1931035,
+ "caption": [
+  [
+   "gen-v0 franka_panda, built headless (build123d) from scores/gen-v0__criteria-v0/dumps/franka_panda.plan.json",
+   null
+  ],
+  [
+   "pose: q = 0: the dump records no reference pose = (A1 0, A2 0, A3 0, A4 0, A5 0, A6 0, A7 0) deg",
+   null
+  ],
+  [
+   "joints outside their URDF range at this pose: A4 0 (range -176 .. -3.999)",
+   "red"
+  ],
+  [
+   "dump status 'partial'",
+   null
+  ],
+  [
+   "not in the plan: end link (gen-v0 has an end link only for G1's right arm (BuildArmGen.G1_SPEC end_link); the generic spec has )",
+   null
+  ],
+  [
+   "module: stand-in from the dump's module block (stator, joint stop, rotor face, actuator box); M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); gen-v0's planner has no head model; no fillets, no labels",
+   null
+  ],
+  [
+   "the dump's stored section normals differ from the carried frame (the ribbon is drawn with the carried one, as the scorer judges it): link_45 14.74 deg",
+   "red"
+  ],
+  [
+   "build: COMPLETE: every part the plan names is built and every check that ran passed",
+   null
+  ]
+ ],
  "views": [
   "gen-v0__franka_panda_iso.png",
   "gen-v0__franka_panda_iso_back.png",
@@ -4966,30 +10660,62 @@
   "gen-v0__franka_panda_base.png",
   "gen-v0__franka_panda_wrist.png"
  ],
- "time_s": 17.5404541,
+ "time_s": 17.4407458,
  "summary": {
+  "result": "COMPLETE: every part the plan names is built and every check that ran passed",
+  "exit_code": 0,
+  "dump_status": "partial",
   "parts": 76,
-  "all_parts_one_valid_closed_solid": true,
-  "missing": [
-   "end link"
-  ],
+  "states": {
+   "REFUSED_BY_PLANNER": [],
+   "BUILDER_FAILURE": [],
+   "INVALID_SOLID": [],
+   "NOT_DRAWN": [],
+   "NOT_IN_PLAN": [
+    "end link"
+   ]
+  },
+  "checks": {
+   "axes_vs_urdf": "PASS",
+   "module_order": "PASS",
+   "urdf_sha256": "PASS",
+   "link_features": "PASS",
+   "meshes": "PASS",
+   "interference": "PASS",
+   "stops": "PASS"
+  },
+  "failures": [],
   "axis_vs_urdf_max_deg": 7.86958849e-15,
   "origin_off_urdf_axis_max_mm": 1.56591831e-13,
   "slide_vs_plan_max_mm": 1.13686838e-13,
   "link_holes_max_pos_err_mm": 9.09300248e-15,
   "link_holes_missing": 0,
-  "ribbon_sections_measured": [
-   [
-    52.0,
-    8.0
-   ],
-   [
-    52.0,
-    8.0
-   ]
-  ],
+  "end_radii_vs_plan_max_mm": 0.0,
+  "section_stations_measured": "34 of 42",
+  "section_segments_measured": "14 of 14",
+  "section_turn_from_carried_max_deg": 7.10542736e-14,
+  "section_size_err_max_mm": 1.27897692e-13,
+  "junctions_measured": "8 of 8",
+  "junction_step_max_deg": 2.84217094e-14,
+  "dump_normals_off_carried": {
+   "link_45": 14.7444005
+  },
+  "plan_findings_on_holes": [],
+  "meshes": "76 of 76 usable; worst |mesh - B-rep| / (area x chord) 0.0604",
   "interference": {
    "drawn_pose": {
+    "pose_deg": {
+     "A1": 0.0,
+     "A2": 0.0,
+     "A3": 0.0,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 0.0,
+     "A7": 0.0
+    },
+    "source": "q = 0: the dump records no reference pose",
+    "pairs_checked": 122,
+    "not_checked": 0,
     "clashes": [],
     "slivers": 0,
     "stop_contacts": [
@@ -4998,12 +10724,36 @@
     "brep_disagreements": 0
    },
    "auto: every joint at 25% of its window": {
+    "pose_deg": {
+     "A1": -82.5,
+     "A2": -50.5005001,
+     "A3": -82.5,
+     "A4": -133.000693,
+     "A5": -82.5,
+     "A6": 52.998596,
+     "A7": -82.5
+    },
+    "source": "every joint at one fraction of its window",
+    "pairs_checked": 220,
+    "not_checked": 0,
     "clashes": [],
     "slivers": 0,
     "stop_contacts": [],
     "brep_disagreements": 0
    },
    "auto: every joint at 50% of its window": {
+    "pose_deg": {
+     "A1": 0.0,
+     "A2": 0.0,
+     "A3": 0.0,
+     "A4": -90.0002105,
+     "A5": 0.0,
+     "A6": 106.999868,
+     "A7": 0.0
+    },
+    "source": "every joint at one fraction of its window",
+    "pairs_checked": 123,
+    "not_checked": 0,
     "clashes": [
      "link_56 x link_67 255.8 mm3",
      "link_67 x A5 rotor M3 head 1 (link_56) 36.8 mm3"
@@ -5013,8 +10763,20 @@
     "brep_disagreements": 0
    },
    "auto: every joint at 75% of its window": {
+    "pose_deg": {
+     "A1": 82.5,
+     "A2": 50.5005001,
+     "A3": 82.5,
+     "A4": -46.9997279,
+     "A5": 82.5,
+     "A6": 161.00114,
+     "A7": 82.5
+    },
+    "source": "every joint at one fraction of its window",
+    "pairs_checked": 231,
+    "not_checked": 0,
     "clashes": [
-     "link_56 x link_67 525.4 mm3",
+     "link_56 x link_67 525.3 mm3",
      "link_67 x A5 rotor M3 head 3 (link_56) 71.3 mm3",
      "link_67 x A5 rotor M3 head 1 (link_56) 37.7 mm3",
      "link_67 x A5 rotor face 10.4 mm3"

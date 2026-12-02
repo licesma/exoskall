@@ -88,11 +88,17 @@ def merge(V, T, tol=MERGE):
 
 
 def manifold_of(shape, tol=TOL, ang=ANG):
-    """(Manifold, status text, mesh volume) of a solid."""
+    """(Manifold, status text, mesh volume) of a solid. Status 'NoError' is a closed
+    two-manifold (manifold3d's own check); anything else is named."""
     import manifold3d as mf
-    V, T, bad = tessellate(shape, tol, ang)
-    V, T = merge(V, T)
-    m = mf.Manifold(mf.Mesh64(vert_properties=V, tri_verts=T.astype(np.uint64)))
+    try:
+        V, T, bad = tessellate(shape, tol, ang)
+        if not len(T):
+            return mf.Manifold(), 'Empty (no triangles)', 0.0
+        V, T = merge(V, T)
+        m = mf.Manifold(mf.Mesh64(vert_properties=V, tri_verts=T.astype(np.uint64)))
+    except Exception as e:
+        return mf.Manifold(), 'MeshError (%s: %s)' % (type(e).__name__, e), 0.0
     st = str(m.status()).split('.')[-1]
     if bad:
         st += ' (%d faces not triangulated)' % bad
@@ -106,24 +112,54 @@ def affine(M):
 
 
 class MeshSet(object):
-    """One closed mesh per part at q = 0, moved per pose."""
+    """One closed mesh per part at q = 0, moved per pose. EXO-713: a mesh is USABLE only when
+    manifold3d reads it as a closed two-manifold with every face triangulated, and its volume
+    is within the bound of its B-rep volume: |mesh - B-rep| <= B-rep surface area x chord
+    (every mesh point lies within one chord of the true surface). A part whose mesh is not
+    usable makes its pairs NOT CHECKED."""
 
     def __init__(self, parts, tol=TOL, ang=ANG):
         self.parts = parts
-        self.m, self.status, self.vol = [], [], []
+        self.tol = tol
+        self.m, self.status, self.vol, self.usable, self.bound, self.brep_vol = [], [], [], [], [], []
         for p in parts:
             m, st, v = manifold_of(p.shape, tol, ang)
+            try:
+                bv, area = p.shape.volume, p.shape.area
+            except Exception:
+                bv, area = None, None
+            bound = area * tol if area else None
+            ok = (st == 'NoError' and v > 0 and bv is not None and bound is not None
+                  and abs(v - bv) <= bound)
+            if st == 'NoError' and not ok:
+                st = 'NoError, but mesh volume %.6g is off the B-rep volume %s by more than area x chord %s' % (
+                    v, '%.6g' % bv if bv is not None else '?', '%.4g' % bound if bound else '?')
             self.m.append(m)
             self.status.append(st)
             self.vol.append(v)
+            self.usable.append(ok)
+            self.bound.append(bound)
+            self.brep_vol.append(bv)
 
     def posed(self, i, M):
         return self.m[i].transform(affine(M))
 
     def report(self):
         out = []
-        for p, st, v in zip(self.parts, self.status, self.vol):
-            bv = p.shape.volume
-            out.append({'name': p.name, 'mesh_status': st, 'mesh_volume_mm3': v,
-                        'brep_volume_mm3': bv, 'rel_diff': (v - bv) / bv if bv else None})
+        for p, st, v, bv, bd, ok in zip(self.parts, self.status, self.vol, self.brep_vol, self.bound, self.usable):
+            out.append({'name': p.name, 'mesh_status': st, 'usable': ok, 'mesh_volume_mm3': v,
+                        'brep_volume_mm3': bv, 'abs_diff_mm3': (v - bv) if bv is not None else None,
+                        'bound_area_x_chord_mm3': bd,
+                        'rel_diff': (v - bv) / bv if bv else None})
         return out
+
+    def summary(self):
+        rows = self.report()
+        within = [r for r in rows if r['usable']]
+        worst = max((abs(r['abs_diff_mm3']) / r['bound_area_x_chord_mm3'] for r in rows
+                     if r['abs_diff_mm3'] is not None and r['bound_area_x_chord_mm3']), default=None)
+        return {'parts': len(rows), 'usable': len(within),
+                'not_usable': [(r['name'], r['mesh_status']) for r in rows if not r['usable']],
+                'bound': '|mesh - B-rep volume| <= B-rep surface area x chord (%.3g mm)' % self.tol,
+                'worst_diff_over_bound': worst,
+                'worst_rel_diff': max((abs(r['rel_diff']) for r in rows if r['rel_diff'] is not None), default=None)}

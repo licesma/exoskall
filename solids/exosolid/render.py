@@ -11,10 +11,88 @@ import numpy as np
 
 from . import geom as G
 
-LEGEND = [('link', 'links'), ('end_link', 'end link'), ('stator', 'module stator'),
-          ('rotor', 'module rotor face'), ('actuator', 'actuator (XL330 box)'),
-          ('joint_stop', 'joint stop and link stop'), ('rotor_head', 'screw heads'),
+LEGEND = [('link', 'links'), ('end_link', 'end link'), ('stator', 'module stator (stand-in)'),
+          ('rotor', 'module rotor face (stand-in)'), ('actuator', 'actuator box (stand-in)'),
+          ('module_step', 'module (from its STEP)'),
+          ('joint_stop', 'joint stop and link stop'), ('rotor_head', 'M3 screw heads'),
           ('tool_box', 'tool box (reference)')]
+
+
+def _wrap(text, width):
+    words, lines, cur = text.split(' '), [], ''
+    for w in words:
+        if cur and len(cur) + 1 + len(w) > width:
+            lines.append(cur)
+            cur = '   ' + w
+        else:
+            cur = (cur + ' ' + w) if cur else w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def caption_lines(rep, d, source, pose_text):
+    """What every picture states (EXO-713): generator and arm; the pose drawn and what it is;
+    joints outside their URDF range there; parts refused, failed, invalid or not drawn, by name,
+    and what floats because of them; the module model; no fillets, no labels; the dump's status
+    as it gives it; the result of the build; stored section normals off the carried frame.
+    [(text, colour key)], colour 'red' for what is wrong or missing."""
+    out = []
+    tag, arm = rep.get('planner_tag'), rep.get('arm')
+    out.append(('%s %s, built headless (build123d) from %s' % (tag, arm, rep.get('dump')), None))
+    pose = rep.get('pose') or {}
+    q = pose.get('drawn_deg') or {}
+    out.append(('pose: %s = (%s) deg' % (pose.get('drawn_is'), ', '.join('%s %.4g' % (k, v) for k, v in q.items())), None))
+    oor = pose.get('outside_urdf_limits') or []
+    if oor:
+        out.append(('joints outside their URDF range at this pose: %s' % ', '.join(
+            '%s %.4g (range %.4g .. %.4g)' % (r['joint'], r['deg'], r['lower'], r['upper']) for r in oor), 'red'))
+    else:
+        out.append(('every joint inside its URDF range at this pose', None))
+    st = '; '.join(x for x in ('dump status %r' % rep.get('dump_status'),
+                               'planner_plan_status %r' % rep['planner_plan_status'] if rep.get('planner_plan_status') else '')
+                   if x)
+    out.append((st, None))
+    inv = rep.get('inventory') or []
+    by = {}
+    for r in inv:
+        by.setdefault(r['state'], []).append(r)
+    labels = [m['label'] for m in d.get('modules') or []]
+    for state, txt in (('REFUSED_BY_PLANNER', 'refused by the planner'), ('BUILDER_FAILURE', 'NOT BUILT (builder failure)'),
+                       ('INVALID_SOLID', 'invalid solid'), ('NOT_DRAWN', 'not drawn')):
+        if by.get(state):
+            out.append(('%s: %s' % (txt, ', '.join(r['part'] for r in by[state] if r.get('kind') != 'tool_box'
+                                                   or state != 'REFUSED_BY_PLANNER') or
+                                    ', '.join(r['part'] for r in by[state])), 'red'))
+    if by.get('NOT_IN_PLAN'):
+        out.append(('not in the plan: %s' % '; '.join('%s (%s)' % (r['part'], (r.get('why') or '')[:100])
+                                                      for r in by['NOT_IN_PLAN']), None))
+    E = d.get('end_link')
+    lost = dict((L['name'], L) for L in d.get('links') or [] if L['name'] in
+                [r['part'] for r in by.get('REFUSED_BY_PLANNER', []) + by.get('BUILDER_FAILURE', [])])
+    for nm, L in lost.items():
+        if L.get('b') in labels:
+            k = labels.index(L['b'])
+            after = labels[k:] + ([E['name']] if isinstance(E, dict) and E.get('status') == 'planned' else [])
+            out.append(('no %s between %s and %s: %s drawn at the planned frames with no link holding them '
+                        '(they float in the picture)' % (nm, L['a'], L['b'], ', '.join(after)), 'red'))
+    if isinstance(E, dict) and E.get('name') in [r['part'] for r in by.get('REFUSED_BY_PLANNER', []) + by.get('BUILDER_FAILURE', [])]:
+        out.append(('no end link on %s (%s)' % (E.get('a'), E.get('reason') or 'not built'), 'red'))
+    out.append(('module: %s; %s; no fillets, no labels' % (
+        'stand-in from the dump\'s module block (stator, joint stop, rotor face, actuator box)'
+        if rep.get('module_is_stand_in') else rep.get('module_model'), rep.get('screw_heads') or 'screw heads'), None))
+    off = rep.get('dump_normals_off_carried') or {}
+    if off:
+        out.append(('the dump\'s stored section normals differ from the carried frame (the ribbon is drawn with the '
+                    'carried one, as the scorer judges it): %s' % ', '.join('%s %.2f deg' % kv for kv in sorted(off.items())),
+                    'red'))
+    hf = rep.get('plan_findings_on_holes') or []
+    if hf:
+        out.append(('plan finding, screw access blocked (material over the hole): %s' % ', '.join(
+            ' '.join(f.split(' ')[:3]) for f in hf), 'red'))
+    res = rep.get('result') or ''
+    out.append(('build: %s' % res, 'red' if res.startswith(('FAIL', 'PARTIAL')) else None))
+    return out
 
 
 def _pv():
@@ -151,13 +229,21 @@ class Scene(object):
         dr = ImageDraw.Draw(q)
         font = ImageFont.load_default(size=16)
         if title:
-            dr.text((10, 8), title, fill=idx[(0, 0, 0)], font=font)
+            items = title if isinstance(title, list) else [(title, None)]
+            y = 6
+            width = max(40, int(size[0] / 8.6))
+            for text, col in items:
+                for ln in _wrap(text, width):
+                    tw = dr.textlength(ln, font=font)
+                    dr.rectangle([6, y, 12 + tw, y + 18], fill=idx[(255, 255, 255)])
+                    dr.text((9, y), ln, fill=idx[(242, 13, 13)] if col == 'red' else idx[(0, 0, 0)], font=font)
+                    y += 19
         if legend:
             kinds = set(p.kind for p, _m, _c, _o in self.items if p.kind not in hide)
             rows = [(lab, k) for k, lab in LEGEND if k in kinds or (k == 'joint_stop' and 'link' in kinds)]
             if highlight is not None:
                 rows.append(('overlap volume', None))
-            x0, y0 = size[0] - 230, size[1] - 20 * len(rows) - 10
+            x0, y0 = size[0] - 270, size[1] - 20 * len(rows) - 10
             dr.rectangle([x0 - 8, y0 - 6, size[0] - 4, size[1] - 4], fill=idx[(255, 255, 255)],
                          outline=idx[(180, 180, 180)])
             for i, (lab, k) in enumerate(rows):
@@ -174,10 +260,8 @@ def standard_views(scene, parts, M, d, out_dir, prefix, title):
     import os
     mods = d['modules']
     origin = {}
-    for p in parts:
-        if p.kind == 'stator':
-            F = p.meta['frame']
-            origin[p.meta['joint']] = (p.body, F)
+    for k, m in enumerate(mods):                       # module k's frame rides body k (its stator side)
+        origin[m['label']] = (k, (m['R'], m['t']))
     pts, mod_pts = [], {}
     for lab, (b, F) in origin.items():
         R, t = F
@@ -194,13 +278,15 @@ def standard_views(scene, parts, M, d, out_dir, prefix, title):
     out = []
     views = [('iso', (1.0, 1.0, 0.7)), ('iso_back', (-1.0, -1.0, 0.7)), ('side', (0.0, 1.0, 0.0)),
              ('side_other', (0.0, -1.0, 0.0)), ('top', (0.0, 0.0, 1.0)), ('front', (1.0, 0.0, 0.0))]
+    def cap(view):
+        return list(title) + [('view: %s' % view, None)] if isinstance(title, list) else '%s: %s' % (title, view)
     for nm, dv in views:
         up = (0.0, 1.0, 0.0) if nm == 'top' else (0.0, 0.0, 1.0)
         out.append(scene.shot(os.path.join(out_dir, '%s_%s.png' % (prefix, nm)), dv, pts, 45.0, up=up,
-                              title='%s: %s' % (title, nm)))
+                              title=cap(nm)))
     base = [mod_pts[labels[0]][0]] + list(mod_pts[labels[1]]) if len(labels) > 1 else list(mod_pts[labels[0]])
     out.append(scene.shot(os.path.join(out_dir, '%s_base.png' % prefix), (1.0, 0.8, 0.5), base, 42.0,
-                          title='%s: base (%s, %s)' % (title, labels[0], labels[1] if len(labels) > 1 else '')))
+                          title=cap('base (%s, %s)' % (labels[0], labels[1] if len(labels) > 1 else ''))))
     wl = labels[-3:]
     wrist = []
     for lab in wl:
@@ -210,7 +296,7 @@ def standard_views(scene, parts, M, d, out_dir, prefix, title):
             bb = G.motion(p.shape, M[p.body]).bounding_box()
             wrist += [[bb.min.X, bb.min.Y, bb.min.Z], [bb.max.X, bb.max.Y, bb.max.Z]]
     out.append(scene.shot(os.path.join(out_dir, '%s_wrist.png' % prefix), (1.0, 0.9, 0.6), wrist, 42.0,
-                          title='%s: wrist end (%s)' % (title, ', '.join(wl)), hide=('tool_box',)))
+                          title=cap('wrist end (%s), tool box hidden' % ', '.join(wl)), hide=('tool_box',)))
     return out
 
 

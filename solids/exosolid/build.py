@@ -1,4 +1,12 @@
-"""One arm from one plan dump: parts, pose, checks, STEP, PNG views, JSON report."""
+"""One arm from one plan dump: parts, pose, checks, STEP, PNG views, JSON report.
+
+EXO-713: every part the plan names is accounted for (`inventory`), in one of the states
+BUILT, REFUSED_BY_PLANNER (the dump says so), BUILDER_FAILURE, INVALID_SOLID, NOT_IN_PLAN or
+NOT_DRAWN (a screw head whose carrier was lost); every check is PASS, FAIL or NOT_PERFORMED
+with its reason. The run FAILS (exit 1, a FAIL line, the outputs marked partial) on a builder
+failure, an invalid solid, a failed own check or an interference pair NOT CHECKED; a planner
+refusal alone gives exit 0, labelled partial.
+"""
 import json
 import math
 import os
@@ -14,6 +22,10 @@ from . import parts as P
 from . import pose as K
 from . import urdf as U
 
+EXIT_OK, EXIT_FAIL, EXIT_INPUT, EXIT_NOT_BUILT = 0, 1, 2, 3
+WITNESS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'witness_poses.json')
+SLIDE_TOL_MM = 1e-5
+
 
 def _round(x, nd=6):
     """Floats to 9 significant digits (small residuals stay visible), nan and inf to None."""
@@ -26,45 +38,166 @@ def _round(x, nd=6):
     return x
 
 
+# ---------------- the summary ----------------
+
+def _max(rows, key):
+    vals = [r[key] for r in rows if isinstance(r.get(key), (int, float))]
+    return max(vals) if vals else None
+
+
 def summarize(rep):
-    """The few numbers to read first, all taken from the rest of the report."""
-    out = {'parts': len(rep.get('parts') or []),
-           'all_parts_one_valid_closed_solid': rep.get('all_parts_one_valid_closed_solid'),
-           'missing': [m['part'] for m in rep.get('missing') or []]}
+    """The few numbers to read first, all taken from the rest of the report. A measurement
+    that did not run is named NOT MEASURED with its reason, never shown as a zero error."""
+    inv = rep.get('inventory') or []
+    out = {'result': rep.get('result'), 'exit_code': rep.get('exit_code'),
+           'dump_status': rep.get('dump_status'),
+           'parts': len(rep.get('parts') or []),
+           'states': dict((s, [r['part'] for r in inv if r['state'] == s])
+                          for s in ('REFUSED_BY_PLANNER', 'BUILDER_FAILURE', 'INVALID_SOLID', 'NOT_DRAWN', 'NOT_IN_PLAN')),
+           'checks': dict((k, v.get('state') + (': ' + v['why'] if v.get('why') else ''))
+                          for k, v in (rep.get('checks') or {}).items()),
+           'failures': rep.get('failures') or []}
     meas = rep.get('measured') or {}
-    ax = list(meas.get('module_axes_at_drawn_pose') or []) + list(
+    ax = list(meas.get('module_axes_at_drawn_pose') or []) + list(meas.get('module_axes_at_q0') or []) + list(
         (meas.get('module_axes_at_probe_pose') or {}).get('rows') or [])
-    if ax:
-        out['axis_vs_urdf_max_deg'] = max(a.get('axis_vs_urdf_deg', 0.0) for a in ax)
-        out['origin_off_urdf_axis_max_mm'] = max(a.get('origin_off_urdf_axis_mm', 0.0) for a in ax)
-        sl = [abs(a['slide_measured_mm'] - a['slide_plan_mm']) for a in ax if 'slide_plan_mm' in a]
-        out['slide_vs_plan_max_mm'] = max(sl) if sl else None
-    holes, missing, secs = 0.0, 0, []
-    for _n, m in (meas.get('links') or {}).items():
+    ax_ok = [a for a in ax if 'axis_vs_urdf_deg' in a]
+    ax_not = [a for a in ax if 'axis_vs_urdf_deg' not in a]
+    if ax_ok:
+        out['axis_vs_urdf_max_deg'] = _max(ax_ok, 'axis_vs_urdf_deg')
+        out['origin_off_urdf_axis_max_mm'] = _max(ax_ok, 'origin_off_urdf_axis_mm')
+        sl = [abs(a['slide_measured_mm'] - a['slide_plan_mm']) for a in ax_ok if 'slide_plan_mm' in a]
+        out['slide_vs_plan_max_mm'] = max(sl) if sl else 'NOT MEASURED'
+    else:
+        out['axis_vs_urdf_max_deg'] = 'NOT MEASURED'
+    if ax_not:
+        out['axes_not_measured'] = sorted(set('%s: %s' % (a.get('joint'), a.get('not_measured') or a.get('error'))
+                                              for a in ax_not))
+    holes, missing, not_meas, sec = [], 0, [], []
+    turn, step, n_st, n_meas, n_j, n_jm, n_seg, n_segm = [], [], 0, 0, 0, 0, 0, 0
+    radii = []
+    for nm, m in sorted((meas.get('links') or {}).items()):
+        if 'error' in m:
+            not_meas.append('%s: %s' % (nm, m['error']))
+            continue
         for k in ('rotor_holes', 'counterbores', 'insert_holes'):
-            if k in m:
-                holes = max(holes, m[k]['max_pos_err_mm'])
-                missing += m[k]['missing']
-        sec = m.get('section') or {}
-        if 'width_mm' in sec:
-            secs.append((sec['width_mm'], sec['thickness_mm']))
-    out['link_holes_max_pos_err_mm'] = holes
-    out['link_holes_missing'] = missing
-    out['ribbon_sections_measured'] = secs
+            h = m.get(k) or {}
+            if h.get('max_pos_err_mm') is not None:
+                holes.append(h['max_pos_err_mm'])
+            missing += h.get('missing', 0)
+        for k in ('journal', 'pad'):
+            if m.get(k + '_r_mm') is None:
+                not_meas.append('%s: %s radius not found where it should be' % (nm, k))
+            else:
+                radii.append(abs(m[k + '_r_mm'] - m[k + '_r_plan_mm']))
+        s = m.get('section') or {}
+        n_st += s.get('n_stations', 0)
+        n_meas += s.get('n_measured', 0)
+        n_seg += s.get('segments', 0)
+        n_segm += s.get('segments_measured', 0)
+        n_j += len(s.get('junctions') or [])
+        n_jm += s.get('junctions_measured', 0)
+        if s.get('turn_from_carried_max_deg') is not None:
+            turn.append(s['turn_from_carried_max_deg'])
+        if s.get('width_err_max_mm') is not None:
+            sec.append((s.get('width_err_max_mm'), s.get('thickness_err_max_mm')))
+        if s.get('junction_step_max_deg') is not None:
+            step.append(s['junction_step_max_deg'])
+    if meas.get('links') is not None:
+        out['link_holes_max_pos_err_mm'] = max(holes) if holes else 'NOT MEASURED'
+        out['link_holes_missing'] = missing
+        out['end_radii_vs_plan_max_mm'] = max(radii) if radii else 'NOT MEASURED'
+        out['section_stations_measured'] = '%d of %d' % (n_meas, n_st)
+        out['section_segments_measured'] = '%d of %d' % (n_segm, n_seg)
+        out['section_turn_from_carried_max_deg'] = max(turn) if turn else 'NOT MEASURED'
+        out['section_size_err_max_mm'] = (max(max(abs(a or 0), abs(b or 0)) for a, b in sec) if sec else 'NOT MEASURED')
+        out['junctions_measured'] = '%d of %d' % (n_jm, n_j)
+        out['junction_step_max_deg'] = max(step) if step else 'NOT MEASURED'
+    else:
+        out['links_measured'] = 'NOT MEASURED'
+    if not_meas:
+        out['link_measures_not_done'] = not_meas
+    out['dump_normals_off_carried'] = rep.get('dump_normals_off_carried') or {}
+    out['plan_findings_on_holes'] = rep.get('plan_findings_on_holes') or []
+    ms = rep.get('meshes') or {}
+    if ms:
+        out['meshes'] = '%s of %s usable; worst |mesh - B-rep| / (area x chord) %s' % (
+            ms.get('summary', {}).get('usable'), ms.get('summary', {}).get('parts'),
+            '%.3g' % ms['summary']['worst_diff_over_bound'] if ms.get('summary', {}).get('worst_diff_over_bound') is not None else '?')
     poses = {}
     for k, v in (rep.get('interference') or {}).items():
+        if 'not_performed' in v:
+            poses[k] = 'NOT PERFORMED: %s' % v['not_performed']
+            continue
         rows = v['rows']
-        poses[k] = {'clashes': ['%s x %s %.1f mm3' % (r['a'], r['b'], r['volume_mm3'])
+        poses[k] = {'pose_deg': v.get('pose_deg'), 'source': v.get('source'),
+                    'pairs_checked': v.get('pairs_tested'),
+                    'not_checked': len(v.get('not_checked') or []),
+                    'clashes': ['%s x %s %.1f mm3' % (r['a'], r['b'], r['outside_zone_mm3'])
                                 for r in rows if r['class'].startswith('CLASH')],
                     'slivers': len([r for r in rows if r['class'].startswith('sliver')]),
                     'stop_contacts': ['%s x %s %.2f mm3' % (r['a'], r['b'], r['volume_mm3'])
                                       for r in rows if r['class'] == 'stop contact'],
                     'brep_disagreements': v.get('brep_disagreements')}
-    out['interference'] = poses
-    st = rep.get('stops') or []
-    out['stops_pass'] = '%d of %d' % (sum(1 for x in st if x['pass']), len(st))
+    out['interference'] = poses if poses else 'NOT PERFORMED'
+    st = rep.get('stops')
+    if st is None:
+        out['stops_pass'] = 'NOT MEASURED'
+    else:
+        out['stops_pass'] = '%d of %d' % (sum(1 for x in st if x.get('pass')), len(st))
     return out
 
+
+def summary_lines(rep):
+    """The printed summary: one line per state and check, then RESULT."""
+    s = rep.get('summary') or summarize(rep)
+    lines = ['%s %s (dump status %r): %s' % (rep.get('planner_tag'), rep.get('arm'), rep.get('dump_status'),
+                                            rep.get('result'))]
+    st = s.get('states') or {}
+    lines.append('  parts: %d built (%d planned links and end link: %d built)' % (
+        sum(1 for r in rep.get('inventory') or [] if r['state'] == 'BUILT'),
+        sum(1 for r in rep.get('inventory') or [] if r['kind'] in ('link', 'end_link') and r['state'] != 'NOT_IN_PLAN'),
+        sum(1 for r in rep.get('inventory') or [] if r['kind'] in ('link', 'end_link') and r['state'] == 'BUILT')))
+    pose = rep.get('pose') or {}
+    if pose:
+        oor = pose.get('outside_urdf_limits') or []
+        lines.append('  pose drawn: %s; %s' % (pose.get('drawn_is'), 'outside the URDF range: %s' % ', '.join(
+            '%s %.4g (%.4g .. %.4g)' % (r['joint'], r['deg'], r['lower'], r['upper']) for r in oor)
+            if oor else 'every joint inside its URDF range'))
+    for k in ('REFUSED_BY_PLANNER', 'BUILDER_FAILURE', 'INVALID_SOLID', 'NOT_DRAWN', 'NOT_IN_PLAN'):
+        if st.get(k):
+            why = dict((r['part'], r.get('why')) for r in rep.get('inventory') or [])
+            lines.append('  %s: %s' % (k.lower().replace('_', ' '), '; '.join('%s (%s)' % (n, (why.get(n) or '')[:160])
+                                                                             for n in st[k])))
+    for k, v in (s.get('checks') or {}).items():
+        lines.append('  check %s: %s' % (k, v))
+    for k in ('axis_vs_urdf_max_deg', 'link_holes_missing', 'section_segments_measured', 'section_stations_measured',
+              'section_turn_from_carried_max_deg', 'junctions_measured', 'junction_step_max_deg', 'meshes', 'stops_pass'):
+        if k in s:
+            lines.append('  %s: %s' % (k, s[k]))
+    off = s.get('dump_normals_off_carried') or {}
+    if off:
+        lines.append('  the dump\'s stored section normals differ from the carried frame (drawn carried): %s'
+                     % ', '.join('%s %.2f deg' % (k, v) for k, v in sorted(off.items())))
+    for f in s.get('plan_findings_on_holes') or []:
+        lines.append('  plan finding: %s' % f)
+    inter = s.get('interference')
+    if isinstance(inter, dict):
+        for k, v in inter.items():
+            if isinstance(v, str):
+                lines.append('  interference %s: %s' % (k, v))
+            else:
+                lines.append('  interference %s: %d pairs checked, %d not checked, clashes %s'
+                             % (k, v['pairs_checked'] or 0, v['not_checked'], v['clashes'] or 'none'))
+    else:
+        lines.append('  interference: %s' % inter)
+    if rep.get('failures'):
+        lines.append('FAIL: %s' % '; '.join(rep['failures']))
+    else:
+        lines.append(rep.get('result') if rep.get('partial') else 'OK: %s' % rep.get('result'))
+    return lines
+
+
+# ---------------- windows and poses ----------------
 
 def windows_deg(d, kin):
     """Each joint's travel window (deg): the planner's stop window where the dump has one, else
@@ -83,51 +216,184 @@ def windows_deg(d, kin):
     return out
 
 
-def build_parts(d, module_step=None):
-    """All parts of the arm at q = 0, and what the plan lacks."""
+def witness_poses(d, ref):
+    """The collision witnesses the dump itself records (EXO-713), as full poses: the planner's
+    range gate (single joints lost, with their first touching pose; neighbour pairs and triples
+    with a contact pose; the reference pose when something touches there) and the planner's
+    interference list at its reference; plus the poses of solids/witness_poses.json for this
+    arm. [{'key', 'pose_deg', 'source', 'planner_touching'}]."""
+    out = []
+    labels = [m['label'] for m in d['modules']]
+    gate = d.get('planner_range_gate') if isinstance(d.get('planner_range_gate'), dict) else {}
+    base = dict(ref)
+    for lab, v in (gate.get('reference_deg') or {}).items():
+        if lab in base and isinstance(v, (int, float)) and math.isfinite(v):
+            base[lab] = float(v)
+
+    def add(key, pose, source, touching):
+        q = dict(base)
+        for lab, v in pose.items():
+            if lab in q and isinstance(v, (int, float)) and math.isfinite(v):
+                q[lab] = float(v)
+        for w in out:
+            if all(abs(w['pose_deg'][k] - q[k]) < 1e-9 for k in labels):
+                w['source'] += '; ' + source
+                w['planner_touching'] += [t for t in touching if t not in w['planner_touching']]
+                return
+        out.append({'key': key, 'pose_deg': q, 'source': source, 'planner_touching': list(touching)})
+    home = list(gate.get('home') or []) + [t for t in (d.get('planner_interference') or []) if isinstance(t, list)]
+    if home:
+        add('witness: planner reference pose', {}, 'planner_range_gate.home / planner_interference', home)
+    for lab, j in sorted((gate.get('joints') or {}).items()):
+        for k, lost in enumerate(j.get('lost') or []):
+            if isinstance(lost, dict) and lost.get('witness_deg') is not None:
+                add('witness: %s %.4g' % (lab, lost['witness_deg']), {lab: lost['witness_deg']},
+                    'planner_range_gate.joints.%s.lost[%d].witness_deg' % (lab, k), lost.get('touching') or [])
+    for grp in ('pairs', 'triples'):
+        for k, row in enumerate(gate.get(grp) or []):
+            w = (row or {}).get('witness') if isinstance(row, dict) else None
+            if w and isinstance(w.get('pose_deg'), dict):
+                add('witness: %s' % ', '.join('%s %.4g' % kv for kv in sorted(w['pose_deg'].items())),
+                    w['pose_deg'], 'planner_range_gate.%s[%d].witness' % (grp, k), w.get('touching') or [])
+    for k, row in enumerate(gate.get('poses') or []):
+        if isinstance(row, dict) and isinstance(row.get('pose_deg'), dict):
+            add('witness: gate pose %d' % k, row['pose_deg'], 'planner_range_gate.poses[%d]' % k, row.get('touching') or [])
+    try:
+        with open(WITNESS_FILE) as fh:
+            extra = json.load(fh).get('poses') or []
+    except (OSError, ValueError):
+        extra = []
+    for e in extra:
+        if e.get('tag') == D.tag(d) and e.get('arm') == d.get('arm'):
+            v = e['pose_deg']
+            pose = dict(zip(labels, v)) if isinstance(v, list) else v
+            q = dict((lab, float(pose.get(lab, 0.0))) for lab in labels)
+            out.append({'key': 'witness: %s' % ', '.join('%g' % q[lab] for lab in labels), 'pose_deg': q,
+                        'source': 'solids/witness_poses.json: %s' % e.get('source'), 'planner_touching': []})
+    return out
+
+
+def proxy_parts(name, parts):
+    """Our part names for one of the planner's proxy names ('link_A12.plate', 'A6.stator',
+    'A1.pad', 'end_A6.tool', 'A1.rotorheads', 'link_A56.insertheads', 'A2.xl330')."""
+    obj, _dot, piece = name.partition('.')
+    if obj.startswith('link_') or obj.startswith('end_'):
+        if piece == 'tool':
+            return [p.name for p in parts if p.kind == 'tool_box' and p.meta.get('a') and p.name.startswith(obj)]
+        if piece == 'insertheads':
+            return [p.name for p in parts if p.kind == 'insert_head' and p.meta.get('carrier') == obj]
+        return [p.name for p in parts if p.name == obj]
+    if piece in ('pad', 'fusedtop', 'stop', 'top'):
+        return [p.name for p in parts if p.kind in ('link', 'end_link') and p.meta.get('a') == obj]
+    if piece == 'rotorheads':
+        return [p.name for p in parts if p.kind == 'rotor_head' and p.meta.get('joint') == obj]
+    kind = {'stator': 'stator', 'jointstop': 'joint_stop', 'rotorface': 'rotor', 'xl330': 'actuator'}.get(piece)
+    return [p.name for p in parts if p.meta.get('joint') == obj and (p.kind == kind or (kind and p.kind == 'module_step'))]
+
+
+def replay(res, touching, parts):
+    """The planner's touching pairs at a witness pose against the solids' rows there."""
+    out = []
+    for pair in touching:
+        if not (isinstance(pair, (list, tuple)) and len(pair) == 2):
+            continue
+        A, B = proxy_parts(pair[0], parts), proxy_parts(pair[1], parts)
+        hits = [r for r in res['rows'] if (r['a'] in A and r['b'] in B) or (r['a'] in B and r['b'] in A)]
+        best = max(hits, key=lambda r: r.get('outside_zone_mm3') or r.get('volume_mm3') or 0.0) if hits else None
+        out.append({'planner_pair': list(pair), 'solid_parts': [A, B],
+                    'solids': ('%s x %s: %s, %.4g mm3 (%.4g outside any design zone)'
+                               % (best['a'], best['b'], best['class'], best['volume_mm3'] or 0.0,
+                                  best.get('outside_zone_mm3') or 0.0) if best and best.get('volume_mm3') is not None
+                               else (best['class'] if best else
+                                     'no overlap on the solids' if A and B else 'no such part drawn'))})
+    return out
+
+
+# ---------------- parts ----------------
+
+def build_parts(d, module_step=None, module_map=None, source=None):
+    """All parts of the arm at q = 0, and the inventory of what the plan names.
+    Returns (parts, missing, source, inventory); `missing` (the first version's list) holds the
+    inventory rows that are not BUILT."""
     mods = D.module_by_label(d)
-    parts, missing = [], []
+    parts, inv = [], []
     links = d.get('links') or []
+    built = set()
     for L in links:
-        if L['status'] != 'planned':
-            missing.append({'part': L['name'], 'why': 'refused by the planner: %s' % L.get('reason')})
+        if L.get('status') != 'planned':
+            inv.append({'part': L['name'], 'kind': 'link', 'state': 'REFUSED_BY_PLANNER',
+                        'why': 'refused by the planner: %s' % L.get('reason')})
+            continue
+        why = D.link_problems(d, L)
+        if why:
+            inv.append({'part': L['name'], 'kind': 'link', 'state': 'BUILDER_FAILURE',
+                        'why': 'the dump\'s link cannot be built: %s' % why})
             continue
         try:
             parts.append(P.build_link(d, L, mods))
+            built.add(L['name'])
+            inv.append({'part': L['name'], 'kind': 'link', 'state': 'BUILT'})
         except Exception as e:
-            missing.append({'part': L['name'], 'why': 'the builder failed: %s: %s' % (type(e).__name__, e),
-                            'trace': traceback.format_exc()[-1500:]})
+            inv.append({'part': L['name'], 'kind': 'link', 'state': 'BUILDER_FAILURE',
+                        'why': 'the builder failed: %s: %s' % (type(e).__name__, e),
+                        'trace': traceback.format_exc()[-1500:]})
     E = D.end_link(d)
     if E is None:
-        missing.append({'part': 'end link', 'why': d.get('end_mount_why') or 'the plan has no end link'})
+        inv.append({'part': 'end link', 'kind': 'end_link', 'state': 'NOT_IN_PLAN',
+                    'why': d.get('end_mount_why') or 'the plan has no end link'})
     elif E.get('status') != 'planned':
-        missing.append({'part': E['name'], 'why': 'refused by the planner: %s' % E.get('reason')})
+        inv.append({'part': E['name'], 'kind': 'end_link', 'state': 'REFUSED_BY_PLANNER',
+                    'why': 'refused by the planner: %s' % E.get('reason')})
+        if D.tool_of(E):
+            inv.append({'part': '%s tool box (reference)' % E['name'], 'kind': 'tool_box',
+                        'state': 'REFUSED_BY_PLANNER', 'why': 'its end link was refused by the planner'})
     else:
+        why = D.end_link_problems(d, E)
         try:
+            if why:
+                raise D.DumpError(why)
             parts.append(P.build_end_link(d, E))
+            built.add(E['name'])
+            inv.append({'part': E['name'], 'kind': 'end_link', 'state': 'BUILT'})
         except Exception as e:
-            missing.append({'part': E['name'], 'why': 'the builder failed: %s: %s' % (type(e).__name__, e),
-                            'trace': traceback.format_exc()[-1500:]})
-        t = P.build_tool(d, E)
+            inv.append({'part': E['name'], 'kind': 'end_link', 'state': 'BUILDER_FAILURE',
+                        'why': 'the builder failed: %s: %s' % (type(e).__name__, e),
+                        'trace': traceback.format_exc()[-1500:]})
+        t = None
+        try:
+            t = P.build_tool(d, E)
+        except Exception as e:
+            inv.append({'part': '%s tool box (reference)' % E['name'], 'kind': 'tool_box',
+                        'state': 'BUILDER_FAILURE', 'why': 'the builder failed: %s: %s' % (type(e).__name__, e)})
         if t is not None:
             parts.append(t)
-        else:
-            missing.append({'part': '%s tool box' % E['name'], 'why': 'no tool box in this dump (gen-v3 adds it)'})
-    source = P.StepModule(module_step) if module_step else P.StandInModule(P.module_numbers(d))
-    parts += P.build_modules(d, source)
-    # a real module STEP carries its own rotor bolts; the insert screws are in no module model
-    parts += P.build_heads(d, links, E if E is not None and E.get('status') == 'planned' else None,
-                           rotor_heads=not module_step)
-    return parts, missing, source
+            inv.append({'part': t.name, 'kind': 'tool_box', 'state': 'BUILT'})
+        elif not any(r['kind'] == 'tool_box' for r in inv):
+            inv.append({'part': '%s tool box' % E['name'], 'kind': 'tool_box', 'state': 'NOT_IN_PLAN',
+                        'why': 'no tool box in this dump (gen-v3 adds it)'})
+    if source is None:
+        source = (P.StepModule(module_step, P.load_module_map(module_map) if module_map else None)
+                  if module_step else P.StandInModule(P.module_numbers(d)))
+    mparts = P.build_modules(d, source)
+    parts += mparts
+    inv += [{'part': p.name, 'kind': p.kind, 'state': 'BUILT'} for p in mparts]
+    rotor_heads = not (module_step and getattr(source, 'rotor_screws_in_step', False))
+    heads, skipped = P.build_heads(d, links, E if E is not None and E.get('status') == 'planned' else None,
+                                   rotor_heads=rotor_heads, built=built)
+    parts += heads
+    inv += [{'part': p.name, 'kind': p.kind, 'state': 'BUILT'} for p in heads]
+    inv += [dict(s, kind='screw heads', state='NOT_DRAWN') for s in skipped]
+    missing = [r for r in inv if r['state'] != 'BUILT']
+    return parts, missing, source, inv
 
 
-def export_step(parts, M, path, title):
+def export_step(parts, M, path, title, head_group):
     from build123d import Color, Compound, export_step as _export
     groups = {}
     order = []
     for p in parts:
         g = {'link': 'links', 'end_link': 'end link', 'tool_box': 'reference',
-             'rotor_head': 'screw heads (planner model)', 'insert_head': 'screw heads (planner model)'}.get(p.kind)
+             'rotor_head': head_group, 'insert_head': head_group}.get(p.kind)
         if g is None:
             g = 'module %s' % p.meta.get('joint')
         if g not in groups:
@@ -142,17 +408,52 @@ def export_step(parts, M, path, title):
     return path
 
 
+def clear_outputs(out_dir, prefix):
+    """Remove a previous run's files of this prefix, so a new run (failed or not) never leaves
+    an older STEP, report or view selectable beside its own (EXO-713)."""
+    gone = []
+    if not os.path.isdir(out_dir):
+        return gone
+    for f in os.listdir(out_dir):
+        if (f in ('%s.step' % prefix, '%s.report.json' % prefix, '%s.error.txt' % prefix)
+                or (f.startswith(prefix + '_') and f.endswith('.png'))):
+            os.remove(os.path.join(out_dir, f))
+            gone.append(f)
+    return gone
+
+
+def _check(state, why=None, **kw):
+    out = {'state': state}
+    if why:
+        out['why'] = why
+    out.update(kw)
+    return out
+
+
+def _write(rep, out_dir, prefix):
+    with open(os.path.join(out_dir, '%s.report.json' % prefix), 'w') as fh:
+        json.dump(_round(rep), fh, indent=1)
+
+
+# ---------------- the build ----------------
+
 def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, render=True,
-          interference=True, prefix=None, log=print, brep_check=True, auto_poses=True):
+          interference=True, prefix=None, log=print, brep_check=True, auto_poses=True, module_map=None,
+          witnesses=True):
+    """Build one arm. Returns the report dict (rep['exit_code'], rep['result']). Raises
+    D.DumpError (or P.ModuleMapError) for input the builder cannot read: one line."""
     t0 = time.time()
     d = D.load(dump_path)
-    os.makedirs(out_dir, exist_ok=True)
     tag = D.tag(d)
     prefix = prefix or '%s__%s' % (tag, d.get('arm'))
-    rep = {'format': 'exo-solids-report/1', 'dump': os.path.relpath(d['_path'], D.REPO),
+    os.makedirs(out_dir, exist_ok=True)
+    cleared = clear_outputs(out_dir, prefix)
+    rep = {'format': 'exo-solids-report/2', 'dump': os.path.relpath(d['_path'], D.REPO)
+           if d['_path'].startswith(D.REPO) else os.path.basename(d['_path']),
            'arm': d.get('arm'), 'planner_tag': tag, 'dump_status': d.get('status'),
-           'dump_failures': d.get('failures'), 'builder': 'solids/exosolid (EXO-633)',
-           'kernel': None, 'constants_from_modules': C.PROVENANCE}
+           'planner_plan_status': d.get('planner_plan_status'),
+           'dump_failures': d.get('failures'), 'builder': 'solids/exosolid (EXO-633, EXO-713)',
+           'kernel': None, 'constants_from_modules': C.PROVENANCE, 'previous_outputs_removed': cleared}
     try:
         import build123d
         import OCP
@@ -160,24 +461,54 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
             build123d.__version__, getattr(OCP, '__version__', '?'), platform.python_version())
     except Exception:
         pass
-    if d.get('status') in ('running', 'crash', 'no_plan') or not d.get('modules'):
-        rep['result'] = 'nothing to build: dump status %r' % d.get('status')
-        with open(os.path.join(out_dir, '%s.report.json' % prefix), 'w') as fh:
-            json.dump(_round(rep), fh, indent=1)
+    D.preflight(d)                     # status and units first: a running dump stops here cleanly
+    if d.get('status') in D.NOTHING_TO_BUILD:
+        rep['result'] = 'NOT BUILT: the dump\'s status is %r (the planner had not finished a plan)' % d.get('status')
+        rep['exit_code'] = EXIT_NOT_BUILT
+        _write(rep, out_dir, prefix)
         log(rep['result'])
         return rep
     urdf_path, sha_ok = D.urdf_path(d)
-    rep['urdf'] = {'path': os.path.relpath(urdf_path, D.REPO) if urdf_path else None, 'sha256_matches_dump': sha_ok}
-    urdf = U.Urdf(urdf_path)
-    log('%s %s: building parts' % (tag, d.get('arm')))
-    parts, missing, source = build_parts(d, module_step)
-    rep['module_model'] = source.name
-    rep['missing'] = missing
+    if urdf_path is None or not os.path.isfile(urdf_path):
+        raise D.DumpError('the URDF %r named by the dump is not in this checkout' % d.get('urdf'))
+    try:
+        urdf = U.Urdf(urdf_path)
+    except Exception as e:
+        raise D.DumpError('the URDF %s cannot be read: %s' % (d.get('urdf'), e))
+    D.preflight(d, urdf)
+    rep['urdf'] = {'path': os.path.relpath(urdf_path, D.REPO), 'sha256_matches_dump': sha_ok}
     kin = K.Kinematics(urdf, d['modules'])
     ref, ref_src = D.reference_pose_deg(d)
     q = dict(ref)
-    q.update(K.parse_pose(pose_text, kin.labels, kin.names))
+    try:
+        q.update(K.parse_pose(pose_text, kin.labels, kin.names))
+        extra = []
+        for txt in check_poses:
+            qq = dict(ref)
+            qq.update(K.parse_pose(txt, kin.labels, kin.names))
+            extra.append((txt, qq))
+    except ValueError as e:
+        raise D.DumpError(str(e))
+    source = None
+    if module_step:
+        source = P.StepModule(module_step, P.load_module_map(module_map) if module_map else None)
+        source.bodies()                 # the map validated against the STEP before anything is built
+    log('%s %s: building parts' % (tag, d.get('arm')))
+    parts, missing, source, inv = build_parts(d, module_step, module_map, source=source)
+    rep['module_model'] = source.name
+    rep['module_is_stand_in'] = isinstance(source, P.StandInModule)
+    rep['screw_heads'] = P.head_provenance(d)
+    if module_step:
+        rep['rotor_screws'] = ('from the module STEP (the map says it carries them)' if source.rotor_screws_in_step
+                               else 'synthesized (the map says the module STEP does not carry them)')
+    rep['inventory'] = inv
+    rep['missing'] = missing
+    drawn_from = ('the dump\'s reference pose (planner_reference_pose_deg)' if ref_src == 'planner_reference_pose_deg'
+                  else 'q = 0: the dump records no reference pose')
     rep['pose'] = {'reference_deg': ref, 'reference_from': ref_src, 'drawn_deg': q,
+                   'drawn_is': drawn_from if not pose_text else 'the --pose given, other joints at %s' % drawn_from,
+                   'outside_urdf_limits': [{'joint': a, 'deg': b, 'lower': c, 'upper': e}
+                                           for a, b, c, e in kin.out_of_range(q)],
                    'rule': 'product of exponentials about the URDF joint axes at q = 0 '
                            '(rangegate.motions); body k turns with joints 1..k'}
     M = kin.motions(q)
@@ -191,76 +522,247 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                                        [posed_bb.max.X, posed_bb.max.Y, posed_bb.max.Z]],
                      'one_closed_solid': v['valid'] and v['solids'] == 1 and v['closed'] and v['volume_mm3'] > 0,
                      'skipped': p.skipped, 'build_checks': p.checks or None,
-                     'note': p.meta.get('reference')})
+                     'note': p.meta.get('reference') or p.meta.get('provenance')})
     rep['parts'] = rows
     bad = [r['name'] for r in rows if not r['one_closed_solid']]
+    for r in inv:
+        if r['part'] in bad:
+            r['state'] = 'INVALID_SOLID'
+            r['why'] = 'not one valid closed solid (BRepCheck valid, one solid, closed shells, volume > 0)'
     rep['all_parts_one_valid_closed_solid'] = not bad
     rep['parts_not_one_valid_closed_solid'] = bad
-    log('  %d parts, %d not one valid closed solid %s; missing: %s'
-        % (len(parts), len(bad), bad, [m['part'] for m in missing]))
+    off = dict((p.name, p.checks['dump_normals_off_carried_max_deg']) for p in parts
+               if p.kind == 'link' and p.checks.get('dump_normals_off_carried_max_deg', 0.0) > 1e-6)
+    rep['dump_normals_off_carried'] = off
+    rep['dump_normals_rule'] = ('drawn: the first n0 carried along the path (the scorer\'s and the Fusion sweep\'s '
+                                'section); listed: links whose stored n0 / n1 differ from it by more than 1e-6 deg '
+                                '(read from the dump\'s vectors, as lines; per segment and junction in parts[].build_checks)')
+    log('  %d parts, %d not one valid closed solid %s; not built: %s'
+        % (len(parts), len(bad), bad, [(m['part'], m['state']) for m in missing if m['state'] != 'NOT_IN_PLAN']))
+    checks = {}
     # ---- measured on the solids ----
-    meas = {'module_axes_at_drawn_pose': CK.module_axes(d, parts, kin, urdf, q, M)}
-    zero = dict((lab, 0.0) for lab in kin.labels)
-    meas['module_axes_at_q0'] = CK.module_axes(d, parts, kin, urdf, zero, kin.motions(zero))
-    probe = dict((lab, 20.0 + 7.0 * i) for i, lab in enumerate(kin.labels))
-    meas['module_axes_at_probe_pose'] = {'pose_deg': probe,
-                                         'rows': CK.module_axes(d, parts, kin, urdf, probe, kin.motions(probe))}
+    meas = {}
+    try:
+        meas['module_axes_at_drawn_pose'] = CK.module_axes(d, parts, kin, urdf, q, M)
+        zero = dict((lab, 0.0) for lab in kin.labels)
+        meas['module_axes_at_q0'] = CK.module_axes(d, parts, kin, urdf, zero, kin.motions(zero))
+        probe = dict((lab, 20.0 + 7.0 * i) for i, lab in enumerate(kin.labels))
+        meas['module_axes_at_probe_pose'] = {'pose_deg': probe,
+                                             'rows': CK.module_axes(d, parts, kin, urdf, probe, kin.motions(probe))}
+        ax = (meas['module_axes_at_drawn_pose'] + meas['module_axes_at_q0'] + meas['module_axes_at_probe_pose']['rows'])
+        ok = [a for a in ax if 'axis_vs_urdf_deg' in a]
+        if not ok:
+            checks['axes_vs_urdf'] = _check('NOT_PERFORMED', 'no module has a stand-in stator to measure')
+        else:
+            worst = (max(a['axis_vs_urdf_deg'] for a in ok), max(a['origin_off_urdf_axis_mm'] for a in ok),
+                     max([abs(a['slide_measured_mm'] - a['slide_plan_mm']) for a in ok if 'slide_plan_mm' in a] or [0.0]))
+            fail = worst[0] > CK.AXIS_TOL_DEG or worst[1] > CK.AXIS_TOL_MM or worst[2] > SLIDE_TOL_MM
+            checks['axes_vs_urdf'] = _check('FAIL' if fail else 'PASS',
+                                            ('axis %.3g deg, line %.3g mm, slide %.3g mm off the URDF (tolerance %g deg, '
+                                             '%g mm, %g mm)' % (worst + (CK.AXIS_TOL_DEG, CK.AXIS_TOL_MM, SLIDE_TOL_MM)))
+                                            if fail else None, axis_deg=worst[0], line_mm=worst[1], slide_mm=worst[2],
+                                            modules_measured=len(set(a['joint'] for a in ok)),
+                                            not_measured=sorted(set(a['joint'] for a in ax if 'axis_vs_urdf_deg' not in a)))
+    except Exception as e:
+        checks['axes_vs_urdf'] = _check('NOT_PERFORMED', 'error: %s: %s' % (type(e).__name__, e))
+    order = D.module_order_problem(d, urdf)
+    checks['module_order'] = _check('FAIL' if order else 'PASS', order)
+    checks['urdf_sha256'] = (_check('PASS') if sha_ok else
+                             _check('FAIL', 'the URDF file\'s sha256 is not the one the dump was planned against'))
     links = dict((L['name'], L) for L in d.get('links') or [])
     meas['links'] = {}
+    link_fail, link_err, findings = [], [], []
     for p in parts:
         if p.kind == 'link':
             try:
-                meas['links'][p.name] = CK.link_measures(d, p, links[p.name])
+                m = CK.link_measures(d, p, links[p.name])
+                meas['links'][p.name] = m
+                why = []
+                for k in ('rotor_holes', 'counterbores', 'insert_holes'):
+                    if m[k]['missing']:
+                        why.append('%s %d of %d not found (one to one, radius, depth)' % (k, m[k]['missing'], m[k]['n_plan']))
+                    for i in m[k].get('blocked') or []:
+                        findings.append('%s %s %d: the hole runs %s instead of %s mm: other material of the part '
+                                        'reaches into the cut (the screw cannot go in)'
+                                        % (p.name, k, i + 1, ['%.3f' % z for z in m[k]['z_measured_mm'][i]],
+                                           m[k]['z_plan_mm']))
+                for k in ('journal', 'pad'):
+                    if m[k + '_r_mm'] is None or abs(m[k + '_r_mm'] - m[k + '_r_plan_mm']) > 1e-6:
+                        why.append('%s radius %s (plan %g)' % (k, m[k + '_r_mm'], m[k + '_r_plan_mm']))
+                if not all(any(abs(a - b) <= 1e-5 for a in m['plate_faces_z_mm']) for b in m['plate_z_plan_mm']):
+                    why.append('plate faces at %s in the plate frame (plan %s)' % (m['plate_faces_z_mm'], m['plate_z_plan_mm']))
+                s = m['section']
+                if s.get('width_err_max_mm') is not None and (
+                        s['width_err_max_mm'] > CK.SECTION_TOL_MM or s['thickness_err_max_mm'] > CK.SECTION_TOL_MM):
+                    why.append('section off W x T by %.3g x %.3g mm' % (s['width_err_max_mm'], s['thickness_err_max_mm']))
+                if s.get('n_measured'):
+                    if s['turn_from_carried_max_deg'] > CK.SECTION_TOL_DEG:
+                        why.append('section turned %.4g deg from the carried frame' % s['turn_from_carried_max_deg'])
+                if s.get('errors'):
+                    why.append('%d section stations with no ribbon where it should be' % len(s['errors']))
+                if s.get('junction_step_max_deg', 0.0) > CK.SECTION_TOL_DEG:
+                    why.append('section steps %.4g deg at a junction' % s['junction_step_max_deg'])
+                if why:
+                    link_fail.append('%s: %s' % (p.name, '; '.join(why)))
             except Exception as e:
                 meas['links'][p.name] = {'error': '%s: %s' % (type(e).__name__, e)}
+                link_err.append(p.name)
         if p.kind == 'end_link':
             try:
-                meas['end_link'] = CK.end_link_measures(d, p, D.end_link(d))
+                m = CK.end_link_measures(d, p, D.end_link(d))
+                meas['end_link'] = m
+                why = []
+                for k in ('flange_holes', 'pin', 'rotor_holes'):
+                    if k in m and m[k]['missing']:
+                        why.append('%s %d of %d not found' % (k, m[k]['missing'], m[k]['n_plan']))
+                    for i in (m.get(k) or {}).get('blocked') or []:
+                        findings.append('%s %s %d: the hole runs %s instead of %s mm: other material of the part '
+                                        'reaches into the cut (the screw cannot go in)'
+                                        % (p.name, k, i + 1, ['%.3f' % z for z in m[k]['z_measured_mm'][i]],
+                                           m[k]['z_plan_mm']))
+                if m['mount_face_z_mm'] is None or abs(m['mount_face_z_mm'] - m['mount_face_z_plan_mm']) > 1e-6:
+                    why.append('mount face at %s (plan %g)' % (m['mount_face_z_mm'], m['mount_face_z_plan_mm']))
+                if why:
+                    link_fail.append('%s: %s' % (p.name, '; '.join(why)))
             except Exception as e:
                 meas['end_link'] = {'error': '%s: %s' % (type(e).__name__, e)}
+                link_err.append(p.name)
     rep['measured'] = meas
+    rep['plan_findings_on_holes'] = findings
+    n_links = sum(1 for p in parts if p.kind in ('link', 'end_link'))
+    if not n_links:
+        checks['link_features'] = _check('NOT_PERFORMED', 'no link or end link was built')
+    elif link_err:
+        checks['link_features'] = _check('NOT_PERFORMED', 'measurement error on %s' % ', '.join(link_err),
+                                         failed=link_fail)
+    else:
+        checks['link_features'] = _check('FAIL' if link_fail else 'PASS', '; '.join(link_fail) if link_fail else None,
+                                         parts_measured=n_links)
     log('  measured axes, links (%.0f s)' % (time.time() - t0))
+    ms = None
     if interference:
         from . import meshes as MS
-        ms = MS.MeshSet(parts)
-        rep['meshes'] = {'chord_mm': MS.TOL, 'angle_rad': MS.ANG, 'merge_mm': MS.MERGE, 'parts': ms.report()}
-        rep['interference'] = {'drawn_pose': CK.interference(d, parts, M, ms, brep_check=brep_check)}
-        log('  interference at the drawn pose: %d rows (%.0f s)'
-            % (len(rep['interference']['drawn_pose']['rows']), time.time() - t0))
-        for txt in check_poses:
-            qq = dict(ref)
-            qq.update(K.parse_pose(txt, kin.labels, kin.names))
-            res = CK.interference(d, parts, kin.motions(qq), ms, brep_check=brep_check)
-            res['pose_deg'] = qq
-            rep['interference'][txt] = res
-            log('  interference at %s: %d rows' % (txt, len(res['rows'])))
+        try:
+            ms = MS.MeshSet(parts)
+            rep['meshes'] = {'chord_mm': MS.TOL, 'angle_rad': MS.ANG, 'merge_mm': MS.MERGE,
+                             'summary': ms.summary(), 'parts': ms.report()}
+            nu = rep['meshes']['summary']['not_usable']
+            checks['meshes'] = _check('FAIL' if nu else 'PASS',
+                                      ('%d part meshes not usable: %s' % (len(nu), ', '.join('%s (%s)' % x for x in nu[:6])))
+                                      if nu else None)
+        except Exception as e:
+            ms = None
+            checks['meshes'] = _check('NOT_PERFORMED', 'error: %s: %s' % (type(e).__name__, e))
+    else:
+        checks['meshes'] = _check('NOT_PERFORMED', 'interference not asked for (--no-interference)')
+    rep['interference'] = {}
+    if ms is not None:
+        poses = [('drawn_pose', q, rep['pose']['drawn_is'], [])]
+        poses += [(txt, qq, '--check-pose', []) for txt, qq in extra]
         if auto_poses:
             win = windows_deg(d, kin)
             rep['windows_deg'] = win
             for frac in (0.25, 0.5, 0.75):
-                qq = dict((lab, lo + frac * (hi - lo)) for lab, (lo, hi) in win.items())
+                poses.append(('auto: every joint at %d%% of its window' % int(100 * frac),
+                              dict((lab, lo + frac * (hi - lo)) for lab, (lo, hi) in win.items()),
+                              'every joint at one fraction of its window', []))
+        if witnesses:
+            for w in witness_poses(d, ref):
+                poses.append((w['key'], w['pose_deg'], w['source'], w['planner_touching']))
+        nc_total = 0
+        for key, qq, src, touching in poses:
+            try:
                 res = CK.interference(d, parts, kin.motions(qq), ms, brep_check=brep_check)
                 res['pose_deg'] = qq
-                key = 'auto: every joint at %d%% of its window' % int(100 * frac)
-                rep['interference'][key] = res
-                log('  interference at %s: %d rows' % (key, len(res['rows'])))
-        rep['stops'] = CK.stop_brackets(d, parts, kin, ref, ms)
+                res['source'] = src
+                res['outside_urdf_limits'] = [a for a, _b, _c, _e in kin.out_of_range(qq)]
+                if touching:
+                    res['planner_touching_replayed'] = replay(res, touching, parts)
+                nc_total += len(res['not_checked'])
+            except Exception as e:
+                res = {'not_performed': 'error: %s: %s' % (type(e).__name__, e), 'pose_deg': qq, 'source': src}
+            rep['interference'][key] = res
+            log('  interference at %s: %s' % (key, res.get('not_performed') or '%d pairs checked, %d rows, clashes %s' % (
+                res['pairs_tested'], len(res['rows']), [('%s x %s %.1f' % (r['a'], r['b'], r['outside_zone_mm3']))
+                                                         for r in res['rows'] if r['class'].startswith('CLASH')])))
+        np_ = [k for k, v in rep['interference'].items() if 'not_performed' in v]
+        if np_:
+            checks['interference'] = _check('NOT_PERFORMED', 'error at %s' % ', '.join(np_))
+        else:
+            checks['interference'] = _check('FAIL' if nc_total else 'PASS',
+                                            '%d pairs NOT CHECKED (part meshes not usable)' % nc_total if nc_total else None,
+                                            poses=len(poses), note='clashes are findings about the plan, not failures of the build')
+        try:
+            rep['stops'] = CK.stop_brackets(d, parts, kin, ref, ms)
+            bad_st = [r['joint'] for r in rep['stops'] if r.get('pass') is False]
+            nm_st = [r['joint'] for r in rep['stops'] if r.get('pass') is None]
+            checks['stops'] = (_check('FAIL', 'stop bracket fails at %s' % bad_st) if bad_st else
+                               _check('NOT_PERFORMED', 'meshes not usable at %s' % nm_st) if nm_st else
+                               _check('PASS', joints=len(rep['stops'])) if rep['stops'] else
+                               _check('NOT_PERFORMED', 'no joint has both a link stop and a stand-in joint stop'))
+        except Exception as e:
+            checks['stops'] = _check('NOT_PERFORMED', 'error: %s: %s' % (type(e).__name__, e))
         log('  stop brackets (%.0f s)' % (time.time() - t0))
+    else:
+        checks.setdefault('interference', _check('NOT_PERFORMED', 'interference not asked for (--no-interference)'
+                                                 if not interference else 'no meshes'))
+        checks.setdefault('stops', _check('NOT_PERFORMED', 'needs the meshes (interference)'))
+    # ---- the outcome ----
+    fails = []
+    lost = [r['part'] for r in inv if r['state'] == 'BUILDER_FAILURE']
+    if lost:
+        fails.append('builder failure: %s' % ', '.join(lost))
+    if bad:
+        fails.append('invalid solid: %s' % ', '.join(bad))
+    for k, v in checks.items():
+        if v['state'] == 'FAIL':
+            fails.append('check %s: %s' % (k, v.get('why') or 'failed'))
+        elif v['state'] == 'NOT_PERFORMED' and (v.get('why') or '').startswith('error'):
+            fails.append('check %s not performed: %s' % (k, v['why']))
+    refused = [r['part'] for r in inv if r['state'] == 'REFUSED_BY_PLANNER']
+    rep['checks'] = checks
+    rep['failures'] = fails
+    rep['partial'] = bool(fails or refused)
+    if fails:
+        rep['result'] = 'FAIL (partial build: %s)' % '; '.join(fails)
+        rep['exit_code'] = EXIT_FAIL
+    elif refused:
+        rep['result'] = 'PARTIAL: refused by the planner: %s' % ', '.join(refused)
+        rep['exit_code'] = EXIT_OK
+    else:
+        rep['result'] = 'COMPLETE: every part the plan names is built and every check that ran passed'
+        rep['exit_code'] = EXIT_OK
+    status_txt = '%s%s' % ('FAIL, PARTIAL' if fails else 'PARTIAL' if refused else 'complete',
+                           ': ' + ', '.join(lost + refused) if (lost or refused) else '')
     # ---- outputs ----
     step_path = os.path.join(out_dir, '%s.step' % prefix)
-    export_step(parts, M, step_path, '%s %s' % (d.get('arm'), tag))
-    rep['step'] = os.path.basename(step_path)
-    rep['step_bytes'] = os.path.getsize(step_path)
+    try:
+        export_step(parts, M, step_path, '%s %s (%s)' % (d.get('arm'), tag, status_txt),
+                    'screw heads (%s)' % ('planner model' if tag not in ('gen-v0', 'gen-v1') else 'ISO 4762, BuildArm'))
+        rep['step'] = os.path.basename(step_path)
+        rep['step_bytes'] = os.path.getsize(step_path)
+    except Exception as e:
+        rep['step'] = None
+        rep['failures'].append('STEP not written: %s: %s' % (type(e).__name__, e))
     if render:
-        from . import render as RD
-        posed = [G.motion(p.shape, M[p.body]) for p in parts]
-        scene = RD.Scene(parts, posed, M, P.COLORS)
-        pose_txt = 'reference pose' if not pose_text else 'pose %s' % pose_text
-        title = '%s %s (%s, dump %s), %s' % (d.get('arm'), tag, 'built headless, build123d', d.get('status'), pose_txt)
-        rep['views'] = [os.path.basename(v) for v in RD.standard_views(scene, parts, M, d, out_dir, prefix, title)]
-        log('  views (%.0f s)' % (time.time() - t0))
+        try:
+            from . import render as RD
+            posed = [G.motion(p.shape, M[p.body]) for p in parts]
+            scene = RD.Scene(parts, posed, M, P.COLORS)
+            caption = RD.caption_lines(rep, d, source, pose_text)
+            rep['caption'] = caption
+            rep['views'] = [os.path.basename(v) for v in RD.standard_views(scene, parts, M, d, out_dir, prefix, caption)]
+            log('  views (%.0f s)' % (time.time() - t0))
+        except Exception as e:
+            rep['views'] = None
+            rep['failures'].append('views not written: %s: %s' % (type(e).__name__, e))
+            rep['views_error'] = traceback.format_exc()[-1500:]
+    if rep['failures'] and rep['exit_code'] != EXIT_FAIL:
+        rep['result'] = 'FAIL (partial build: %s)' % '; '.join(rep['failures'])
+        rep['exit_code'] = EXIT_FAIL
+        rep['partial'] = True
     rep['time_s'] = time.time() - t0
     rep['summary'] = summarize(rep)
-    with open(os.path.join(out_dir, '%s.report.json' % prefix), 'w') as fh:
-        json.dump(_round(rep), fh, indent=1)
-    return rep, parts, M
+    _write(rep, out_dir, prefix)
+    rep['_parts'], rep['_M'] = parts, M
+    return rep

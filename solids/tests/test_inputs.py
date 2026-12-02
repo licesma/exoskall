@@ -94,11 +94,35 @@ class Provenance(unittest.TestCase):
             self.assertEqual(eval(m.group(1)), C.TOP_PEG_ANGLES, rev)
 
     def test_rangegate_heads(self):
-        src = self._read('HEAD', 'fusion_scripts/BuildArm/rangegate.py')
-        if src is None:
-            self.skipTest('git history not available')
-        self.assertEqual(float(re.search(r'^HEAD_R\s*=\s*([\d.]+)', src, re.M).group(1)), C.HEAD_R)
-        self.assertEqual(float(re.search(r'^HEAD_H\s*=\s*([\d.]+)', src, re.M).group(1)), C.HEAD_H)
+        """The head: rangegate.HEAD_R / HEAD_H at gen-v2, gen-v3, HEAD; at every tag the same
+        values are BuildArm.V3_BOLT_HEAD_R / _H; gen-v0 has no rangegate.py, gen-v1's has no HEAD_R."""
+        for rev in ('gen-v0', 'gen-v1', 'gen-v2', 'gen-v3', 'HEAD'):
+            src = self._read(rev, 'fusion_scripts/BuildArm/BuildArm.py')
+            if src is None:
+                self.skipTest('git history not available')
+            self.assertEqual(float(re.search(r'^V3_BOLT_HEAD_R\s*=\s*([\d.]+)', src, re.M).group(1)), C.HEAD_R, rev)
+            self.assertEqual(float(re.search(r'^V3_BOLT_HEAD_H\s*=\s*([\d.]+)', src, re.M).group(1)), C.HEAD_H, rev)
+            self.assertEqual(float(re.search(r'^JOIN_OVERLAP\s*=\s*([\d.]+)', src, re.M).group(1)), C.JOIN_OVERLAP, rev)
+            rg = self._read(rev, 'fusion_scripts/BuildArm/rangegate.py')
+            if rev in ('gen-v2', 'gen-v3', 'HEAD'):
+                self.assertEqual(float(re.search(r'^HEAD_R\s*=\s*([\d.]+)', rg, re.M).group(1)), C.HEAD_R, rev)
+                self.assertEqual(float(re.search(r'^HEAD_H\s*=\s*([\d.]+)', rg, re.M).group(1)), C.HEAD_H, rev)
+            elif rg is not None:
+                self.assertIsNone(re.search(r'^HEAD_R\s*=', rg, re.M), rev)
+
+    def test_builder_constants(self):
+        for rev in ('gen-v0', 'gen-v1', 'gen-v2', 'gen-v3', 'HEAD'):
+            src = self._read(rev, 'fusion_scripts/BuildArm/BuildArmGen.py')
+            if src is None:
+                self.skipTest('git history not available')
+            self.assertIn('eps = %s' % C.CUT_EPS, src, rev)
+            self.assertIn('r0, j1 = %s, BuildArm.JOIN_OVERLAP' % C.TOP_PROFILE_R0, src, rev)
+            dep, past, hw = C.INDEX_NOTCH
+            notch = 'rect_outline(r - %s, -%s, r + %s, %s)' % (dep, hw, past, hw)
+            if rev in ('gen-v3', 'HEAD'):
+                self.assertIn(notch, src, rev)
+            else:
+                self.assertNotIn(notch, src, rev)
 
 
 MODULE = {'pad_t': 8.0, 'rotor_pad_t': 8.0,

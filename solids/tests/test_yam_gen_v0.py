@@ -19,7 +19,7 @@ class YamGenV0(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.d = D.load(DUMP)
-        cls.parts, cls.missing, _src = B.build_parts(cls.d)
+        cls.parts, cls.missing = B.build_parts(cls.d)[:2]
         cls.by = dict((p.name, p) for p in cls.parts)
         cls.urdf = U.Urdf(D.urdf_path(cls.d)[0])
         cls.kin = K.Kinematics(cls.urdf, cls.d['modules'])
@@ -55,9 +55,12 @@ class YamGenV0(unittest.TestCase):
         for k in ('rotor_holes', 'counterbores', 'insert_holes'):
             self.assertEqual(m[k]['missing'], 0, k)
             self.assertLess(m[k]['max_pos_err_mm'], 1e-6, k)
-        self.assertEqual(m['plate_faces_z_in_b_mm'], [-32.5, -24.5])
-        self.assertAlmostEqual(m['section']['width_mm'], 52.0, places=4)
-        self.assertAlmostEqual(m['section']['thickness_mm'], 8.0, places=4)
+        self.assertEqual(m['plate_faces_z_mm'], [-32.5, -24.5])
+        sec = m['section']
+        self.assertEqual(sec['segments_measured'], sec['segments'])
+        self.assertLess(sec['width_err_max_mm'], 1e-4)
+        self.assertLess(sec['thickness_err_max_mm'], 1e-4)
+        self.assertLess(sec['turn_from_carried_max_deg'], 1e-6)
 
     def test_home_fails_and_posed_clash_match_fusion(self):
         ms = MS.MeshSet(self.parts)

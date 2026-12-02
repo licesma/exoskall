@@ -56,10 +56,21 @@ class Kinematics(object):
         return out
 
     def limits_deg(self, lab):
+        """The URDF joint's (lower, upper) in deg, or None (continuous, or no <limit>)."""
         j = self.urdf.joints[self.names[lab]]
-        if j['lower'] is None:
+        if j['lower'] is None or j['type'] == 'continuous':
             return None
         return math.degrees(j['lower']), math.degrees(j['upper'])
+
+    def out_of_range(self, q_deg):
+        """[(label, angle, lower, upper)] of every joint outside its URDF limits at q."""
+        out = []
+        for lab in self.labels:
+            lim = self.limits_deg(lab)
+            a = q_deg.get(lab, 0.0)
+            if lim and not (lim[0] - 1e-9 <= a <= lim[1] + 1e-9):
+                out.append((lab, a, lim[0], lim[1]))
+        return out
 
 
 def parse_pose(text, labels, names):
@@ -68,18 +79,28 @@ def parse_pose(text, labels, names):
     out = {}
     if not text:
         return out
+    def angle(v):
+        try:
+            a = float(v)
+        except ValueError:
+            raise ValueError('pose: %r is not a number' % v)
+        if not math.isfinite(a):
+            raise ValueError('pose: %r is not a finite angle' % v)
+        return a
     items = [s.strip() for s in text.split(',') if s.strip()]
     if all('=' not in s for s in items):
         if len(items) != len(labels):
             raise ValueError('a pose vector needs %d angles (one per arm joint), got %d'
                              % (len(labels), len(items)))
-        return dict((lab, float(v)) for lab, v in zip(labels, items))
+        return dict((lab, angle(v)) for lab, v in zip(labels, items))
     by_name = dict((names[lab], lab) for lab in labels)
     for s in items:
+        if s.count('=') != 1:
+            raise ValueError('pose: %r is not label=deg' % s)
         k, v = s.split('=')
         k = k.strip()
         lab = k if k in labels else by_name.get(k)
         if lab is None:
             raise ValueError('pose: %r is neither a module label %s nor a joint name' % (k, labels))
-        out[lab] = float(v)
+        out[lab] = angle(v)
     return out

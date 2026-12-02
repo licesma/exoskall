@@ -1,0 +1,8 @@
+{
+ "format": "exo-witness-poses/1",
+ "what": "Extra poses the builder checks for interference on the named arm, besides the dump's own collision witnesses (planner_range_gate). Angles in deg, one per module in dump order.",
+ "poses": [
+  {"tag": "gen-v3", "arm": "yam", "pose_deg": [0, 5, 5, -70, 0, 0],
+   "source": "Codex review of EXO-633 (EXO-661 finding 1): link_A12 x end_A6 3,424.94 mm3 and link_A12 x link_A56 454.51 mm3, every joint inside its window"}
+ ]
+}

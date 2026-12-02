@@ -8,6 +8,7 @@ heads the planner models. Every number comes from the dump first; constants.py l
 ones taken from the pure-Python modules.
 """
 import math
+import os
 
 from . import constants as C
 from . import dump as D
@@ -46,12 +47,13 @@ class Part(object):
 
 # ---------------- the rotor end (shared by links and the end link) ----------------
 
-def rotor_adds(mod, FA, pad_r, pad_segs, stop):
-    """Pad disk (or the plan's chord outline), link stop block, fused top (shoulder and 45 deg
-    chamfer, revolved) and journal, in frame A. BuildArmGen._rotor_adds."""
-    pad_z = [0.0, max(mod['pad_t'], mod['rotor_pad_t'])]
-    pad = (G.outline_prism(pad_segs, pad_z[0], pad_z[1]) if pad_segs
-           else G.cylinder(pad_r, pad_z[0], pad_z[1]))
+def rotor_adds(mod, FA, pad_r, pad_segs, stop, pz=None):
+    """Pad disk (or the plan's chord outline) over the part's own pad interval `pz`, link stop
+    block, fused top (shoulder and 45 deg chamfer, revolved) and journal, in frame A.
+    BuildArmGen._rotor_adds."""
+    pz = pz or [0.0, max(mod['pad_t'], mod['rotor_pad_t'])]
+    pad = (G.outline_prism(pad_segs, pz[0], pz[1]) if pad_segs
+           else G.cylinder(pad_r, pz[0], pz[1]))
     out = [pad]
     if stop:
         out.append(G.sector(stop['centre_deg'] - stop['half_deg'], stop['centre_deg'] + stop['half_deg'],
@@ -66,13 +68,14 @@ def rotor_adds(mod, FA, pad_r, pad_segs, stop):
     return [G.place(s, FA) for s in out]
 
 
-def rotor_cuts(mod, FA):
+def rotor_cuts(mod, FA, pz=None):
     """Four M3 holes, the centre hole, the boss recess, four head counterbores, eight register
-    sockets, in frame A. BuildArmGen._rotor_cuts (the head flat is drawn only when the rotor
-    pad is thinner than the ribbon; never in these dumps)."""
+    sockets, in frame A, run past the part's own pad top. BuildArmGen._rotor_cuts (the head
+    flat is drawn only when the rotor pad is thinner than the ribbon; never in these dumps)."""
     rh = mod['rotor_holes']
+    pz = pz or [0.0, max(mod['pad_t'], mod['rotor_pad_t'])]
     z_lo = mod['fused_top']['journal_z'][0] - C.CUT_EPS
-    z_hi = max(mod['pad_t'], mod['rotor_pad_t']) + C.CUT_EPS
+    z_hi = pz[1] + C.CUT_EPS
     tools = []
     for a in rh['angles_deg']:
         x, y = rh['radius'] * math.cos(math.radians(a)), rh['radius'] * math.sin(math.radians(a))
@@ -125,6 +128,34 @@ def module_numbers(d):
 
 # ---------------- links ----------------
 
+def pad_z(mod, pad):
+    """The pad's own z interval in frame A: the dump's per-part `pad.z` (EXO-713, Codex
+    finding 6: a 6 mm end pad drawn 8 mm thick filled a screw channel), else the module's."""
+    z = (pad or {}).get('z')
+    if z:
+        return [float(z[0]), float(z[1])]
+    return [0.0, max(mod['pad_t'], mod['rotor_pad_t'])]
+
+
+def ribbon_frames(L):
+    """The ribbon's segments as drawn: per segment the carried normals and, from the dump's
+    vectors, how far its stored n0 / n1 are from them; per junction the same (deg, as lines).
+    Not measured: the solid's own section is measured in check.section_frames."""
+    cl = L['centre_line']
+    carried = G.carried_normals(cl)
+    segs, junctions = [], []
+    for i, (s, (n0, n1)) in enumerate(zip(cl, carried)):
+        segs.append({'type': s['type'], 'n_start': n0, 'n_end': n1,
+                     'dump_n0_off_carried_deg': G.line_angle_deg(s['n0'], n0),
+                     'dump_n1_off_carried_deg': G.line_angle_deg(s['n1'], n1)})
+    for i, (s0, s1) in enumerate(zip(cl, cl[1:])):
+        junctions.append({'after_segment': i, 'gap_mm': G.v_norm(G.v_sub(s0['p1'], s1['p0'])),
+                          'dump_n1_vs_next_n0_deg': G.line_angle_deg(s0['n1'], s1['n0']),
+                          'dump_next_n0_off_carried_deg': G.line_angle_deg(s1['n0'], carried[i + 1][0])})
+    worst = max([0.0] + [max(x['dump_n0_off_carried_deg'], x['dump_n1_off_carried_deg']) for x in segs])
+    return carried, segs, junctions, worst
+
+
 def build_link(d, L, mods):
     """A planned link as one solid (or a part that says why it is not one)."""
     mod = module_numbers(d)
@@ -132,28 +163,28 @@ def build_link(d, L, mods):
     mb = mods[L['b']]
     FB = D.frame_of(mb)
     hw, ht = 0.5 * L['section']['width'], 0.5 * L['section']['thickness']
-    segs, checks = [], []
-    for s in L['centre_line']:
-        sol, ck = G.ribbon_segment(s, hw, ht)
-        segs.append(sol)
-        checks.append(dict(ck, type=s['type']))
-    junction = []
-    cl = L['centre_line']
-    for s0, s1 in zip(cl, cl[1:]):
-        junction.append({'gap_mm': G.v_norm(G.v_sub(s0['p1'], s1['p0'])),
-                         'n_jump_deg': G.angle_deg(s0['n1'], s1['n0'])})
+    carried, seg_rows, junction, worst = ribbon_frames(L)
+    segs = []
+    for s, (n0, _n1) in zip(L['centre_line'], carried):
+        sol, _info = G.ribbon_segment(s, hw, ht, n0)
+        if sol is not None:
+            segs.append(sol)
+    checks = seg_rows
     pad = L['pad']
     stop = L.get('stop_block')
-    adds = rotor_adds(mod, FA, pad['r'], pad.get('outline'), stop)
+    adds = rotor_adds(mod, FA, pad['r'], pad.get('outline'), stop, pad_z(mod, pad))
     pl = L['plate']
     FP = (pl['R'], pl['origin'])
     plate = G.place(G.outline_prism(pl['outline'], pl['z'][0], pl['z'][1]), FP)
     body = G.fuse_all(segs + adds + [plate])
-    body = G.cut_all(body, rotor_cuts(mod, FA) + stator_end_cuts(mod, FB))
+    body = G.cut_all(body, rotor_cuts(mod, FA, pad_z(mod, pad)) + stator_end_cuts(mod, FB))
     a_idx = [m['label'] for m in D.modules(d)].index(L['a'])
     p = Part(L['name'], 'link', G.single_solid(body), a_idx + 1, a=L['a'], b=L['b'])
     p.checks['segments'] = checks
     p.checks['junctions'] = junction
+    p.checks['dump_normals_off_carried_max_deg'] = worst
+    p.meta['carried'] = carried
+    p.meta['pad_z'] = pad_z(mod, pad)
     p.meta['stop'] = stop
     p.meta['frame_a'] = FA
     p.meta['frame_b'] = FB
@@ -172,7 +203,8 @@ def build_end_link(d, E):
     mod = module_numbers(d)
     FA = (E['frame_a']['R'], E['frame_a']['t'])
     stop = E.get('stop_block')
-    adds = rotor_adds(mod, FA, E['pad']['r'], None, stop)
+    pz = pad_z(mod, E['pad'])
+    adds = rotor_adds(mod, FA, E['pad']['r'], None, stop, pz)
     mo = E['mount']
     z0, z1 = mo['z']
     block = G.place(G.polygon_prism(mo['outline_xy'], z0, z1), FA)
@@ -187,13 +219,14 @@ def build_end_link(d, E):
         dep, past, hw = C.INDEX_NOTCH
         r = E['pad']['r']
         from build123d import Axis
-        notch = G.box(r - dep, r + past, -hw, hw, -0.5, mod['rotor_pad_t'] + 0.5)
+        notch = G.box(r - dep, r + past, -hw, hw, pz[0] - 0.5, pz[1] + 0.5)
         cuts.append(G.place(notch.rotate(Axis.Z, float(idx.get('angle_deg') or 0.0)), FA))
-    body = G.cut_all(body, cuts + rotor_cuts(mod, FA))
+    body = G.cut_all(body, cuts + rotor_cuts(mod, FA, pz))
     a_idx = [m['label'] for m in D.modules(d)].index(E['a'])
     p = Part(E['name'], 'end_link', G.single_solid(body), a_idx + 1, a=E['a'])
     p.meta['stop'] = stop
     p.meta['frame_a'] = FA
+    p.meta['pad_z'] = pz
     p.meta['holes'] = holes
     p.meta['pin'] = pin
     p.meta['index'] = idx
@@ -252,37 +285,103 @@ class StandInModule(object):
         ]
 
 
+class ModuleMapError(ValueError):
+    """The module STEP's bodies are not all assigned to a side, or the map is malformed."""
+
+
+SIDES = ('stator', 'rotor')
+
+
+def load_module_map(path):
+    """A module map (JSON): which imported body rides the stator side and which the rotor side,
+    and whether the STEP carries the rotor screws itself. EXO-713: ownership is stated, never
+    guessed from names (a 'stator_screw' went to the rotor, an 'output_shaft' to the stator).
+
+        {"format": "exo-module-map/1",
+         "bodies": {"<top-level child label>": "stator" | "rotor", ...},
+         "rotor_screws_in_step": true | false}
+
+    Every top-level child of the STEP (or the root, for a STEP of one body) must be named in
+    `bodies`, and every name in `bodies` must exist in the STEP."""
+    import json
+    with open(path) as fh:
+        m = json.load(fh)
+    if not isinstance(m, dict) or m.get('format') != 'exo-module-map/1':
+        raise ModuleMapError('%s: not an exo-module-map/1 file' % path)
+    b = m.get('bodies')
+    if not isinstance(b, dict) or not b:
+        raise ModuleMapError('%s: no "bodies" mapping' % path)
+    bad = sorted(k for k, v in b.items() if v not in SIDES)
+    if bad:
+        raise ModuleMapError('%s: bodies %s are assigned to neither "stator" nor "rotor"' % (path, bad))
+    if not isinstance(m.get('rotor_screws_in_step'), bool):
+        raise ModuleMapError('%s: "rotor_screws_in_step" must be true or false (does the STEP carry '
+                             'the bolts that hold a link\'s pad to the rotor?)' % path)
+    m['_path'] = path
+    return m
+
+
 class StepModule(object):
     """A real module from a STEP file in the module frame (origin = rotor face centre, z = the
-    axis out of the rotor face, +Y = the connector side). Leaves whose name matches
-    `rotor_names` ride on the rotor; everything else on the stator."""
+    axis out of the rotor face, +Y = the connector side). Which body rides the rotor and which
+    the stator comes from an explicit module map (`load_module_map`), validated against the
+    STEP's bodies; nothing is decided from names."""
 
-    rotor_names = ('inner', 'bottom', 'bolt', 'nut', 'screw', 'rotor')
-
-    def __init__(self, path):
+    def __init__(self, path, module_map=None):
         from build123d import import_step
+        import hashlib
         self.path = path
-        self.name = 'STEP %s' % path
+        with open(path, 'rb') as fh:
+            self.sha256 = hashlib.sha256(fh.read()).hexdigest()
+        self.map = module_map
+        self.name = 'STEP %s (sha256 %s), sides from %s' % (
+            os.path.basename(path), self.sha256[:12],
+            os.path.basename(module_map['_path']) if module_map else 'NO MAP')
         self.root = import_step(path)
+        self.rotor_screws_in_step = bool(module_map and module_map.get('rotor_screws_in_step'))
 
-    def bodies(self):
-        """One body per solid of each top-level child (a child's solids() carries its own
-        sub-assembly placements), named by the child."""
-        out = []
+    def groups(self):
+        """[(label, [solids])] of the STEP's top-level children; the root itself when it has
+        none (a STEP of one body)."""
         kids = list(getattr(self.root, 'children', []) or [])
         if len(kids) == 1 and list(getattr(kids[0], 'children', []) or []):
             kids = list(kids[0].children)
-        seen = {}
+        if not kids:
+            kids = [self.root]
+        out = []
         for c in kids:
             lab = c.label or 'part'
-            side = 'rotor' if any(k in lab.lower() for k in self.rotor_names) else 'stator'
-            sols = [s for s in c.solids() if s.volume > 1e-6]
+            out.append((lab, [s for s in c.solids() if s.volume > 1e-6]))
+        return out
+
+    def bodies(self):
+        """One body per solid of each top-level child, named by the child, on the side the map
+        gives. Raises ModuleMapError when there is no map, a body is unassigned, a map name is
+        not in the STEP, or the STEP holds no solid."""
+        groups = self.groups()
+        labels = [g[0] for g in groups]
+        if not any(sols for _l, sols in groups):
+            raise ModuleMapError('%s: the module STEP holds no solid' % self.path)
+        if self.map is None:
+            raise ModuleMapError('%s: no module map: which bodies ride the rotor is not stated; bodies: %s'
+                                 % (self.path, sorted(set(labels))))
+        sides = self.map['bodies']
+        unassigned = sorted(set(l for l in labels if l not in sides))
+        unknown = sorted(set(k for k in sides if k not in labels))
+        if unassigned or unknown:
+            raise ModuleMapError('%s: %s%s' % (
+                os.path.basename(self.map['_path']),
+                ('bodies in the STEP with no side: %s' % unassigned) if unassigned else '',
+                ('%snames in the map not in the STEP: %s' % ('; ' if unassigned else '', unknown)) if unknown else ''))
+        out = []
+        seen = {}
+        for lab, sols in groups:
             for i, sol in enumerate(sols):
                 nm = '%s%s' % (lab, '' if len(sols) == 1 else '.%d' % i)
                 seen[nm] = seen.get(nm, 0) + 1
                 if seen[nm] > 1:
                     nm = '%s#%d' % (nm, seen[nm])
-                out.append((nm, 'module_step', side, sol))
+                out.append((nm, 'module_step', sides[lab], sol))
         return out
 
 
@@ -299,28 +398,53 @@ def build_modules(d, source):
     return out
 
 
-# ---------------- screw heads (the planner's own, rangegate) ----------------
+# ---------------- screw heads ----------------
 
-def build_heads(d, links, end, rotor_heads=True):
-    """Four rotor M3 heads on every planned rotor pad (seat to seat + HEAD_H) and three insert
-    M3 heads under every planned plate's free face, as the planner's range gate models them."""
+def head_provenance(d):
+    """Where the M3 head shape (O5.5 x 3.0) comes from, for this dump's generator (EXO-713:
+    gen-v0 has no rangegate.py and gen-v1's has no HEAD_R; the same 2.75 x 3.0 head is
+    BuildArm.V3_BOLT_HEAD_R / _H at every tag)."""
+    tag = D.tag(d)
+    if tag in ('gen-v0', 'gen-v1'):
+        return ('M3 heads ISO 4762 O5.5 x 3.0 as the Fusion builder draws them (BuildArm.V3_BOLT_HEAD_R/H); '
+                '%s\'s planner has no head model' % tag)
+    return 'M3 heads O5.5 x 3.0, the planner\'s range gate model (rangegate.HEAD_R/H, %s)' % tag
+
+
+def build_heads(d, links, end, rotor_heads=True, built=None):
+    """Four rotor M3 heads on every BUILT rotor pad (seat to seat + HEAD_H) and three insert M3
+    heads under every BUILT plate's free face. `built`: the names of the links and end link
+    that built; heads of a link the builder lost are not drawn (EXO-713), and are returned in
+    `skipped` with the reason. Returns (parts, skipped)."""
     mod = module_numbers(d)
     rh, ins = mod['rotor_holes'], mod['inserts']
-    out = []
+    out, skipped = [], []
+    prov = head_provenance(d)
+
+    def ok(name):
+        return built is None or name in built
     carriers = [(L['a'], (L['frame_a']['R'], L['frame_a']['t']), L['name']) for L in links
                 if L['status'] == 'planned']
     if end is not None and end.get('status') == 'planned':
         carriers.append((end['a'], (end['frame_a']['R'], end['frame_a']['t']), end['name']))
     labels = [m['label'] for m in D.modules(d)]
     for a, FA, nm in (carriers if rotor_heads else []):
+        if not ok(nm):
+            skipped.append({'part': '%s rotor M3 heads (%s)' % (a, nm),
+                            'why': 'not drawn: their carrier %s was not built' % nm})
+            continue
         for i, ang in enumerate(rh['angles_deg']):
             x, y = rh['radius'] * math.cos(math.radians(ang)), rh['radius'] * math.sin(math.radians(ang))
             s = G.place(G.cylinder(C.HEAD_R, rh['seat_z'], rh['seat_z'] + C.HEAD_H, x, y), FA)
             out.append(Part('%s rotor M3 head %d (%s)' % (a, i + 1, nm), 'rotor_head', s,
-                            labels.index(a) + 1, joint=a, carrier=nm, angle=ang))
+                            labels.index(a) + 1, joint=a, carrier=nm, angle=ang, provenance=prov))
     mods = D.module_by_label(d)
     for L in links:
         if L['status'] != 'planned':
+            continue
+        if not ok(L['name']):
+            skipped.append({'part': '%s insert M3 heads (%s)' % (L['b'], L['name']),
+                            'why': 'not drawn: their carrier %s was not built' % L['name']})
             continue
         FB = D.frame_of(mods[L['b']])
         zf = mod['plate_z'][0]
@@ -328,5 +452,6 @@ def build_heads(d, links, end, rotor_heads=True):
             x, y = ins['radius'] * math.cos(math.radians(ang)), ins['radius'] * math.sin(math.radians(ang))
             s = G.place(G.cylinder(C.HEAD_R, zf - C.HEAD_H, zf, x, y), FB)
             out.append(Part('%s insert M3 head %d (%s)' % (L['b'], i + 1, L['name']), 'insert_head', s,
-                            labels.index(L['a']) + 1, joint=L['b'], carrier=L['name'], angle=ang))
-    return out
+                            labels.index(L['a']) + 1, joint=L['b'], carrier=L['name'], angle=ang,
+                            provenance=prov))
+    return out, skipped

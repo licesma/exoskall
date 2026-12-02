@@ -65,33 +65,177 @@
     },
     "measured_on_fusion_solid": {
      "journal_r_mm": 15.05,
-     "journal_axis_off_mm": 1.40660172e-12,
+     "journal_r_plan_mm": 15.05,
      "pad_r_mm": 26.0,
-     "pad_axis_off_mm": 2.10939411e-12,
+     "pad_r_plan_mm": 26.0,
      "rotor_holes": {
-      "r_mm": 1.6,
+      "n_plan": 4,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       -8.0,
+       6.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 4.90013036e-12,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "counterbores": {
-      "r_mm": 3.1,
+      "n_plan": 4,
+      "r_plan_mm": 3.1,
+      "z_plan_mm": [
+       6.0,
+       8.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 4.38325818e-12,
-      "missing": 0
+      "r_measured_mm": [
+       3.1
+      ],
+      "z_measured_mm": [
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.5
+       ],
+       [
+        6.0,
+        8.5
+       ],
+       [
+        6.0,
+        8.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [
+       1,
+       2
+      ],
+      "extra_same_radius": 0
      },
      "insert_holes": {
-      "r_mm": 1.6,
+      "n_plan": 3,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       [
+        -32.5,
+        -24.5,
+        0.00100424566
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.00100424566
+       ],
+       [
+        -32.5000511,
+        -24.5000511,
+        0.00100424566
+       ]
+      ],
+      "depth_rule": "exact",
       "found": 3,
+      "missing": 0,
       "max_pos_err_mm": 5.06698749e-14,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -32.5000042,
+        -24.4999958
+       ],
+       [
+        -32.5000042,
+        -24.4999958
+       ],
+       [
+        -32.5000553,
+        -24.5000468
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
-     "plate_faces_z_in_b_mm": [
-      -32.499978,
-      -24.499978
+     "plate_faces_z_mm": [
+      -32.5,
+      -24.5
      ],
+     "plate_faces_z_in_b_mm": [
+      -32.499985,
+      -24.499985
+     ],
+     "plate_z_plan_mm": [
+      -32.5,
+      -24.5
+     ],
+     "dump_plate_tilt_from_module_b_deg": 0.000152039496,
      "section": {
-      "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+      "stations": [
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "start",
+        "f": 0.00925925926,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "end",
+        "f": 0.990740741,
+        "not_measured": "no loop of the section holds the centre line point"
+       }
+      ],
+      "junctions": [],
+      "n_stations": 3,
+      "n_measured": 0,
+      "errors": [],
+      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+      "segments_measured": 0,
+      "segments": 1,
+      "segments_not_measured": [
+       0
+      ],
+      "junctions_measured": 0
      }
     }
    },
@@ -114,39 +258,186 @@
     },
     "measured_on_fusion_solid": {
      "journal_r_mm": 15.05,
-     "journal_axis_off_mm": 4.18906495e-14,
+     "journal_r_plan_mm": 15.05,
      "pad_r_mm": 26.0,
-     "pad_axis_off_mm": 6.01880385e-14,
+     "pad_r_plan_mm": 26.0,
      "rotor_holes": {
-      "r_mm": 1.6,
-      "found": 7,
+      "n_plan": 4,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       -8.0,
+       6.0
+      ],
+      "depth_rule": "exact",
+      "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 8.09236112e-14,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 3
      },
      "counterbores": {
-      "r_mm": 3.1,
+      "n_plan": 4,
+      "r_plan_mm": 3.1,
+      "z_plan_mm": [
+       6.0,
+       8.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 4.89161625e-14,
-      "missing": 0
+      "r_measured_mm": [
+       3.1
+      ],
+      "z_measured_mm": [
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "insert_holes": {
-      "r_mm": 1.6,
-      "found": 7,
-      "max_pos_err_mm": 5.13558642e-13,
-      "missing": 0
-     },
-     "plate_faces_z_in_b_mm": [
-      -32.499931,
-      -24.500069
-     ],
-     "section": {
-      "width_mm": 52.0,
-      "thickness_mm": 8.0,
-      "centre_off_mm": [
-       -1.77635684e-15,
-       3.97903932e-13
+      "n_plan": 3,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       [
+        -32.4999489,
+        -24.4999489,
+        0.00100424566
+       ],
+       [
+        -32.5000511,
+        -24.5000511,
+        0.00100424566
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.00100424566
+       ]
       ],
-      "at": "on a line, 92.8 mm clear of the rotor end and the plate"
+      "depth_rule": "exact",
+      "found": 3,
+      "missing": 0,
+      "max_pos_err_mm": 5.13558642e-13,
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -32.4999532,
+        -24.4999447
+       ],
+       [
+        -32.5000553,
+        -24.5000468
+       ],
+       [
+        -32.5000042,
+        -24.4999958
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 4
+     },
+     "plate_faces_z_mm": [
+      -32.5,
+      -24.5
+     ],
+     "plate_faces_z_in_b_mm": [
+      -32.5,
+      -24.500001
+     ],
+     "plate_z_plan_mm": [
+      -32.5,
+      -24.5
+     ],
+     "dump_plate_tilt_from_module_b_deg": 0.000152039496,
+     "section": {
+      "stations": [
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "start",
+        "f": 0.000189393939,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "width_mm": 52.0,
+        "thickness_mm": 8.0,
+        "turn_from_carried_deg": -2.84217094e-14,
+        "centre_off_mm": [
+         3.55271368e-15,
+         3.97903932e-13
+        ],
+        "edge_turn_deg": -5.68434189e-14,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 4.97379915e-14,
+        "thickness_err_mm": 8.08064726e-12
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "end",
+        "f": 0.999810606,
+        "not_measured": "no loop of the section holds the centre line point"
+       }
+      ],
+      "junctions": [],
+      "n_stations": 3,
+      "n_measured": 1,
+      "errors": [],
+      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+      "width_err_max_mm": 4.97379915e-14,
+      "thickness_err_max_mm": 8.08064726e-12,
+      "turn_from_carried_max_deg": 2.84217094e-14,
+      "segments_measured": 1,
+      "segments": 1,
+      "segments_not_measured": [],
+      "junctions_measured": 0
      }
     }
    },
@@ -169,39 +460,186 @@
     },
     "measured_on_fusion_solid": {
      "journal_r_mm": 15.05,
-     "journal_axis_off_mm": 1.16927528e-13,
+     "journal_r_plan_mm": 15.05,
      "pad_r_mm": 26.0,
-     "pad_axis_off_mm": 9.4246431e-14,
+     "pad_r_plan_mm": 26.0,
      "rotor_holes": {
-      "r_mm": 1.6,
-      "found": 7,
+      "n_plan": 4,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       -8.0,
+       6.0
+      ],
+      "depth_rule": "exact",
+      "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 4.94798447e-13,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 3
      },
      "counterbores": {
-      "r_mm": 3.1,
+      "n_plan": 4,
+      "r_plan_mm": 3.1,
+      "z_plan_mm": [
+       6.0,
+       8.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 3.42173433e-13,
-      "missing": 0
+      "r_measured_mm": [
+       3.1
+      ],
+      "z_measured_mm": [
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "insert_holes": {
-      "r_mm": 1.6,
-      "found": 7,
+      "n_plan": 3,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ]
+      ],
+      "depth_rule": "exact",
+      "found": 3,
+      "missing": 0,
       "max_pos_err_mm": 4.88566758e-13,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 4
      },
+     "plate_faces_z_mm": [
+      -32.5,
+      -24.5
+     ],
      "plate_faces_z_in_b_mm": [
       -32.5,
       -24.5
      ],
+     "plate_z_plan_mm": [
+      -32.5,
+      -24.5
+     ],
+     "dump_plate_tilt_from_module_b_deg": 0.0,
      "section": {
-      "width_mm": 52.0,
-      "thickness_mm": 8.0,
-      "centre_off_mm": [
-       7.10542736e-15,
-       7.86195553e-11
+      "stations": [
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "start",
+        "f": 0.000198224648,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "width_mm": 52.0,
+        "thickness_mm": 8.0,
+        "turn_from_carried_deg": -2.98427949e-13,
+        "centre_off_mm": [
+         2.66453526e-14,
+         7.85365106e-11
+        ],
+        "edge_turn_deg": -1.70530257e-13,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 1.27897692e-13,
+        "thickness_err_mm": 1.56722635e-10
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "end",
+        "f": 0.999801775,
+        "not_measured": "no loop of the section holds the centre line point"
+       }
       ],
-      "at": "on a line, 87.5 mm clear of the rotor end and the plate"
+      "junctions": [],
+      "n_stations": 3,
+      "n_measured": 1,
+      "errors": [],
+      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+      "width_err_max_mm": 1.27897692e-13,
+      "thickness_err_max_mm": 1.56722635e-10,
+      "turn_from_carried_max_deg": 2.98427949e-13,
+      "segments_measured": 1,
+      "segments": 1,
+      "segments_not_measured": [],
+      "junctions_measured": 0
      }
     }
    },
@@ -224,39 +662,279 @@
     },
     "measured_on_fusion_solid": {
      "journal_r_mm": 15.05,
-     "journal_axis_off_mm": 4.30231476e-13,
+     "journal_r_plan_mm": 15.05,
      "pad_r_mm": 26.0,
-     "pad_axis_off_mm": 4.98169055e-14,
+     "pad_r_plan_mm": 26.0,
      "rotor_holes": {
-      "r_mm": 1.6,
+      "n_plan": 4,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       -8.0,
+       6.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 3.44509056e-13,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "counterbores": {
-      "r_mm": 3.1,
+      "n_plan": 4,
+      "r_plan_mm": 3.1,
+      "z_plan_mm": [
+       6.0,
+       8.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 3.60876253e-13,
-      "missing": 0
+      "r_measured_mm": [
+       3.1
+      ],
+      "z_measured_mm": [
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "insert_holes": {
-      "r_mm": 1.6,
+      "n_plan": 3,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ]
+      ],
+      "depth_rule": "exact",
       "found": 3,
+      "missing": 0,
       "max_pos_err_mm": 4.78917389e-12,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
+     "plate_faces_z_mm": [
+      -32.5,
+      -24.5
+     ],
      "plate_faces_z_in_b_mm": [
       -32.5,
       -24.5
      ],
+     "plate_z_plan_mm": [
+      -32.5,
+      -24.5
+     ],
+     "dump_plate_tilt_from_module_b_deg": 1.07887758e-15,
      "section": {
-      "width_mm": 52.0,
-      "thickness_mm": 8.0,
-      "centre_off_mm": [
-       -4.26325641e-14,
-       2.08899564e-12
+      "stations": [
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "start",
+        "f": 0.0011628146,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "width_mm": 52.0,
+        "thickness_mm": 8.0,
+        "turn_from_carried_deg": 0.0,
+        "centre_off_mm": [
+         -6.39488462e-14,
+         2.1032065e-12
+        ],
+        "edge_turn_deg": -1.27897692e-13,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 7.03437308e-13,
+        "thickness_err_mm": -2.11386464e-13
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "end",
+        "f": 0.998837185,
+        "width_mm": 52.0,
+        "thickness_mm": 8.0,
+        "turn_from_carried_deg": -2.84217094e-14,
+        "centre_off_mm": [
+         -6.03961325e-14,
+         2.08943973e-12
+        ],
+        "edge_turn_deg": -1.27897692e-13,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 7.03437308e-13,
+        "thickness_err_mm": -2.10498285e-13
+       },
+       {
+        "segment": 1,
+        "type": "arc",
+        "at": "start",
+        "f": 0.00102681065,
+        "width_mm": 52.0,
+        "thickness_mm": 8.00037614,
+        "turn_from_carried_deg": 4.57589522e-12,
+        "centre_off_mm": [
+         -2.86008484e-13,
+         0.000188068158
+        ],
+        "edge_turn_deg": -1.13686838e-13,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 6.67910172e-13,
+        "thickness_err_mm": 0.000376136327
+       },
+       {
+        "segment": 1,
+        "type": "arc",
+        "at": "mid",
+        "f": 0.5,
+        "width_mm": 52.0,
+        "thickness_mm": 8.0,
+        "turn_from_carried_deg": -4.12114787e-13,
+        "centre_off_mm": [
+         9.84101689e-13,
+         7.21200877e-13
+        ],
+        "edge_turn_deg": 3.26849658e-13,
+        "edges_used": 4,
+        "how": "the section loop is the ribbon alone",
+        "width_err_mm": 2.494005e-12,
+        "thickness_err_mm": 8.62954153e-12
+       },
+       {
+        "segment": 1,
+        "type": "arc",
+        "at": "end",
+        "f": 0.998973189,
+        "how": "the loop takes in the rotor end or the plate (67.588 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": 3.97903932e-13,
+        "edges_used": 3
+       },
+       {
+        "segment": 2,
+        "type": "line",
+        "at": "start",
+        "f": 0.05,
+        "how": "the loop takes in the rotor end or the plate (67.531 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": 1.13686838e-13,
+        "edges_used": 2
+       },
+       {
+        "segment": 2,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "how": "the loop takes in the rotor end or the plate (67.251 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": 5.68434189e-14,
+        "edges_used": 2
+       },
+       {
+        "segment": 2,
+        "type": "line",
+        "at": "end",
+        "f": 0.95,
+        "how": "the loop takes in the rotor end or the plate (66.937 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": 8.52651283e-14,
+        "edges_used": 2
+       }
       ],
-      "at": "on a line, 11.6 mm clear of the rotor end and the plate"
+      "junctions": [
+       {
+        "after_segment": 0,
+        "step_deg": 4.60431693e-12
+       },
+       {
+        "after_segment": 1,
+        "step_deg": 2.84217094e-13
+       }
+      ],
+      "n_stations": 9,
+      "n_measured": 8,
+      "errors": [],
+      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+      "width_err_max_mm": 2.494005e-12,
+      "thickness_err_max_mm": 0.000376136327,
+      "turn_from_carried_max_deg": 4.57589522e-12,
+      "segments_measured": 3,
+      "segments": 3,
+      "segments_not_measured": [],
+      "junctions_measured": 2,
+      "junction_step_max_deg": 4.60431693e-12
      }
     }
    },
@@ -279,33 +957,177 @@
     },
     "measured_on_fusion_solid": {
      "journal_r_mm": 15.05,
-     "journal_axis_off_mm": 3.60766081e-12,
+     "journal_r_plan_mm": 15.05,
      "pad_r_mm": 26.0,
-     "pad_axis_off_mm": 4.21098316e-12,
+     "pad_r_plan_mm": 26.0,
      "rotor_holes": {
-      "r_mm": 1.6,
+      "n_plan": 4,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       -8.0,
+       6.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 4.46052608e-12,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ],
+       [
+        -8.0,
+        6.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "counterbores": {
-      "r_mm": 3.1,
+      "n_plan": 4,
+      "r_plan_mm": 3.1,
+      "z_plan_mm": [
+       6.0,
+       8.0
+      ],
+      "depth_rule": "exact",
       "found": 4,
+      "missing": 0,
       "max_pos_err_mm": 2.27978763e-12,
-      "missing": 0
+      "r_measured_mm": [
+       3.1
+      ],
+      "z_measured_mm": [
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ],
+       [
+        6.0,
+        8.0
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
      "insert_holes": {
-      "r_mm": 1.6,
+      "n_plan": 3,
+      "r_plan_mm": 1.6,
+      "z_plan_mm": [
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ],
+       [
+        -32.5,
+        -24.5,
+        0.001
+       ]
+      ],
+      "depth_rule": "exact",
       "found": 3,
+      "missing": 0,
       "max_pos_err_mm": 2.96918366e-12,
-      "missing": 0
+      "r_measured_mm": [
+       1.6
+      ],
+      "z_measured_mm": [
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ],
+       [
+        -32.5,
+        -24.5
+       ]
+      ],
+      "not_found": [],
+      "blocked": [],
+      "extra_same_radius": 0
      },
+     "plate_faces_z_mm": [
+      -32.5,
+      -24.5
+     ],
      "plate_faces_z_in_b_mm": [
       -32.5,
       -24.5
      ],
+     "plate_z_plan_mm": [
+      -32.5,
+      -24.5
+     ],
+     "dump_plate_tilt_from_module_b_deg": 3.24611577e-14,
      "section": {
-      "not_measured": "no point of the centre line is clear of the rotor end and the plate (the ribbon lies inside them)"
+      "stations": [
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "start",
+        "f": 0.00140839646,
+        "not_measured": "no loop of the section holds the centre line point"
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "mid",
+        "f": 0.5,
+        "how": "the loop takes in the rotor end or the plate (52.000 x 11.600 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": -1.56319402e-13,
+        "edges_used": 7
+       },
+       {
+        "segment": 0,
+        "type": "line",
+        "at": "end",
+        "f": 0.998591604,
+        "how": "the loop takes in the rotor end or the plate (93.537 x 53.957 mm): turn from the ribbon's own face edges, size not measured",
+        "turn_from_carried_deg": -1.13686838e-13,
+        "edges_used": 2
+       }
+      ],
+      "junctions": [],
+      "n_stations": 3,
+      "n_measured": 2,
+      "errors": [],
+      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle; the loop holding the centre line point, its minimum rectangle; measured where the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate, or elsewhere when the loop is the W x T ribbon alone; turn = its long side from the carried width direction",
+      "turn_from_carried_max_deg": 1.56319402e-13,
+      "segments_measured": 1,
+      "segments": 1,
+      "segments_not_measured": [],
+      "junctions_measured": 0
      }
     }
    }

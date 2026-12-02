@@ -1,0 +1,21 @@
+{
+ "format": "exo-module-map/1",
+ "module_step": "sensor_module_2_rotor.step: the module of the EXO-472 Fusion document, written by exosolid.fusionref --module-step-out (EXO-633); not in the repo",
+ "bodies": {
+  "stator": "stator",
+  "XL330_v2": "stator",
+  "m3_6mm_insert": "stator",
+  "5972K159_Ball_Bearing": "stator",
+  "inner_bottom": "rotor",
+  "screw_1": "rotor",
+  "M3_nut_ISO_4032_x4": "rotor",
+  "M3x18_bolt_x4": "rotor"
+ },
+ "rotor_screws_in_step": true,
+ "why": {
+  "5972K159_Ball_Bearing": "its 22 solids are one group; on the stator side as in the EXO-655 runs (rings axisymmetric about the joint axis)",
+  "screw_1": "four screws at r 5.8, z -13 .. -5.7: they hold the rotor bottom",
+  "M3x18_bolt_x4": "the four rotor bolts through a link's pad (so no synthesized rotor heads)",
+  "m3_6mm_insert": "the three heat-set inserts in the stator at r 19.25"
+ }
+}

@@ -48,12 +48,29 @@ def browser_registered(port):
 
 
 def find_step(path):
-    if os.path.isdir(path):
-        steps = sorted(glob.glob(os.path.join(path, '*.step')))
-        if not steps:
-            raise SystemExit('no .step in %s (build it first: python -m exosolid <dump> --out %s)' % (path, path))
-        return steps[0]
-    return path
+    """The STEP to show: a .step file as given; in a build directory, the STEP its newest
+    report names (EXO-713: never an older STEP left beside a newer failed run), with the
+    report's result printed first."""
+    import json
+    if not os.path.isdir(path):
+        return path
+    reps = sorted(glob.glob(os.path.join(path, '*.report.json')), key=os.path.getmtime)
+    if reps:
+        with open(reps[-1]) as fh:
+            rep = json.load(fh)
+        print('build %s: %s' % (os.path.basename(reps[-1]), rep.get('result')))
+        if not rep.get('step'):
+            raise SystemExit('that build wrote no STEP: nothing to show')
+        step = os.path.join(path, rep['step'])
+        if not os.path.isfile(step):
+            raise SystemExit('the STEP %s its report names is not in %s' % (rep['step'], path))
+        return step
+    steps = sorted(glob.glob(os.path.join(path, '*.step')))
+    if not steps:
+        raise SystemExit('no .step in %s (build it first: python -m exosolid <dump> --out %s)' % (path, path))
+    if len(steps) > 1:
+        raise SystemExit('%d STEP files and no report in %s: name one of %s' % (len(steps), path, [os.path.basename(x) for x in steps]))
+    return steps[0]
 
 
 def main(argv=None):
