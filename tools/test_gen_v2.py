@@ -187,6 +187,41 @@ e_g = _end_of('kinova_gen3')
 ok('EXO-608 1d: a continuous last joint (Gen3) gets an index mark as its zero reference',
    e_g['stop'] is None and e_g['index'] is not None, str(e_g['index'] and e_g['index']['kind'][:40]))
 
+
+def _notch_ok(ix, pad_r, pad_z):
+    """The checker's 2b reading of a notch (rule2_matches_robot.encoder_zero), restated: its
+    kind begins with 'a notch on the pad rim', it is drawn (angle, r_in, r_out, width, z) and
+    it cuts its pad's rim."""
+    return (ix is not None and ix['kind'].startswith('a notch on the pad rim')
+            and ix['r_in'] < pad_r <= ix['r_out'] and ix['width'] > 0.0
+            and min(ix['z'][1], max(pad_z)) - max(ix['z'][0], min(pad_z)) > 0.0)
+
+
+_sg3 = s.spec_from_entry(s.corpus_entry('kinova_gen3', corpus_path), corpus_path)
+_pg3 = s.plan_at(_sg3, {}, {})
+_dg3 = s.plan_data(_pg3)
+_cont = [j['label'] for j in _pg3['joints'] if j['lower'] is None]
+_bad3 = []
+for _L in _pg3['links']:
+    if _L['a'] in _cont and _L['route'] is not None:
+        _ix = _L.get('index')
+        _u = _L['route']['u']
+        _th = math.radians(_ix['angle_deg']) if _ix else 0.0
+        if not _notch_ok(_ix, _L['pad_r'], [0.0, g.PAD_T]) or (
+                math.cos(_th) * _u[0] + math.sin(_th) * _u[1] > 0.0):
+            _bad3.append(_L['name'])
+_zr = dict((m_['label'], m_['zero_reference']) for m_ in _dg3['modules'])
+ok('EXO-916 3: Gen3\'s continuous joints (%s) carry an index notch drawn as geometry on the '
+   'link on their rotor (behind the ribbon, cutting the pad rim, its stator mark at the same '
+   'angle), plan_data names it as their zero reference, and the end link\'s notch is drawn too'
+   % ', '.join(_cont), not _bad3 and all(
+       (_zr[l_] or '').startswith('the index notch of') for l_ in _cont
+       if any(L_['a'] == l_ and L_['route'] is not None for L_ in _pg3['links'])
+       or l_ == _pg3['end_link']['a'])
+   and _notch_ok(_pg3['end_link']['index'], _pg3['end_link']['pad_r'], [0.0, g.ROTOR_PAD_T])
+   and all(L_.get('index') for L_ in _dg3['links'] if L_['a'] in _cont
+           and L_['status'] == 'planned'), str(_bad3))
+
 # ---- item 1 (owner, 2026-12-01): the end mount holds the robot's TOOL FLANGE ----
 sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', corpus_path), corpus_path)
 sp_y = s.spec_from_entry(s.corpus_entry('yam', corpus_path), corpus_path)

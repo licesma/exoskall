@@ -4042,6 +4042,60 @@ def end_link_rings(E):
     return out
 
 
+# ---------------- EXO-916 3: the zero reference of a joint without a stop ----------------
+# A joint the URDF types continuous gets no stop (no limit to hold; the owner: no free joint,
+# but a continuous joint has nothing to stop) and still needs one physical zero (rule 2b): an
+# INDEX NOTCH cut through the rim of the pad of the part on its rotor, read against a matching
+# mark cut in the stator's rim at the same module angle when the joint is at the URDF zero (the
+# link is drawn at q = 0). Drawn as geometry, so the checker measures it (EXO-845 W4: a record
+# of kind and angle alone is no zero reference).
+INDEX_KIND = ('a notch on the pad rim, read against the stator\'s mark at the URDF zero; the '
+              'pad is keyed to the rotor (EXO-370)')
+INDEX_WIDTH = 2.0         # mm across the notch
+INDEX_DEPTH = 1.5         # mm into the pad from its rim
+INDEX_PAST = 0.5          # mm the cut runs past the rim
+INDEX_STEP_DEG = 5.0      # the notch turns off the ribbon's back by this until its rim is whole
+
+
+def index_notch(angle_deg, pad_r, pad_z):
+    """The index notch record (module a frame, at q = 0): angle_deg, kind (begins with 'a notch
+    on the pad rim', the checker's INDEX_FEATURE), r_in < pad_r <= r_out, width, z through the
+    pad, and the stator's matching mark (`stator_mark`, same angle, cut in the stator rim's top
+    face)."""
+    return {'angle_deg': angle_deg, 'kind': INDEX_KIND, 'r_in': pad_r - INDEX_DEPTH,
+            'r_out': pad_r + INDEX_PAST, 'width': INDEX_WIDTH, 'z': [pad_z[0], pad_z[1]],
+            'stator_mark': {'angle_deg': angle_deg, 'r_in': g.MODULE_R - INDEX_DEPTH,
+                            'r_out': g.MODULE_R + INDEX_PAST, 'width': INDEX_WIDTH,
+                            'z': [g.MODULE_Z_TOP - 2.0, g.MODULE_Z_TOP]},
+            'frame': 'module a at q = 0'}
+
+
+def notch_angle(route, pad_r):
+    """Where a link's index notch goes (deg, module a): on the pad rim behind the ribbon's
+    departure (-u), turned by INDEX_STEP_DEG until the rim there is whole (the pad's chord trim
+    keeps dot(p, n) >= c) and stays behind the pad centre along u; None when no place is."""
+    u = route['u']
+    base = math.degrees(math.atan2(-u[1], -u[0]))
+    trim = route.get('pad_trim')
+    half = math.degrees(INDEX_WIDTH / 2.0 / pad_r)
+    for k in range(0, 19):
+        for sg in ((1.0, -1.0) if k else (1.0,)):
+            a = base + sg * INDEX_STEP_DEG * k
+            ok_ = True
+            for da in (-half, 0.0, half):
+                th = math.radians(a + da)
+                p = (pad_r * math.cos(th), pad_r * math.sin(th))
+                if p[0] * u[0] + p[1] * u[1] > -1.0:
+                    ok_ = False
+                if trim is not None:
+                    n = math.hypot(trim[0], trim[1])
+                    if (p[0] * trim[0] + p[1] * trim[1]) / n < trim[2] + 1e-6:
+                        ok_ = False
+            if ok_:
+                return (a + 180.0) % 360.0 - 180.0
+    return None
+
+
 def end_link(spec, joints, by_child, shift, frames, signs, stops):
     """The end link of a plan (None for a spec without a mount link): everything in the last
     module's frame (mm) except `end_mount`, which is the mount link's frame in the world (URDF
@@ -4118,9 +4172,8 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
            'mount_link': tip, 'mount_link_why': spec.get('mount_link_why'),
            'pad_r': R, 'pad_z': [0.0, g.ROTOR_PAD_T],
            'stop': None if st is None else dict(st),     # EXO-916 2: every stop field
-           'index': None if st is not None else {
-               'angle_deg': 0.0, 'kind': 'a notch on the pad rim at module +X, read against '
-               'the stator\'s mark at the URDF zero; the pad is keyed to the rotor (EXO-370)'},
+           # EXO-916 3: drawn as geometry (at module +X: the mount block stands above the pad)
+           'index': None if st is not None else index_notch(0.0, R, [0.0, g.ROTOR_PAD_T]),
            'mount_z': [g.ROTOR_PAD_T, loc[2]], 'mount_ring': ring, 'mount_pieces': pieces,
            'channels': [{'screw_deg': c['screw_deg'], 'turn_deg': c['turn_deg']} for c in chans],
            'pattern': pat, 'holes': holes, 'pin': pin, 'pin_iso': pin_iso,
@@ -4518,11 +4571,13 @@ def plan_status(plan):
     carriers = set(L['a'] for L in plan['links'] if L['route'] is not None)
     if E is not None and not E.get('refused'):
         carriers.add(E['a'])
+    # EXO-916 3: a joint without a stop (continuous) needs the index notch on its carrier
+    notched = set(L['a'] for L in plan['links'] if L['route'] is not None and L.get('index'))
+    if E is not None and not E.get('refused') and E.get('index'):
+        notched.add(E['a'])
     nostop = [j['label'] for j in plan['joints']
-              if j['label'] not in carriers or (j.get('lower') is not None
-                                                 and not plan['stops'].get(j['label'])
-                                                 and not (E and E['a'] == j['label']
-                                                          and E.get('index')))]
+              if j['label'] not in carriers or (not plan['stops'].get(j['label'])
+                                                 and j['label'] not in notched)]
     return ('complete' if not refused and not nostop else 'partial'), refused, nostop
 
 
@@ -4812,6 +4867,11 @@ def plan_data(plan):
     E = plan.get('end_link')
     if E is not None and not E.get('refused') and E.get('stop'):
         carriers[E['a']] = E['name']
+    notched = dict((L['a'], L['name']) for L in plan['links']
+                   if L['route'] is not None and L.get('index'))
+    if E is not None and not E.get('refused') and E.get('index'):
+        notched[E['a']] = E['name']
+
     def jstop(lab):
         # EXO-672: the stator's own joint stop, per module (its arc is per joint now)
         st_ = plan['stops'].get(lab) or {}
@@ -4833,8 +4893,9 @@ def plan_data(plan):
                        'spin': plan['spins'].get(lab),
                        'R': [list(r) for r in plan['frames'][lab][0]], 't': wt(lab),
                        'stop_carrier': carriers.get(lab),
-                       'zero_reference': None if lab not in carriers else
-                       'the lower stop contact of %s' % carriers[lab]}
+                       'zero_reference': ('the lower stop contact of %s' % carriers[lab])
+                       if lab in carriers else
+                       ('the index notch of %s' % notched[lab]) if lab in notched else None}
                       for lab in plan['order']]
     links = []
     for L in plan['links']:
@@ -4895,7 +4956,8 @@ def plan_data(plan):
                           'z': [g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z],
                           'outline_xy': poly},
                    rings_min=min([h['ring'] for h in rings] or [None]) if rings else None,
-                   web_min=r.get('act_web_min'), length=path_length(r))
+                   web_min=r.get('act_web_min'), length=path_length(r),
+                   index=L.get('index'))
         links.append(row)
     out['links'] = links
     out['end_link'] = out['end_mount'] = None
@@ -5003,6 +5065,13 @@ def plan_at(spec, combo, slides, gate=False):
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
+    # EXO-916 3: a link on the rotor of a joint without a stop carries its index notch
+    for L in plan['links']:
+        L['index'] = None
+        if L['route'] is not None and L['a'] not in stops:
+            ang = notch_angle(L['route'], L['pad_r'])
+            L['index'] = None if ang is None else index_notch(
+                ang, L['pad_r'], [0.0, max(g.PAD_T, g.ROTOR_PAD_T)])
     # EXO-916 2: a lug is never dropped for a contact at the reference pose alone (gen-v4's
     # fallback): its parts are in the bodies, so the search, the repair and `upgrade_lanes`
     # see what it touches over the whole range
