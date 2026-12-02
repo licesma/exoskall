@@ -1,29 +1,34 @@
-"""Rule 2b, encoder zero: CHECKLIST.md R2-08 to R2-14, each a planted fault on a stored dump
-(or a valid variant) asserted by reason code."""
+"""Rule 2b, encoder zero: CHECKLIST.md R2-08 to R2-14, then the cases of the Codex and Fable
+checks (EXO-648 items 4 to 7, EXO-697 W3, S2, S4), each a planted fault on a stored dump (or a
+valid variant) asserted by reason code."""
+import copy
 import unittest
 
 from checker.rule2_matches_robot import check
-from checker.rule2_matches_robot.tests.planted import (checked, codes, fixture_arm, link,
-                                                       panda_with_end_link, stored_dump, texts)
+from checker.rule2_matches_robot.tests.planted import (
+    checked, codes, codes_of, fixture_arm, link, panda_with_end_link, stored_dump, texts)
 
 NO_ENGAGE = 'R2b stop does not engage'
 NO_REFERENCE = 'R2b no zero reference'
 NO_CONTACT = 'R2b stop has no contact angle'
-
-
-def zero_codes(result):
-    return [c for c in codes(result) if c.startswith('R2b')]
+NOT_SOLID = 'R2b stop is not a solid'
+DETACHED = 'R2b stop not attached'
+PAD_NOTCH = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
 
 
 def joint_row(result, module):
-    return [j for j in result.information['encoder_zero']['joints'] if j['module'] == module][0]
+    return [j for j in result.information['encoder_zero']['joints']
+            if j.get('module') == module][0]
 
 
-class EncoderZero(unittest.TestCase):
+def starts(result, code, prefix):
+    return any(t.startswith(prefix) for t in texts(result, code))
+
+
+class Checklist(unittest.TestCase):
 
     def test_R2_08_stop_block_ends_before_the_joint_stop(self):
         r = check(fixture_arm('fable_C3'))
-        self.assertIn(NO_ENGAGE, zero_codes(r))
         why = [t for t in texts(r, NO_ENGAGE) if t.startswith('A4 ')]
         self.assertEqual(len(why), 1, texts(r, NO_ENGAGE))
         self.assertIn('-0.55 mm radially', why[0])
@@ -41,51 +46,125 @@ class EncoderZero(unittest.TestCase):
     def test_R2_11_stop_block_removed(self):
         d = stored_dump('yam')
         link(d, 'link_12')['stop_block'] = None
-        r = checked(d)
-        self.assertTrue(any(t.startswith('A1 (joint1): no stop') for t in
-                            texts(r, NO_REFERENCE)), codes(r))
+        self.assertTrue(starts(checked(d), NO_REFERENCE, 'A1 (joint1): no stop'))
 
     def test_R2_12_a_stop_record_is_not_a_zero_by_itself(self):
-        # engaging blocks that overlap at every angle never meet: no contact, no zero
+        # engaging blocks that overlap all the way round never meet: no contact, no zero
         d = stored_dump('yam')
         link(d, 'link_45')['stop_block']['half_deg'] = 179.0
-        r = checked(d)
-        self.assertTrue(any(t.startswith('A4 ') for t in texts(r, NO_CONTACT)), codes(r))
-        # the unmodified plan: every stop that engages and meets is A1..A5's zero
-        r = check(fixture_arm('fable_A1b'))
+        self.assertTrue(starts(checked(d), NO_CONTACT, 'A4 '))
+        r = check(fixture_arm('fable_A1b'))           # the plan as made: A1..A5 hold
         self.assertEqual(r.numbers['joints_with_zero_reference'], 5)
         self.assertIn('the stop contact of link_12', joint_row(r, 'A1')['zero_reference'])
 
     def test_R2_13_index_notch_is_a_zero_reference_without_a_stop(self):
-        notch = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
         d = panda_with_end_link(stop=False)
-        d['end_link']['index'] = notch
+        d['end_link']['index'] = dict(PAD_NOTCH)
         r = checked(d)
-        self.assertNotIn(NO_REFERENCE, codes(r))
+        self.assertEqual(codes_of(r, 'R2b'), [])
         self.assertIn('index notch of end_A7', joint_row(r, 'A7')['zero_reference'])
+        self.assertTrue(any('index notch is declared' in x for x in r.not_checked))
         # the owner's "planned part": a notch on an inter-joint link counts too
         d = stored_dump('yam')
-        link(d, 'link_12')['stop_block'] = None
-        link(d, 'link_12')['index'] = notch
+        link(d, 'link_12').update(stop_block=None, index=dict(PAD_NOTCH))
         r = checked(d)
         self.assertIn('index notch of link_12', joint_row(r, 'A1')['zero_reference'])
-        self.assertFalse(any(t.startswith('A1 ') for t in texts(r, NO_REFERENCE)))
-        # and without the notch the joint has none
-        d = panda_with_end_link(stop=False)
-        self.assertTrue(any(t.startswith('A7 ') for t in texts(checked(d), NO_REFERENCE)))
+        # without the notch the joint has none
+        self.assertTrue(starts(checked(panda_with_end_link(stop=False)), NO_REFERENCE, 'A7 '))
 
-    def test_R2_14_the_declared_sign_is_held_to_the_measured_one(self):
-        # 2b reads the shared stop rows, which turn the link stop by the DECLARED sign; a
-        # declared sign that is not the measured one fails 2a, so the rule cannot pass on it
+    def test_R2_14_the_measured_sign_turns_the_stop(self):
+        # the shared rows turn the link stop by the MEASURED sign; a declared sign that is not
+        # it fails 2a, and 2b reports both
         r = check(fixture_arm('fable_A4'))
-        self.assertEqual(r.verdict, 'fail')
         self.assertIn('R2a axis sign against the frame', codes(r))
         a4 = joint_row(r, 'A4')
-        self.assertEqual(a4['sign'], 1)                          # the declared sign, flipped
+        self.assertEqual((a4['sign'], a4['declared_sign']), (-1, 1))
         self.assertIn('the stop contact of link_45', a4['zero_reference'])
-        r = check(fixture_arm('fable_A1b'))                      # unflipped: measured = declared
-        self.assertEqual([j['sign'] for j in r.information['encoder_zero']['joints']],
-                         [m['axis_sign'] for m in r.information['axes']['modules']])
+
+
+class StopMeasured(unittest.TestCase):
+    """The stop must be a solid on its pad, found by module index, its contacts measured
+    from the blocks alone (Codex EXO-648 items 4, 5, 7; Fable EXO-697 S4)."""
+
+    def test_floating_or_flat_stop_is_no_reference(self):
+        d = stored_dump('yam', 'gen-v2')
+        d['end_link']['stop_block']['z'] = [-3.6, -1.4]          # 1.4 mm clear of its pad
+        self.assertTrue(starts(checked(d), DETACHED, 'A6 '))
+        for half in (0.0, -5.0):                                  # no width
+            d = stored_dump('yam', 'gen-v2')
+            d['end_link']['stop_block']['half_deg'] = half
+            self.assertTrue(starts(checked(d), NOT_SOLID, 'A6 '), half)
+
+    def test_contact_found_without_the_planner_window(self):
+        # Codex: Panda A4's stop centred 138.00225, half 147.5 holds between -175 and -125 deg;
+        # scorer-3's search from 0 and mid-range found no contact unless the planner said where
+        for window in (None, {'A4': [-175.0, -125.0]}):
+            d = stored_dump('franka_panda', 'gen-v2')
+            d['links'][3]['stop_block'].update(centre_deg=138.00225, half_deg=147.5)
+            if window:
+                d['planner_stop_windows_deg'] = window
+            r = checked(d)
+            self.assertEqual(codes_of(r, 'R2b'), [], window)
+            self.assertIn('-175.000 deg', joint_row(r, 'A4')['zero_reference'])
+
+    def test_a_label_borrows_no_other_joints_stop(self):
+        # Codex: the last module relabelled A1, the end link's stop removed: joint6 has none
+        d = stored_dump('yam', 'gen-v2')
+        d['modules'][-1]['label'] = 'A1'
+        d['end_link']['stop_block'] = None
+        r = checked(d)
+        self.assertTrue(any('(joint6)' in t for t in texts(r, NO_REFERENCE)), codes(r))
+        self.assertEqual(r.numbers['joints_with_zero_reference'], 5)
+
+    def test_a_link_without_frame_a_is_placed_nowhere(self):
+        # Fable S2: no frame_a anywhere, link_A12 removed, a copy of link_A34 relabelled A1
+        d = stored_dump('yam', 'gen-v2')
+        for L in d['links']:
+            L.pop('frame_a', None)
+        d['links'] = [L for L in d['links'] if L['name'] != 'link_A12']
+        ghost = copy.deepcopy(link(d, 'link_A34'))
+        ghost.update(name='relabelled', a='A1')
+        d['links'].append(ghost)
+        r = checked(d)
+        self.assertTrue(starts(r, NO_REFERENCE, 'A1 '), codes(r))
+        self.assertNotIn('relabelled', str(joint_row(r, 'A1')['zero_reference']))
+
+    def test_engagement_either_side_of_one_millimetre(self):
+        for r_out, ok in ((22.05, True), (22.04, False)):         # joint stop from r 21.05
+            d = stored_dump('yam')
+            link(d, 'link_12')['stop_block']['r_out'] = r_out
+            self.assertEqual(starts(checked(d), NO_ENGAGE, 'A1 '), not ok, r_out)
+
+
+class Notch(unittest.TestCase):
+    """A notch counts only as a supported feature at a finite angle on the planned part on the
+    joint's rotor, and one valid reference is enough (Codex item 6, Fable W3)."""
+
+    def test_a_record_that_is_no_notch(self):
+        for index in ({'made_up': True}, {'kind': 'none: there is no notch'},
+                      {'angle_deg': 0.0, 'kind': 'a painted line'},
+                      {'angle_deg': 'east', 'kind': 'a notch on the pad rim'}, 'yes', True):
+            d = stored_dump('yam', 'gen-v2')
+            d['links'][0].update(stop_block=None, index=index)
+            r = checked(d)
+            self.assertTrue(starts(r, NO_REFERENCE, 'A1 '), index)
+            self.assertEqual(r.verdict, 'fail', index)       # a 2b failure fails the rule
+
+    def test_a_valid_notch_beside_a_stop_that_misses(self):
+        d = stored_dump('yam', 'gen-v2')
+        d['end_link']['index'] = dict(PAD_NOTCH)
+        d['end_link']['stop_block']['r_out'] = 20.5
+        r = checked(d)
+        self.assertEqual(r.verdict, 'pass', codes(r))
+        self.assertIn('index notch of end_A6', joint_row(r, 'A6')['zero_reference'])
+
+    def test_a_notch_on_another_rotor_or_a_refused_part(self):
+        d = stored_dump('yam')                                    # A6's rotor is bare
+        link(d, 'link_56')['index'] = dict(PAD_NOTCH)
+        self.assertTrue(starts(checked(d), NO_REFERENCE, 'A6 '))
+        d = stored_dump('yam')
+        link(d, 'link_12').update(status='refused', index=dict(PAD_NOTCH))
+        self.assertTrue(starts(checked(d), NO_REFERENCE, 'A1 '))
 
 
 if __name__ == '__main__':

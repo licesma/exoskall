@@ -1,0 +1,142 @@
+"""Rule 2b, encoder zero: every joint has one physical zero reference in the plan.
+
+    encoder_zero(arm)              per corpus joint, the first that holds of:
+        stop_reference             a stop on its rotor that HOLDS the joint (the shared stop
+                                   row: a solid block attached to its part's pad, engaging the
+                                   joint stop, with a free arc): the zero is its contact
+        notch_reference            an index notch on the planned part on its rotor: a supported
+                                   feature at a finite angle
+    otherwise the joint fails, named by what its stop lacks.
+
+The stop rows are the shared ones (arm.stops(), checker.common.stops.joint_stops, which rule 3
+reads too): the carrier found by module INDEX, the block measured as a solid attached to its
+pad, the contacts in closed form from the blocks alone (no planner window decides them), the
+sign MEASURED from the module frame. One valid reference is enough: a valid notch beside a stop
+that does not hold still fixes the zero. That the link goes on the rotor in four positions 90
+deg apart is information: the offset itself is read on the built arm. Source: score_arm.rule2
+(df7949b), its encoder part.
+"""
+from ..common.stops import (BLOCKED, DETACHED, FREE, HELD, LIMITS_UNKNOWN, NOT_ENGAGED,
+                            NOT_SOLID, STOP_ENGAGE_MIN_MM, stop_carrier)
+from ..common.validate import finite
+from .finding import Finding
+
+INDEX_FEATURE = 'notch on the pad rim'   # the one index feature a plan may carry (gen-v3's
+                                         # end link `index` kind; read against the stator)
+FOUR_POSITIONS = ('the link goes on the rotor in any of its four M3 positions, 90 deg apart '
+                  '(exo-joint.md, EXO-370): the zero must also be confirmed on the built arm')
+UNJUDGED = ('R2b joint not judged',)    # codes that leave a joint NOT CHECKED, not failed
+
+
+def encoder_zero(arm):
+    """2b: every corpus joint has a stop that holds it or a valid index notch."""
+    found = Finding()
+    names, rows = list(arm.entry['arm_joints']), arm.stops()
+    joints = []
+    for i, jn in enumerate(names):
+        row = rows[i] if i < len(rows) else None
+        ref, problem = zero_reference(arm, i, row)
+        joints.append(joint_record(jn, row, ref, problem))
+        if problem:
+            code, text, numbers = problem
+            judge = found.cannot_judge if code in UNJUDGED else found.fail
+            judge(code, '%s (%s): %s' % (row['module'] if row else '-', jn, text), **numbers)
+    found.numbers['joints_with_zero_reference'] = sum(1 for j in joints if j['zero_reference'])
+    found.numbers['joints'] = len(names)
+    found.information.update(joints=joints, four_rotor_positions=FOUR_POSITIONS)
+    if any((j['zero_reference'] or '').startswith('the index notch') for j in joints):
+        found.not_covered.append('an index notch is declared, not measured: the dump gives it '
+                                 'no geometry and its partner mark on the stator is not in '
+                                 'exo-joint.md')
+    return found
+
+
+def zero_reference(arm, i, row):
+    """(what fixes joint i's zero, None), or (None, (code, why, numbers)) when nothing does."""
+    if row is None:
+        return None, ('R2b no zero reference', 'the joint has no module', {})
+    ref, stop_problem = stop_reference(row)
+    if ref:
+        return ref, None
+    ref, notch_problem = notch_reference(arm, i)
+    if ref:
+        return ref, None
+    code, text, numbers = stop_problem
+    return None, (code, '%s; %s' % (text, notch_problem), numbers)
+
+
+def stop_reference(row):
+    """(the stop contact, None) when the stop holds the joint, else (None, (code, why,
+    numbers)) named by its travel state (checker.common.stops.TRAVEL_STATES)."""
+    state, carrier = row['travel_state'], row['carrier']
+    if state == HELD:
+        return 'the stop contact of %s at %+.3f deg' % (carrier, row['held_travel_deg'][0]), None
+    if state == FREE:
+        return None, ('R2b no zero reference', 'no stop on its rotor', {})
+    if state == NOT_SOLID:
+        return None, ('R2b stop is not a solid', 'its stop on %s is no solid: %s'
+                      % (carrier, row['stop_problem']), {})
+    if state == DETACHED:
+        a = row['attachment_mm'] or {}
+        return None, ('R2b stop not attached', 'its stop on %s is not on its pad (gap %s mm, '
+                      'shared face %.1f mm2)' % (carrier, _mm(a.get('gap')),
+                                                 a.get('contact_mm2') or 0.0),
+                      {'gap_mm': a.get('gap'), 'contact_mm2': a.get('contact_mm2')})
+    if state == NOT_ENGAGED:
+        e = row['engagement_mm']
+        return None, ('R2b stop does not engage', 'its stop on %s engages the joint stop %.2f '
+                      'mm radially and %.2f mm axially (need %.1f each)'
+                      % (carrier, e['radial'], e['axial'], STOP_ENGAGE_MIN_MM),
+                      {'radial_mm': e['radial'], 'axial_mm': e['axial'],
+                       'need_mm': STOP_ENGAGE_MIN_MM})
+    if state == BLOCKED:
+        return None, ('R2b stop has no contact angle', 'its stop blocks on %s overlap all the '
+                      'way round: no angle where they meet' % carrier, {})
+    if state == LIMITS_UNKNOWN:
+        return None, ('R2b joint not judged', 'its URDF joint has no <limit>: the stop\'s '
+                      'travel is not judged', {})
+    return None, ('R2b no zero reference', 'its URDF joint is %s: no turning zero' % state, {})
+
+
+def notch_reference(arm, i):
+    """(the notch, None) when the planned part on module i's rotor (by module index) carries a
+    valid index notch, else (None, why not)."""
+    part, _stop, placement = stop_carrier(arm.model, i)
+    if part is None:
+        return None, 'no planned part on its rotor carries an index notch'
+    if part.get('status') != 'planned' or placement != 'frame_a':
+        return None, '%s, the part for its rotor, is not planned there' % part.get('name')
+    if 'index' not in part or part['index'] is None:
+        return None, 'no index notch on %s' % part.get('name')
+    bad = notch_problem(part['index'])
+    if bad:
+        return None, 'the index record of %s is no notch: %s' % (part.get('name'), bad)
+    return 'the index notch of %s at %+.1f deg (%s)' % (
+        part['name'], finite(part['index']['angle_deg']), part['index']['kind']), None
+
+
+def notch_problem(index):
+    """None when an index record is a supported physical feature (its kind names INDEX_FEATURE)
+    at a finite angle, else what it lacks."""
+    if not isinstance(index, dict):
+        return 'not a record (%r)' % (index,)
+    kind = index.get('kind')
+    if not isinstance(kind, str) or INDEX_FEATURE not in kind:
+        return 'its kind %r is not a %s' % (kind, INDEX_FEATURE)
+    if finite(index.get('angle_deg')) is None:
+        return 'its angle %r is not a finite number' % (index.get('angle_deg'),)
+    return None
+
+
+def joint_record(jn, row, ref, problem):
+    """What 2b reports for one joint (information)."""
+    out = {'joint': jn, 'zero_reference': ref, 'why': problem[1] if problem else None}
+    if row is not None:
+        for k in ('module', 'travel_state', 'sign', 'declared_sign', 'engagement_mm',
+                  'attachment_mm', 'carrier'):
+            out[k] = row.get(k)
+    return out
+
+
+def _mm(v):
+    return 'none' if v is None else '%.2f' % v

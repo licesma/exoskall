@@ -28,7 +28,7 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 - **R2-11** link_12's stop block removed. FAIL 2b. EXO-535. recipe: `stop_block = None`. PlantedFaults.test_missing_stop.
 - **R2-12** "A stop record counts as encoder zero" (Codex EXO-579 #4; Fable EXO-591). 2b needs an engaging stop that meets the joint stop at a known angle, measured.
 - **R2-13** Continuous wrists (Gen3, Jaco2, UR3e) get no zero reference (Codex EXO-596 #2; Fable EXO-592 "accept an index feature, else continuous joints never pass"). An index notch on the planned end link (gen-v3 `end_link.index`, exported since df7949b) is a zero reference with no stop: 2b PASSES for that joint (rule 3a still fails a limited one). recipe: the synthetic Panda end link with `stop_block = None` and `index = {angle_deg: 0, kind: 'a notch on the pad rim'}`. EndLink.test_index_notch_is_a_zero_reference. DECIDED (owner's "the planned part"): a notch on an inter-joint link counts too; tested.
-- **R2-14** The sign: 2b uses the sign MEASURED from the module frame; checker.common.stops rows (rule 3, rule 4) use the dumped `axis_sign`. They agree whenever 2a passes (R2-05 is the case where they do not). DONE as: 2b reads the shared rows (one stop definition for rules 2 and 3); 2a fails a declared sign that is not the measured one, so no PASS rests on it; tested on R2-05's fixture.
+- **R2-14** The sign: 2b uses the sign MEASURED from the module frame; checker.common.stops rows (rule 3, rule 4) use the dumped `axis_sign`. They agree whenever 2a passes (R2-05 is the case where they do not). DONE (EXO-653): the shared rows now turn the stop by the MEASURED sign and report the declared one; 2a fails a declared sign that is not it; tested on R2-05's fixture.
 
 ## 2c, end mount
 
@@ -37,20 +37,42 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 - **R2-17** counterfeit PiPER with a declared mount (Codex). FAIL 2c. EXO-579. C579/false_verdict.py. `codex_counterfeit_piper.patch.json`. CodexAudit.test_counterfeit_piper_fails.
 - **R2-18** a legacy `end_mount` body: a pad on the last rotor and a 20 x 8 ribbon to the flange frame. PASS; the flange frame 1 mm off: FAIL. EXO-579. recipe in the test. PlantedFaults.test_end_mount_checked_both_ways. CHANGED: `end_mount` is a claim field and no generator version writes a body there, so the record FAILS 2c (`R2c no end link`); both ways are tested on a real end link (R2-20, R2-21).
 - **R2-19** the flange is pinned per arm from the corpus: Panda panda_link8 (its tip link7 is 107 mm short), UR5e flange, Rizon4 flange, YAM gripper, SO-101 gripper_link (Codex EXO-579 #4, fix 3). `checker.common.flange.flange_link`. CodexAudit.test_flange_pinned.
-- **R2-20** a gen-v2 end link with its face on the Panda flange (synthetic on gen-v0 Panda: hub 14 x 14, four corner pieces, face z 107). PASS 2c; 2b passes on the last joint (engagement 4.95 radial, 3.2 axial). EndLink.test_mount_face_on_the_flange.
+- **R2-20** a gen-v2 end link with its face on the Panda flange (synthetic on gen-v0 Panda: hub 14 x 14, four corner pieces, face z 107). Position, orientation and tool side pass; 2b passes on the last joint (engagement 4.95 radial, 3.2 axial). CHANGED (owner, 2026-12-01): its face is blank where the corpus names A50, so 2c fails `R2c flange pattern not drilled` alone; the drilled gen-v3 Panda end link passes. EndLink.test_mount_face_on_the_flange.
 - **R2-21** the same face at z 106. FAIL "the robot flange lies 1.000 mm above the mount face". EndLink.test_mount_face_off_the_flange_or_refused.
 - **R2-22** the end link refused. FAIL 2c, and 2b on the last joint. same test.
 - **R2-23** a legal axis sign turns the last module over (Panda A7 sign -1, slid 123 mm out): the face holds the flange origin but faces the arm (Codex EXO-596 #2: all seven parts accepted, the tool 8 mm inside its own block). FAIL 2c "points back into the arm" and "the tool side of the mount face is not free"; 2a PASSES. EXO-596, EXO-601. C596/reverse_full.py, reversed_panda.py, panda-reversed-full.log. EndLink.test_mount_face_turned_back_into_the_arm.
 - **R2-24** a misspelled flange link still yields a planned mount in the planner (Codex EXO-596). The checker's flange comes from the corpus, never from the planner's claim (`end_mount` is recorded only). C596/valid_tip.py.
-- **R2-25** positive controls, gen-v2 as planned: YAM's face holds the gripper frame (stand-off 27.747, FK error under 1e-12 mm; its stored v1 card passes rule 2), SO-101 and Panda end links (Codex EXO-601, Fable EXO-597). `checker/common/tests/fixtures/dumps_gen_v2/`. C596/end_review.py, yam-claim-end-final.log, complete-ends.log, *-end.log; F597/judge.py (common fixtures).
-- **R2-26** UR5e's ISO 9409 50-4-M6 hole circle does not fit an r 26 blank (Codex EXO-596 #1). gen-v3 plans the holes, a dowel pin and the clocking (b94b593) and its dumps carry them (df7949b); scorer-3's 2c does not compare them with the corpus `flange_pattern` (rule 5 measures their rings). DECIDED (owner, 2026-12-01): where the plan drills holes and a pin for a corpus pattern, 2c checks their count and places (iso9409.py); sizes stay rule 5's.
+- **R2-25** positive controls, gen-v2 as planned: YAM's face holds the gripper frame (stand-off 27.747, FK error under 1e-12 mm; its stored v1 card passes rule 2), SO-101 and Panda end links (Codex EXO-601, Fable EXO-597). `checker/common/tests/fixtures/dumps_gen_v2/`. C596/end_review.py, yam-claim-end-final.log, complete-ends.log, *-end.log; F597/judge.py (common fixtures). Now also gen-v3 YAM (tests/fixtures/dumps_gen_v3); gen-v2 Panda fails only its blank face (owner).
+- **R2-26** UR5e's ISO 9409 50-4-M6 hole circle does not fit an r 26 blank (Codex EXO-596 #1). gen-v3 plans the holes, a dowel pin and the clocking (b94b593) and its dumps carry them (df7949b); scorer-3's 2c does not compare them with the corpus `flange_pattern` (rule 5 measures their rings). DECIDED (owner, 2026-12-01): where the corpus names a pattern the plan must drill it (a blank face fails); the holes' count, places and material are checked (iso9409.py); the dowel pin is stated, not judged, until its direction is sourced per arm; sizes stay rule 5's. Acceptance fixtures: the drilled gen-v3 UR5e and Panda end links.
 - **R2-27** "Rule 4 carries the robot's tip even when the device lacks a mount" (Codex EXO-579 #4). The physical mount is this rule's; rule 4 measures reach as if mounted. Keep the two apart.
+
+## The checks of this rule (Codex EXO-648, Fable EXO-649 and children)
+
+Reproductions: tests/fixtures/audit_scripts/codex_exo648 (rule2_repros.py, mutation results),
+fable_exo649 (c_*.py, mutate.py). Tests in tests/test_axes.py, test_encoder_zero.py,
+test_gripper_mount.py, test_check.py (README "The checks of this rule").
+
+- **R2-28** a mount with a 12 mm air gap to its pad, a mount with no solid pieces, a block of no height. FAIL `R2c mount not attached to its pad`, `R2c no mount block`. Codex 1.
+- **R2-29** flange registered on the declared outline: bores in air under a 14 mm square FAIL `R2c flange hole not in material`; a plate round an 8 mm central opening PASSES; pieces off to one side FAIL `R2c flange outside the mount face`. Codex 2, Fable W1.
+- **R2-30** the device supplied its own target normal: Panda's flange turned 30 deg FAILS `R2c mount face not along the flange` at 30 deg; OpenMANIPULATOR-X with one of four bores FAILS beside `R2c flange outward sense unknown`. Codex 3, Fable S1.
+- **R2-31** a stop 1.4 mm clear of its pad, a stop of zero or negative width. FAIL `R2b stop not attached`, `R2b stop is not a solid`. Codex 4, Fable S4.
+- **R2-32** a contact found only with the planner's window (Panda A4 centred 138.00225, half 147.5). PASSES with and without the window. Codex 5.
+- **R2-33** an index record that is no notch (`{'made_up': True}`, `'yes'`, a kind 'none'), a notch beside a stop that misses (PASS), a notch on another rotor or a refused part. Codex 6, Fable W3.
+- **R2-34** the last module relabelled A1 borrows A1's stop; a link without frame_a relabelled onto A1. FAIL `R2b no zero reference`. Codex 7, Fable S2.
+- **R2-35** a sheared frame, a z column 1 / cos long, a reflected frame. FAIL `R2a module frame is not a rotation`. Codex 8, Fable W2.
+- **R2-36** axis_sign 1.5; module record stator_r "NaN", pad_t 999. FAIL `R2a axis sign against the frame`, `R2 module is not the documented module`. Codex 8.
+- **R2-37** a module naming a joint the URDF lacks; a short `end_mount.t`. No exception: `R2a module names another joint`; the claim stated. Fable W4, Codex should-fix.
+- **R2-38** the last module deleted. FAIL 2a and 2b on 6 corpus joints (5 references). Codex 7.
+- **R2-39** a block down through its own module. FAIL `R2c mount runs into its module`. Fable S3.
+- **R2-40** mutation survivors (Codex 13 of 21, Fable 20 of 71): each tolerance either side of its edge, a posed-only fault (joints out of order), the probe's radius, length and offset, a fifth hole, clocking, the pattern's centre, the flange below the face, an absolute import of another rule.
 
 ## Open (owner or builder decision)
 
 - Decided by the owner on 2026-12-01 (EXO-637): R2-13 (a notch on the planned part), R2-26
   (holes and pin at the pattern's places), and a refused end link fails 2c here and rule 1 by
   its own check.
-- Still open: whether a blank face fails where the corpus names a pattern (gen-v2 Panda passes
-  with the fact stated under "not checked"); the pin's ISO place on each maker's flange frame
-  (iso9409.py assumes the ISO 9787 x axis through the pin, checked against UR's tool0 only).
+- Decided on 2026-12-01 (fix round): a blank face where the corpus names a pattern FAILS; the
+  pin is not judged until the corpus carries its direction per arm; OpenMANIPULATOR-X's 2c
+  orientation is NOT CHECKED without hiding other failures.
+- Still open: the tool side probe against every body at home or the last body's own parts only
+  (Fable EXO-699); a tool axis per arm in the corpus (OpenMANIPULATOR-X).

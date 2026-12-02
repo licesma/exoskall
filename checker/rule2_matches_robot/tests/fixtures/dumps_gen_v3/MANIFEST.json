@@ -1,0 +1,17 @@
+{
+ "files": {
+  "franka_panda.plan.json": {
+   "sha256": "e8f5c87c63b3c97fa041827180a72742d2c9fdc986bdfe80257de7f08f7eeffd",
+   "source": "scores/gen-v3__criteria-v0__scorer-3/dumps/franka_panda.plan.json"
+  },
+  "ur5e.plan.json": {
+   "sha256": "e81f27141d81d68b7a055419503702ffc6aff9edbbf2e4ed6605215f2128714a",
+   "source": "scores/gen-v3__criteria-v0__scorer-3/dumps/ur5e.plan.json"
+  },
+  "yam.plan.json": {
+   "sha256": "b137b24e1260f22ee76e5325b20c44682ea9ae3a86c3ae690b1edc66be12ee55",
+   "source": "scores/gen-v3__criteria-v0__scorer-3/dumps/yam.plan.json"
+  }
+ },
+ "what": "gen-v3 (tag 9d0b5b1, planner root /tmp/exo535/gen-v3) plan dumps of YAM, Panda and UR5e, copied gzipped on 2026-12-01 from scores/gen-v3__criteria-v0__scorer-3/dumps (untracked there): the only plans with a gen-v3 end link. YAM: end link planned, blank face (no corpus pattern). Panda: end link refused by its planner (tool box against link_A45), its mount drilled for DIN ISO 9409-1-A50 (4 x M6 on 50 mm, pin moved 22.5 deg off its ISO place). UR5e: end link planned, drilled for EN ISO 9409-1-50-4-M6 on a ROS-Industrial flange (tool along x)."
+}

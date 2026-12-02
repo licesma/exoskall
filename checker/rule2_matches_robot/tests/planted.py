@@ -1,13 +1,45 @@
 """Planted faults for rule 2's tests: arms built from stored dumps and fixture patches, the
-synthetic end link scorer-3's tests used, and small edits of a plan's geometry."""
+synthetic end link scorer-3's tests used, the stored gen-v3 dumps, and small edits of a plan's
+geometry (frames, the last module, obstacles, an edited URDF)."""
+import copy
+import gzip
+import json
+import math
 import os
+import tempfile
+import xml.etree.ElementTree as ET
 
-from checker.common.testing import arm_of, load_fixture, patched_dump, stored_arm, stored_dump
-from checker.common.transforms import add, col, frame_of, mm, mul
+from checker.common.arm import LoadedArm
+from checker.common.collision import Prim
+from checker.common.proxies import Part
+from checker.common.testing import (arm_of, judged_against, load_fixture, patched_dump,
+                                    stored_arm, stored_dump)
+from checker.common.transforms import I3, add, col, frame_of, mm, mul
+from checker.common.urdf import Urdf
 from checker.rule2_matches_robot import check
 
 RULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GEN_V3 = os.path.join(RULE_DIR, 'tests', 'fixtures', 'dumps_gen_v3')
 FLIP_ABOUT_X = ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0))
+_V3 = {}
+
+
+def gen_v3_dump(key):
+    """A fresh copy of the stored gen-v3 plan of `key` (yam, franka_panda)."""
+    if key not in _V3:
+        with gzip.open(os.path.join(GEN_V3, key + '.plan.json.gz'), 'rt') as fh:
+            _V3[key] = json.load(fh)
+    return copy.deepcopy(_V3[key])
+
+
+def drilled_panda():
+    """gen-v3 Panda as planned, its end link taken as planned (its planner refused it for the
+    60 x 80 x 100 mm tool box at the reference pose, which is not rule 2): a mount block of r
+    31.15 drilled for DIN ISO 9409-1-A50, four M6 bores on the 50 mm circle, the dowel pin
+    22.5 deg off its ISO place. Rule 2 passes it."""
+    d = gen_v3_dump('franka_panda')
+    d['end_link'].update(status='planned', reason=None)
+    return d
 
 
 def fixture_arm(name):
@@ -20,6 +52,10 @@ def codes(result):
     return [r.code for r in result.reasons]
 
 
+def codes_of(result, prefix):
+    return [c for c in codes(result) if c.startswith(prefix)]
+
+
 def texts(result, code):
     """The sentences of every reason with this code."""
     return [r.text for r in result.reasons if r.code == code]
@@ -28,6 +64,23 @@ def texts(result, code):
 def checked(dump, key=None):
     """Rule 2 on an edited dump."""
     return check(arm_of(dump, key))
+
+
+def with_entry(dump, key, **fields):
+    """An arm of `dump` judged with the corpus entry of `key` changed (a test's corpus)."""
+    base = arm_of(dump, key)
+    return LoadedArm(dump, base.urdf, dict(base.entry, **fields))
+
+
+def with_urdf_edit(dump, key, edit):
+    """An arm of `dump` judged against a copy of its URDF changed by `edit(xml root)`; the dump
+    is stamped with the copy's hash (checker.common.testing.judged_against)."""
+    base = arm_of(copy.deepcopy(dump), key)
+    tree = ET.parse(base.urdf_path)
+    edit(tree.getroot())
+    path = os.path.join(tempfile.mkdtemp(prefix='rule2_test_'), 'edited.urdf')
+    tree.write(path, encoding='utf-8')
+    return LoadedArm(judged_against(dump, path), Urdf(path), base.entry, urdf_path=path)
 
 
 def module(dump, label):
@@ -42,11 +95,36 @@ def frame_record(T):
     return {'R': [list(r) for r in T[0]], 't': list(T[1])}
 
 
+def records_on(dump, t):
+    """The link and end link records whose frame_a sits at origin t (the parts on that rotor)."""
+    out = [L for L in dump['links'] + [dump.get('end_link') or {}] if L.get('frame_a')]
+    return [L for L in out if max(abs(a - b) for a, b in zip(L['frame_a']['t'], t)) < 1e-6]
+
+
+def set_module_rotation(dump, label, R):
+    """Give module `label` the rotation R (rows), and every pad on its rotor the same."""
+    m = module(dump, label)
+    for L in records_on(dump, m['t']):
+        L['frame_a']['R'] = [list(r) for r in R]
+    m['R'] = [list(r) for r in R]
+    return dump
+
+
+def tilted(dump, label, deg, z_length=1.0):
+    """Module `label` turned `deg` about its own x, its z column made `z_length` long (1: a
+    rotation; 1 / cos(deg): a stretched frame whose z dot the URDF axis reads 1)."""
+    R, _t = frame_of(module(dump, label))
+    a = math.radians(deg)
+    R = mm(R, ((1.0, 0.0, 0.0), (0.0, math.cos(a), -math.sin(a)), (0.0, math.sin(a), math.cos(a))))
+    return set_module_rotation(dump, label, [[R[i][0], R[i][1], R[i][2] * z_length]
+                                             for i in range(3)])
+
+
 def panda_with_end_link(face=107.0, status='planned', stop=True):
     """gen-v0 Panda with a gen-v2 end link on A7's rotor (scorer-3's tests, EndLink.make): pad
     r 26, a stop block that engages the joint stop (4.95 mm radially, 3.2 axially), a mount block
     of a 14 x 14 hub and four corner pieces whose top face is at z `face` of A7's frame. The
-    robot flange (panda_link8) lies at z 107 there."""
+    robot flange (panda_link8) lies at z 107 there. Its face is blank."""
     d = stored_dump('franka_panda')
     F = frame_of(module(d, 'A7'))
     hub = [[-7.0, -7.0], [7.0, -7.0], [7.0, 7.0], [-7.0, 7.0]]
@@ -79,3 +157,20 @@ def slide_last_module(d, along, mm_, turn_over=False):
     d['end_link']['frame_a'] = frame_record(T)
     return d
 
+
+def with_obstacle(arm, centre, half=1.0):
+    """The arm with a planted cube of half side `half` at world `centre` on the last body."""
+    arm.model.add_part(Part('planted.cube', arm.model.n, [Prim('box', (half, half, half), I3,
+                                                                centre)], None, 'ribbon'))
+    return arm
+
+
+def flange_point(arm, out_mm, side_mm=0.0):
+    """A world point `out_mm` out of the robot flange along its outward normal and `side_mm`
+    across it (along the flange frame's first axis square to the normal)."""
+    from checker.common.flange import flange_frame, flange_normal
+    R, o = flange_frame(arm.urdf, arm.entry)
+    n = flange_normal(arm.urdf, arm.entry)[0]
+    across = max((col(R, k) for k in range(3)), key=lambda v: 1.0 - abs(sum(a * b for a, b in
+                                                                           zip(v, n))))
+    return add(add(o, mul(n, out_mm)), mul(across, side_mm))

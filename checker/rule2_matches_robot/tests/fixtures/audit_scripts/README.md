@@ -11,3 +11,10 @@ planner export, and read /tmp paths that will disappear. They show how each plan
 built and what number the audit measured; the `.log` and `judge_*.json` files hold those numbers.
 The edited dumps they wrote are kept one directory up as `*.patch.json` (a stored dump plus the
 fields the audit changed; `checker.common.testing.patched_dump` rebuilds them exactly).
+
+Added in the EXO-637 fix round (2026-12-01): `codex_exo648/` from /tmp/codex_exo (Codex check
+of rule 2: rule2_out.md, rule2_repros.py, mutation runner and results), `fable_exo649/` from
+/tmp/exo649/scratch (Fable check of rule 2: c_*.py reproductions, h.py harness, mutate.py), and
+`builder_exo637/` (the builder's mutation runner on a private copy at /tmp/exo637_mut, its
+results, and parity2.py: parity.py's loop for rule 2 alone while another rule's working tree
+did not import).

@@ -1,0 +1,4 @@
+KILLED   z07 notch kind not read
+KILLED   z12 2b failures only unjudged
+KILLED   g25 hole radius ignored
+caught 3 of 3

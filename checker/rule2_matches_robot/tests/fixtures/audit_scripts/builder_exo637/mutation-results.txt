@@ -1,0 +1,65 @@
+KILLED   a01 home angle tolerance x10
+KILLED   a02 home angle tolerance x100
+KILLED   a03 home offset tolerance x10
+KILLED   a04 home offset tolerance /10
+KILLED   a05 one posed sample
+KILLED   a06 posed tolerance unbounded
+KILLED   a07 posed at home only
+KILLED   a08 missing module not failed
+KILLED   a09 extra module not failed
+KILLED   a10 label not judged
+KILLED   a11 sliding joint not failed
+KILLED   a12 frames not validated
+KILLED   a13 home angle not judged
+KILLED   a14 home offset not judged
+KILLED   a15 declared sign not judged
+KILLED   a16 slide not free
+KILLED   a17 posed or to and
+KILLED   a18 posed never fails
+KILLED   z01 a stop that misses counts
+KILLED   z02 a floating stop counts
+KILLED   z03 a flat stop counts
+KILLED   z05 notch on a refused part
+KILLED   z06 any index record is a notch
+SURVIVED z07 notch kind not read
+KILLED   z08 notch angle not read
+KILLED   z09 notch never consulted
+KILLED   z10 notch only without a stop
+KILLED   z11 2b per module, not per joint
+SURVIVED z12 2b failures only unjudged
+KILLED   g01 no end link not failed
+KILLED   g02 refused not failed
+KILLED   g03 end link on another rotor
+KILLED   g04 attachment not judged
+KILLED   g05 loose mount pieces accepted
+KILLED   g06 block through its module
+KILLED   g07 face tolerance x5
+KILLED   g08 flange below the face accepted
+KILLED   g09 flange above the face accepted
+KILLED   g10 material extent not judged
+KILLED   g11 declared outline instead of pieces
+KILLED   g12 face at the bottom of the block
+KILLED   g13 orientation tolerance 1 rad
+KILLED   g14 device supplies its own normal
+KILLED   g15 unreadable sense silently skipped
+KILLED   g16 probe 2 mm wide
+KILLED   g17 probe 2 mm long
+KILLED   g18 probe from 5 mm out
+KILLED   g19 tool side not judged
+KILLED   g20 pattern tolerance x10
+KILLED   g21 hole count not judged
+KILLED   g22 bores in air accepted
+KILLED   g23 blank face accepted
+KILLED   g24 pattern centred on the axis
+SURVIVED g25 hole radius ignored
+KILLED   g26 a block of no height accepted
+KILLED   g27 pieces of no area accepted
+KILLED   i01 designation hole count ignored
+KILLED   i02 holes on the reference axis
+KILLED   c01 module record not judged
+KILLED   c02 URDF hash not judged
+KILLED   c03 unjudged gives PASS
+KILLED   c04 FAIL only when all parts fail
+KILLED   c05 unjudged reasons dropped
+KILLED   c06 reads rule 4 by an absolute import
+caught 61 of 64

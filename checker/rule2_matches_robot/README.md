@@ -6,207 +6,290 @@
 URDF." (Esteban, criteria v1, EXO-528: "Every joint axis, encoder zero and the end mount match
 the URDF.")
 
-## Decisions already taken (owner, 2026-12-01)
+## Decisions taken by the owner (2026-12-01)
 
 - 2a: every module's signed axis line coincides with the URDF joint axis, by the checker's own
   forward kinematics, at home and at sampled poses; a slide along the axis is legal; a flipped
   sign must agree with the declared encoder direction.
-- 2b: every joint has a PHYSICAL zero reference: a stop that engages its partner (measured from
-  geometry, not read from a declaration) or an index notch on the planned part for a joint with
-  no stop. A stop record that does not engage does not count. That the link goes on the rotor
-  in four positions 90 deg apart is information: the zero is confirmed on the built arm.
+- 2b: every joint has a PHYSICAL zero reference: a stop that engages its partner (measured, not
+  declared) or an index notch on the planned part for a joint with no stop. A stop record that
+  does not engage does not count. The four rotor positions 90 deg apart are information.
 - 2c: a real body on the last joint's rotor (not a declared frame) whose mount face is at the
   robot's tool flange (corpus `flange_link`, the tip link where it is null; one definition for
-  robot and device and every generator version): position, orientation, the face pointing out
-  of the arm along the tool, the tool side free; where the plan drills holes and a pin for a
-  corpus `flange_pattern`, they are at the pattern's places.
-- A version that plans no end link fails 2c (and 2b on the last joint) here. A planned end link
-  that is refused fails 2c here and rule 1 by its own check.
-- A dump whose module dimensions disagree with the checker's constants fails.
-- Plan level: the end link is judged as planned; the Fusion path does not draw it (Codex
-  EXO-596).
+  robot and device and every generator version): position, orientation, out of the arm, the
+  tool side free.
+- A blank mount face where the corpus names a `flange_pattern` FAILS (`R2c flange pattern not
+  drilled`): the mount exists so the robot's real gripper bolts on. Where the corpus names no
+  pattern a blank face passes, stated under "not checked".
+- The dowel pin is not judged until the corpus carries a sourced pin direction per arm: the bolt
+  holes and their count are; the pin is stated under "not checked".
+- OpenMANIPULATOR-X (its outward sense cannot be read): 2c orientation is NOT CHECKED, and no
+  independent failure is hidden by it.
+- A version that plans no end link fails 2c (and 2b on the last joint). A planned end link that
+  is refused fails 2c here and rule 1 by its own check. A dump whose module dimensions disagree
+  with the checker's fails. Rules 2 and 3 both read the shared stop rows (intended).
+- Plan level: the end link is judged as planned; whether the Fusion path builds it is not
+  verified.
+
+## The rule as code
+
+`check.py`:
+
+```
+check(arm)                      no plan geometry: FAIL (R2 no plan)
+    same_urdf(arm)              the plan was made for this URDF (else NOT CHECKED)
+    documented_module(arm)      ... and for the documented module
+    axes(arm)               2a  axes.py           every module turns about its URDF joint's axis
+    encoder_zero(arm)       2b  encoder_zero.py   every joint has a physical zero reference
+    gripper_mount(arm)      2c  gripper_mount.py  a real body on the last rotor holds the flange
+```
+
+Each part returns a `Finding` (finding.py): failures, what it could not judge, numbers,
+information, what its pass leaves out. The rule FAILS when a part fails, is NOT CHECKED when
+none fails and one could not be judged, and PASSES otherwise. Each part's module opens with its
+own sub-steps and tolerances; `geometry.py` holds the angle, distance and hull it shares;
+`iso9409.py` reads the flange pattern.
 
 ## Exact definition
 
-`check(arm)` in `check.py` reads as the rule:
+**Preconditions.** A model of the plan exists (else `R2 no plan`: no modules, a plan made for
+another URDF, modules that cannot be read). The dump's URDF hash matches the URDF judged
+(`checker.common.arm.urdf_identity`; else `R2 URDF not verified`, NOT CHECKED). The dump's
+module record is the documented module (`checker.common.module.module_differences` empty: every
+field finite and within 1e-3 of exo-joint.md, `pad_t` included).
 
-```
-check(arm)                     no plan geometry for this URDF: FAIL, R2 no plan
-  documented_module(arm)       the plan was made for the documented module
-  axes(arm)               2a   every module turns about its URDF joint's axis
-  encoder_zero(arm)       2b   every joint has a physical zero reference
-  gripper_mount(arm)      2c   a real body on the last rotor holds the robot's tool flange
-```
-
-Each part returns a `Finding` (its failures, what it could not judge, numbers, information).
-The rule FAILS when a part fails; it is NOT CHECKED when none fails and a part could not be
-judged; otherwise it PASSES.
-
-**Documented module.** `checker.common.module.module_differences(dump['module'])` is empty: the
-stops, pad and rotor face measured here are those of `.knuth/docs/exo-joint.md`.
-
-**2a, axes.** For every corpus joint i (`arm_joints[i]`):
-- module i exists and its `joint` is that joint (no module without a joint);
-- the URDF joint turns (TURNING_JOINTS: revolute or continuous);
-- at home, the module's z axis is parallel to the URDF joint axis within AXIS_ANG_TOL_RAD and
-  its origin lies on the joint's axis line within AXIS_POS_TOL_MM; the slide along the axis is
-  free and reported;
-- its declared `axis_sign` (the encoder direction) is the sign measured from its frame (+1 when
-  module z points along the URDF axis);
+**2a, axes** (axes.py). For every corpus joint i (`arm_joints[i]`):
+- module i exists (`R2a joint without a module`), no module stands beyond the corpus joints
+  (`R2a module without a corpus joint`), module i names joint i (`R2a module names another
+  joint`), and the URDF joint turns (revolute, continuous, revolute without limits; `R2a URDF
+  joint does not turn`);
+- module i's frame is a proper rotation (`checker.common.validate.frame_problem`: orthonormal
+  and det +1 within 1e-6; `R2a module frame is not a rotation`, and the module is not measured);
+- at home its z axis is parallel to the URDF joint axis within AXIS_ANG_TOL_RAD and its origin
+  on the joint's axis line within AXIS_POS_TOL_MM; the slide along the line is free, reported;
+- its declared `axis_sign` (the encoder direction) is exactly the sign measured from its frame
+  (`R2a axis sign against the frame`; 1.5 is not a sign);
 - at FK_CHECK_POSES random poses (seed FK_CHECK_SEED, each joint uniform in
-  `checker.common.joint_ranges.sweep_interval` of its URDF joint), the device's axes posed by its
-  own product of exponentials (`arm.model.body_T`) stay on the robot's posed by the URDF within
-  FK_TOL_FACTOR times the home tolerances.
+  `checker.common.joint_ranges.sweep_interval`), the device's axes posed by its own product of
+  exponentials stay on the robot's posed by the URDF within FK_TOL_FACTOR times the home
+  tolerances; the worst joint and pose are reported.
+Angles are atan2(|a x b|, a . b) of unit vectors: no cosine is clipped.
 
-**2b, encoder zero.** For every module, from the shared stop rows (`arm.stops()`,
-`checker.common.stops.joint_stops`, the same rows rule 3 reads):
-- with a stop on its rotor (the link or end link whose pad is MEASURED on that rotor): the stop
-  engages the joint stop (both overlaps at least `checker.common.stops.STOP_ENGAGE_MIN_MM`, 1.0
-  mm, radially and axially) and the two blocks meet at a URDF angle (stop contacts exist from
-  the planner's window, the mid-range or zero; blocks that overlap at every reference never
-  meet). The zero reference is that contact;
-- without a stop: the planned part on its rotor carries an index notch (gen-v3 `index`); the
-  owner's "the planned part": an end link or a link.
-The rows turn the link stop by the declared sign; 2a fails a declared sign that is not the
-measured one, so a PASS never rests on a wrong sign (CHECKLIST R2-14).
+**2b, encoder zero** (encoder_zero.py). For every corpus joint i, from its shared stop row
+(`arm.stops()`, `checker.common.stops.joint_stops`), the first that holds of:
+- its stop HOLDS the joint (`travel_state` HELD): the carrier is the part placed on rotor i by
+  its measured frame (module INDEX, never a label), the block is a solid (`stop_block_problem`),
+  attached to its pad (a stacked face within 0.01 mm over at least 1 mm2), engaging the joint
+  stop by at least 1.0 mm radially and axially, and the two blocks leave a free arc (closed
+  form from the blocks, on the turn holding the URDF mid-range; no planner window decides it).
+  The zero is the lower contact, the sign MEASURED;
+- the planned part on rotor i carries a valid index notch: a record whose `kind` names a
+  INDEX_FEATURE ("notch on the pad rim", gen-v3's) at a finite `angle_deg`.
+One valid reference is enough: a valid notch beside a stop that does not hold fixes the zero.
+Otherwise the joint fails, named by what its stop lacks: `R2b no zero reference` (no stop, no
+module), `R2b stop is not a solid`, `R2b stop not attached`, `R2b stop does not engage`,
+`R2b stop has no contact angle`; a revolute joint without URDF limits is `R2b joint not judged`.
 
-**2c, gripper mount.** With F the robot's flange at home (`checker.common.flange.flange_link`;
-the corpus `flange_from_tip` gives the same frame on all 29 arms, tested):
-- the plan has an end link (`end_link`), planned, whose pad is measured on the LAST module's
-  rotor, with a mount block (`mount.pieces_xy`). `end_mount` is the planner's claim (a claim
-  field, `checker.common.dump.CLAIM_FIELDS`): recorded, never judged; a declared frame is not a
-  mount;
-- position: F's origin lies on the block's top face plane (z = max of `mount.z` in the module
-  frame) within FLANGE_ON_FACE_TOL_MM, and inside its outline (`outline_xy`, else the pieces);
-- orientation: the face's outward normal (module +z) is along the robot's tool direction
-  (`checker.common.flange.tool_direction`: from the previous joint out to the flange along the
-  last axis) within FACE_ALONG_TOOL_TOL_RAD; a face turned back into the arm fails;
-- tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from F along the tool direction,
+**2c, gripper mount** (gripper_mount.py). With F the robot's flange at home from the URDF
+(`checker.common.flange.flange_frame`; the corpus `flange_from_tip` gives the same frame on all
+29 arms, tested; its normal `flange_normal`: the flange frame axis most nearly along the last
+joint axis, turned from the previous joint out to the flange):
+- the plan's `end_link` exists, is planned, is readable, is placed by its measured frame on the
+  LAST corpus joint's rotor and has a mount block of solid pieces (`pieces_xy`,
+  `checker.common.boundary.mount_pieces`). `end_mount` and `mount_link` are claims: recorded,
+  never judged; a declared frame is not a mount;
+- the block is one body with the end link's pad (`checker.common.material.one_connected_body`
+  with MOUNT_JOIN_OVERLAP_MM: every component holding mount material holds the pad) and does not
+  enter the stator, actuator or joint stop of the module it turns on;
+- position: F's origin lies on the top face's plane (z = max of `mount.z` in the module frame)
+  within FLANGE_ON_FACE_TOL_MM, either side, and within the face's material (the convex hull of
+  its pieces: a central opening is allowed);
+- orientation: the face's outward normal (module +z) is the robot's outward flange normal within
+  FACE_ALONG_FLANGE_TOL_RAD (askew or back into the arm fails). Where the outward sense cannot
+  be read, the line is still judged and the sense is NOT CHECKED;
+- tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from F along its outward normal,
   starting TOOL_PROBE_OFFSET_MM off the face, meets no device part at home;
-- flange pattern: where the plan drills holes or a pin (gen-v3 `mount.holes`, `mount.pin`) and
-  the corpus names a `flange_pattern`, each of the pattern's threaded holes has a drilled hole
-  within FLANGE_PATTERN_TOL_MM of its place, as many holes as the pattern, and the dowel pin
-  hole within FLANGE_PATTERN_TOL_MM of its place. The places (`iso9409.py`): the pitch circle
-  round F's origin on the face, the pin on the flange's ISO x axis, the holes 180 / n deg off it
-  and 360 / n apart. The flange's ISO x axis: of F's axes, the one most nearly along the tool is
-  the tool axis, the next in cyclic order is x (z then x, x then y, y then z); on the UR arms
-  this is their `tool0` x (tested). A blank face is not judged on its clocking (stated);
-  holes where the corpus names no pattern are information.
+- pattern: where the corpus names a `flange_pattern` (`iso9409.pattern`), the plan drills it:
+  a blank face fails; as many holes as the pattern; each place within FLANGE_PATTERN_TOL_MM of a
+  hole (the pitch circle round F's origin on the face, 180 / n deg off a flange axis in the
+  face's plane, 360 / n apart); every hole wholly in the face's material (centre in a piece,
+  at least its radius from the union's boundary). The dowel pin is stated, not judged. Where
+  the corpus names none, holes are stated, not judged.
 
-## Tolerances and constants
+## Constants (every module of the rule)
 
-| Constant | Value | Why |
+| Constant | Module | Value | Why |
+|---|---|---|---|
+| AXIS_ANG_TOL_RAD | axes | 1e-6 rad | numerical: the planner places each module on its URDF axis by forward kinematics in double precision (stored plans: under 1e-15 rad measured by atan2); 1e-6 rad moves a point 1 m out by 1 micrometre |
+| AXIS_POS_TOL_MM | axes | 1e-3 mm | numerical (stored plans: at most 8e-14 mm); a micrometre is far under print accuracy, so more is a planner or dump error (R2-02: 0.0009 mm passes, 0.0012 fails) |
+| FK_CHECK_POSES | axes | 25 | random poses where a wrong chain shows (joints out of order: test_chain_order_only_the_posed_check_sees) |
+| FK_CHECK_SEED | axes | 536 | scorer-3's seed (`checker.common.sampling.SCORER3_SEEDS['axes_fk_poses']`): its poses reproduce |
+| FK_TOL_FACTOR | axes | 10 | posing chains up to seven transforms; stored plans: 6e-16 rad, 4e-13 mm |
+| TURNS | axes | revolute, continuous, revolute without limits | the URDF motions a module can match (`checker.common.urdf.joint_motion`) |
+| INDEX_FEATURE | encoder_zero | "notch on the pad rim" | the one index feature a plan carries (gen-v3 end link `index.kind`); any other record is no feature |
+| FOUR_POSITIONS | encoder_zero | sentence | the information line of 2b (exo-joint.md, EXO-370) |
+| UNJUDGED | encoder_zero | `R2b joint not judged` | the 2b codes that leave a joint NOT CHECKED rather than failed |
+| MOUNT_JOIN_OVERLAP_MM | gripper_mount | 0.5 mm | the block and its pad share this much material, or a stacked face (rule 1's CONNECT_OVERLAP_MM; EXO-616 overlap 0.5 mm) |
+| FLANGE_ON_FACE_TOL_MM | gripper_mount | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
+| FACE_ALONG_FLANGE_TOL_RAD | gripper_mount | 1e-3 rad | a 100 mm gripper tilts 0.1 mm at its tip, the face tolerance; the planner places the face along the flange exactly (stored: under 1e-12 deg) |
+| TOOL_PROBE_R_MM | gripper_mount | 20 mm | a tool needs room on its side of the face; scorer-3's size (Codex EXO-596), catches a face turned back into its own block (R2-23) |
+| TOOL_PROBE_MM | gripper_mount | 20 mm | same, out of the face |
+| TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |
+| FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); 0.1 mm is the face tolerance, under an M6 clearance |
+| ISO9409_1_SIZES | iso9409 | 50: 4 x M6, pin 6 mm | the one size the corpus names (UR e-Series 50-4-M6; Franka, KUKA iiwa A50); another size is unknown, never guessed |
+| NOT_COVERED | check | sentences | what every PASS leaves out |
+| ACOS_RESOLUTION_RAD | scorer3 | 1e-7 rad | parity only: scorer-3's stored angles under this are its acos floor (1.49e-8 to 3.94e-8 rad), compared as 0 |
+
+Shared constants it relies on: `checker.common.stops` STOP_ENGAGE_MIN_MM 1.0 mm (ENGAGE_TOL_MM
+1e-9), `checker.common.material` FLUSH_TOL_MM 0.01 mm and CONTACT_MIN_MM2 1 mm2,
+`checker.common.validate` ROTATION_TOL 1e-6, `checker.common.flange` TOOL_DIRECTION_MIN_MM
+1.0 mm, `checker.common.model` LOCATE_TOL_MM 1e-3 mm, `checker.common.collision`
+COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
+
+## Implementation choices and their effect
+
+| Area | Choice | Effect |
 |---|---|---|
-| AXIS_ANG_TOL_RAD | 1e-6 rad | numerical: the planner places each module on its URDF axis by forward kinematics in double precision (stored plans: at most 2.1e-8 rad, the acos floor); 1e-6 rad moves a point 1 m out by 1 micrometre |
-| AXIS_POS_TOL_MM | 1e-3 mm | numerical, same reason (stored plans: at most 8e-14 mm); 1 micrometre is far under print accuracy, so anything over it is a planner or dump error, not rounding (R2-02: 0.0009 mm passes) |
-| FK_CHECK_POSES | 25 | random poses where a wrong chain (joint order, a joint off the chain) would show; with the home axes on the URDF's, the posed check confirms the device's own kinematics (scorer-3, EXO-535) |
-| FK_CHECK_SEED | 536 | scorer-3's seed (`checker.common.sampling.SCORER3_SEEDS['axes_fk_poses']`), so its numbers reproduce |
-| FK_TOL_FACTOR | 10 | posing chains up to seven transforms: rounding grows (stored plans: 3e-8 rad, 4e-13 mm) |
-| TURNING_JOINTS | revolute, continuous | the module turns: a prismatic joint has no module that matches it |
-| FLANGE_ON_FACE_TOL_MM | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
-| FACE_ALONG_TOOL_TOL_RAD | 1e-3 rad | the face must point along the tool; 1e-3 rad tilts a 100 mm gripper by 0.1 mm at its tip, the face tolerance; a face turned back holds the tool inside its own block (Codex EXO-596; scorer-3 END_MOUNT_TOL_RAD) |
-| TOOL_PROBE_R_MM | 20 mm | a tool needs room on its side of the face; scorer-3's size (Codex EXO-596), enough to catch a face turned back into its own block (R2-23) |
-| TOOL_PROBE_MM | 20 mm | same, 20 mm out of the face |
-| TOOL_PROBE_OFFSET_MM | 0.1 mm | the probe starts off the face so the face itself is not a hit |
-| FLANGE_PATTERN_TOL_MM | 0.1 mm | the plan places holes exactly; 0.1 mm is the face tolerance, under the clearance of an M6 bolt; a pin moved to clear a rotor screw (22.5 deg, 9.8 mm on a 50 mm circle) is far over it |
-| NOT_COVERED | sentences | what every PASS leaves out (see Not checked) |
-| FOUR_POSITIONS | sentence | the information line of 2b (exo-joint.md, EXO-370) |
-| STOP_ENGAGE_MIN_MM (common.stops) | 1.0 mm | shared with rule 3: a block ending at r 20.5 misses the joint stop at r 21.05 (Codex EXO-516) |
-| TOOL_DIRECTION_MIN_MM (common.flange) | 1.0 mm | the flange must lie this far along the last axis from the previous joint for the tool direction to be read |
-| ISO9409_1_SIZES (iso9409.py) | 50: 4 x M6, pin 6 mm | the one size the corpus names (UR e-Series 50-4-M6; Franka, KUKA iiwa A50); another size is reported as unknown, not guessed |
+| URDF | the dump's hash must match the URDF judged, else NOT CHECKED (common.arm's contract) | all 38 stored dumps match; a test URDF must be stamped (`testing.judged_against`) |
+| Module | every documented field finite and within 1e-3; a disagreement FAILS rule 2 too | NaN, strings and `pad_t` 999 fail; no stored dump differs |
+| 2a order | module i is corpus joint i; its `joint` label must match; extra or missing modules fail | a deleted last module fails 2a and 2b (6 joints, 5 references) |
+| 2a frames | a frame must be a proper rotation (1e-6) before any angle is read | a stretched z column, a shear or a reflection fails by name |
+| 2a angles | atan2 of unit vectors, never acos of a clipped cosine | exact near zero; scorer-3's stored 1.5e-8 to 3.9e-8 rad were its acos floor |
+| 2a sign | measured from the frame against the URDF axis; the declared sign must equal it exactly | a flipped or fractional sign fails 2a; 2b turns the stop by the measured sign |
+| 2a posed | 25 poses, seed 536, uniform in each joint's URDF range less 0.5 deg (a full turn over +-180), 10 times the home tolerances; not run when a frame or the module count is wrong (stated) | catches a chain out of order; with exact home axes it confirms |
+| 2b carrier | the part placed on rotor i by its measured frame_a, by module index | a duplicated label borrows nothing; a record without frame_a carries nothing |
+| 2b stop | HELD: a solid, attached (flush 0.01 mm, 1 mm2), engaging 1.0 mm both ways, with a free arc in closed form on the turn holding the URDF mid-range | a floating or zero-width stop fails; a planner window changes nothing |
+| 2b zero | the lower contact, reported (information) | the URDF limits are rule 3's |
+| 2b notch | a dict whose `kind` names INDEX_FEATURE with a finite `angle_deg`, on the planned part on that rotor; one valid reference suffices | `{'made_up': True}`, `'yes'`, a notch on another rotor or a refused part fail; a notch beside a missing stop passes |
+| 2b no limits | a revolute joint without URDF limits: NOT CHECKED | none in the corpus |
+| 2c record | only `end_link`; `end_mount`, `mount_link` recorded as claims, a malformed claim stated | a declared frame or a legacy body record under `end_mount` fails `R2c no end link` |
+| 2c placement | the end link's frame_a must coincide with the last corpus joint's module frame (1e-3 mm, 1e-9 per axis) | an end link drawn in another of the four rotor positions is on no rotor |
+| 2c material | the pieces (`pieces_xy`) are the solid; `outline_xy` is not read (rule 5 measures the two against each other) | a declared outline cannot stand in for material |
+| 2c attached | every component holding mount material holds the pad (0.5 mm shared or a stacked face) | a 12 mm air gap fails; other loose pieces are rule 1's |
+| 2c module | the block against its own module's stator, actuator and joint stop at home (0.1 mm tolerance) | a block down through the module fails |
+| 2c position | the flange origin within 0.1 mm of the top face's plane either side, and within the convex hull of the pieces | a central opening passes; material off to one side fails; a C-shaped face whose mouth holds the flange would pass |
+| 2c orientation | the face normal against the ROBOT's outward flange normal (URDF: the flange axis most along the last joint, signed from the previous joint) | a flange turned 30 deg fails; OpenMANIPULATOR-X: the line judged, the sense NOT CHECKED |
+| 2c tool side | a 20 x 20 mm cylinder from 0.1 mm off the flange along its outward normal, at HOME, against every part of every body | a face turned back fails; Fable proposes the last body's own parts only (open) |
+| 2c pattern | named pattern and blank face FAIL; count n; each place within 0.1 mm; places round the flange origin at 180 / n deg off a flange axis in the face (the four places are the same for any of them); each hole wholly in material | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; a quarter turn passes |
+| 2c pin | not judged, stated under not checked | the gen-v3 Panda and UR5e pins, 22.5 deg off their ISO place, pass |
+| 2c sizes | only d1 50 is known; hole and pin sizes are not judged (rule 5 measures their rings) | another size is NOT CHECKED |
 
 ## Failure reasons
 
-The codes are the keys of `REASONS` in `check.py`; `scorer3.py`'s CODE_MAP names the scorer-3
-code each one was counted under.
-- `R2 no plan`: no plan geometry, or a plan made for another URDF.
-- `R2 module is not the documented module`: the dump's module record differs (field count).
-- 2a: `R2a module not on its corpus joint`, `R2a joint does not turn`,
-  `R2a axis not parallel to the URDF axis` (angle_rad, tol_rad),
-  `R2a axis off the URDF axis line` (off_line_mm, tol_mm), `R2a axis sign against the frame`,
-  `R2a posed axes leave the robot's` (angle_rad, off_line_mm, tol_rad, tol_mm).
-- 2b, one per joint: `R2b no zero reference`, `R2b stop does not engage` (radial_mm,
-  axial_mm, need_mm), `R2b stop has no contact angle`.
-- 2c: `R2c no end link`, `R2c end link refused`, `R2c end link not on the last rotor`,
-  `R2c no mount block`, `R2c flange off the mount face` (off_mm, tol_mm),
-  `R2c flange outside the mount face` (off_axis_mm), `R2c mount face not along the tool`
-  (angle_deg, tol_deg), `R2c tool side not free` (parts), `R2c flange holes not at the pattern`
-  (holes, need, worst_off_mm, tol_mm), `R2c dowel pin not at the pattern` (off_mm, tol_mm).
-- Not judged (verdict NOT CHECKED unless another part fails): `R2c tool direction unknown`
-  (OpenMANIPULATOR-X: its flange lies in the previous joint's plane),
-  `R2c flange pattern unknown` (a corpus pattern of a size not in ISO9409_1_SIZES).
+The keys of `REASONS` in check.py; `scorer3.py`'s CODE_MAP names the scorer-3 code each was
+counted under.
+- Preconditions: `R2 no plan`, `R2 URDF not verified` (NOT CHECKED),
+  `R2 module is not the documented module` (fields).
+- 2a: `R2a joint without a module`, `R2a module without a corpus joint`,
+  `R2a module names another joint`, `R2a URDF joint does not turn`,
+  `R2a module frame is not a rotation`, `R2a axis not parallel to the URDF axis` (angle_rad,
+  tol_rad), `R2a axis off the URDF axis line` (off_line_mm, tol_mm),
+  `R2a axis sign against the frame`, `R2a posed axes leave the robot's` (angle_rad,
+  off_line_mm, tol_rad, tol_mm).
+- 2b, one per joint: `R2b no zero reference`, `R2b stop is not a solid`,
+  `R2b stop not attached` (gap_mm, contact_mm2), `R2b stop does not engage` (radial_mm,
+  axial_mm, need_mm), `R2b stop has no contact angle`, `R2b joint not judged` (NOT CHECKED).
+- 2c: `R2c no end link`, `R2c end link refused`, `R2c end link malformed`,
+  `R2c end link not on the last rotor`, `R2c no mount block`,
+  `R2c mount not attached to its pad` (components), `R2c mount runs into its module` (parts),
+  `R2c flange off the mount face` (off_mm, tol_mm), `R2c flange outside the mount face`
+  (off_axis_mm), `R2c mount face not along the flange` (angle_deg, tol_deg),
+  `R2c tool side not free` (parts, probe_r_mm, probe_mm), `R2c flange pattern not drilled`,
+  `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
+  `R2c flange hole not in material` (holes), `R2c flange outward sense unknown` (NOT CHECKED),
+  `R2c flange pattern unknown` (NOT CHECKED).
 
 ## Numbers reported
 
-`documented_module_pass`, `axes_pass`, `encoder_zero_pass`, `gripper_mount_pass`;
-`axes_worst_angle_rad`, `axes_worst_off_line_mm` (home), `fk_poses`, `fk_worst_angle_rad`,
-`fk_worst_off_line_mm` (posed); `joints_with_zero_reference` of `joints`; when an end link is
-judged `mount_face_off_mm` (flange above the face: positive) and `mount_face_to_tool_deg`;
-when the plan drills a pattern `flange_hole_worst_off_mm` and `dowel_pin_off_mm` (None:
-missing).
+`same_urdf_pass`, `documented_module_pass`, `axes_pass`, `encoder_zero_pass`,
+`gripper_mount_pass`; `axes_worst_angle_rad`, `axes_worst_off_line_mm` (home), `fk_poses`,
+`fk_worst_angle_rad`, `fk_worst_off_line_mm` (posed); `joints_with_zero_reference` of
+`joints` (corpus joints); when an end link is judged `mount_face_off_mm` (flange above the
+face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
+`flange_hole_worst_off_mm` (None: a place without a hole).
 
 ## Information only (never the verdict)
 
-- `pass_without_gripper_mount`: the module, 2a and 2b pass (every gen-v0 and gen-v1 plan fails
-  2c by construction).
-- 2a per module: angle, off-line distance, slide along the axis, measured sign.
-- 2b per joint: the zero reference (the stop contact angle, or the index notch) or why there is
-  none, the engagement, the sign used; `four_rotor_positions`: the link goes on the rotor in any
-  of four positions 90 deg apart, so the zero must also be confirmed on the built arm.
-- 2c: the flange link and where it came from (`flange_source`); the flange in the module frame,
-  its distance off the last axis, the face height; the tool direction and the flange's distance
-  beyond the previous joint; the parts the tool probe met; the planner's claim (`end_mount`
-  link, its offset from the robot's flange, the end link's `mount_link`); drilled holes where
-  the corpus names no pattern.
+- `pass_without_gripper_mount`: everything but 2c passes (every gen-v0 and gen-v1 plan fails 2c).
+- 2a per module: angle, off-line distance, slide, measured and declared sign; the posed worst
+  angle and off-line distance with their joint and pose.
+- 2b per joint: the zero reference or why there is none, the travel state, the measured and
+  declared sign, the engagement and attachment; `four_rotor_positions`.
+- 2c: the flange link and its source, the flange axis and outward normal, the flange's distance
+  beyond the previous joint, the corpus `flange_from_tip` against the URDF, the flange in the
+  module frame and off the axis, the face height, the number of pieces, the end link's body
+  components, the tool probe's hits, the planner's claims.
 
 ## Not checked (what a PASS does not cover)
 
-- Plan level: the end link is judged as planned; the Fusion path does not draw it yet.
-- The encoder offset itself: 2b asks for a physical reference; the offset is read against it on
-  the built arm.
-- A blank face's clocking about the last axis; where the corpus names a pattern and the plan
-  drills none (gen-v2), the card says so.
-- Hole sizes, the dowel pin's fit and the material round them (rule 5 measures the rings).
-- The posed axes are a sample of 25 poses (with the home axes exact, a confirmation).
-- The posed axes when the plan's module count is not the joint count (2a already fails it).
+- Plan level: whether the Fusion path builds the end link.
+- The encoder offset itself: 2b asks for a physical reference; the offset is read on the built
+  arm. An index notch is declared, not measured, and its stator mark is not in exo-joint.md.
+- The dowel pin's place; a blank face's clocking where the corpus names no pattern.
+- Hole and pin sizes and the material round them (rule 5).
+- The tool side at any pose but home; the posed axes are a sample of 25 poses.
 
 ## Inputs
 
-`arm.model` (frames, measured axes, body_T, parts, end_link, end_attach), `arm.stops()`,
-`arm.urdf`, `arm.entry` (arm_joints, flange_link, flange_pattern), `arm.dump` (module,
-modules' joint and axis_sign, end_link, end_mount as a claim). Shared code: checker.common.stops
-(stop_of, the stop rows), flange (flange_link, flange_source, tool_direction), joint_ranges
-(sweep_interval), model (envelope_hits), module (module_differences), collision (Prim),
-geometry2d (point_in_poly), sampling (rng, uniform_vector), transforms. Nothing from another
-rule.
+`arm.model` (frames, measured axis signs, body_T, parts, end_link, end_attach, placement,
+module_parts), `arm.stops()`, `arm.urdf`, `arm.urdf_verified`, `arm.entry` (arm_joints,
+flange_link, flange_pattern), `arm.dump` (module, modules' joint and axis_sign, end_link;
+end_mount as a claim). Shared code: checker.common.stops (rows, stop_carrier), flange
+(flange_frame, flange_axis, flange_normal, flange_record_offsets), material
+(one_connected_body), boundary (mount_pieces, union_boundary, boundary_dist), validate
+(frame_problem, finite), model (envelope_hits), collision (Prim, prims_overlap), module
+(module_differences), joint_ranges, sampling, urdf (joint_motion). Nothing from another rule.
 
 ## Source in scorer-3
 
 tools/score_arm.py at df7949b: `rule2` (1927: 2a and 2b), `end_mount_check` and
-`end_link_mount` (2132, 2220: 2c), the codes of `card_v1` (4171). Ported as they are: the home
-axis measurement, the posed comparison (same seed and draws), the engagement and contact
-conditions, the end link's face position, inside test, orientation and tool probe.
-Changed (see Parity): one named code per fault; the module record judged here; the legacy
-`end_mount` body branch removed; a notch counts on any planned part on the rotor; a tool
-direction that cannot be read is NOT CHECKED (scorer-3 skipped the orientation); the flange
-pattern is compared with the corpus.
+`end_link_mount` (2132, 2220: 2c), the codes of `card_v1` (4171). Kept: the home axis
+measurement, the posed comparison (same seed and draws), the 1.0 mm engagement, the face
+position and tool probe. Changed: see the choices above and Parity.
 
 ## Parity with scorer-3
 
-`python3 -I checker/parity.py --rules 2 --details` (2026-12-01): 31 arms (28 gen-v0, 3
-gen-v2), every one `same`: verdict, numbers (`axes_pass`, `encoder_zero_pass`,
-`gripper_mount_pass`, home and posed worst axes, `joints`, `joints_with_zero_reference`,
-`mount_face_off_mm`, `mount_face_to_tool_deg`) and codes through CODE_MAP. Piper's stored card
-is a scorer failure (not compared). Differences by design, none hit by a stored card:
-- one code per fault: a module both tilted and off its line counts two codes (scorer-3 one);
-- `R2 module is not the documented module`: scorer-3 failed only rule 1;
-- the legacy `end_mount` body record (pad, ribbon, flange frame) is a claim: no version writes
-  one, scorer-3 could pass it (R2-18);
-- an index notch counts on a link as well as on the end link (the owner's "planned part");
-- a tool direction that cannot be read: NOT CHECKED (`R2c tool direction unknown`), scorer-3
-  judged only the position and probed along the module axis;
-- 2b's stop contacts come from the shared rows (planner window, mid-range, zero; declared sign)
-  where scorer-3 searched from zero then mid-range with the measured sign: the same on every
-  stored plan (no gen-v3 window stored; signs agree wherever 2a passes);
-- the flange pattern is compared (scorer-3 did not; no stored plan drills one);
-- a joint without a module, or a module without a joint, fails 2a (scorer-3 skipped or raised).
+`checker/parity.py --rules 2 --details` (2026-12-01, after EXO-653): 34 arms (28 gen-v0, 3
+gen-v2, 3 gen-v3); 33 the same in verdict, numbers and codes; one verdict differs by the
+owner's decision: gen-v2 Panda FAILS `R2c flange pattern not drilled` (its corpus names DIN ISO
+9409-1-A50, its face is blank; scorer-3 passed it). Numbers compared: the pass of each part,
+home and posed worst axes, `joints`, `joints_with_zero_reference`, `mount_face_off_mm`,
+`mount_face_to_flange_deg`. Angles: scorer-3's stored 1.49e-8 to 3.94e-8 rad are its acos
+floor; scorer3.py compares any stored angle under ACOS_RESOLUTION_RAD as 0 (the checker reads
+under 1e-15 rad), a larger one as stored. Piper's stored card is a scorer failure (not
+compared). Fixes by design, none hit by a stored card: every item of the choices table marked
+by a review (EXO-648, EXO-649), one code per fault, the legacy `end_mount` body record a claim,
+the module record and URDF hash judged here, a notch on any planned part.
+
+## The checks of this rule (EXO-648 Codex, EXO-649 Fable) and their tests
+
+- Detached mount (12 mm gap; no pieces): `Attachment.test_mount_with_an_air_gap_or_no_pieces`.
+- Flange registered on the wrong material (bores in air; central opening; Fable W1 pieces off
+  to one side): `Position.test_bores_in_air_and_a_plate_with_a_central_opening`,
+  `test_material_off_to_one_side`.
+- The device supplied its own normal (flange turned 30 deg): `Flange.test_a_flange_turned_30_deg_is_seen`;
+  OpenMANIPULATOR-X with one of four bores: `Unreadable.test_an_unreadable_outward_sense_hides_no_other_failure`.
+- Floating or zero-width stop (Fable S4 too): `StopMeasured.test_floating_or_flat_stop_is_no_reference`.
+- A planner hint decided a contact: `StopMeasured.test_contact_found_without_the_planner_window`.
+- The notch both ways (Fable W3): `Notch.test_a_record_that_is_no_notch`,
+  `test_a_valid_notch_beside_a_stop_that_misses`, `test_a_notch_on_another_rotor_or_a_refused_part`.
+- A borrowed zero through a label; a deleted module (Fable S2 too):
+  `StopMeasured.test_a_label_borrows_no_other_joints_stop`,
+  `test_a_link_without_frame_a_is_placed_nowhere`, `Labels.test_joint_without_a_module_and_module_without_a_joint`.
+- Invalid frames, signs and dimensions (Fable W2): `Frames.*`, `Labels.test_fractional_sign`,
+  `Verdict.test_a_plan_for_another_module_fails`; an unknown joint name (Fable W4):
+  `Labels.test_unknown_joint_name_fails_and_does_not_raise`; a block through its module
+  (Fable S3): `Attachment.test_mount_through_its_own_module`; a short claim:
+  `Flange.test_R2_24_the_planners_flange_claims_are_not_read`.
+- Mutation survivors: tolerance edges (`Edges.*`, `Position.test_face_either_side_of_the_flange`,
+  `Pattern.test_R2_26_hole_place_either_side_of_the_tolerance`,
+  `StopMeasured.test_engagement_either_side_of_one_millimetre`), a posed-only fault
+  (`Edges.test_chain_order_only_the_posed_check_sees`), the probe's boundaries
+  (`ToolSide.test_obstacles_inside_and_outside_the_probe`), a fifth hole, clocking and the
+  pattern's centre (`Pattern.*`), the flange below the face, absolute imports of other rules
+  (`KeptApart`). The builder's mutation run (tests/fixtures/audit_scripts/builder_exo637):
+  64 mutations of the five modules, all caught (61 at first, the last three after a wrong
+  notch kind, a 2b failure's FAIL verdict and a bore crossing the block's edge were tested).
+- Acceptance on genuine gen-v3 plans (tests/fixtures/dumps_gen_v3): YAM (blank face, no
+  corpus pattern), UR5e (drilled 50-4-M6, x-out flange) and Panda (drilled A50, its planner's
+  refusal lifted) pass.
