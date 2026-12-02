@@ -218,7 +218,9 @@ fix:
 faults asserted by reason code, valid arms that must pass, 3b counts, ratio and witnesses
 pinned on seeded draws. `checker/common/robot_models/tests/`: the vendored files against
 SOURCE.md. The reviewers' reproductions are kept in `tests/fixtures/audit_scripts/codex_exo642`
-and `fable_exo643` (data, not run).
+and `fable_exo643` (data, not run). The placeholder-limits arms (ARX L5 as of 557a573^, Koch
+v1.1) are frozen in `tests/fixtures/placeholder_limits/` (README there), so R3-20 and R3-39 do not
+follow the live corpus as their limits are replaced.
 
 Mutation run (`tests/fixtures/audit_scripts/exo638_mutations/`: mutate.py, results.json; one
 change at a time in a scratch copy, the rule's tests after each): 59 of 61 caught; every 3b

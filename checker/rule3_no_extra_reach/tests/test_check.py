@@ -6,6 +6,7 @@ fixtures/audit_scripts/codex_exo642, fable_exo643). 3b is drawn small here and i
 pinned; the full count runs in checker/parity.py against the stored scorer-3 cards.
 """
 import copy
+import gzip
 import inspect
 import json
 import math
@@ -39,6 +40,14 @@ YAM_DRAWS = 80                # 3b draws pinned on gen-v2 YAM (the seeded stream
 YAM_ROBOT_ONLY_POSE_DEG = (-77.155, 136.863, 4.917, 13.400, -14.639, -6.728)
 # the joint stop's centre (checker.common.module, EXO-208)
 JOINT_STOP_CENTRE_DEG = 168.00225
+# the two arms whose URDF limits were placeholders, frozen with their gen-v0 plans so the tests
+# do not follow the live corpus as their limits are replaced (fixtures/placeholder_limits)
+PLACEHOLDER_DIR = os.path.join(RULE_DIR, 'tests', 'fixtures', 'placeholder_limits')
+PLACEHOLDER_ARMS = ('arx_l5', 'koch_v11')
+# the corpus headline set when R3-20 was written (EXO-579: 3 of these 20 hold at gen-v0)
+HEADLINE = ('franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14', 'sawyer',
+            'xarm7', 'kinova_gen3', 'franka_fr3', 'piper', 'kinova_jaco2', 'koch_v11',
+            'flexiv_rizon4', 'ur10e', 'ur3e', 'xarm6', 'kuka_iiwa7', 'arx_l5', 'unitree_z1')
 
 
 def judge(arm, samples=0):
@@ -102,6 +111,21 @@ def plant_end_link(dump, centre_deg=348.00225):
                         'stop_block': {'centre_deg': centre_deg, 'half_deg': 7.5, 'r_in': 20.0,
                                        'r_out': 26.0, 'z': [-3.6, 0.0]}, 'mount': None}
     return dump
+
+
+def frozen_dump(key):
+    """The frozen gen-v0 plan of a placeholder-limits arm (a fresh copy)."""
+    with gzip.open(os.path.join(PLACEHOLDER_DIR, key + '.plan.json.gz'), 'rt') as fh:
+        return json.load(fh)
+
+
+def placeholder_arm(key, dump=None, **fields):
+    """A placeholder-limits arm from the frozen fixtures: its corpus entry (with `fields`
+    changed), its URDF and, unless given, its gen-v0 plan."""
+    entry = dict(corpus_entry(os.path.join(PLACEHOLDER_DIR, 'corpus.json'), key), **fields)
+    path = os.path.join(PLACEHOLDER_DIR, key + '.urdf')
+    return LoadedArm(frozen_dump(key) if dump is None else dump, Urdf(path), entry,
+                     urdf_path=path)
 
 
 def with_entry(arm_key, dump, **fields):
@@ -353,11 +377,9 @@ class Findings(unittest.TestCase):
 
     def test_R3_20_finite_limits_whatever_the_range(self):
         # gen-v0 on the 20 headline arms: only UR3e, Gen3 and Jaco2 hold every joint; Koch
-        # v1.1 and ARX L5 (placeholder limits, R3-39) fail on their unstopped last joint
-        with open(DEFAULT_CORPUS) as fh:
-            headline = [e['key'] for e in json.load(fh)['arms'] if e['headline']]
-        self.assertEqual(len(headline), 20)
-        verdicts = dict((k, judge(stored_arm(k)).verdict) for k in headline)
+        # v1.1 and ARX L5 (placeholder limits, frozen: R3-39) fail on their unstopped last joint
+        verdicts = dict((k, judge(placeholder_arm(k) if k in PLACEHOLDER_ARMS else
+                                  stored_arm(k)).verdict) for k in HEADLINE)
         self.assertEqual(sorted(k for k, v in verdicts.items() if v == PASS),
                          ['kinova_gen3', 'kinova_jaco2', 'ur3e'])
         self.assertEqual(sorted(k for k, v in verdicts.items() if v == NOT_CHECKED), [])
@@ -700,19 +722,20 @@ class FableEXO643(unittest.TestCase):
         # the corpus flag (limits_placeholder, EXO-527), never the wording of the notes; only
         # the comparison against the limits is NOT CHECKED (decided 2026-12-01): a joint its
         # stops hold is not judged against them, every other fault still FAILS
-        r = judge(stored_arm('arx_l5'))                    # gen-v0: no stop on the last joint
+        # (the two arms frozen in fixtures/placeholder_limits: the live corpus is replacing
+        # their limits)
+        r = judge(placeholder_arm('arx_l5'))               # gen-v0: no stop on the last joint
         self.assertEqual((r.verdict, r.codes), (FAIL, [PLACEHOLDER] * 5 + [NO_STOP_LAST]))
         self.assertEqual(r.numbers['joints_passing'], 0)
-        d = plant_end_link(stored_dump('arx_l5'))
-        r = judge(arm_of(d, 'arx_l5'))
+        r = judge(placeholder_arm('arx_l5', plant_end_link(frozen_dump('arx_l5'))))
         self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [PLACEHOLDER] * 6))
         self.assertEqual(reason(r, 'A6').numbers['verdict_against_placeholders'], PASS)
-        d = plant_end_link(stored_dump('koch_v11'))
+        d = plant_end_link(frozen_dump('koch_v11'))
         d['end_link']['stop_block']['r_out'] = 20.5          # misses the joint stop
-        r = judge(arm_of(d, 'koch_v11'))
+        r = judge(placeholder_arm('koch_v11', d))
         self.assertEqual((r.verdict, r.codes), (FAIL, [PLACEHOLDER] * 4 + [NOT_ENGAGED]))
-        r = judge(with_entry('arx_l5', plant_end_link(stored_dump('arx_l5')),
-                             limits_placeholder=False))
+        r = judge(placeholder_arm('arx_l5', plant_end_link(frozen_dump('arx_l5')),
+                                  limits_placeholder=False))
         self.assertEqual(r.verdict, PASS)
         r = judge(with_entry('yam', stored_dump('yam', 'gen-v2'), limits_placeholder=True,
                              notes=['nothing about limits']))
