@@ -74,8 +74,6 @@ REASONS = {
         'radially or axially: it never meets it',
     'R2b stop has no contact angle': 'the two stop blocks overlap all the way round: no angle '
         'at which they meet',
-    'R2b joint not judged': 'NOT CHECKED: the URDF gives the revolute joint no <limit>, so its '
-        'stop travel is not judged',
     # 2c
     'R2c no end link': 'the plan has no end link: nothing on the last rotor carries the gripper '
         '(a declared frame is not a mount)',

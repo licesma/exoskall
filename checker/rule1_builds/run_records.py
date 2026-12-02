@@ -10,6 +10,7 @@ its own plan (refusal list, plan status, coverage) is not read. Every function h
     missing_records  which of the records the adapter always writes are absent
     rescued_by_seed  the plan exists only because the adapter seeded the first module
     crash_messages   the generator raised: status crash or a crashed sign combination
+    died             the planner process exited with a status other than 0 (its run record)
     interim          a candidate written while the search ran, never returned as the result
     search_state     finished, stopped by budget, or unknown
     provenance       the information block of every rule 1 result
@@ -69,6 +70,14 @@ def crash_messages(dump):
     return said or ['status %s' % dump.get('status')]
 
 
+def died(returncode):
+    """Did the planner process die: an exit status other than 0 in its run record
+    (checker.common.arm.LoadedArm.returncode; None, no record, says nothing)? tools/plan_dump.py
+    catches every planner exception and exits 0, so any other status is a process that did not
+    finish: a signal, the interpreter killed, an error outside the adapter."""
+    return returncode is not None and returncode != 0
+
+
 def interim(dump):
     """Is this plan a candidate the search wrote while running, never returned as its result?
     True when the dump holds a plan but its solve record does not say how the search ended
@@ -91,11 +100,12 @@ def search_state(dump):
     return 'finished' if known else UNKNOWN
 
 
-def provenance(dump, killed_at_s=None):
+def provenance(dump, killed_at_s=None, returncode=None):
     """Where the judged plan came from (information, never the verdict): `label` 'no plan', or
     'native' / 'rescued' / 'seed unknown' and the search state; the search record (sign
     combinations solved in full of the total, real CPU against the budget and by how much it
-    went over, gen-v3's work units); whether the run was killed (`killed_at_s`)."""
+    went over, gen-v3's work units); whether the run was killed (`killed_at_s`) and the
+    process's exit status (`returncode`, None without a run record)."""
     solve = dump.get('solve') if isinstance(dump.get('solve'), dict) else {}
     rescued = rescued_by_seed(dump)
     if not holds_a_plan(dump):
@@ -107,7 +117,7 @@ def provenance(dump, killed_at_s=None):
     over = (cpu - budget) if isinstance(cpu, (int, float)) and isinstance(
         budget, (int, float)) else None
     return {'label': label, 'rescued': rescued, 'crashed': bool(crash_messages(dump)),
-            'interim': interim(dump), 'killed_at_s': killed_at_s,
+            'interim': interim(dump), 'killed_at_s': killed_at_s, 'returncode': returncode,
             'search': {'state': search_state(dump),
                        'combos_fully_solved': solve.get('combos_tried'),
                        'combos_total': solve.get('combos_total'),

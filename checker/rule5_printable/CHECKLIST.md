@@ -87,3 +87,4 @@ fixtures/audit_scripts/fable_exo652 (c*.py, mutate.py).
 - **R5-44** the planner's 135 deg bend cap (Codex, Fable EXO-703 #5). Decided: information only.
 - **R5-45** the bend radius at its threshold (Fable EXO-712: r 10 survived): an arc drawn at 14.98 fails, at 15.0 passes.
 - **R5-46** FANUC and Unitree Z1 failed only on a head covered by ANOTHER body at the reference pose, free 20 deg away (Fable EXO-683 #2). Decided: such a head fails only when no sampled angle of the joints between the bodies frees it; else information with the freeing angle. A ring on the stator side over link_34's heads fails.
+- **R5-47** (EXO-733, EXO-762) the gen-v3 Panda end link drawn in another of the rotor's four positions (frame_a turned 90 deg, its coordinates turned back): the same part, measured in its own frame (`common.model.Model.record_frame`): the same verdict and numbers.

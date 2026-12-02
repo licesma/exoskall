@@ -25,17 +25,17 @@ Measurements: link_body.py; run records: run_records.py; connectivity, corners, 
 and placement: checker.common (material, ribbon, validate, model, arm).
 """
 import collections
-import re
 
 from ..common.dump import end_link
 from ..common.model import INVALID_FRAME, MALFORMED, NO_FRAME_A, UNPLACED
-from ..common.material import one_connected_body
+from ..common.material import join_width_mm, one_connected_body
 from ..common.module import MODULE_MATCH_TOL, module_differences
 from ..common.results import FAIL, NOT_CHECKED, PASS, Reason, RuleResult
 from ..common.ribbon import path_turns_deg
+from ..common.validate import DUMP, MISSING
 from . import link_body
-from .run_records import (crash_messages, holds_a_plan, interim, missing_records, provenance,
-                          rescued_by_seed)
+from .run_records import (crash_messages, died, holds_a_plan, interim, missing_records,
+                          provenance, rescued_by_seed)
 
 RULE = 1
 TITLE = 'Builds'
@@ -63,7 +63,7 @@ REASONS = {
         'first module; the unmodified generator crashes on this arm (EXO-524)',
     'R1 crash': 'the generator raised: status crash or a crashed sign combination',
     'R1 plan not returned': 'the plan judged is not the one the generator returned: the run was '
-        'killed, or the dump is a candidate written while the search ran',
+        'killed, its process died, or the dump is a candidate written while the search ran',
     'R1 plan record invalid': 'a frame is no rotation, an axis sign not +1 or -1, or a record '
         'cannot be read (checker.common.arm.LoadedArm.plan_problems)',
     'R1 module dimensions differ from the doc': 'the module record the plan was made for is not '
@@ -99,9 +99,10 @@ END_LINK_INVALID = 'invalid'
 END_LINK_VALID = 'planned and valid'
 END_RECORD = 'end_link'       # the `record` number of a reason about the end link
 
-# plan_problems another step owns: top-level fields (steps 1, 2, 3, 6; the failure list is
-# explanation only), a missing frame_a (step 9), labels and joint names (never read here)
-OWNED_ELSEWHERE = re.compile(r'^dump: no |: no (frame_a|label|joint|name|a|b)$')
+# plan_problems another step owns, by the problem's fields (checker.common.validate.Problem): a
+# missing top-level field (steps 1, 2, 3, 6; the failure list is explanation only), a missing
+# frame_a (step 9), missing labels, joint names and link ends (never read here)
+OWNED_FIELDS = ('frame_a', 'label', 'joint', 'name', 'a', 'b')
 
 NOT_COVERED = (
     'plan level: a link "builds" when its planned geometry is one connected body on its two '
@@ -174,8 +175,10 @@ def run_records_present(dump):
 def generator_ran_as_shipped(arm):
     """4. The generator ran unmodified and returned this plan: no plan rescued by the adapter's
     first-module seed (the seed record), no crash (status, solve.crashes), and the plan is the
-    run's returned result: the run was not killed (arm.timeout_s) and the dump is not a
-    candidate written while the search ran (run_records.interim). The budget is not judged."""
+    run's returned result: the run was not killed (arm.timeout_s), its process did not die
+    (arm.returncode, run_records.died: any exit status but 0 in its run record) and the dump is
+    not a candidate written while the search ran (run_records.interim). The budget is not
+    judged."""
     d, out = arm.dump, []
     if rescued_by_seed(d):
         seed = d['seed']
@@ -188,11 +191,14 @@ def generator_ran_as_shipped(arm):
     if crashes:
         out.append(Reason('R1 crash', 'crash: %s' % '; '.join(crashes),
                           {'crashes': len(crashes)}))
-    if arm.timeout_s or interim(d):
+    if arm.timeout_s or died(arm.returncode) or interim(d):
         why = ('the run was killed at %.0f s' % arm.timeout_s if arm.timeout_s else
+               'the planner process died (exit status %d in its run record)' % arm.returncode
+               if died(arm.returncode) else
                'the dump is a candidate written while the search ran (its solve record never '
                'says how the search ended)')
         out.append(Reason('R1 plan not returned', why, {'killed_at_s': arm.timeout_s,
+                                                       'returncode': arm.returncode,
                                                        'interim': interim(d)}))
     return out
 
@@ -202,9 +208,15 @@ def generator_ran_as_shipped(arm):
 def plan_records_valid(arm):
     """5. Every frame of the plan is a rotation, every axis sign +1 or -1, every record readable
     (checker.common.arm.LoadedArm.plan_problems), except what another step owns
-    (OWNED_ELSEWHERE)."""
-    return [Reason('R1 plan record invalid', '%s: %s' % (where, what), {'where': where})
-            for where, what in arm.plan_problems() if not OWNED_ELSEWHERE.search(what)]
+    (`owned_elsewhere`)."""
+    return [Reason('R1 plan record invalid', '%s: %s' % (p.where, p.what), {'where': p.where})
+            for p in arm.plan_problems() if not owned_elsewhere(p)]
+
+
+def owned_elsewhere(problem):
+    """Is this plan problem judged by another step: a missing top-level field of the dump, or
+    a missing field of OWNED_FIELDS of a record?"""
+    return problem.kind == MISSING and (problem.record == DUMP or problem.field in OWNED_FIELDS)
 
 
 def documented_dimensions(dump):
@@ -403,10 +415,16 @@ def one_body(model, record, index):
         '+'.join(c) for c in body.components))] if len(body.components) > 1 else []
     if body.missing:
         parts.append('no material left: %s' % ', '.join(body.missing))
+    # how thin the join that fails is (checker.common.material.join_width_mm): a sliver under
+    # CONNECT_OVERLAP_MM, or 0 where the pieces are apart
+    width = None if body.missing else join_width_mm(model, record, CONNECT_OVERLAP_MM)
+    if width:
+        parts.append('its thinnest join shares %.2f mm of material (need %.1f)'
+                     % (width, CONNECT_OVERLAP_MM))
     return Reason('R1 link not one connected body', '%s: not one connected body (%s)'
                   % (record.get('name'), '; '.join(parts)),
                   {'record': index, 'bodies': len(body.components), 'missing': body.missing,
-                   'overlap_mm': CONNECT_OVERLAP_MM})
+                   'overlap_mm': CONNECT_OVERLAP_MM, 'join_width_mm': width})
 
 
 def plate_seated(model, p):
@@ -527,6 +545,6 @@ def rule_information(arm, reasons, placement):
         elif p is not None:
             row.update(placement=p.state, modules=[p.pad_module, p.plate_module])
         rows.append(row)
-    return {'provenance': provenance(arm.dump, arm.timeout_s),
+    return {'provenance': provenance(arm.dump, arm.timeout_s, arm.returncode),
             'urdf_identity': arm.urdf_identity, 'links': rows,
             'model_notes': list(arm.model.notes) if arm.model is not None else []}

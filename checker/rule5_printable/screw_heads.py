@@ -26,9 +26,10 @@ is fine). Ported from scorer-3 (tools/score_arm.py at df7949b, `rule5`, the scre
 """
 import math
 
-from ..common.collision import Placed, Prim, gjk
+from ..common.collision import Prim
+from ..common.model import envelope_parts
 from ..common.module import DOC_MODULE, DOC_PAD_FACE_Z, M3_HEAD_H, M3_HEAD_R
-from ..common.transforms import norm, sub, xf
+from ..common.transforms import xf
 from .parts import pose
 
 ROTOR = DOC_MODULE['rotor_holes']
@@ -72,43 +73,23 @@ def screws(part, flush_mm):
     return out
 
 
-def touching(model, probe, body, transforms, exclude=(), only=None):
-    """The parts of the arm the probe (fixed to `body`) meets at these body transforms: every
-    part but those in `exclude` (by identity), or only those in `only`."""
-    gone = set(id(p) for p in exclude)
-    Tp = transforms[body]
-    c = xf(Tp, probe.c)
-    out = []
-    for part in (model.parts if only is None else only):
-        if id(part) in gone:
-            continue
-        T = transforms[part.body]
-        if norm(sub(c, xf(T, part.c))) > probe.r + part.r:
-            continue
-        for p in part.prims:
-            if norm(sub(c, xf(T, p.c))) > probe.r + p.r:
-                continue
-            if gjk(Placed(probe, Tp), Placed(p.ero if p.ero is not None else p, T)):
-                out.append(part)
-                break
-    return out
-
-
 def solids_on(part, screw, radius, transforms, flush_mm):
     """The parts in this screw's head volume of `radius` (the head itself, or its clearance)
-    at these transforms, as the rule counts them (see the module docstring)."""
+    at these transforms, as the rule counts them (see the module docstring): the head's
+    cylinder, fixed to the part's body, against the model's parts by identity
+    (checker.common.model.envelope_parts)."""
     z0, z1 = screw.head_z
-    model = part.model
+    model, T = part.model, transforms[part.body]
     if screw.kind == 'insert':
-        return touching(model, screw.cylinder(radius, z0, z1), part.body, transforms,
-                        exclude=part.proxies_of('plate', 'insert_heads'))
+        return envelope_parts(model, screw.cylinder(radius, z0, z1), T, transforms,
+                              exclude=part.proxies_of('plate', 'insert_heads'))
     cut = part.proxies_of(*OWN_CUT)
-    hits = touching(model, screw.cylinder(radius, z0, z1), part.body, transforms,
-                    exclude=part.proxies_of(*OWN_SEATS) + cut)
+    hits = envelope_parts(model, screw.cylinder(radius, z0, z1), T, transforms,
+                          exclude=part.proxies_of(*OWN_SEATS) + cut)
     above = screw.face_z + flush_mm
     if above < z1:
-        hits += touching(model, screw.cylinder(radius, above, z1), part.body, transforms,
-                         only=cut)
+        hits += envelope_parts(model, screw.cylinder(radius, above, z1), T, transforms,
+                               only=cut)
     return hits
 
 
@@ -172,7 +153,8 @@ def blocked_driver_paths(part, poses, radius_mm, length_mm, flush_mm):
         else:
             path = screw.cylinder(radius_mm, screw.face_z - length_mm, screw.head_z[0])
             exclude = part.proxies_of('plate', 'insert_heads')
-        under = touching(part.model, path, part.body, poses.reference, exclude=exclude)
+        under = envelope_parts(part.model, path, poses.reference[part.body], poses.reference,
+                               exclude=exclude)
         if under:
             out.append({'screw': screw.name, 'under': [q.name for q in under]})
     return out

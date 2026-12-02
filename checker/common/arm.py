@@ -31,16 +31,17 @@ when given them.
 
 A rule reads what it needs from the LoadedArm and must not change it (the dump included).
 """
+import gzip
 import json
 import os
 
-from .dump import has_geometry, load_dump, schema_problems
+from .dump import has_geometry, load_dump, schema_records
 from .model import Model
 from .robot_collision import robot_model
 from .robot_models import mesh_dir
 from .stops import joint_stops
 from .urdf import Urdf, file_sha256
-from .validate import plan_problems
+from .validate import LINK, MODULE, UNREADABLE, Problem, plan_problems
 
 # What the dump's urdf_sha256 says about the URDF the plan is judged against (`urdf_identity`):
 URDF_MATCHES = 'matches'                        # the plan was made for this very file
@@ -56,10 +57,13 @@ class LoadedArm(object):
     """dump (raw dict), urdf (checker.common.urdf.Urdf), entry (corpus dict), key, paths,
     urdf_sha256, urdf_mismatch (sentence or None), model (Model or None), robot_meshes
     (directory or None), timeout_s (the planner was killed at this wall time, or None:
-    tools/run_corpus.py records it in <arm>.run.json)."""
+    tools/run_corpus.py records it in <arm>.run.json), returncode (the planner process's exit
+    status from the same record: 0 for a run that ended on its own, another number for one
+    that died, None when no run record says: EXO-761, a dead run was seen only through the
+    dump's interim state) and run_record (that record as read, or None)."""
 
     def __init__(self, dump, urdf, entry, dump_path=None, urdf_path=None, robot_meshes=None,
-                 timeout_s=None):
+                 timeout_s=None, returncode=None, run_record=None):
         names = list(entry['arm_joints'])
         if dump.get('arm_joints') and list(dump['arm_joints']) != names:
             raise ValueError('the dump\'s arm joints %r are not the corpus entry\'s %r'
@@ -69,6 +73,7 @@ class LoadedArm(object):
         self.key = entry['key']
         self.dump_path, self.urdf_path = dump_path, urdf_path or getattr(urdf, 'path', None)
         self.robot_meshes, self.timeout_s = robot_meshes, timeout_s
+        self.returncode, self.run_record = returncode, run_record
         self.urdf_sha256 = file_sha256(self.urdf_path) if self.urdf_path else None
         self.urdf_identity, self.urdf_identity_why = urdf_identity(dump, self.urdf_sha256)
         self.urdf_mismatch = None
@@ -93,17 +98,20 @@ class LoadedArm(object):
 
     def plan_problems(self):
         """Every named problem a rule must fail or report before it trusts a measurement of
-        this plan, [(where, what)]: fields the dump lacks (checker.common.dump
-        .schema_problems), frames that are no proper rotation and signs that are not +1 or -1
-        (checker.common.validate.plan_problems, module frames included), records the model
-        could not read (model.problems), and modules that could not be read at all
-        (model_problem). Never raises."""
-        out = [('dump', p) for p in schema_problems(self.dump)]
+        this plan, [checker.common.validate.Problem] (each still the pair (where, what), with
+        `record`, `name`, `field` and `kind` to select on): fields the dump lacks
+        (checker.common.dump.schema_records, kind MISSING), frames that are no proper
+        rotation and signs that are not +1 or -1 (checker.common.validate.plan_problems,
+        INVALID), records the model could not read
+        (model.problems, UNREADABLE), and modules that could not be read at all
+        (model_problem, UNREADABLE). Never raises."""
+        out = list(schema_records(self.dump))
         out += plan_problems(self.dump)
         if self.model is not None:
-            out += [(name, 'malformed: %s' % what) for name, what in self.model.problems]
+            out += [Problem(p[0], 'malformed: %s' % p[1], getattr(p, 'record', LINK), p[0],
+                            None, UNREADABLE) for p in self.model.problems]
         if self.model_problem:
-            out.append(('modules', self.model_problem))
+            out.append(Problem('modules', self.model_problem, MODULE, None, None, UNREADABLE))
         return out
 
     def stops(self):
@@ -164,13 +172,38 @@ def urdf_path_of(corpus_path, entry):
                                          entry['urdf']))
 
 
+def run_record_of(dump_path):
+    """The `<arm>.run.json` tools/run_corpus.py writes beside `<arm>.plan.json` (the planner
+    process's returncode, killed_at_s, wall_s, hard_limit_s, cmd; `.run.json.gz` beside a
+    gzipped dump), or None when there is none or it is not a JSON record."""
+    for ext, run_ext in (('.plan.json', '.run.json'), ('.plan.json.gz', '.run.json.gz')):
+        if not dump_path.endswith(ext):
+            continue
+        run = dump_path[:-len(ext)] + run_ext
+        if not os.path.isfile(run):
+            return None
+        try:
+            with (gzip.open if run_ext.endswith('.gz') else open)(run, 'rt') as fh:
+                rec = json.load(fh)
+        except (ValueError, OSError):
+            return None
+        return rec if isinstance(rec, dict) else None
+    return None
+
+
+def returncode_of(record):
+    """The run record's returncode as an int, or None (no record, no number)."""
+    rc = (record or {}).get('returncode')
+    return rc if isinstance(rc, int) and not isinstance(rc, bool) else None
+
+
 def load_arm(dump_path, corpus_path=DEFAULT_CORPUS, key=None, urdf_path=None,
-             robot_meshes=None, timeout_s=None):
+             robot_meshes=None, timeout_s=None, returncode=None):
     """Load one arm (see the module docstring). `key` defaults to the dump's own `arm`;
     `urdf_path` overrides the corpus URDF (tests only); `robot_meshes` defaults to the arm's
     vendored meshes (checker.common.robot_models.mesh_dir; None when it has none), False means
-    none; `timeout_s` defaults to the `killed_at_s` of a `<arm>.run.json` beside the dump, as
-    tools/run_corpus.py passes it."""
+    none; `timeout_s` and `returncode` default to the `killed_at_s` and `returncode` of the
+    `<arm>.run.json` beside the dump (`run_record_of`), as tools/run_corpus.py passes them."""
     dump = load_dump(dump_path)
     entry = corpus_entry(corpus_path, key or dump.get('arm'))
     up = urdf_path or urdf_path_of(corpus_path, entry)
@@ -178,10 +211,11 @@ def load_arm(dump_path, corpus_path=DEFAULT_CORPUS, key=None, urdf_path=None,
         robot_meshes = mesh_dir(entry['key'])
     elif robot_meshes is False:
         robot_meshes = None
-    if timeout_s is None and dump_path.endswith('.plan.json'):
-        run = dump_path[:-len('.plan.json')] + '.run.json'
-        if os.path.isfile(run):
-            with open(run) as fh:
-                timeout_s = json.load(fh).get('killed_at_s')
+    run = run_record_of(dump_path)
+    if timeout_s is None and run is not None:
+        timeout_s = run.get('killed_at_s')
+    if returncode is None:
+        returncode = returncode_of(run)
     return LoadedArm(dump, Urdf(up), entry, dump_path=dump_path, urdf_path=up,
-                     robot_meshes=robot_meshes, timeout_s=timeout_s)
+                     robot_meshes=robot_meshes, timeout_s=timeout_s, returncode=returncode,
+                     run_record=run)

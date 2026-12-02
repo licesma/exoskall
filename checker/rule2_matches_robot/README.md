@@ -90,7 +90,8 @@ Angles are atan2(|a x b|, a . b) of unit vectors: no cosine is clipped.
 One valid reference is enough: a valid notch beside a stop that does not hold fixes the zero.
 Otherwise the joint fails, named by what its stop lacks: `R2b no zero reference` (no stop, no
 module), `R2b stop is not a solid`, `R2b stop not attached`, `R2b stop does not engage`,
-`R2b stop has no contact angle`; a revolute joint without URDF limits is `R2b joint not judged`.
+`R2b stop has no contact angle`. A revolute joint without URDF limits is judged by its stop
+like any other (the row's `stop_state`, EXO-733): a stop contact is a zero whatever the limits.
 
 **2c, gripper mount** (gripper_mount.py). With F the robot's flange at home from the URDF
 (`checker.common.flange.flange_frame`; the corpus `flange_from_tip` gives the same frame on all
@@ -130,7 +131,6 @@ joint axis, turned from the previous joint out to the flange):
 | TURNS | axes | revolute, continuous, revolute without limits | the URDF motions a module can match (`checker.common.urdf.joint_motion`) |
 | INDEX_FEATURE | encoder_zero | "notch on the pad rim" | the one index feature a plan carries (gen-v3 end link `index.kind`); any other record is no feature |
 | FOUR_POSITIONS | encoder_zero | sentence | the information line of 2b (exo-joint.md, EXO-370) |
-| UNJUDGED | encoder_zero | `R2b joint not judged` | the 2b codes that leave a joint NOT CHECKED rather than failed |
 | MOUNT_JOIN_OVERLAP_MM | gripper_mount | 0.5 mm | the block and its pad share this much material, or a stacked face (rule 1's CONNECT_OVERLAP_MM; EXO-616 overlap 0.5 mm) |
 | FLANGE_ON_FACE_TOL_MM | gripper_mount | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
 | FACE_ALONG_FLANGE_TOL_RAD | gripper_mount | 1e-3 rad | a 100 mm gripper tilts 0.1 mm at its tip, the face tolerance; the planner places the face along the flange exactly (stored: under 1e-12 deg) |
@@ -167,7 +167,7 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2b notch | a dict whose `kind` names INDEX_FEATURE with a finite `angle_deg`, on the planned part on that rotor; one valid reference suffices | `{'made_up': True}`, `'yes'`, a notch on another rotor or a refused part fail; a notch beside a missing stop passes |
 | 2b no limits | a revolute joint without URDF limits: NOT CHECKED | none in the corpus |
 | 2c record | only `end_link`; `end_mount`, `mount_link` recorded as claims, a malformed claim stated | a declared frame or a legacy body record under `end_mount` fails `R2c no end link` |
-| 2c placement | the end link's frame_a must coincide with the last corpus joint's module frame (1e-3 mm, 1e-9 per axis) | an end link drawn in another of the four rotor positions is on no rotor |
+| 2c placement | the end link's frame_a must coincide with the last corpus joint's module frame (1e-3 mm, 1e-9 per axis), turned about its z by one of the rotor's four positions (0, 90, 180, 270 deg; `common.model.pad_place`) | an end link drawn in another of the four rotor positions sits on its rotor, its mount measured in its own frame (`Model.record_frame`, EXO-733); a frame turned 45 deg is on no rotor |
 | 2c material | the pieces (`pieces_xy`) are the solid; `outline_xy` is not read (rule 5 measures the two against each other) | a declared outline cannot stand in for material |
 | 2c attached | every component holding mount material holds the pad (0.5 mm shared or a stacked face) | a 12 mm air gap fails; other loose pieces are rule 1's |
 | 2c module | the block against its own module's stator, actuator and joint stop at home (0.1 mm tolerance) | a block down through the module fails |
@@ -192,7 +192,7 @@ counted under.
   off_line_mm, tol_rad, tol_mm).
 - 2b, one per joint: `R2b no zero reference`, `R2b stop is not a solid`,
   `R2b stop not attached` (gap_mm, contact_mm2), `R2b stop does not engage` (radial_mm,
-  axial_mm, need_mm), `R2b stop has no contact angle`, `R2b joint not judged` (NOT CHECKED).
+  axial_mm, need_mm), `R2b stop has no contact angle`.
 - 2c: `R2c no end link`, `R2c end link refused`, `R2c end link malformed`,
   `R2c end link not on the last rotor`, `R2c no mount block`,
   `R2c mount not attached to its pad` (components), `R2c mount runs into its module` (parts),

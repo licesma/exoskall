@@ -58,7 +58,9 @@ class PrintedPart(object):
             self.not_placed = 'its plate is under no module'
         else:
             self.not_placed = None
-            self.pad_frame, self.body = model.frames[pad_module], pad_module + 1
+            # the frame its pad, chord, stop and mount are drawn in: the pad module's, turned to
+            # the rotor position its frame_a sits in (checker.common.model.Model.record_frame)
+            self.pad_frame, self.body = model.record_frame(record), pad_module + 1
             if not is_end_link:
                 self.plate = Plate(record['plate'], self.plate_outline,
                                    model.frames[plate_module])

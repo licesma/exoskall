@@ -2,8 +2,12 @@
 checks (EXO-648 items 4 to 7, EXO-697 W3, S2, S4), each a planted fault on a stored dump (or a
 valid variant) asserted by reason code."""
 import copy
+import os
+import re
+import tempfile
 import unittest
 
+from checker.common.testing import arm_of, judged_against, stored_arm
 from checker.rule2_matches_robot import check
 from checker.rule2_matches_robot.tests.planted import (
     checked, codes, codes_of, fixture_arm, link, panda_with_end_link, stored_dump, texts)
@@ -14,6 +18,20 @@ NO_CONTACT = 'R2b stop has no contact angle'
 NOT_SOLID = 'R2b stop is not a solid'
 DETACHED = 'R2b stop not attached'
 PAD_NOTCH = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
+
+
+def urdf_without_limit(base, joint):
+    """A scratch copy of a URDF with one joint's <limit> element removed."""
+    with open(base) as fh:
+        text = fh.read()
+    i = text.index('<joint name="%s"' % joint)
+    j = text.index('</joint>', i)
+    seg = re.sub(r'<limit[^>]*/>', '', text[i:j])
+    assert seg != text[i:j]
+    path = os.path.join(tempfile.mkdtemp(prefix='checker_r2_'), os.path.basename(base))
+    with open(path, 'w') as fh:
+        fh.write(text[:i] + seg + text[j:])
+    return path
 
 
 def joint_row(result, module):
@@ -71,6 +89,22 @@ class Checklist(unittest.TestCase):
         self.assertIn('index notch of link_12', joint_row(r, 'A1')['zero_reference'])
         # without the notch the joint has none
         self.assertTrue(starts(checked(panda_with_end_link(stop=False)), NO_REFERENCE, 'A7 '))
+
+    def test_R2_42_a_joint_without_urdf_limits_is_zeroed_by_its_stop(self):
+        # EXO-733: the shared row's stop_state is measured whatever the limits, so 2b judges
+        # the joint (it was NOT CHECKED: travel_state classed it before measuring the stop)
+        path = urdf_without_limit(stored_arm('yam').urdf_path, 'joint4')
+        r = check(arm_of(judged_against(stored_dump('yam'), path), 'yam', urdf_path=path))
+        self.assertEqual([x.text[:3] for x in r.reasons if x.code.startswith('R2b')],
+                         ['A6 '])                         # gen-v0: no end link on A6's rotor
+        self.assertFalse([x for x in r.not_checked if 'joint4' in x])
+        a4 = joint_row(r, 'A4')
+        self.assertIn('the stop contact of link_45', a4['zero_reference'])
+        self.assertEqual((a4['stop_state'], a4['travel_state']), ('held', 'limits unknown'))
+        d = judged_against(stored_dump('yam'), path)
+        link(d, 'link_45')['stop_block'] = None
+        r = check(arm_of(d, 'yam', urdf_path=path))
+        self.assertTrue(starts(r, NO_REFERENCE, 'A4 (joint4): no stop'))
 
     def test_R2_14_the_measured_sign_turns_the_stop(self):
         # the shared rows turn the link stop by the MEASURED sign; a declared sign that is not

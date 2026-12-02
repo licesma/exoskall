@@ -150,9 +150,10 @@ def printed_pieces(model, record, overlap_mm):
 
 
 def ribbon_skip(model, record):
-    """How much of the ribbon's first straight the model cut away as the pad's bore."""
-    ia = model.link_module(record)[0]
-    return bore_skip(record, model.frames[ia]) if ia is not None else 0.0
+    """How much of the ribbon's first straight the model cut away as the pad's bore (measured
+    in the frame the model drew its pad in, checker.common.model.Model.record_frame)."""
+    FA = model.record_frame(record)
+    return bore_skip(record, FA) if FA is not None else 0.0
 
 
 def pieces_join(a, b, min_mm2=CONTACT_MIN_MM2):
@@ -225,3 +226,32 @@ def one_connected_body(model, record, overlap_mm, interfaces=None):
     missing = [r for r in need if not counts.get(r)]
     comps = [sorted(set(pieces[i].role for i in c)) for c in components(pieces)]
     return BodyReport(len(comps) == 1 and not missing, comps, missing, counts)
+
+
+JOIN_WIDTH_STEP_MM = 0.01     # join_width_mm is bisected to this (a print's 0.01 mm says nothing)
+
+
+def join_width_mm(model, record, upto_mm, step_mm=JOIN_WIDTH_STEP_MM, interfaces=None):
+    """How thick the thinnest join holding this printed part together is: the largest shared
+    material, at most `upto_mm`, for which `one_connected_body` still finds one body, to
+    `step_mm` below the truth (bisection; a larger overlap erodes every core more, so a body
+    that holds at some overlap holds at every smaller one). `upto_mm` when it holds there;
+    0.0 when it is not one body even at a vanishing overlap (pieces apart, or stacked faces
+    and same-role touches that do not connect it, or an interface without material). Rule 1
+    asked for it to name a sliver (EXO-761: Fable's link_56 held by 0.69 mm); a measurement,
+    no verdict."""
+    def holds(mm):
+        return one_connected_body(model, record, mm, interfaces).one_body
+    if holds(upto_mm):
+        return upto_mm
+    lo, hi = 0.0, float(upto_mm)
+    if not holds(step_mm / 2.0):
+        return 0.0
+    lo = step_mm / 2.0
+    while hi - lo > step_mm:
+        mid = (lo + hi) / 2.0
+        if holds(mid):
+            lo = mid
+        else:
+            hi = mid
+    return lo

@@ -672,8 +672,10 @@ class ReviewFaults(RuleOneTest):
 
     def test_R1_61_link_held_by_a_sliver(self):
         r = judge(sliver(51.3))
-        self.assertFailsWith(r, ONE_BODY, 'link_56')
+        self.assertFailsWith(r, ONE_BODY, 'link_56', 'thinnest join shares 0.')
         self.assertEqual(self.reason(r, ONE_BODY).numbers['overlap_mm'], CONNECT_OVERLAP_MM)
+        width = self.reason(r, ONE_BODY).numbers['join_width_mm']      # common.material
+        self.assertTrue(0.6 < width < 0.8, width)                      # Fable: 0.69 mm
 
     def test_R1_62_plate_1_mm_thick_on_a_link_without_ribbon(self):
         d = stored_dump('yam')
@@ -691,6 +693,29 @@ class ReviewFaults(RuleOneTest):
         r = judge(d)
         self.assertFailsWith(r, INVALID, 'link_23 plate')
         self.assertFailsWith(r, 'R1 link missing', 'module 2 and module 3')
+
+
+class SharedRequests(RuleOneTest):
+    """What rule 1 asked of checker.common (EXO-761, EXO-762), now read from there."""
+
+    def test_R1_64_a_planner_process_that_died(self):
+        # the run record's exit status (LoadedArm.returncode): a dump that looks final, from a
+        # process that did not exit 0, is not the generator's returned plan
+        r = judge(stored_dump('yam'), returncode=-9)
+        self.assertFailsWith(r, 'R1 plan not returned', 'exit status -9')
+        self.assertEqual(r.information['provenance']['returncode'], -9)
+        self.assertPasses(judge(stored_dump('yam'), returncode=0))
+        self.assertPasses(judge(stored_dump('yam')))                   # no run record
+
+    def test_owned_elsewhere_by_fields(self):
+        d = stored_dump('yam')
+        del d['links'][0]['frame_a']                    # step 9's, not step 5's
+        del d['modules'][1]['label']                    # never read
+        del d['links'][1]['section']['width']           # step 5's
+        r = judge(d)
+        texts = [x.text for x in r.reasons if x.code == INVALID]
+        self.assertIn('dump: link link_23 section: no width', texts)
+        self.assertFalse([t for t in texts if 'no frame_a' in t or 'no label' in t], texts)
 
 
 class ToleranceEdges(RuleOneTest):

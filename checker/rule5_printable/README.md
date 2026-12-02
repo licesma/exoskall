@@ -143,7 +143,8 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | Plate and pad thickness not judged | rule 1's (documented 8 mm) | decision |
 | Sharp corner not a bend | rule 1's (R5-13) | builder |
 | Webs sampled every 0.1 mm, faces at the plate's z extremes | scorer-3's, validated on YAM's solids | scorer-3 |
-| Deviation memoized per record | each distinct plate measured once (about 2.6 s) | cost |
+| Deviation measured by common.boundary's `Nearest` (exact, EXO-762) | about 0.2 s per outline where every edge cost 2 to 6 s (128 stored outlines: the same numbers, 736 s to 28 s); the per-record memo removed | cost |
+| Pad frame is the record's (`common.model.Model.record_frame`) | a link or end link drawn in another of the rotor's four positions is measured in its own frame | EXO-733 |
 
 ## Reasons
 
@@ -222,9 +223,9 @@ checked (rules 2 to 5 cannot judge a missing plan; rule 1 fails it).
 ## Tests
 
 `tests/test_check.py`: one test per CHECKLIST line (R5-01 to R5-46) plus the interface, each
-asserting the verdict with the reason; faults isolated per face, bound and threshold. About 7
-minutes for the file: the first measurement of each plate costs seconds
-(`common.boundary.outline_deviation_mm`, memoized per record in outline.py).
+asserting the verdict with the reason; faults isolated per face, bound and threshold. The
+outline deviations cost about 0.2 s per plate since common.boundary's `Nearest` (EXO-762; the
+file took about 7 minutes before, when each plate cost 2 to 6 s).
 
 Mutations (one at a time: a constant moved, a bound, face or check dropped, the verdict or the
 placement bypassed; scratch harness, not in the package): 42 of 42 caught after the fix round.

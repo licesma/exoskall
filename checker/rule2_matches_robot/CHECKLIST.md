@@ -66,6 +66,8 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - **R2-39** a block down through its own module. FAIL `R2c mount runs into its module`. Fable S3.
 - **R2-40** mutation survivors (Codex 13 of 21, Fable 20 of 71): each tolerance either side of its edge, a posed-only fault (joints out of order), the probe's radius, length and offset, a fifth hole, clocking, the pattern's centre, the flange below the face, an absolute import of another rule.
 - **R2-41** no plan geometry (another URDF, no modules, unreadable modules) is NOT CHECKED (`R2 not checked: no plan`; scorer-3 failed it as `R2 no plan`), as in rules 3 and 4; rule 1 fails a missing plan. A plan missing a module still FAILS. Coordinator, 2026-12-01. Verdict.test_no_plan_is_not_checked.
+- **R2-42** gen-v0 YAM judged against its URDF with joint4's `<limit>` removed (EXO-733): 2b reads the shared row's `stop_state` (the stop measured whatever the limits), so A4's zero is its stop contact; with link_45's block removed it FAILS `R2b no zero reference`. Was NOT CHECKED (`R2b joint not judged`, removed). test_encoder_zero.Checklist.test_R2_42_a_joint_without_urdf_limits_is_zeroed_by_its_stop.
+- **R2-43** the drilled gen-v3 Panda end link drawn in another of the rotor's four positions (frame_a turned 90, 180, 270 deg, its own coordinates turned back): placed on the last rotor (common.model.pad_place), measured in its own frame (Model.record_frame), 2c passes with the same numbers; turned 45 deg it FAILS `R2c end link not on the last rotor`. EndLink.test_R2_43_end_link_drawn_in_another_rotor_position.
 
 ## Open (owner or builder decision)
 

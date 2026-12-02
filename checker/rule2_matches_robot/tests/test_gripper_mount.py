@@ -44,6 +44,32 @@ def turned(p, deg):
     return [p[0] * math.cos(a) - p[1] * math.sin(a), p[0] * math.sin(a) + p[1] * math.cos(a)]
 
 
+def turned_end_link(d, deg):
+    """The end link drawn in the rotor position `deg` away: frame_a turned by +deg about its
+    z, every coordinate in that frame turned by -deg."""
+    E = d['end_link']
+    a = math.radians(deg)
+    c, s = math.cos(a), math.sin(a)
+    if deg % 90 == 0:
+        c, s = round(c), round(s)
+    R = E['frame_a']['R']
+    Rz = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]
+    E['frame_a']['R'] = [[sum(R[i][k] * Rz[k][j] for k in range(3)) for j in range(3)]
+                         for i in range(3)]
+
+    def back(x, y):
+        return [x * c + y * s, -x * s + y * c]
+    E['stop_block']['centre_deg'] -= deg
+    mo = E['mount']
+    mo['pieces_xy'] = [[back(*p) for p in pc] for pc in mo['pieces_xy']]
+    mo['outline_xy'] = [back(*p) for p in mo['outline_xy']]
+    for h in mo.get('holes') or []:
+        h['x'], h['y'] = back(h['x'], h['y'])
+    if mo.get('pin'):
+        mo['pin']['x'], mo['pin']['y'] = back(mo['pin']['x'], mo['pin']['y'])
+    return d
+
+
 class DeclaredFrames(unittest.TestCase):
     """A declared frame is not a mount (R2-15 to R2-18)."""
 
@@ -186,6 +212,20 @@ class EndLink(unittest.TestCase):
         r = check(stored_arm('so101', 'gen-v2'))                  # its wrist_flex link refused
         self.assertTrue(r.numbers['gripper_mount_pass'])
         self.assertEqual(codes(r), ['R2b no zero reference'])
+
+    def test_R2_43_end_link_drawn_in_another_rotor_position(self):
+        # EXO-733: the same drilled end link drawn in each of the rotor's four positions (its
+        # frame_a turned by 90 k deg, its own coordinates by -90 k) is the same part on the
+        # same rotor: 2c's numbers do not move; a frame turned 45 deg sits on no rotor
+        base = checked(drilled_panda())
+        for deg in (90, 180, 270):
+            r = checked(turned_end_link(drilled_panda(), deg))
+            self.assertEqual(r.verdict, 'pass', codes(r))
+            for k in ('mount_face_off_mm', 'mount_face_to_flange_deg'):
+                if base.numbers.get(k) is not None:
+                    self.assertAlmostEqual(r.numbers[k], base.numbers[k], places=9)
+        r = checked(turned_end_link(drilled_panda(), 45))
+        self.assertEqual(mount_codes(r), ['R2c end link not on the last rotor'])
 
     def test_end_link_on_another_rotor(self):
         d = drilled_panda()

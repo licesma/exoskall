@@ -13,9 +13,10 @@ role, never by a label.
     landing_module_hits    a link's parts that run into the module it lands on, at home
     own_module_hits        an end link's parts that run into the module it turns on, at home
 
-The other measurements rule 1 uses are shared: connectivity
-(checker.common.material.one_connected_body), corners (checker.common.ribbon.path_turns_deg),
-frames and records (checker.common.arm.LoadedArm.plan_problems).
+The other measurements rule 1 uses are shared: connectivity and join width
+(checker.common.material.one_connected_body, join_width_mm), corners
+(checker.common.ribbon.path_turns_deg), frames and records (checker.common.arm.LoadedArm
+.plan_problems), two parts overlapping at home (checker.common.model.parts_overlap).
 
 Ported from scorer-3 (tools/score_arm.py at df7949b): the measuring halves of `connectivity`
 (1795) and `own_module_hits` (1890); EXO-636 fix round: arcs from their three points, pad and
@@ -23,11 +24,12 @@ plate thickness, the end link against its own module.
 """
 import math
 
-from ..common.collision import Prim, prims_overlap
+from ..common.collision import Prim
+from ..common.model import parts_overlap
 from ..common.module import DOC_MODULE
 from ..common.proxies import Part
 from ..common.ribbon import arc_defects, transported
-from ..common.transforms import IDENTITY, dot, mtv, norm, sub, unit, xf
+from ..common.transforms import dot, mtv, norm, sub, unit, xf
 from ..common.validate import finite
 
 LANDING_ROLES = ('stator', 'joint_stop')     # a landing module's parts every link part is tested
@@ -103,15 +105,6 @@ def plate_seat_offset_mm(L, model, ib):
               ins['radius'] * math.sin(math.radians(a)), under)
         worst = max(worst, abs(mtv(PR, sub(xf(FB, at), PO))[2] - mating))
     return worst
-
-
-def parts_overlap(pa, pb):
-    """Do two parts, both at home, overlap (any pair of their primitives, overlaps under
-    checker.common.collision.COLLISION_TOL_MM not counted)?"""
-    if norm(sub(pa.c, pb.c)) > pa.r + pb.r:
-        return False
-    return any(norm(sub(p.c, q.c)) <= p.r + q.r and prims_overlap(p, IDENTITY, q, IDENTITY)
-               for p in pa.prims for q in pb.prims)
 
 
 def actuator_below_plate(L, model, ib):

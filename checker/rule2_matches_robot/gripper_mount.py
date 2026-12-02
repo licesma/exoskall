@@ -105,7 +105,9 @@ def planner_claim(arm, flange):
 # ---------------------------------------------------------------------------- the mount
 
 class MountFace(object):
-    """The end link's mount block, in the frame of the module it turns on: its convex pieces
+    """The end link's mount block, in the frame it is drawn in (the module it turns on, turned
+    to the rotor position its frame_a sits in: checker.common.model.Model.record_frame, the
+    module frame itself in position 0): its convex pieces
     (`pieces`, checker.common.boundary.mount_pieces: the model's solid), their union's
     boundary, the top face height `z` and its outward normal (module +z)."""
 
@@ -119,7 +121,7 @@ class MountFace(object):
         self.normal = col(self.R, 2)
 
     def local(self, p):
-        """A world point in the module frame."""
+        """A world point in the mount's frame."""
         return mtv(self.R, sub(p, self.o))
 
     def in_material(self, x, y, r=0.0):
@@ -158,7 +160,7 @@ def mount_face(arm, found):
         found.fail('R2c no mount block', 'the end link %s has no mount block: %s'
                    % (E.get('name'), block_problem(E.get('mount'))))
     else:
-        face = MountFace(E, model.frames[model.end_attach])
+        face = MountFace(E, model.record_frame(E))
         found.information.update(face_z_mm=face.z, mount_pieces=len(face.pieces))
         return face
     return None

@@ -13,23 +13,9 @@ measured on the outline while the solid was the pieces).
 
 Points are 2D in the part's own frame, millimetres.
 """
-import json
-
 from ..common.boundary import (boundary_dist, mount_outline_deviation_mm, mount_pieces,
                                outline_deviation_mm, outline_polygon, union_boundary)
 from ..common.geometry2d import point_in_poly, poly_boundary_dist
-
-_DEVIATIONS = {}     # outline_deviation_mm is a pure function of the record's two descriptions
-                     # and costs seconds on a large plate: computed once per distinct record
-
-
-def _deviation(record, measure, fields):
-    """measure(record), kept by the record's `fields` (the descriptions it compares)."""
-    key = json.dumps([measure.__name__] + [record.get(f) for f in fields], sort_keys=True,
-                     default=str)
-    if key not in _DEVIATIONS:
-        _DEVIATIONS[key] = measure(record)
-    return _DEVIATIONS[key]
 
 
 class Outline(object):
@@ -39,8 +25,7 @@ class Outline(object):
 
     def __init__(self, record):
         self.polygon, self.source = outline_polygon(record)
-        self.deviation_mm = _deviation(record, outline_deviation_mm,
-                                       ('outline', 'outline_xy'))
+        self.deviation_mm = outline_deviation_mm(record)
 
     def contains(self, p):
         return point_in_poly(p, self.polygon)
@@ -62,8 +47,7 @@ class MountBlock(object):
     def __init__(self, mount):
         self.pieces = mount_pieces(mount)
         self.boundary = union_boundary(self.pieces)
-        self.deviation_mm = _deviation(mount, mount_outline_deviation_mm,
-                                       ('outline_xy', 'pieces_xy'))
+        self.deviation_mm = mount_outline_deviation_mm(mount)
 
     def contains(self, p):
         return any(point_in_poly(p, pc) for pc in self.pieces)

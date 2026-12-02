@@ -8,16 +8,55 @@ the frames are frames. This module says, for each value a measurement trusts, wh
   * a rigid frame (`frame_problem`: a proper rotation and a finite 3-vector origin);
   * an exact axis sign (`axis_sign_problem`: +1 or -1, nothing between).
 `plan_problems(dump)` lists every such problem of the plan's geometry (module frames and signs,
-planned links' frame_a and plate frames, the planned end link's frame_a), one (where, what)
-each, so a rule can fail or report them by name. Nothing here raises on a malformed dump.
+planned links' frame_a and plate frames, the planned end link's frame_a), one `Problem` each, so a rule can fail or report them by name. Nothing here raises
+on a malformed dump.
+
+A `Problem` is the pair (where, what) it always was (a sentence for a reader; it still unpacks
+as two values), with its parts as fields a rule can select on without reading the sentence
+(EXO-761: rule 1 matched the sentences with a regex): `record` (DUMP, MODULE, LINK, END_LINK),
+`name` (the module's 1-based number and label, a link's name; None for the dump), `field`
+(the field of that record, dotted for a nested one: 'frame_a', 'plate', 'section.width',
+'centre_line.3.n1'; None when the whole record is unreadable) and `kind`
+(MISSING, INVALID, UNREADABLE).
 
 New in the checker (EXO-653; Codex EXO-645 and EXO-648 passed a determinant-eight frame, a
 sheared rotation, axis_sign 1.5 and "NaN" dimensions).
 """
 import math
 
-ROTATION_TOL = 1e-6           # largest entry of R R^T - I, and |det R - 1|, for a rotation (rule 1
+ROTATION_TOL = 1e-6          # largest entry of R R^T - I, and |det R - 1|, for a rotation (rule 1
                               # used the same 1e-6 for the plate frame, EXO-636)
+
+# What a Problem is about (`record`) and what is wrong (`kind`):
+DUMP, MODULE, LINK, END_LINK = 'dump', 'module', 'link', 'end_link'
+MISSING = 'missing'           # the dump lacks the field
+INVALID = 'invalid'           # the field is there and is not what it must be
+UNREADABLE = 'unreadable'     # the model could not read the record at all
+
+
+class Problem(tuple):
+    """One named problem of a plan: the pair (where, what), with `record`, `name`, `field` and
+    `kind` (module docstring). Equal to the plain pair (where, what)."""
+
+    def __new__(cls, where, what, record, name=None, field=None, kind=INVALID):
+        self = tuple.__new__(cls, (where, what))
+        self.record, self.name, self.field, self.kind = record, name, field, kind
+        return self
+
+    def __getnewargs__(self):                    # copy and pickle rebuild it whole
+        return (self[0], self[1], self.record, self.name, self.field, self.kind)
+
+    @property
+    def where(self):
+        return self[0]
+
+    @property
+    def what(self):
+        return self[1]
+
+    def __repr__(self):
+        return 'Problem(%r, %r, record=%r, name=%r, field=%r, kind=%r)' % (
+            self[0], self[1], self.record, self.name, self.field, self.kind)
 
 
 def finite(v):
@@ -81,13 +120,20 @@ def axis_sign_problem(v):
 
 
 def plan_problems(dump):
-    """Every problem of the plan's frames and signs, [(where, what)]: each module's frame and
-    axis_sign, each planned link's frame_a and plate frame, the planned end link's frame_a."""
+    """Every problem of the plan's frames and signs, [Problem]: each module's frame and
+    axis_sign, each planned link's frame_a and plate frame, the planned end link's
+    frame_a."""
     out = []
     for i, m in enumerate(dump.get('modules') or []):
-        where = 'module %d (%s)' % (i + 1, m.get('label') if isinstance(m, dict) else None)
-        out += [(where, p) for p in (frame_problem(m), axis_sign_problem(
-            m.get('axis_sign') if isinstance(m, dict) else None)) if p]
+        name = '%d (%s)' % (i + 1, m.get('label') if isinstance(m, dict) else None)
+        where = 'module ' + name
+        p = frame_problem(m)
+        if p:
+            out.append(Problem(where, p, MODULE, name, 'R' if p.startswith('R ') or p ==
+                               'no frame record' else 't'))
+        p = axis_sign_problem(m.get('axis_sign') if isinstance(m, dict) else None)
+        if p:
+            out.append(Problem(where, p, MODULE, name, 'axis_sign'))
     for L in dump.get('links') or []:
         if not isinstance(L, dict) or L.get('status') != 'planned':
             continue
@@ -95,13 +141,14 @@ def plan_problems(dump):
         if L.get('frame_a') is not None:
             p = frame_problem(L['frame_a'])
             if p:
-                out.append((where + ' frame_a', p))
+                out.append(Problem(where + ' frame_a', p, LINK, L.get('name'), 'frame_a'))
         p = frame_problem(L.get('plate'), origin='origin')
         if p:
-            out.append((where + ' plate', p))
+            out.append(Problem(where + ' plate', p, LINK, L.get('name'), 'plate'))
     E = dump.get('end_link')
     if isinstance(E, dict) and E.get('status') == 'planned':
         p = frame_problem(E.get('frame_a'))
         if p:
-            out.append(('end link %s frame_a' % E.get('name'), p))
+            out.append(Problem('end link %s frame_a' % E.get('name'), p, END_LINK,
+                               E.get('name'), 'frame_a'))
     return out

@@ -48,12 +48,14 @@ what it is (NOT_CHECKED_CODES); else PASS. A FAIL lists those not-checked reason
 4. `generator_ran_as_shipped`: no seed rescue, either field of the seed record
    (`R1 rescued by the adapter seed`); no crash, `status` crash or `solve.crashes`
    (`R1 crash`); the plan is the run's returned result: no kill recorded (`arm.timeout_s`)
-   and the solve record says how the search ended (`stopped_by_budget` present: the adapters
-   write it only after the search, every stored final dump has it) (`R1 plan not returned`).
+   and no exit status other than 0 in the run record (`arm.returncode`, from
+   `<arm>.run.json`; `run_records.died`), and the solve record says how the search ended
+   (`stopped_by_budget` present: the adapters write it only after the search, every stored
+   final dump has it) (`R1 plan not returned`).
 5. `plan_records_valid`: every module frame, frame_a and plate frame a proper rotation, every
-   axis sign +1 or -1, every record readable (`LoadedArm.plan_problems()`), except problems
-   another step owns (OWNED_ELSEWHERE: top-level fields, a missing frame_a, labels and joint
-   names) (`R1 plan record invalid`).
+   axis sign +1 or -1, every record readable (`LoadedArm.plan_problems()`), except problems another step owns (`owned_elsewhere`, by
+   the problem's fields: a missing top-level field, or a missing frame_a, label, joint name or
+   link end, OWNED_FIELDS) (`R1 plan record invalid`).
 6. `documented_dimensions`: the module record agrees with the checker's own
    (`checker.common.module.module_differences`; no record fails)
    (`R1 module dimensions differ from the doc`); every planned pad is z 0 to `rotor_pad_t` and
@@ -118,8 +120,10 @@ Rule 1's own (constants in `check.py`):
 | end link own module | the model's exempt pairs | its fused top and its stop against the joint stop are meant to touch |
 | interim plan | no `solve.stopped_by_budget` | a provisional gen-v1 SO-101 dump of a stopped run fails |
 | killed run | fails even if the dump looks final | owner; Codex had asked to pass a plan saved before a later kill |
+| dead process | a returncode other than 0 in `<arm>.run.json` fails | the adapter exits 0 after every planner exception, so another status is a process that did not finish; no run record says nothing (EXO-761) |
 | refusals | per record | a refused record beside a full chain fails; an empty pair is `missing` |
-| OWNED_ELSEWHERE | regex on plan_problems | top-level fields, a missing frame_a, labels and joint names are judged by their own steps or not at all |
+| OWNED_FIELDS | frame_a, label, joint, name, a, b | a missing top-level field, a missing frame_a, labels, joint names and link ends are judged by their own steps or not at all; selected on the problem's `kind`, `record` and `field` (checker.common.validate.Problem), never its sentence (the regex before EXO-762) |
+| join width | `common.material.join_width_mm`, bisected to 0.01 mm | a link that is not one body says how thin its thinnest join is (Fable's sliver: 0.69 mm); a number, the verdict stays CONNECT_OVERLAP_MM's |
 
 Shared (checker.common), on which rule 1's verdict depends:
 

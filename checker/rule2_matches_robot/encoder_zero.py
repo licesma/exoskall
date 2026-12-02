@@ -11,13 +11,16 @@
 The stop rows are the shared ones (arm.stops(), checker.common.stops.joint_stops, which rule 3
 reads too): the carrier found by module INDEX, the block measured as a solid attached to its
 pad, the contacts in closed form from the blocks alone (no planner window decides them), the
-sign MEASURED from the module frame. One valid reference is enough: a valid notch beside a stop
-that does not hold still fixes the zero. That the link goes on the rotor in four positions 90
+sign MEASURED from the module frame. 2b reads the
+row's `stop_state`, what the stop does whatever the URDF limits: a revolute joint without
+<limit> is judged by its stop like any other (EXO-733; `travel_state` classed it LIMITS_UNKNOWN
+before its stop was measured, so 2b could only say NOT CHECKED). One valid reference is
+enough: a valid notch beside a stop that does not hold still fixes the zero. That the link goes on the rotor in four positions 90
 deg apart is information: the offset itself is read on the built arm. Source: score_arm.rule2
 (df7949b), its encoder part.
 """
-from ..common.stops import (BLOCKED, DETACHED, FREE, HELD, LIMITS_UNKNOWN, NOT_ENGAGED,
-                            NOT_SOLID, STOP_ENGAGE_MIN_MM, stop_carrier)
+from ..common.stops import (BLOCKED, DETACHED, FREE, HELD, NOT_ENGAGED, NOT_SOLID,
+                            STOP_ENGAGE_MIN_MM, stop_carrier)
 from ..common.validate import finite
 from .finding import Finding
 
@@ -25,7 +28,6 @@ INDEX_FEATURE = 'notch on the pad rim'   # the one index feature a plan may carr
                                          # end link `index` kind; read against the stator)
 FOUR_POSITIONS = ('the link goes on the rotor in any of its four M3 positions, 90 deg apart '
                   '(exo-joint.md, EXO-370): the zero must also be confirmed on the built arm')
-UNJUDGED = ('R2b joint not judged',)    # codes that leave a joint NOT CHECKED, not failed
 
 
 def encoder_zero(arm):
@@ -39,8 +41,8 @@ def encoder_zero(arm):
         joints.append(joint_record(jn, row, ref, problem))
         if problem:
             code, text, numbers = problem
-            judge = found.cannot_judge if code in UNJUDGED else found.fail
-            judge(code, '%s (%s): %s' % (row['module'] if row else '-', jn, text), **numbers)
+            found.fail(code, '%s (%s): %s' % (row['module'] if row else '-', jn, text),
+                       **numbers)
     found.numbers['joints_with_zero_reference'] = sum(1 for j in joints if j['zero_reference'])
     found.numbers['joints'] = len(names)
     found.information.update(joints=joints, four_rotor_positions=FOUR_POSITIONS)
@@ -67,10 +69,11 @@ def zero_reference(arm, i, row):
 
 def stop_reference(row):
     """(the stop contact, None) when the stop holds the joint, else (None, (code, why,
-    numbers)) named by its travel state (checker.common.stops.TRAVEL_STATES)."""
-    state, carrier = row['travel_state'], row['carrier']
+    numbers)) named by its stop state (checker.common.stops.STOP_STATES: the URDF limits are
+    not needed to find a zero)."""
+    state, carrier = row['stop_state'], row['carrier']
     if state == HELD:
-        return 'the stop contact of %s at %+.3f deg' % (carrier, row['held_travel_deg'][0]), None
+        return 'the stop contact of %s at %+.3f deg' % (carrier, row['contacts_deg'][0]), None
     if state == FREE:
         return None, ('R2b no zero reference', 'no stop on its rotor', {})
     if state == NOT_SOLID:
@@ -92,9 +95,6 @@ def stop_reference(row):
     if state == BLOCKED:
         return None, ('R2b stop has no contact angle', 'its stop blocks on %s overlap all the '
                       'way round: no angle where they meet' % carrier, {})
-    if state == LIMITS_UNKNOWN:
-        return None, ('R2b joint not judged', 'its URDF joint has no <limit>: the stop\'s '
-                      'travel is not judged', {})
     return None, ('R2b no zero reference', 'its URDF joint is %s: no turning zero' % state, {})
 
 
@@ -132,8 +132,8 @@ def joint_record(jn, row, ref, problem):
     """What 2b reports for one joint (information)."""
     out = {'joint': jn, 'zero_reference': ref, 'why': problem[1] if problem else None}
     if row is not None:
-        for k in ('module', 'travel_state', 'sign', 'declared_sign', 'engagement_mm',
-                  'attachment_mm', 'carrier'):
+        for k in ('module', 'stop_state', 'travel_state', 'sign', 'declared_sign',
+                  'engagement_mm', 'attachment_mm', 'carrier', 'rotor_turn_deg'):
             out[k] = row.get(k)
     return out
 

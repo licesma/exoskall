@@ -15,8 +15,7 @@ from checker.rule2_matches_robot.finding import Finding
 from checker.rule2_matches_robot.tests.planted import RULE_DIR, arm_of, checked, codes
 
 NOT_IN_SCORER3 = ('R2 URDF not verified', 'R2 module is not the documented module',
-                  'R2b joint not judged', 'R2c flange outward sense unknown',
-                  'R2c flange pattern unknown')
+                  'R2c flange outward sense unknown', 'R2c flange pattern unknown')
 MODULES = ('check.py', 'axes.py', 'encoder_zero.py', 'gripper_mount.py', 'iso9409.py',
            'geometry.py', 'finding.py')
 

@@ -789,6 +789,43 @@ class ScrewHeads(unittest.TestCase):
         self.assertIn('every sampled angle', found(r, HEAD, 'link_34')[0].text)
 
 
+def turned_end_link(d, deg):
+    """The end link drawn in the rotor position `deg` (a multiple of 90) away: frame_a turned
+    by +deg about its z, every coordinate in that frame turned back by -deg."""
+    E = d['end_link']
+    a = math.radians(deg)
+    c, s = round(math.cos(a)), round(math.sin(a))
+    R = E['frame_a']['R']
+    Rz = [[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]
+    E['frame_a']['R'] = [[sum(R[i][k] * Rz[k][j] for k in range(3)) for j in range(3)]
+                         for i in range(3)]
+
+    def back(x, y):
+        return [x * c + y * s, -x * s + y * c]
+    E['stop_block']['centre_deg'] -= deg
+    mo = E['mount']
+    mo['pieces_xy'] = [[back(*p) for p in pc] for pc in mo['pieces_xy']]
+    mo['outline_xy'] = [back(*p) for p in mo['outline_xy']]
+    for h in mo.get('holes') or []:
+        h['x'], h['y'] = back(h['x'], h['y'])
+    if mo.get('pin'):
+        mo['pin']['x'], mo['pin']['y'] = back(mo['pin']['x'], mo['pin']['y'])
+    return d
+
+
+class SharedCode(unittest.TestCase):
+    """What rule 5 reads from checker.common since EXO-762."""
+
+    def test_R5_47_an_end_link_in_another_rotor_position(self):
+        # the gen-v3 Panda end link drawn 90 deg round the rotor (frame_a turned, its own
+        # coordinates turned back): the same part, measured in its own frame, the same rings
+        base = dump_result(gen_v3_end_link_on_panda(), 'franka_panda')
+        r = dump_result(turned_end_link(gen_v3_end_link_on_panda(), 90), 'franka_panda')
+        self.assertEqual((r.verdict, r.codes), (base.verdict, base.codes))
+        for k in ('ring_min_mm', 'counterbore_wall_min_mm', 'screws_covered'):
+            self.assertAlmostEqual(r.numbers[k]['end_A7'], base.numbers[k]['end_A7'], places=9)
+
+
 class OneSolid(unittest.TestCase):
 
     def test_R5_31_measurement_and_collision_see_one_boundary(self):

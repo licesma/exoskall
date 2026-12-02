@@ -53,12 +53,13 @@ def entry_of(key, corpus_path=DEFAULT_CORPUS):
 
 
 def arm_of(dump, key=None, urdf_path=None, robot_meshes=None, corpus_path=DEFAULT_CORPUS,
-           timeout_s=None):
-    """A LoadedArm from a dump dict (edited or not); the corpus URDF unless `urdf_path`."""
+           timeout_s=None, returncode=None):
+    """A LoadedArm from a dump dict (edited or not); the corpus URDF unless `urdf_path`;
+    `timeout_s` and `returncode` as a run record would give them (none by default)."""
     entry = corpus_entry(corpus_path, key or dump.get('arm'))
     up = urdf_path or urdf_path_of(corpus_path, entry)
     return LoadedArm(dump, Urdf(up), entry, urdf_path=up, robot_meshes=robot_meshes,
-                     timeout_s=timeout_s)
+                     timeout_s=timeout_s, returncode=returncode)
 
 
 def stored_arm(key, gen='gen-v0', **kw):

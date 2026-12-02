@@ -13,7 +13,9 @@
   * the end link (gen-v2 on), when planned and on a rotor: the rotor side of a link plus its
     mount block (the dumped convex pieces over the mount's z range).
 A link is placed by MEASURED geometry, not by its labels a / b (`locate`): its pad on the
-module whose frame its frame_a coincides with (a frame_a that is no proper rotation places
+module whose frame its frame_a coincides with, turned about the module's z to any of the
+rotor's four positions (`pad_place`, ROTOR_TURNS_DEG; EXO-733), its rotor side then drawn in
+its own frame (`record_frame`, `rotor_turn_deg`) (a frame_a that is no proper rotation places
 nothing), its plate under the module whose origin and axis its plate frame coincides with.
 `placement` records how each pad was placed (PLACED_BY_FRAME, NO_FRAME_A, UNPLACED,
 INVALID_FRAME, MALFORMED): a record without frame_a is NOT placed (no label ever places a part;
@@ -36,8 +38,11 @@ for the rules written against scorer-3); nothing else is exempt, and nothing is 
 touching at home.
 
 Kinematics: `body_T(q)` is the device's own product of exponentials (q in URDF radians, one per
-module). Collision queries: `pair_hits` (parts of two bodies), `collides` (any pair of bodies at
-a configuration in degrees), `envelope_hits` (a probe solid against every part).
+module). Collision queries: `pair_hits` (parts of two bodies), `collision_at` (the first pair of
+parts that meet at a configuration in degrees, named: EXO-797) and `collides` (whether one
+does), `envelope_parts` (the parts a probe solid meets, kept or left out by part identity:
+EXO-792) and `envelope_hits` (their names), `part_hit` and `parts_overlap` (two parts at home:
+EXO-761).
 
 Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): class `Model` (with its methods
 locate, opening_quad, _build, _rotor_side, _end_link, link_module, _label_index, body_T,
@@ -51,6 +56,7 @@ part names are unique, the end link's included); a frame_a must be a proper rota
 a pad; no label fallback; the plate and pad outlines and the mount pieces come from
 checker.common.boundary, the one boundary the rules measure.
 """
+import collections
 import math
 
 from .boundary import mount_pieces, outline_polygon
@@ -62,12 +68,31 @@ from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pi
                       sector_pieces)
 from .ribbon import bore_skip, ribbon_pieces
 from .stops import has_numbers
-from .transforms import col, dot, frame_of, mul, norm, sub, xf
-from .validate import finite, frame_problem, plan_problems
+from .transforms import IDENTITY, col, dot, frame_of, mul, norm, sub, xf
+from .validate import (END_LINK, LINK, UNREADABLE, Problem, finite, frame_problem,
+                       plan_problems)
 
 LOCATE_TOL_MM = 1e-3          # a link's frame_a (plate origin) within this of a module's frame
                               # origin places its pad (plate) on that module
 PLATE_AXIS_TOL_DEG = 1.0      # ... with the plate normal within this of the module axis
+# The positions a link goes on its rotor in: turned about the module z by the angles between
+# the rotor's M3 holes (exo-joint.md, EXO-370: 0, 90, 180, 270 deg). A frame_a turned so is on
+# that rotor, its rotor side drawn in its own frame (EXO-733).
+_HOLES = DOC_MODULE['rotor_holes']['angles_deg']
+ROTOR_TURNS_DEG = tuple(sorted(set(float((a - _HOLES[0]) % 360.0) for a in _HOLES)))
+
+
+def turned_rotation(R, turn_deg):
+    """R (rows) times the turn about z by turn_deg: the frame whose x, y are R's turned by that
+    angle about R's z. Exact for multiples of 90 deg (no rounding of cos 90)."""
+    if not turn_deg:
+        return R
+    a = math.radians(turn_deg)
+    c, s = math.cos(a), math.sin(a)
+    c, s = [round(v) if abs(v - round(v)) < 1e-12 else v for v in (c, s)]
+    Rz = ((c, -s, 0.0), (s, c, 0.0), (0.0, 0.0, 1.0))
+    return tuple(tuple(sum(R[i][k] * Rz[k][j] for k in range(3)) for j in range(3))
+                 for i in range(3))
 
 # How the model placed a planned link's pad (`Model.placement`, by id of the record):
 PLACED_BY_FRAME = 'frame_a'             # its measured frame_a coincides with a module frame
@@ -112,6 +137,8 @@ class Model(object):
             self.axis.append(mul(zt, sgn))
         self.points = [F[1] for F in self.frames]     # a point on each axis line (module origin)
         self.mod_names = module_names(self.mods)
+        self.rotor_turn = {}
+        self.record_frames = {}
         self.frame_problems = plan_problems(dump)
         self.links = dump['links']
         self.link_parts = {}
@@ -140,20 +167,36 @@ class Model(object):
         self._body_spheres()
         return part
 
+    def pad_place(self, fa):
+        """(module index, rotor turn deg) where a frame_a sits: its origin within
+        LOCATE_TOL_MM of a module's origin and its axes those of the module frame turned about
+        its z by one of ROTOR_TURNS_DEG (the four positions the rotor's M3 holes allow; 0
+        first, on every module, as scorer-3 placed); (None, None) on no module. A frame_a that
+        is no proper rotation sits nowhere."""
+        if not fa or frame_problem(fa) is not None:
+            return None, None
+        R = tuple(tuple(float(v) for v in r) for r in fa['R'])
+        tt = tuple(float(v) for v in fa['t'])
+        for turn in ROTOR_TURNS_DEG:
+            for i, F in enumerate(self.frames):
+                Ft = turned_rotation(F[0], turn)
+                if norm(sub(tt, F[1])) <= LOCATE_TOL_MM and all(
+                        dot(col(R, k), col(Ft, k)) >= 1.0 - 1e-9 for k in range(3)):
+                    return i, turn
+        return None, None
+
+    def turned_frame(self, i, turn):
+        """Module i's frame turned about its z by `turn` deg (the module frame itself at 0)."""
+        F = self.frames[i]
+        return F if not turn else (turned_rotation(F[0], turn), F[1])
+
     def locate(self, L):
         """(module index of the pad, module index of the plate), each None when the link's
-        geometry does not sit on a module. Measured; the labels a and b are not read.
-        Source: score_arm.Model.locate."""
-        ia = ib = None
-        fa = L.get('frame_a')
-        if fa and frame_problem(fa) is None:
-            R = tuple(tuple(float(v) for v in r) for r in fa['R'])
-            tt = tuple(float(v) for v in fa['t'])
-            for i, F in enumerate(self.frames):
-                if norm(sub(tt, F[1])) <= LOCATE_TOL_MM and all(
-                        dot(col(R, k), col(F[0], k)) >= 1.0 - 1e-9 for k in range(3)):
-                    ia = i
-                    break
+        geometry does not sit on a module. Measured; the labels a and b are not read. The pad
+        sits on a module in any of the rotor's four positions (`pad_place`; EXO-733: an end
+        link drawn in another of them was placed nowhere). Source: score_arm.Model.locate."""
+        ia, _turn = self.pad_place(L.get('frame_a'))
+        ib = None
         P = L.get('plate')
         if P and P.get('R') is not None and P.get('origin') is not None:
             PR = tuple(tuple(float(v) for v in r) for r in P['R'])
@@ -243,10 +286,14 @@ class Model(object):
                 self.attach[id(record)] = (None, None)
                 self.placement[id(record)] = MALFORMED
                 self.link_parts.pop(id(record), None)
+                self.rotor_turn.pop(id(record), None)
+                self.record_frames.pop(id(record), None)
                 if record is getattr(self, 'end_link', None):
                     self.end_link, self.end_attach = None, None
             name = record.get('name') if isinstance(record, dict) else None
-            self.problems.append((name, '%s: %s' % (type(e).__name__, e)))
+            kind = END_LINK if record is self.dump.get('end_link') else LINK
+            self.problems.append(Problem(name, '%s: %s' % (type(e).__name__, e), kind, name,
+                                         None, UNREADABLE))
             self.notes.append('%s could not be read (%s: %s): not modelled'
                               % (name, type(e).__name__, e))
 
@@ -266,6 +313,7 @@ class Model(object):
         M = self.M
         ins = M['inserts']
         ia, ib = self.locate(L)
+        turn = self.pad_place(L.get('frame_a'))[1]
         self.placement[id(L)] = placement_state(L, ia)
         if L.get('frame_a') is None:
             # a dump without frame_a: nothing measured places the pad; its label is kept as
@@ -278,7 +326,8 @@ class Model(object):
             self.notes.append('%s is on no module rotor: not modelled' % L['name'])
             return
         body = ia + 1
-        FA = self.frames[ia]
+        FA = self.turned_frame(ia, turn)          # its rotor side is drawn in its own frame_a
+        self.rotor_turn[id(L)], self.record_frames[id(L)] = turn, FA
         FB = self.frames[ib] if ib is not None else None
         name = self._unique_name(L.get('name'))
         first_part = len(self.parts)
@@ -385,13 +434,14 @@ class Model(object):
         self.end_link, self.end_attach = None, None
         if not isinstance(E, dict) or E.get('status') != 'planned':
             return
-        ia, _ib = self.locate(dict(E, plate=None))
+        ia, turn = self.pad_place(E.get('frame_a'))
         self.placement[id(E)] = placement_state(E, ia)
         if ia is None:
             self.notes.append('%s is on no module rotor: not modelled' % E.get('name'))
             return
         self.end_link, self.end_attach = E, ia
-        FA = self.frames[ia]
+        FA = self.turned_frame(ia, turn)          # its rotor side and mount in its own frame_a
+        self.rotor_turn[id(E)], self.record_frames[id(E)] = turn, FA
         name = self._unique_name(E.get('name') or 'end_link')
         first = len(self.parts)
         tops.setdefault(ia, []).append(self._rotor_side(name, ia, ia + 1, E, FA))
@@ -407,6 +457,18 @@ class Model(object):
         """The measured (pad module, plate module) of a link, or (None, None).
         Source: score_arm.Model.link_module."""
         return self.attach.get(id(L), (None, None))
+
+    def record_frame(self, L):
+        """The frame a placed link's (or the end link's) rotor side is drawn in: its pad
+        module's frame turned to the rotor position its frame_a sits in (`pad_place`), which
+        is the module frame itself in position 0; None for a record not placed. Its pad, pad
+        chord, stop block and mount pieces are coordinates in this frame."""
+        return self.record_frames.get(id(L))
+
+    def rotor_turn_deg(self, L):
+        """Which of the rotor's four positions a placed record sits in (ROTOR_TURNS_DEG: 0, 90,
+        180, 270 deg about its module's z), or None for a record not placed."""
+        return self.rotor_turn.get(id(L))
 
     def _label_index(self, lab):
         """The FIRST module of this label (KeyError when none). Deprecated (EXO-653): a
@@ -514,12 +576,44 @@ def module_names(mods):
             for i, lab in enumerate(labels)]
 
 
-def collides(model, qd, skip_adjacent=False, hint=None):
-    """Does the device collide with itself at qd (URDF degrees, one per module)? Every pair of
-    bodies is tested (neighbouring bodies left out with `skip_adjacent`). `hint` is an optional
+def part_hit(pa, pb, Ta=IDENTITY, Tb=IDENTITY):
+    """The first overlapping (prim of pa, prim of pb) of two parts at transforms Ta and Tb
+    (both at home by default), or None; overlaps under checker.common.collision
+    .COLLISION_TOL_MM are not counted. Nothing is exempt here: a caller that must leave out
+    the pairs meant to touch asks `Model.is_exempt`."""
+    if norm(sub(xf(Ta, pa.c), xf(Tb, pb.c))) > pa.r + pb.r:
+        return None
+    return Model._part_hit(pa, Ta, pb, Tb)
+
+
+def parts_overlap(pa, pb):
+    """Do two parts, both at home, overlap (`part_hit`)? The public test rule 1 asked for
+    (EXO-761: a link against the module it lands on, the end link against its own)."""
+    return part_hit(pa, pb) is not None
+
+
+def pair_name(pa, pb):
+    """The name of a pair of parts, the same whichever order it was found in: 'a x b'."""
+    return ' x '.join(sorted((pa.name, pb.name)))
+
+
+class Collision(collections.namedtuple('Collision', 'part_a part_b bodies')):
+    """A collision found: the two parts that meet and their (body, body) pair; `name` is
+    `pair_name` of the two parts."""
+    __slots__ = ()
+
+    @property
+    def name(self):
+        return pair_name(self.part_a, self.part_b)
+
+
+def collision_at(model, qd, skip_adjacent=False, hint=None):
+    """The first collision of the device with itself at qd (URDF degrees, one per module), a
+    `Collision` naming the two parts and their bodies, or None. Every pair of bodies is tested
+    (neighbouring bodies left out with `skip_adjacent`), in body order. `hint` is an optional
     caller-owned one-element list holding the body pair that collided last: it is tried first
-    and updated, a speed-up only (the answer does not depend on it). Source:
-    score_arm.Workspace.collides (its `_last_pair` attribute is the hint)."""
+    and updated, a speed-up only (whether it collides does not depend on it; WHICH pair is
+    named first may). Rule 4 asked for the pair (EXO-797): its contacts.at repeated this loop."""
     Ts = model.body_T([math.radians(v) for v in qd])
     n = model.n
     pairs = [(i, j) for i in range(n + 1) for j in range(i + 1 + (1 if skip_adjacent else 0),
@@ -529,32 +623,56 @@ def collides(model, qd, skip_adjacent=False, hint=None):
         pairs.remove(last)
         pairs.insert(0, last)
     for pr in pairs:
-        if model.pair_hits(pr[0], pr[1], Ts, first_only=True):
+        hits = model.pair_hits(pr[0], pr[1], Ts, first_only=True)
+        if hits:
             if hint is not None:
                 if hint:
                     hint[0] = pr
                 else:
                     hint.append(pr)
-            return True
-    return False
+            return Collision(hits[0][0], hits[0][1], pr)
+    return None
+
+
+def collides(model, qd, skip_adjacent=False, hint=None):
+    """Does the device collide with itself at qd (URDF degrees, one per module)? True when
+    `collision_at` finds a pair. Source: score_arm.Workspace.collides (its `_last_pair`
+    attribute is the hint)."""
+    return collision_at(model, qd, skip_adjacent, hint) is not None
+
+
+def envelope_parts(model, probe, T_probe, Ts, exclude=(), only=None):
+    """The parts a probe primitive, moved by T_probe, meets with the bodies at transforms Ts:
+    every part of the model except those in `exclude`, or only those in `only`, both by part
+    IDENTITY (never by name: two records of one name, or a renamed part, change nothing;
+    Codex EXO-651). Each part's eroded primitives are tested against the probe as it is.
+    Returns the Part objects, in model order. Asked by rule 5 (EXO-792), whose screw heads
+    used their own copy of this loop."""
+    gone = set(id(p) for p in exclude)
+    c = xf(T_probe, probe.c)
+    out = []
+    for part in (model.parts if only is None else only):
+        if id(part) in gone:
+            continue
+        Tp = Ts[part.body]
+        if norm(sub(c, xf(Tp, part.c))) > probe.r + part.r:
+            continue
+        for p in part.prims:
+            if norm(sub(c, xf(Tp, p.c))) > probe.r + p.r:
+                continue
+            q = p.ero if p.ero is not None else p
+            if gjk(Placed(probe, T_probe), Placed(q, Tp)):
+                out.append(part)
+                break
+    return out
 
 
 def envelope_hits(model, env, T_env, skip, Ts):
-    """Names of the parts (not in `skip`) that a probe primitive `env`, moved by T_env, meets
-    with the bodies at transforms Ts; each part's eroded primitives are tested against the
-    probe as it is. Source: score_arm.envelope_hits."""
-    out = []
-    for part in model.parts:
-        if part.name in skip:
-            continue
-        Tp = Ts[part.body]
-        if norm(sub(xf(T_env, env.c), xf(Tp, part.c))) > env.r + part.r:
-            continue
-        for p in part.prims:
-            if norm(sub(xf(T_env, env.c), xf(Tp, p.c))) > env.r + p.r:
-                continue
-            q = p.ero if p.ero is not None else p
-            if gjk(Placed(env, T_env), Placed(q, Tp)):
-                out.append(part.name)
-                break
-    return out
+    """Names of the parts a probe primitive `env`, moved by T_env, meets with the bodies at
+    transforms Ts, the parts in `skip` left out BY IDENTITY (`envelope_parts`). Source:
+    score_arm.envelope_hits, which skipped by name (EXO-762: a skip by name hid every part of
+    that name). A name in `skip` is refused (TypeError), never silently kept."""
+    if any(isinstance(p, str) for p in skip):
+        raise TypeError('envelope_hits skips parts by identity: pass the Part objects, not '
+                        'their names')
+    return [p.name for p in envelope_parts(model, env, T_env, Ts, exclude=skip)]

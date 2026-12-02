@@ -93,3 +93,7 @@ mutate.py, child*.md). One line per distinct fault; both reviewers' versions are
 - **R1-61** link_56 moved 51.3 mm across its width: held to its pad by a 0.69 mm sliver (Fable 3). FAIL `R1 link not one connected body` (CONNECT_OVERLAP_MM 1.0).
 - **R1-62** link_12's plate 1 mm thick (Fable 5; R1-27 on a link without ribbon). FAIL `R1 part dimensions differ from the doc`.
 - **R1-63** a crash record without message; a planned link with plate None (Fable "Raises"). Named reasons, never an exception.
+
+## Shared code asked for by this rule (EXO-761, EXO-762)
+
+- **R1-64** gen-v0 YAM judged with a run record whose planner process exited -9 (LoadedArm.returncode, read from `<arm>.run.json`): FAIL `R1 plan not returned` (a dead run was seen only through the interim test before). Exit 0 or no record: PASS.

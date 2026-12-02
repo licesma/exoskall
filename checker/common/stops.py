@@ -1,8 +1,10 @@
 """The mechanical stops, measured: where each joint's link stop meets its joint stop.
 
 Each module carries the joint stop (a 15 deg sector on the stator rim, checker constants). The
-link (or end link) on the module's rotor carries the link stop (`stop_block` in the dump:
-centre and half width in deg at q = 0, r_in, r_out, z range, all in the module frame). As the
+link (or end link) on the module's rotor carries the link stop
+(`stop_block` in the dump: centre and half width in deg at q = 0, r_in, r_out, z range, in the
+frame its frame_a sits in: the module frame turned to one of the rotor's four positions,
+checker.common.model.pad_place, so its centre is read in the module frame turned back). As the
 joint turns by q, the link stop's centre moves to c + s q (s the axis sign). The two blocks
 touch where their angular gap closes; that contact pair is the joint's travel ("stop
 interval"), which rules 2 (the encoder zero is a stop contact), 3 (no joint passes a URDF
@@ -33,9 +35,11 @@ What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 an
     window (gen-v3 `planner_stop_windows_deg`) is reported and compared (`planner_window_deg`,
     `planner_window_matches`), never used.
 
-Each row's `travel_state` names what the stop does (TRAVEL_STATES). `engaged` (kept for the
-rules written against scorer-3) is true only for a solid, attached block overlapping the joint
-stop by at least STOP_ENGAGE_MIN_MM radially and axially.
+Each row's `travel_state` names what the stop does to a joint judged against its limits
+(TRAVEL_STATES: a revolute joint without <limit> is LIMITS_UNKNOWN before anything else), and
+`stop_state` what the stop alone does, measured on every turning joint whatever its limits
+(STOP_STATES; EXO-733: rule 2b's zero reference needs no limit). `engaged` (kept for the rules written against scorer-3) is true only for a solid, attached
+block overlapping the joint stop by at least STOP_ENGAGE_MIN_MM radially and axially.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement, stop_contacts,
 STOP_ENGAGE_MIN_MM, and the measurement part of `rule3` as `joint_stops`; rows keep scorer-3's
@@ -75,6 +79,9 @@ BLOCKED = 'blocked'                         # engaged, the blocks overlap all th
 HELD = 'held'                               # engaged, with a free arc: contacts_deg is the travel
 TRAVEL_STATES = (NOT_A_CORPUS_JOINT, UNSUPPORTED_MOTION, LIMITS_UNKNOWN, FREE, NOT_SOLID,
                  DETACHED, NOT_ENGAGED, BLOCKED, HELD)
+# What the stop alone does (`stop_state`), measured whether or not the URDF gives limits:
+STOP_STATES = (NOT_A_CORPUS_JOINT, UNSUPPORTED_MOTION, FREE, NOT_SOLID, DETACHED, NOT_ENGAGED,
+               BLOCKED, HELD)
 
 STOP_FIELDS = ('centre_deg', 'half_deg', 'r_in', 'r_out')
 DOC_JOINT_STOP = DOC_MODULE['joint_stop']   # the joint stop every row is measured against
@@ -343,7 +350,8 @@ def joint_stops(model, urdf):
       urdf_lower_deg / urdf_upper_deg (a revolute joint's limits; None for any other joint:
       continuous, prismatic (metres are never reported as degrees), without <limit>),
       carrier (the link whose stop block is on this rotor, else None), carrier_status,
-      carrier_placement ('frame_a', 'label' or None),
+      carrier_placement ('frame_a', 'label' or None), rotor_turn_deg (which of the rotor's
+      four positions the carrier sits in, 0 to 270; None without a block),
       stop_block (the dumped record or None), stop_problem (why it is no solid, else None),
       stop_volume_mm3, attachment_mm {'gap', 'contact_mm2'} or None, attached,
       engagement_mm {'radial', 'axial'} or None,
@@ -359,6 +367,7 @@ def joint_stops(model, urdf):
       turn_index (k: the chosen arc is the one starting in [-180, 180) plus 360 k),
       sign (the MEASURED axis sign), sign_source ('measured', or 'declared' beyond the corpus
       joints), declared_sign (the dump's raw axis_sign), sign_matches_declared,
+      stop_state (one of STOP_STATES: what the stop does, limits not needed),
       travel_state (one of TRAVEL_STATES).
     Contacts are unwrapped angles (see `travel`)."""
     return [stop_row(model, urdf, i) for i in range(model.n)]
@@ -373,13 +382,14 @@ def stop_row(model, urdf, i):
     L, sb, how = stop_carrier(model, i)
     sign = model.axis_sign[i]
     declared = m.get('axis_sign')
+    turn = model.rotor_turn_deg(L) if sb is not None else None
     row = {'index': i, 'module': m.get('label'), 'joint': jn,
            'declared_joint': m.get('joint'), 'joint_matches_declared': m.get('joint') == jn,
            'motion': None if j is None else joint_motion(j),
            'urdf_lower_deg': lo, 'urdf_upper_deg': hi,
            'carrier': L['name'] if sb else None,
            'carrier_status': None if L is None else L.get('status'),
-           'carrier_placement': how if sb else None,
+           'carrier_placement': how if sb else None, 'rotor_turn_deg': turn,
            'stop_block': sb, 'stop_problem': None, 'stop_volume_mm3': None,
            'attachment_mm': None, 'attached': False,
            'engagement_mm': None, 'engaged': False, 'free_arc_deg': None, 'turn': None,
@@ -393,9 +403,18 @@ def stop_row(model, urdf, i):
         measure_block(row, model, L, sb, lo, hi)
     row['device_free'] = sb is None
     row['device_interval_deg'] = None if sb is None else row['contacts_deg']
+    row['stop_state'] = stop_state(row, j)
     row['travel_state'] = travel_state(row, j)
     row['held_travel_deg'] = row['contacts_deg'] if row['travel_state'] == HELD else None
     return row
+
+
+def in_module_frame(sb, turn):
+    """The stop block with its centre in its module's frame: the record's centre is in its
+    own frame_a, turned by `turn` deg from the module frame (checker.common.model.pad_place)."""
+    if not turn:
+        return sb
+    return dict(sb, centre_deg=float(sb['centre_deg']) + turn)
 
 
 def measure_block(row, model, L, sb, lo, hi):
@@ -404,15 +423,16 @@ def measure_block(row, model, L, sb, lo, hi):
     row['stop_problem'] = stop_block_problem(sb)
     if not has_numbers(sb):
         return                                       # nothing to measure
-    if row['stop_problem'] is None:
+    if stop_block_problem(sb) is None:
         row['stop_volume_mm3'] = stop_volume_mm3(sb)
     gap, contact = stop_attachment(model, L)
     row['attachment_mm'] = {'gap': gap, 'contact_mm2': contact}
     row['attached'] = attached(gap, contact)
-    rad, axl = stop_engagement(sb, js)
+    sb_m = in_module_frame(sb, row['rotor_turn_deg'])
+    rad, axl = stop_engagement(sb_m, js)
     row['engagement_mm'] = {'radial': rad, 'axial': axl}
     row['engaged'] = (row['stop_problem'] is None and row['attached'] and engages(rad, axl))
-    row.update(travel(sb, row['sign'], js, lo, hi))
+    row.update(travel(sb_m, row['sign'], js, lo, hi))
     win = row.get('planner_window_deg')
     if win is not None and row['contacts_deg'] is not None:
         dn, up = row['contacts_deg']
@@ -420,13 +440,13 @@ def measure_block(row, model, L, sb, lo, hi):
                                          abs(up - win[1]) <= WINDOW_TOL_DEG)
 
 
-def travel_state(row, j):
-    """The row's TRAVEL_STATES entry, decided in that order."""
+def stop_state(row, j):
+    """What the stop alone does to the joint (STOP_STATES), the URDF limits not needed: a
+    revolute joint without <limit> is measured like any turning joint (EXO-733: rule 2b's zero
+    reference is a stop contact, whatever the limits). Decided in this order."""
     if row['joint'] is None or j is None:
         return NOT_A_CORPUS_JOINT
-    if row['motion'] == REVOLUTE_WITHOUT_LIMITS:
-        return LIMITS_UNKNOWN
-    if row['motion'] not in TURNING:
+    if row['motion'] not in TURNING and row['motion'] != REVOLUTE_WITHOUT_LIMITS:
         return UNSUPPORTED_MOTION
     if row['stop_block'] is None:
         return FREE
@@ -439,3 +459,13 @@ def travel_state(row, j):
     if row['contacts_deg'] is None:
         return BLOCKED
     return HELD
+
+
+def travel_state(row, j):
+    """The row's TRAVEL_STATES entry: LIMITS_UNKNOWN for a revolute joint without <limit>
+    (its travel cannot be judged against limits), else its `stop_state`."""
+    if row['joint'] is None or j is None:
+        return NOT_A_CORPUS_JOINT
+    if row['motion'] == REVOLUTE_WITHOUT_LIMITS:
+        return LIMITS_UNKNOWN
+    return stop_state(row, j)

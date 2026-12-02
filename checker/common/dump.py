@@ -57,6 +57,8 @@ code ported from scorer-3 reads the same keys.
 import gzip
 import json
 
+from .validate import DUMP, END_LINK, INVALID, LINK, MISSING, MODULE, Problem
+
 FORMAT = 'exo-plan-dump/1'
 GENERATOR_VERSIONS = ('gen-v0', 'gen-v1', 'gen-v2', 'gen-v3')
 
@@ -130,46 +132,64 @@ def segment_roll(sg):
     return (float(r[0]), float(r[1])) if r else None
 
 
-def _need(obj, keys, where, out):
+def _need(obj, keys, where, out, record=DUMP, name=None, prefix=''):
     for k in keys:
         if not isinstance(obj, dict) or k not in obj:
-            out.append('%s: no %s' % (where, k))
+            out.append(Problem('dump', '%s: no %s' % (where, k), record, name, prefix + k,
+                               MISSING))
 
 
-def schema_problems(dump):
-    """Fields a judged plan needs and this dump lacks, one sentence each ([] for a complete
-    record). Structure only: no value is judged here. A rule decides what a missing field
-    means for it."""
+def schema_records(dump):
+    """Fields a judged plan needs and this dump lacks, one checker.common.validate.Problem
+    each ([] for a complete record): `where` 'dump', `what` the sentence of
+    `schema_problems`, `record` and `name` the record that lacks it (DUMP for a top-level
+    field), `field` the field within that record (dotted when nested: 'section.width',
+    'centre_line.0.n1'), `kind` MISSING (INVALID for a roll that is not [r0, r1]). Structure
+    only: no value is judged here."""
     out = []
     _need(dump, ('format', 'planner', 'arm', 'urdf', 'urdf_sha256', 'arm_joints', 'status',
                  'failures', 'module'), 'dump', out)
     if not has_geometry(dump):
         return out
     for i, m in enumerate(dump['modules']):
-        _need(m, ('label', 'joint', 'axis_sign', 'R', 't'), 'module %d' % i, out)
+        _need(m, ('label', 'joint', 'axis_sign', 'R', 't'), 'module %d' % i, out, MODULE,
+              '%d (%s)' % (i + 1, m.get('label') if isinstance(m, dict) else None))
     for L in dump['links']:
-        where = 'link %s' % L.get('name')
-        _need(L, ('name', 'a', 'b', 'status'), where, out)
+        where, name = 'link %s' % L.get('name'), L.get('name')
+        _need(L, ('name', 'a', 'b', 'status'), where, out, LINK, name)
         if L.get('status') != 'planned':
             continue
-        _need(L, ('frame_a', 'centre_line', 'section', 'pad', 'plate', 'stop_block'), where, out)
-        _need(L.get('section'), ('width', 'thickness'), where + ' section', out)
-        _need(L.get('pad'), ('r', 'z'), where + ' pad', out)
-        _need(L.get('plate'), ('R', 'origin', 'z', 'outline_xy'), where + ' plate', out)
+        _need(L, ('frame_a', 'centre_line', 'section', 'pad', 'plate', 'stop_block'), where, out,
+              LINK, name)
+        _need(L.get('section'), ('width', 'thickness'), where + ' section', out, LINK, name,
+              'section.')
+        _need(L.get('pad'), ('r', 'z'), where + ' pad', out, LINK, name, 'pad.')
+        _need(L.get('plate'), ('R', 'origin', 'z', 'outline_xy'), where + ' plate', out, LINK,
+              name, 'plate.')
         if L.get('stop_block') is not None:
             _need(L['stop_block'], ('centre_deg', 'half_deg', 'r_in', 'r_out', 'z'),
-                  where + ' stop_block', out)
+                  where + ' stop_block', out, LINK, name, 'stop_block.')
         for k, sg in enumerate(L.get('centre_line') or []):
             need = ('type', 'p0', 'p1', 'n0', 'n1') + (('pm', 'c', 'r') if sg.get('type') == 'arc'
                                                      else ())
-            _need(sg, need, '%s segment %d' % (where, k), out)
+            _need(sg, need, '%s segment %d' % (where, k), out, LINK, name,
+                  'centre_line.%d.' % k)
             if sg.get('roll_rad') is not None and len(sg['roll_rad']) != 2:
-                out.append('%s segment %d: roll_rad is not [r0, r1]' % (where, k))
+                out.append(Problem('dump', '%s segment %d: roll_rad is not [r0, r1]'
+                                   % (where, k), LINK, name, 'centre_line.%d.roll_rad' % k,
+                                   INVALID))
     E = dump.get('end_link')
     if E:
-        _need(E, ('name', 'a', 'status'), 'end_link', out)
+        name = E.get('name') if isinstance(E, dict) else None
+        _need(E, ('name', 'a', 'status'), 'end_link', out, END_LINK, name)
         if E.get('status') == 'planned':
-            _need(E, ('frame_a', 'pad', 'stop_block', 'mount'), 'end_link', out)
-            _need(E.get('pad'), ('r', 'z'), 'end_link pad', out)
-            _need(E.get('mount'), ('pieces_xy', 'z'), 'end_link mount', out)
+            _need(E, ('frame_a', 'pad', 'stop_block', 'mount'), 'end_link', out, END_LINK, name)
+            _need(E.get('pad'), ('r', 'z'), 'end_link pad', out, END_LINK, name, 'pad.')
+            _need(E.get('mount'), ('pieces_xy', 'z'), 'end_link mount', out, END_LINK, name,
+                  'mount.')
     return out
+
+
+def schema_problems(dump):
+    """The sentences of `schema_records` (what a reader is shown), one per missing field."""
+    return [p.what for p in schema_records(dump)]

@@ -20,6 +20,12 @@ and the disagreement between its two descriptions is MEASURED, never assumed awa
 A rule decides what a deviation over its tolerance means (NOT CHECKED when the intended solid
 cannot be recovered, EXO-651 owner question 3).
 
+Both deviations ask, for thousands of walked points, the distance to the nearest of thousands
+of edges. `Nearest` answers it exactly (the same minimum as testing every edge) from a grid of
+cells holding each edge's bounding box, searched ring by ring outward until no unvisited cell
+can hold anything nearer (EXO-792): on the 128 distinct stored outlines the same numbers bit
+for bit, 28 s in all where testing every edge took 736 s (2 to 6 s per plate).
+
 New in the checker (EXO-653). Plane geometry in the part's own frame, millimetres.
 """
 import math
@@ -117,20 +123,101 @@ def _poly_points(poly, step):
     return out
 
 
+class Nearest(object):
+    """The exact distance from a point to the nearest of a set of items (`dist(p, item)`),
+    each given with a box (x0, y0, x1, y1) holding every point its distance is measured to.
+    The boxes are put in a grid of square cells (about one item per cell along the extent);
+    `distance(p)` tests the items of p's cell, then of each ring of cells round it, and stops
+    once the next ring lies farther than the nearest item found: an item it skips lies wholly
+    in farther cells, so the answer is the minimum over every item, bit for bit."""
+
+    def __init__(self, items, boxes, dist):
+        self.items, self.dist = list(items), dist
+        self.boxes = [tuple(float(v) for v in b) for b in boxes]
+        x0 = min(b[0] for b in self.boxes)
+        y0 = min(b[1] for b in self.boxes)
+        x1 = max(b[2] for b in self.boxes)
+        y1 = max(b[3] for b in self.boxes)
+        span = max(x1 - x0, y1 - y0)
+        self.cell = span / max(1.0, math.ceil(math.sqrt(len(self.items)))) if span > 0 else 1.0
+        self.x0, self.y0 = x0, y0
+        self.cells = {}
+        for k, (bx0, by0, bx1, by1) in enumerate(self.boxes):
+            for ix in range(self._ix(bx0), self._ix(bx1) + 1):
+                for iy in range(self._iy(by0), self._iy(by1) + 1):
+                    self.cells.setdefault((ix, iy), []).append(k)
+        self.span_ix = (self._ix(x0), self._ix(x1))
+        self.span_iy = (self._iy(y0), self._iy(y1))
+
+    def _ix(self, x):
+        return int(math.floor((x - self.x0) / self.cell))
+
+    def _iy(self, y):
+        return int(math.floor((y - self.y0) / self.cell))
+
+    def distance(self, p):
+        """The distance from p to the nearest item."""
+        cx, cy = self._ix(p[0]), self._iy(p[1])
+        last = max(abs(cx - self.span_ix[0]), abs(cx - self.span_ix[1]),
+                   abs(cy - self.span_iy[0]), abs(cy - self.span_iy[1]))
+        best, seen = float('inf'), set()
+        for r in range(last + 1):
+            if r == 0:
+                ring = [(cx, cy)]
+            else:
+                ring = [(cx + dx, cy + dy) for dx in range(-r, r + 1) for dy in (-r, r)]
+                ring += [(cx + dx, cy + dy) for dx in (-r, r) for dy in range(-r + 1, r)]
+            for key in ring:
+                for k in self.cells.get(key, ()):
+                    if k not in seen:
+                        seen.add(k)
+                        best = min(best, self.dist(p, self.items[k]))
+            if best <= r * self.cell:          # every cell farther out is at least this far
+                break
+        return best
+
+
+def _edge_box(a, b):
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
+
+
+def segment_box(sg):
+    """A box holding every point `seg2d_dist` measures an outline segment by: a line's two
+    ends; an arc's declared circle and its two ends (geometry2d.seg2d_dist measures to the
+    circle of its declared centre and radius, or to an end)."""
+    a, b = tuple(sg['p0'][:2]), tuple(sg['p1'][:2])
+    box = _edge_box(a, b)
+    if sg['type'] == 'line':
+        return box
+    c, r = sg['c'], abs(float(sg['r']))
+    return (min(box[0], c[0] - r), min(box[1], c[1] - r), max(box[2], c[0] + r),
+            max(box[3], c[1] + r))
+
+
+def polygon_nearest(poly):
+    """`Nearest` over the edges of a closed polygon."""
+    n = len(poly)
+    edges = [(poly[i], poly[(i + 1) % n]) for i in range(n)]
+    return Nearest(edges, [_edge_box(a, b) for a, b in edges],
+                   lambda p, e: seg_dist(p, e[0], e[1]))
+
+
 def outline_deviation_mm(P, step=OUTLINE_STEP_MM):
     """The largest distance between a record's polygon (`outline_xy`) and its exact segments
-    (`outline`), both ways, every edge and arc walked at `step`; None without both."""
+    (`outline`), both ways, every edge and arc walked at `step`; None without both. Exact:
+    the nearest edge or segment of each walked point is found by `Nearest`."""
     poly = _points(P.get('outline_xy') or [])
     segs = P.get('outline') or []
     if not poly or len(poly) < 3 or not segs:
         return None
     worst = 0.0
+    to_segs = Nearest(segs, [segment_box(sg) for sg in segs], seg2d_dist)
     for p in _poly_points(poly, step):
-        worst = max(worst, min(seg2d_dist(p, sg) for sg in segs))
-    n = len(poly)
+        worst = max(worst, to_segs.distance(p))
+    to_poly = polygon_nearest(poly)
     for sg in segs:
         for p in segment_points(sg, step):
-            worst = max(worst, min(seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n)))
+            worst = max(worst, to_poly.distance(p))
     return worst
 
 
@@ -197,9 +284,11 @@ def mount_outline_deviation_mm(mo, step=OUTLINE_STEP_MM):
     bound = union_boundary(mount_pieces(mo))
     if not poly or len(poly) < 3 or not bound:
         return None
-    worst = max(boundary_dist(p, bound) for p in _poly_points(poly, step))
-    n = len(poly)
+    to_bound = Nearest(bound, [_edge_box(a, b) for a, b in bound],
+                       lambda p, e: seg_dist(p, e[0], e[1]))
+    worst = max(to_bound.distance(p) for p in _poly_points(poly, step))
+    to_poly = polygon_nearest(poly)
     for a, b in bound:
         for p in segment_points({'type': 'line', 'p0': a, 'p1': b}, step):
-            worst = max(worst, min(seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n)))
+            worst = max(worst, to_poly.distance(p))
     return worst
