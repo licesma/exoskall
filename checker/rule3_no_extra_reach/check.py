@@ -4,8 +4,8 @@ software, the share of device poses the robot also takes without hitting itself 
 only: software.py); per joint, what the stops do (reported only: joint_report.py).
 
     check(arm)
-      the plan can be judged     NOT CHECKED: not this URDF, placeholder limits
-      a plan                     R3a no plan
+      the plan is for this URDF  NOT CHECKED: not this URDF
+      a plan                     NOT CHECKED: no plan (rule 1 fails a missing plan)
       every module a robot joint R3a module beyond the robot's joints
       every corpus joint, `joint_fault`, the first of:
         a module                 R3a no module: the joint is not in the plan
@@ -18,6 +18,7 @@ only: software.py); per joint, what the stops do (reported only: joint_report.py
         stops_fill_the_circle    R3a stops fill the circle
         past_a_limit             R3a overtravel past a URDF limit (the travel on the turn
                                  that fits the limits, when one does)
+      placeholder limits         that last comparison NOT CHECKED (every other fault stands)
 
 A FAIL of any joint fails the rule; else a joint that cannot be judged makes it NOT CHECKED;
 else it PASSES. Limits are the URDF's own; the stops are the shared measurement
@@ -45,7 +46,6 @@ OVERTRAVEL_TOL_DEG = 1e-6     # a contact this far past a limit is ON it. Numeri
                               # margin to its limits is reported
 
 # ---- reasons (README "Reasons"): FAIL ----
-NO_PLAN = 'R3a no plan'
 EXTRA_MODULE = 'R3a module beyond the robot\'s joints'
 NO_MODULE = 'R3a no module: the joint is not in the plan'
 NO_STOP = 'R3a no stop: the device passes a URDF limit'
@@ -56,12 +56,14 @@ NOT_ENGAGED = 'R3a stop does not engage'
 FILLS_CIRCLE = 'R3a stops fill the circle'
 OVERTRAVEL = 'R3a overtravel past a URDF limit'
 # ---- reasons: NOT CHECKED ----
+NO_PLAN = 'R3a not checked: no plan'
 NOT_THIS_URDF = 'R3a not checked: the plan is not shown to be for this URDF'
 PLACEHOLDER = 'R3a not checked: placeholder URDF limits'
 NOT_TURNING = 'R3a not checked: not a turning joint'
 LIMITS_UNKNOWN = 'R3a not checked: a revolute joint without URDF limits'
 REASONS = {
-    NO_PLAN: 'no model of the plan (no geometry, or modules that cannot be read)',
+    NO_PLAN: 'NOT CHECKED: no model of the plan (no geometry, or modules that cannot be '
+             'read); rule 1 fails a missing plan, the other rules cannot judge one',
     EXTRA_MODULE: 'a module beyond the corpus arm joints: the device turns about an axis the '
                   'robot does not have',
     NO_MODULE: 'a corpus arm joint has no module: nothing in the plan holds it',
@@ -75,12 +77,12 @@ REASONS = {
     OVERTRAVEL: 'on every turn, a stop contact lies beyond a URDF limit by more than '
                 'OVERTRAVEL_TOL_DEG',
     NOT_THIS_URDF: 'NOT CHECKED: the dump\'s urdf_sha256 is missing or not this URDF\'s',
-    PLACEHOLDER: 'NOT CHECKED: the corpus marks the URDF limits as placeholders '
-                 '(limits_placeholder), so they are not the robot\'s',
+    PLACEHOLDER: 'NOT CHECKED: a held joint compared with URDF limits the corpus marks as '
+                 'placeholders (limits_placeholder): they are not the robot\'s',
     NOT_TURNING: 'NOT CHECKED: the URDF joint does not turn (prismatic, fixed) or is absent',
     LIMITS_UNKNOWN: 'NOT CHECKED: a revolute URDF joint without <limit>',
 }
-NOT_CHECKED_CODES = (NOT_THIS_URDF, PLACEHOLDER, NOT_TURNING, LIMITS_UNKNOWN)
+NOT_CHECKED_CODES = (NOT_THIS_URDF, NO_PLAN, PLACEHOLDER, NOT_TURNING, LIMITS_UNKNOWN)
 
 # ---- numbers this rule reports (README "Numbers") ----
 NUMBERS = ('joints_passing', 'joints_total', 'overtravel_deg', 'robot_also_reaches_share')
@@ -104,14 +106,14 @@ def check(arm, r3b_samples=software.R3B_SAMPLES):
     if arm.urdf_identity != URDF_MATCHES:
         return result(arm, NOT_CHECKED, [Reason(NOT_THIS_URDF, arm.urdf_identity_why, {})])
     if not arm.has_plan:
-        return result(arm, FAIL, [Reason(NO_PLAN, arm.model_problem or arm.urdf_mismatch or
-                                         'the dump holds no geometry of a plan', {})])
+        return result(arm, NOT_CHECKED, [Reason(NO_PLAN, arm.model_problem or
+                                                arm.urdf_mismatch or
+                                                'the dump holds no geometry of a plan', {})])
     joints = corpus_joints(arm)
     faults = [joint_fault(row, name, k, len(joints)) for k, (name, row) in enumerate(joints)]
-    reasons = extra_modules(arm) + [f for f in faults if f is not None]
     if placeholder_limits(arm):
-        return result(arm, NOT_CHECKED, [placeholder_reason(arm, reasons)], joints, faults,
-                      r3b_samples)
+        faults = [limits_not_compared(row, f) for (_n, row), f in zip(joints, faults)]
+    reasons = extra_modules(arm) + [f for f in faults if f is not None]
     return result(arm, verdict_of(reasons), reasons, joints, faults, r3b_samples)
 
 
@@ -129,13 +131,21 @@ def placeholder_limits(arm):
     return arm.entry.get('limits_placeholder') is True
 
 
-def placeholder_reason(arm, reasons):
-    """NOT CHECKED: the limits are not the robot's; what 3a would say is kept as numbers."""
-    return Reason(PLACEHOLDER, 'the corpus marks %s\'s URDF limits as placeholders: they are '
-                  'not the robot\'s, so nothing is judged past them (against them: %s)'
-                  % (arm.key, verdict_of(reasons)),
-                  {'verdict_against_placeholders': verdict_of(reasons),
-                   'codes_against_placeholders': [r.code for r in reasons]})
+def limits_not_compared(row, fault):
+    """With placeholder limits only the comparison against them is NOT CHECKED: a joint its
+    stops hold (HELD, limited) gets the PLACEHOLDER reason, with what the comparison says kept
+    as numbers; every other fault (no stop, not solid, not attached, not engaged, filling the
+    circle, no module) stands, since it fails against any real limit."""
+    if row is None or row['travel_state'] != stops.HELD or is_continuous(row):
+        return fault
+    below, above = overtravel(row)
+    return Reason(PLACEHOLDER, '%s: its stops hold it at %+.3f / %+.3f deg, compared only with '
+                  'placeholder limits %+.3f / %+.3f deg (%s against them): not the robot\'s'
+                  % ((joint_label(row),) + tuple(row['held_travel_deg']) +
+                     (row['urdf_lower_deg'], row['urdf_upper_deg'],
+                      'passes' if fault is None else 'fails')),
+                  dict(urdf_limits(row), verdict_against_placeholders=PASS if fault is None
+                       else FAIL, past_lower_deg=below, past_upper_deg=above))
 
 
 def corpus_joints(arm):

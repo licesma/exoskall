@@ -127,12 +127,17 @@ class Interface(unittest.TestCase):
                 d = patched_dump(load_fixture(RULE_DIR, f))
                 self.assertEqual(d['format'], 'exo-plan-dump/1', f)
 
-    def test_no_plan_fails(self):
+    def test_no_plan_is_not_checked(self):
+        # decided 2026-12-01 (as rule 4): rule 1 fails a missing plan, rule 3 cannot judge one
         d = stored_dump('yam')
         d['modules'] = 'not a list of modules'
         r = judge(arm_of(d, 'yam'))
-        self.assertEqual((r.verdict, r.codes), (FAIL, [NO_PLAN]))
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NO_PLAN]))
         self.assertEqual(r.numbers['joints_total'], 0)
+        d = stored_dump('yam')
+        for k in ('modules', 'links'):
+            d.pop(k)
+        self.assertEqual(judge(arm_of(d, 'yam')).verdict, NOT_CHECKED)
 
     def test_same_result_every_run_and_the_dump_unchanged(self):
         a = stored_arm('sawyer')
@@ -348,15 +353,14 @@ class Findings(unittest.TestCase):
 
     def test_R3_20_finite_limits_whatever_the_range(self):
         # gen-v0 on the 20 headline arms: only UR3e, Gen3 and Jaco2 hold every joint; Koch
-        # v1.1 and ARX L5 have placeholder limits (NOT CHECKED, R3-39)
+        # v1.1 and ARX L5 (placeholder limits, R3-39) fail on their unstopped last joint
         with open(DEFAULT_CORPUS) as fh:
             headline = [e['key'] for e in json.load(fh)['arms'] if e['headline']]
         self.assertEqual(len(headline), 20)
         verdicts = dict((k, judge(stored_arm(k)).verdict) for k in headline)
         self.assertEqual(sorted(k for k, v in verdicts.items() if v == PASS),
                          ['kinova_gen3', 'kinova_jaco2', 'ur3e'])
-        self.assertEqual(sorted(k for k, v in verdicts.items() if v == NOT_CHECKED),
-                         ['arx_l5', 'koch_v11'])
+        self.assertEqual(sorted(k for k, v in verdicts.items() if v == NOT_CHECKED), [])
         for k in ('ur5e', 'ur10e', 'xarm6', 'xarm7'):          # +-360 wrists, no stop
             last = judge(stored_arm(k)).information['joints'][-1]
             self.assertEqual((last['class'], last['code']), ('turns', NO_STOP_LAST), k)
@@ -693,16 +697,26 @@ class FableEXO643(unittest.TestCase):
     R3-46."""
 
     def test_R3_39_placeholder_limits(self):
-        # the corpus flag (limits_placeholder, EXO-527), never the wording of the notes
+        # the corpus flag (limits_placeholder, EXO-527), never the wording of the notes; only
+        # the comparison against the limits is NOT CHECKED (decided 2026-12-01): a joint its
+        # stops hold is not judged against them, every other fault still FAILS
+        r = judge(stored_arm('arx_l5'))                    # gen-v0: no stop on the last joint
+        self.assertEqual((r.verdict, r.codes), (FAIL, [PLACEHOLDER] * 5 + [NO_STOP_LAST]))
+        self.assertEqual(r.numbers['joints_passing'], 0)
         d = plant_end_link(stored_dump('arx_l5'))
         r = judge(arm_of(d, 'arx_l5'))
-        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [PLACEHOLDER]))
-        self.assertEqual(r.reasons[0].numbers['verdict_against_placeholders'], PASS)
-        r = judge(with_entry('arx_l5', d, limits_placeholder=False))
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [PLACEHOLDER] * 6))
+        self.assertEqual(reason(r, 'A6').numbers['verdict_against_placeholders'], PASS)
+        d = plant_end_link(stored_dump('koch_v11'))
+        d['end_link']['stop_block']['r_out'] = 20.5          # misses the joint stop
+        r = judge(arm_of(d, 'koch_v11'))
+        self.assertEqual((r.verdict, r.codes), (FAIL, [PLACEHOLDER] * 4 + [NOT_ENGAGED]))
+        r = judge(with_entry('arx_l5', plant_end_link(stored_dump('arx_l5')),
+                             limits_placeholder=False))
         self.assertEqual(r.verdict, PASS)
         r = judge(with_entry('yam', stored_dump('yam', 'gen-v2'), limits_placeholder=True,
                              notes=['nothing about limits']))
-        self.assertEqual(r.codes, [PLACEHOLDER])
+        self.assertEqual(r.codes, [PLACEHOLDER] * 6)
 
     def test_R3_40_modules_missing_or_beyond_the_robot(self):
         d = stored_dump('yam')

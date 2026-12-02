@@ -17,8 +17,8 @@ NO_STOP = 'R3a no stop: the device passes a URDF limit'
 NO_STOP_LAST = 'R3a no stop: the device passes a URDF limit (last joint)'
 NO_END_LINK = 'none planned'          # rule 1's end_link entry on a card without an end link
 
-# checker reason code -> scorer-3 code, where the checker renames one (none)
-CODE_MAP = {}
+# checker reason code -> scorer-3 code, where the checker renames one
+CODE_MAP = {'R3a not checked: no plan': 'R3a no plan'}
 
 
 def stored_verdict(v0, v1):

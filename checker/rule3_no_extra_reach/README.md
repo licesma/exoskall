@@ -23,8 +23,13 @@ when moving from the exoskeleton to the robot." It comes before coverage.
   - a stop block cut by the pad chord is information only;
   - a print margin inside each limit is the generator's matter; each joint's margin to its
     limits is reported;
-  - arms whose URDF limits are placeholders (Koch v1.1, ARX L5) are NOT CHECKED, from the
-    corpus boolean `limits_placeholder`, never from the wording of the notes;
+  - arms whose URDF limits are placeholders (Koch v1.1, ARX L5): only the comparison
+    against the limits is NOT CHECKED (from the corpus boolean `limits_placeholder`, never
+    from the wording of the notes); a joint with no stop, or a stop that is not solid, not
+    attached, not engaged or fills the circle, still FAILS: it fails against any real limit
+    (coordinator's default, the owner may override);
+  - no plan is NOT CHECKED, as in rule 4: rule 1 fails a missing plan (same default);
+  - a module beyond the robot's joints fails rule 3 (same default);
   - YAM's gripper mesh: not now; without it the 3b share is optimistic (said on the result).
 
 ## The rule as code
@@ -34,7 +39,7 @@ when moving from the exoskeleton to the robot." It comes before coverage.
 | step | catches | reason (constant) |
 |---|---|---|
 | the plan is for this URDF | `arm.urdf_identity` is not a match | NOT CHECKED `R3a not checked: the plan is not shown to be for this URDF` (NOT_THIS_URDF) |
-| a plan | no model of the plan | `R3a no plan` (NO_PLAN) |
+| a plan | no model of the plan | NOT CHECKED `R3a not checked: no plan` (NO_PLAN) |
 | every module a robot joint | a module beyond the corpus arm joints | `R3a module beyond the robot's joints` (EXTRA_MODULE) |
 | `joint_fault`, every corpus joint in order, the first of: | | |
 | a module | the corpus joint has no module | `R3a no module: the joint is not in the plan` (NO_MODULE) |
@@ -46,11 +51,11 @@ when moving from the exoskeleton to the robot." It comes before coverage.
 | `stop_does_not_engage` | radial or axial overlap under 1.0 mm | `R3a stop does not engage` (NOT_ENGAGED) |
 | `stops_fill_the_circle` | the two blocks span 360 deg or more | `R3a stops fill the circle` (FILLS_CIRCLE) |
 | `past_a_limit` | on the turn that fits (none does), a contact beyond a limit by more than OVERTRAVEL_TOL_DEG | `R3a overtravel past a URDF limit` (OVERTRAVEL) |
-| placeholder limits | the corpus marks the limits as placeholders | NOT CHECKED `R3a not checked: placeholder URDF limits` (PLACEHOLDER) |
+| `limits_not_compared` | with placeholder limits, a joint its stops hold is not compared with them (every other fault stands) | NOT CHECKED `R3a not checked: placeholder URDF limits` (PLACEHOLDER) |
 
 The verdict (`verdict_of`): FAIL when any joint or module fails; else NOT CHECKED when a joint
-could not be judged (the codes in NOT_CHECKED_CODES); else PASS. With placeholder limits the
-rule is NOT CHECKED and what 3a says against them is kept in the reason's numbers.
+could not be judged (the codes in NOT_CHECKED_CODES); else PASS. With placeholder limits each
+held joint's comparison is NOT CHECKED, what it says against them kept in its reason's numbers.
 
 ## Exact definition
 
@@ -91,15 +96,15 @@ UNAVAILABLE) finds free of its own collisions, with up to R3B_WITNESSES poses wh
 
 ## Reasons
 
-FAIL: NO_PLAN, EXTRA_MODULE, NO_MODULE, NO_STOP, NO_STOP_LAST, NOT_SOLID, DETACHED,
-NOT_ENGAGED, FILLS_CIRCLE, OVERTRAVEL. NOT CHECKED (NOT_CHECKED_CODES): NOT_THIS_URDF,
+FAIL: EXTRA_MODULE, NO_MODULE, NO_STOP, NO_STOP_LAST, NOT_SOLID, DETACHED, NOT_ENGAGED,
+FILLS_CIRCLE, OVERTRAVEL. NOT CHECKED (NOT_CHECKED_CODES): NOT_THIS_URDF, NO_PLAN,
 PLACEHOLDER, NOT_TURNING, LIMITS_UNKNOWN. The codes are in the table above and in `REASONS`;
 one reason per failing joint, its sentence naming the module and joint and why, its numbers
 the URDF limits plus: radial_mm, axial_mm, need_mm (NOT_ENGAGED); gap_mm, contact_mm2 and
 the two thresholds (DETACHED); joint_stop_half_deg, link_stop_half_deg (FILLS_CIRCLE);
 contact_lower_deg, contact_upper_deg, past_lower_deg, past_upper_deg, tolerance_deg,
 turn_index (OVERTRAVEL); corpus_index, corpus_joints (NO_MODULE); module_index (EXTRA_MODULE);
-verdict_against_placeholders, codes_against_placeholders (PLACEHOLDER).
+verdict_against_placeholders, past_lower_deg, past_upper_deg (PLACEHOLDER).
 
 ## Numbers reported
 
@@ -140,11 +145,11 @@ model.
 | # | where | choice | effect |
 |---|---|---|---|
 | 1 | check.check | a plan not shown to be for this URDF (hash missing, another file, no file) is NOT CHECKED before anything else | was FAIL "no plan" (hash mismatch) or a judgement (hash missing) |
-| 2 | check.check | no model of the plan is FAIL `R3a no plan` (scorer-3; rules 2 and 5 do the same) | rule 4 says NOT CHECKED for the same arm |
-| 3 | check.placeholder_limits | the corpus boolean `limits_placeholder` only; the rule is NOT CHECKED even when a joint has no stop | Koch v1.1 and ARX L5: NOT CHECKED (scorer-3: FAIL) |
+| 2 | check.check | no model of the plan is NOT CHECKED `R3a not checked: no plan`, as rule 4 (rule 1 fails it) | scorer-3 said FAIL; no stored arm lacks a plan; CODE_MAP reads the old code |
+| 3 | check.limits_not_compared | the corpus boolean `limits_placeholder` only; only a held joint's comparison with the limits is NOT CHECKED, every other fault stands | Koch v1.1 and ARX L5 at gen-v0: FAIL on the unstopped last joint, their other joints NOT CHECKED (scorer-3 passed them) |
 | 4 | check.corpus_joints | corpus joints in corpus order; module i is joint i (common.stops) | a missing module is FAIL NO_MODULE (it passed 5 of 5), an extra module FAIL EXTRA_MODULE; the dump's `joint` label never picks the limits |
 | 5 | check.joint_fault | the first failing sub-check of a joint is its one reason | a joint never reports two codes |
-| 6 | check.verdict_of | FAIL beats NOT CHECKED beats PASS | a prismatic joint beside a joint with no stop: FAIL |
+| 6 | check.verdict_of | FAIL beats NOT CHECKED beats PASS | a prismatic joint beside a joint with no stop: FAIL; placeholder limits beside a joint with no stop: FAIL |
 | 7 | check.is_continuous | continuous means the URDF type continuous; a bound left out of `<limit>` is the URDF default 0 (common.urdf) | a revolute joint missing its lower bound is limited to [0, upper] (it passed as continuous) |
 | 8 | check.not_judged | revolute without `<limit>`: NOT CHECKED; prismatic, fixed, absent: NOT CHECKED | metres never read as degrees |
 | 9 | common.stops.stop_carrier | the carrier by module index: the planned link whose pad the model placed on that rotor by its measured frame_a, else the placed end link, else a refused record labelled for the module (only when the label is unique) | a relabelled module borrows nothing (Gen3 passed 7 of 7) |
@@ -183,8 +188,9 @@ vendored meshes, `checker/common/robot_models/yam`, MIT, SOURCE.md).
 ## Parity with scorer-3
 
 `python3 -I checker/parity.py --rules 3 --details` on every stored scorer-3 card pair
-(2026-12-01: 34 arms, gen-v0 28 with Piper's card a scorer failure, gen-v2 3, gen-v3 3; 31 the
-same, 3 differ; about 5 minutes). Verdicts and numbers as scorer-3 except where listed (the 3b shares
+(2026-12-01, after the two defaults: 34 arms, gen-v0 28 with Piper's card a scorer failure,
+gen-v2 3, gen-v3 3; every verdict the same; 31 arms the same in all, 3 differ in numbers or
+codes; about 5 minutes). Verdicts and numbers as scorer-3 except where listed (the 3b shares
 included: YAM gen-v0 0.95660, gen-v2 0.95507, gen-v3 0.95807 with the vendored meshes); codes compared through `scorer3.stored_codes`,
 which reads one relabel (the fix of choice 19): scorer-3 wrote `(last joint)` from a criteria
 v0 sentence it used only for joints under 360 deg, and did not see a refused end link. So a
@@ -193,7 +199,9 @@ fanuc_lrmate200id, lite6, sawyer, ur10e, ur5e, xarm6, xarm7 on gen-v0) is read a
 joint)`, and gen-v3 Panda's refused end link as the plain code. Differences that remain, each a
 fix:
 
-- gen-v0 koch_v11 and arx_l5: NOT CHECKED (scorer-3 FAIL): placeholder limits (choice 3).
+- gen-v0 koch_v11 and arx_l5: FAIL as scorer-3, on the same last joint; their other joints
+  are not compared with the placeholder limits, so they carry the PLACEHOLDER code and
+  `joints_passing` is 0 (scorer-3: 4 and 5) (choice 3).
 - gen-v0 sawyer: `robot_also_reaches_share` 0.772 (scorer-3 0.936): the robot model folds
   the geometry fixed to each body (choice 26).
 

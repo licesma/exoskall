@@ -76,14 +76,14 @@ text `rule3_out.md`; mutation run `mreview/` (4 of 9 caught at 7051a5b).
 - **R3-35** a revolute joint missing one bound read as continuous and passed (YAM joint6). Must: the URDF default 0 for the missing bound; without `<limit>`, NOT CHECKED.
 - **R3-36** a prismatic joint was judged in degrees (Gen3 joint_2). Must: NOT CHECKED; a FAIL elsewhere still FAILS.
 - **R3-37** a robot mesh that cannot be read made check() raise. Must: 3b unavailable, 3a unchanged (PASS).
-- **R3-38** a wrong URDF hash gave FAIL no plan, a missing one was judged. Must: NOT CHECKED.
+- **R3-38** a wrong URDF hash gave FAIL no plan, a missing one was judged. Must: NOT CHECKED. Also no plan at all: NOT CHECKED since 2026-12-01, as rule 4 (rule 1 fails it; Interface.test_no_plan_is_not_checked).
 
 ## F643: Fable's check of 7051a5b (EXO-643, EXO-684 to EXO-692)
 
 Reproductions: `fable_exo643/scripts/` (break1 to break4, closed_form, proposed_tests), the
 mutation run `fable_exo643/work/` (50 of 72 caught at 7051a5b), the issue texts in `issues/`.
 
-- **R3-39** (W2) placeholder limits judged as the robot's (Koch v1.1, ARX L5 with an end link planted passed). Must: NOT CHECKED from the corpus boolean `limits_placeholder`.
+- **R3-39** (W2) placeholder limits judged as the robot's (Koch v1.1, ARX L5 with an end link planted passed). Must: NOT CHECKED from the corpus boolean `limits_placeholder`. Narrowed 2026-12-01 (coordinator's default): only a held joint's comparison with the limits is NOT CHECKED; no stop, a stop not solid, not attached, not engaged or filling the circle still FAILS (gen-v0 ARX L5: FAIL on its last joint; with an end link planted: NOT CHECKED; Koch with a planted stop that misses: FAIL).
 - **R3-40** (W4) a module dropped from the plan passed 5 of 5. Must: FAIL `R3a no module`, joints_total 6; a module beyond the robot's joints FAILS.
 - **R3-41** (Codex, should fix) 3b had no explicit population: blocks filling the circle gave a share of 3/4; a stop that does not engage narrowed the box; a travel off the limits gave a reversed box. Must: free, bounded, empty and unresolved told apart; empty is undefined.
 - **R3-42** (EXO-692 1) the tolerance was bounded from above only. Must: 5e-7 deg past a limit holds, 2e-6 fails, both directions.
