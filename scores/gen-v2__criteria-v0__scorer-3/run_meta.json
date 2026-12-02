@@ -110,6 +110,41 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 13:35:49"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 14:03:53"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:16:05"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:40:56"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:54:17"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 17:21:25"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 17:31:19"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 17:35:00"
   }
  ]
 }
