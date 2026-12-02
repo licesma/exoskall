@@ -863,8 +863,71 @@ class GenV4Adapter(GenV3Adapter):
         return out
 
 
+def _j(x):
+    """A JSON-safe deep copy of plain planner data: dicts and lists copied, tuples as lists,
+    floats through `_f` (a value that is not finite as None); everything else as it is."""
+    if isinstance(x, dict):
+        return dict((k, _j(v)) for k, v in x.items())
+    if isinstance(x, (list, tuple)):
+        return [_j(v) for v in x]
+    return _f(x)
+
+
+class GenV5Adapter(GenV4Adapter):
+    """Planner generator v5 (EXO-916; the candidate at c069f60, its fields EXO-963): called as
+    gen-v4 (`spec_from_entry`, `plan_arm`, `plan_data`, the planner's defaults, one work unit a
+    CPU second), and every field `plan_data` gained since gen-v4 copied as the planner writes
+    it (None where it writes None), nothing sized or judged here:
+
+      * STOPS (EXO-916 2): modules[i].joint_stop gains r_in per joint, lane_r_out (the lane both
+        blocks stand in, None for the plain lane) and buttress {r_in, r_out, arc_deg, z, why}
+        (the stator material under a block's overhang past r 27), copied whole by
+        `carry_stops` as for gen-v4; links[i].stop_block gains pad_ear {r_in, r_out, arc_deg,
+        z, why} (the pad grown over the block's arc), copied here as the end link's is;
+      * NOTCHES (EXO-916 3): links[i].index {angle_deg, kind, r_in, r_out, width, z,
+        stator_mark, frame}, the zero reference of a joint with no stop, as the end link's;
+      * THE MOUNT (EXO-916 4): end_link.mount gains kind ('bore', 'channels' or 'cup'),
+        register, bore {x, y, r, z, inner_xy, why}, second_body (the printed cup: R, z, screws,
+        pad_inserts, head_pockets, dowel, assembly, other_styles_refused), pin_depth,
+        tool_kind, pin_holes, tool_notes and face_frame {R, t} (the corpus tool interface's
+        face, world); its holes carry depth and wall (copied by gen-v3's `holes`);
+      * CLAIM: the planner's robot self-collision model status as `planner_robot_model`.
+    Older tags write none of these: their planners' `plan_data` has none."""
+
+    name = 'gen-v5'
+    MOUNT_FIELDS = ('kind', 'register', 'bore', 'second_body', 'pin_depth', 'tool_kind',
+                    'pin_holes', 'tool_notes', 'face_frame')
+
+    def carry_stops(self, out, plan):
+        """gen-v4's copies, then each planned link's stop block pad ear and index notch as
+        `plan_data` writes them (EXO-916 2, 3)."""
+        GenV4Adapter.carry_stops(self, out, plan)
+        by_name = dict((L.get('name'), L) for L in self.s.plan_data(plan).get('links') or [])
+        for L in out.get('links') or []:
+            src = by_name.get(L['name']) or {}
+            if L.get('status') != 'planned' or src.get('status') != 'planned':
+                continue
+            L['index'] = _j(src.get('index'))
+            sb, ssb = L.get('stop_block'), src.get('stop_block')
+            if isinstance(sb, dict) and isinstance(ssb, dict) and 'pad_ear' in ssb:
+                sb['pad_ear'] = _j(ssb['pad_ear'])
+
+    def export_v2(self, plan):
+        out = GenV4Adapter.export_v2(self, plan)
+        pdat = self.s.plan_data(plan)
+        out['planner_robot_model'] = _j(pdat.get('robot_model'))
+        E, E2 = pdat.get('end_link'), out.get('end_link')
+        if E is not None and E2 is not None:
+            mo = E.get('mount') or {}
+            for k in self.MOUNT_FIELDS:
+                if k in mo:
+                    E2['mount'][k] = _j(mo[k])
+            E2['mount']['holes'] = _j(mo.get('holes'))
+        return out
+
+
 ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapter,
-            'gen-v3': GenV3Adapter, 'gen-v4': GenV4Adapter}
+            'gen-v3': GenV3Adapter, 'gen-v4': GenV4Adapter, 'gen-v5': GenV5Adapter}
 
 
 def main(argv=None):
