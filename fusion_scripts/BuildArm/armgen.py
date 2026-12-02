@@ -1407,11 +1407,20 @@ STOP_ARC_MAX_DEG = math.degrees(JOINT_STOP_MEASURED_ARC)
 # The floor is a printed CHORD as well as an angle: the link block's root (STOP_R_IN, r 20)
 # moves out until the block's chord there is STOP_MIN_CHORD_MM (5 deg: r 20.63).
 STOP_MIN_CHORD_MM = 1.80
+# EXO-672 (Fable EXO-737/738, final): EQUAL blocks on every joint, a = b = (360 - W) / 2, so an
+# ordinary joint gets wide, strong blocks with no lug (a 222 deg joint: 69 deg each). 'drawn'
+# is the rule above (the 20 deg block up to 320 deg); 'drawn' with STOP_ARC_MAX_DEG and
+# STOP_ARC_FLOOR_DEG at 15 is EXO-208.
+STOP_SPLIT = 'equal'
 
 
 def stop_arcs(rng):
     """EXO-672: (a, b) rad, the stator's joint stop arc and the link stop arc for a travel of
-    `rng` (already capped): a = min(STOP_ARC_MAX_DEG, (2*pi - rng) / 2), b = the rest."""
+    `rng` (already capped): STOP_SPLIT 'equal': a = b = (2*pi - rng) / 2; 'drawn':
+    a = min(STOP_ARC_MAX_DEG, (2*pi - rng) / 2), b the rest."""
+    if STOP_SPLIT == 'equal':
+        a = (TWO_PI - rng) / 2.0
+        return a, a
     a = min(math.radians(STOP_ARC_MAX_DEG), (TWO_PI - rng) / 2.0)
     return a, TWO_PI - rng - a
 

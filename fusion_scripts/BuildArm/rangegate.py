@@ -969,7 +969,8 @@ COV_SLIDES = (-120.0, -90.0, -60.0, -30.0, 30.0, 60.0, 90.0, 120.0)   # mm, one 
                            # slides refuse link_A12)
 COV_MODULES = 3            # the modules most often named in contacts are tried
 COV_ROUNDS = 3
-COV_GAIN_MIN = 0.005       # a move must raise the screened coverage by this much
+COV_GAIN_MIN = 0.01        # a move must raise the screened coverage by this much (EXO-672,
+                           # Fable: one target in 200 was sampling noise; two now)
 
 
 def _device_range(j, plan=None):
@@ -1415,6 +1416,25 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
     rec['coverage_screen_after'] = q0['cov_tool']
     rec['quality_after'] = quality_record(q0)
     return cur, rec
+
+
+def ledger(plan, n=COV_SAMPLES):
+    """EXO-672 (Fable, EXO-759): where a plan's rule 4 goes, on the same configurations: the
+    stops alone (no body), the modules with their pads and stops (no ribbon, plate or end
+    mount), the whole device, the device with the tool box. The first drop names the binding
+    cause."""
+    windows = dict((j['label'], _device_range(j, plan)) for j in plan['joints'])
+    Bs = bodies(plan)
+    order = set(plan['order'])
+    mods = []
+    for b in Bs:
+        mb = Body([p for p in b if p.name.split('.', 1)[0] in order])
+        mods.append(mb)
+    _cm, st_m = coverage(plan, n=n, Bs=mods)
+    cv, st = coverage(plan, n=n, Bs=Bs)
+    return {'samples': n, 'stops_only': kinematic_coverage(plan, windows, n=n),
+            'modules_pads_stops': st_m.get('share_device', 0.0),
+            'device': st.get('share_device', 0.0), 'with_tool': cv}
 
 
 # ---------------- EXO-672: what complete plans are compared by ----------------

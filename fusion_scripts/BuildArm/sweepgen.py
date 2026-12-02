@@ -2812,8 +2812,10 @@ STOP_BREAK_V2 = ((5.0, 6.5, 12.0), (7.0, 16.0, 23.0), (10.0, 27.0, 30.0), (14.0,
                  (15.0, 41.0, 41.0))
 
 
-STOP_STRONG = True       # EXO-672: give the strong stop (armgen.STOP_STRONG_R) to every joint
-                         # whose plain block is under STOP_SAFETY; False: plain blocks only
+STOP_STRONG = False      # EXO-672: give the strong stop (armgen.STOP_STRONG_R) to every joint
+                         # whose plain block is under STOP_SAFETY; False (Fable EXO-737: the lug
+                         # costs coverage, 0.780 -> 0.605 on WidowX; equal arcs are strong
+                         # without it): plain blocks only, the need reported in stop_strength
 
 
 def _stop_levers(spec, joints):
@@ -3977,6 +3979,63 @@ WEDGE_ROUNDS = 2             # coordinate rounds over the capped joints
 WORK_KIN_COV = 2e-6          # work per configuration of one stop-only coverage evaluation
 
 
+TRAVEL_STEPS_DEG = (330.0, 340.0)   # EXO-672 (Fable EXO-737): the narrower travels a joint over
+TRAVEL_TOL = 0.005                  # 330 deg is tried at, and the stop-only bound it may cost
+
+
+def choose_travels(spec, joints, by_child, shift):
+    """EXO-672 (Fable, EXO-737): open a joint past 330 deg only as far as rule 4 needs. Every
+    joint over 330 starts at its full travel (the URDF range, at most one turn's maximum,
+    centred on the URDF range); then, longest lever first (the most loaded stop), each is
+    narrowed to the first of TRAVEL_STEPS_DEG that keeps the stop-only bound
+    (`rangegate.kinematic_coverage`, other IK branches included) within TRAVEL_TOL of the
+    full-travel bound. A narrower travel means wider, stronger equal blocks. Windows centred
+    on the URDF range, inside it. Returns (spec with 'stop_windows', record)."""
+    import rangegate
+    rows = _joint_rows(spec, joints, by_child, shift)
+    over = [r for r in rows if r['lower'] is not None and r['label'] in spec['limited']
+            and r['upper'] - r['lower'] > math.radians(330.0) + 1e-9]
+    if not over:
+        return spec, None
+    tip = spec.get('mount_link') or spec.get('tip_link')
+    pseudo = {'joints': rows, 'shift': shift, 'end_link': None}
+    if tip:
+        _R, t_tip = link_world_frame(tip, joints, by_child)
+        pseudo['end_link'] = {'end_mount': {'t': [v * 1000.0 for v in t_tip]}}
+    windows = dict((r['label'], rangegate._device_range(r)) for r in rows)
+
+    def centred(r, w):
+        mid = (r['lower'] + r['upper']) / 2.0
+        return (mid - w / 2.0, mid + w / 2.0)
+
+    def kin(w):
+        add_work(WORK_KIN_COV * rangegate.COV_SAMPLES)
+        return rangegate.kinematic_coverage(pseudo, w)
+    full = kin(windows)
+    levers = _stop_levers(spec, joints)
+    rec = {'stop_only_full': full, 'joints': []}
+    for r in sorted(over, key=lambda r_: -levers.get(r_['label'], 0.0)):
+        lab = r['label']
+        w_full = windows[lab][1] - windows[lab][0]
+        for wd in TRAVEL_STEPS_DEG:
+            check_deadline()
+            w = math.radians(wd)
+            if w >= w_full - 1e-9:
+                break
+            trial = dict(windows)
+            trial[lab] = centred(r, w)
+            cv = kin(trial)
+            if cv >= full - TRAVEL_TOL:
+                windows = trial
+                break
+        rec['joints'].append({'joint': lab, 'lever_mm': levers.get(lab),
+                              'travel_deg': math.degrees(windows[lab][1] - windows[lab][0]),
+                              'window_deg': [math.degrees(windows[lab][0]),
+                                             math.degrees(windows[lab][1])]})
+    rec['stop_only'] = kin(windows)
+    return dict(spec, stop_windows=dict((r['label'], windows[r['label']]) for r in over)), rec
+
+
 def place_windows(spec, joints, by_child, shift):
     """EXO-672 (EXO-608 item 6, redone): where a joint's URDF range is over the 330 deg the
     module can stop (the cap itself is an owner decision, EXO-530, left as it is), its window
@@ -4088,6 +4147,8 @@ def place_wedges(spec, combo, plan, steps=12):
     return dict(spec, stop_windows=windows), rec
 
 
+EARLY_STOP_COV = 0.99    # EXO-672: the search stops at the first plan with every part, nothing
+                         # touching at home and this device coverage on the screening set
 GATE_RESERVE = 0.15      # EXO-608: the share of plan_arm's budget kept for the final coverage
                          # and range gate, which run INSIDE the budget
 
@@ -4168,9 +4229,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         if WINDOW_PLACE:
             spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
         else:
-            search['wedges'] = {'placed': False, 'why': 'WINDOW_PLACE False: every capped '
-                                'window is centred on its URDF range (Codex EXO-739: placing '
-                                'it buys at most 0.15 points at 350 deg)'}
+            spec, search['wedges'] = choose_travels(spec, joints, by_child, shift)
     except BudgetExceeded:
         search['wedges'] = {'stopped': 'budget: the symmetric windows are kept'}
     finally:
@@ -4261,6 +4320,14 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             if search_deadline is not None and WORK[0] > search_deadline:
                 search['stopped_by_budget'] = True
                 break
+            bk = best[0][0]
+            if (-bk[0] == len(links) + (1 if spec.get('tip_link') else 0) and bk[1] == 0
+                    and -bk[2] >= EARLY_STOP_COV):
+                # EXO-672 (Fable): every part planned, nothing touching at home, the device
+                # covering EARLY_STOP_COV of the screening set: the search stops here
+                search['early_stop'] = ('combination %d: every part, nothing at home, device '
+                                        'coverage %.3f' % (best[0][3], -bk[2]))
+                break
             if not full_and_improve(k, search_deadline, search_deadline):
                 search['stopped_by_budget'] = True
                 break
@@ -4283,6 +4350,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         home, tool = rangegate.rest_contacts(plan)
         plan['home_contacts'], plan['tool_contacts'] = home, tool
         plan['face_blocked'] = rangegate.face_blocked(plan)
+        plan['ledger'] = rangegate.ledger(plan) if rangegate.plan_complete(plan) else None
         plan['stop_strength'] = stop_strength(plan)
         cov, st = rangegate.coverage(plan)
         plan['coverage'] = {'share': cov, 'stats': st,
@@ -4491,6 +4559,7 @@ def plan_data(plan):
         [p for p in rg.get('home') or [] if not any(x.endswith('.tool') for x in p)])
     out['tool_contacts'] = _jf(plan.get('tool_contacts'))
     out['face_blocked'] = _jf(plan.get('face_blocked'))
+    out['ledger'] = _jf(plan.get('ledger'))
     out['stop_strength'] = _jf(plan.get('stop_strength') or stop_strength(plan))
     out['reference_pose_deg'] = None if rg is None else _jf(rg.get('reference_deg'))
     cov = plan.get('coverage')
