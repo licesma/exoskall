@@ -1,0 +1,338 @@
+{
+ "arm": "ur5e",
+ "dump": "scores/gen-v3__criteria-v0__scorer-3/dumps/ur5e.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v3",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  3,
+  4,
+  5
+ ],
+ "plan_status": "complete",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "information": {
+    "axes": {
+     "fk_worst": {
+      "angle": {
+       "joint": "wrist_2_joint",
+       "pose_deg": [
+        47.75235261848218,
+        80.67133198616614,
+        -112.96644033448841,
+        -59.777935262773156,
+        -164.10331934954857,
+        -85.72380143559516
+       ],
+       "value": 2.223154902336709e-16
+      },
+      "off_line": {
+       "joint": "wrist_3_joint",
+       "pose_deg": [
+        -147.0648171170281,
+        -97.19319969573435,
+        57.197863078738436,
+        149.76273985849707,
+        -47.12630274450328,
+        19.572965598247038
+       ],
+       "value": 3.899055211532645e-13
+      }
+     },
+     "modules": [
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "shoulder_pan_joint",
+       "module": "A1",
+       "off_line_mm": 0.0,
+       "slide_mm": -38.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": -1,
+       "declared_sign": -1,
+       "joint": "shoulder_lift_joint",
+       "module": "A2",
+       "off_line_mm": 2.499022247008547e-14,
+       "slide_mm": -60.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "elbow_joint",
+       "module": "A3",
+       "off_line_mm": 1.7225341774089263e-14,
+       "slide_mm": -5.499999999999999
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "wrist_1_joint",
+       "module": "A4",
+       "off_line_mm": 1.0434388396676125e-13,
+       "slide_mm": -76.29999999999998
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "wrist_2_joint",
+       "module": "A5",
+       "off_line_mm": 1.144629565967397e-13,
+       "slide_mm": -43.248046875000014
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "wrist_3_joint",
+       "module": "A6",
+       "off_line_mm": 1.1412970976832014e-13,
+       "slide_mm": -16.00000000000003
+      }
+     ]
+    },
+    "documented_module": {},
+    "encoder_zero": {
+     "four_rotor_positions": "the link goes on the rotor in any of its four M3 positions, 90 deg apart (exo-joint.md, EXO-370): the zero must also be confirmed on the built arm",
+     "joints": [
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.19943289121897,
+        "gap": 0.0
+       },
+       "carrier": "link_A12",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "shoulder_pan_joint",
+       "joint_stop_source": "documented",
+       "module": "A1",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A12 at -240.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.199432891219104,
+        "gap": 0.0
+       },
+       "carrier": "link_A23",
+       "declared_sign": -1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "shoulder_lift_joint",
+       "joint_stop_source": "documented",
+       "module": "A2",
+       "rotor_turn_deg": 0.0,
+       "sign": -1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A23 at -210.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.199432891219004,
+        "gap": 0.0
+       },
+       "carrier": "link_A34",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "elbow_joint",
+       "joint_stop_source": "documented",
+       "module": "A3",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A34 at -120.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.199432891219004,
+        "gap": 0.0
+       },
+       "carrier": "link_A45",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "wrist_1_joint",
+       "joint_stop_source": "documented",
+       "module": "A4",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A45 at -120.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.19943289121887,
+        "gap": 0.0
+       },
+       "carrier": "link_A56",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "wrist_2_joint",
+       "joint_stop_source": "documented",
+       "module": "A5",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A56 at -180.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 74.69207441636757,
+        "gap": 0.0
+       },
+       "carrier": "end_A6",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 5.949999999999999
+       },
+       "joint": "wrist_3_joint",
+       "joint_stop_source": "documented",
+       "module": "A6",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of end_A6 at -150.000 deg"
+      }
+     ]
+    },
+    "gripper_mount": {
+     "corpus_flange_record_off": [
+      0.0,
+      0.0
+     ],
+     "end_link_body": {
+      "components": [
+       [
+        "link_stop",
+        "mount",
+        "pad",
+        "top"
+       ]
+      ],
+      "missing": []
+     },
+     "face_z_mm": 16.00000000000003,
+     "flange_axis": "x",
+     "flange_beyond_previous_joint_mm": 99.6,
+     "flange_in_module_mm": [
+      -1.1368683772121414e-13,
+      -1.0044579670215736e-14,
+      16.00000000000003
+     ],
+     "flange_link": "flange",
+     "flange_normal": [
+      2.5117936281924398e-26,
+      1.0,
+      -2.0510336728299119e-10
+     ],
+     "flange_off_axis_mm": 1.1412970976832014e-13,
+     "flange_source": "corpus flange_link",
+     "mount_pieces": 11,
+     "planner_claim": {
+      "link": "flange",
+      "mount_link": "flange",
+      "off_robot_flange_mm": 1.1457157353758233e-13
+     },
+     "tool_side_hits": []
+    },
+    "pass_without_gripper_mount": true,
+    "same_urdf": {}
+   },
+   "not_checked": [
+    "plan level: the end link is judged as planned; whether the Fusion path builds it is not verified",
+    "the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm"
+   ],
+   "numbers": {
+    "axes_pass": true,
+    "axes_worst_angle_rad": 0.0,
+    "axes_worst_off_line_mm": 1.144629565967397e-13,
+    "documented_module_pass": true,
+    "encoder_zero_pass": true,
+    "fk_poses": 25,
+    "fk_worst_angle_rad": 2.223154902336709e-16,
+    "fk_worst_off_line_mm": 3.899055211532645e-13,
+    "flange_hole_worst_off_mm": 1.1418534512577734e-13,
+    "gripper_mount_pass": false,
+    "joints": 6,
+    "joints_with_zero_reference": 6,
+    "mount_face_off_mm": 0.0,
+    "mount_face_to_flange_deg": 3.508354649806198e-15,
+    "pin_hole_off_mm": 41.57348061512734,
+    "same_urdf_pass": true
+   },
+   "reasons": [
+    {
+     "code": "R2c pin hole not at its place",
+     "numbers": {
+      "off_mm": 41.57348061512734,
+      "tol_mm": 0.1
+     },
+     "text": "the locating pin hole of EN ISO 9409-1-50-4-M6 (UR e-Series datasheet) is 41.573 mm off its place (its place (-0.00, -25.00), 25 mm out along the corpus pin direction)"
+    }
+   ],
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "fail"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "skipped"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "2": 0.07
+ },
+ "urdf": "/tmp/exo535/checker-23057d8/arms/ur5e/ur5e.urdf",
+ "verdict": "FAILED"
+}

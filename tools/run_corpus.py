@@ -125,6 +125,149 @@ def phase_score(a, corpus_path, arms):
         list(ex.map(job, todo))
 
 
+# ---------------- scorer checker-1: the checker package (EXO-846) ----------------
+# The rules are the package's (checker/, EXO-613): this runner only calls checker/run.py, one
+# process per arm and part, and merges the two parts with the package's own arm_verdict. The
+# package is run from an EXPORT of a commit (--checker-root, `git archive <commit> checker arms
+# yam`), like the planners, so a card says which checker judged it.
+
+def _checker_commit(root):
+    p = os.path.join(root, 'COMMIT')
+    if os.path.isfile(p):
+        with open(p) as fh:
+            return fh.read().strip()
+    return 'working tree (%s)' % root
+
+
+def _generator_commit(dump):
+    """The planner commit a dump was planned at: its tag's commit, else the hexadecimal suffix
+    of its export directory (e.g. gen-v4-cand-2dd0880), else unknown."""
+    pl = dump.get('planner') or {}
+    tag, root = pl.get('tag') or '', os.path.basename((pl.get('root') or '').rstrip('/'))
+    suffix = root.rsplit('-', 1)[-1] if '-' in root else ''
+    if len(suffix) >= 7 and all(ch in '0123456789abcdef' for ch in suffix):
+        return suffix
+    try:
+        return subprocess.check_output(['git', '-C', REPO, 'rev-parse', '--short',
+                                        '%s^{commit}' % tag], stderr=subprocess.DEVNULL,
+                                       text=True).strip()
+    except Exception:
+        return 'unknown (%s)' % (root or tag)
+
+
+def _dump_search(dump):
+    """The search record of a dump, for the tables (information, the checker reads its own);
+    a gen-v4 search that stopped early on a passing plan is not 'stopped by budget'."""
+    sys.path.insert(0, HERE)
+    import score_arm as S
+    prov = S.provenance(dump)
+    solve = dump.get('solve') or {}
+    if solve.get('early_stop') and not solve.get('stopped_by_budget'):
+        prov['cut_short'] = False
+        prov['label'] = prov['label'].split(',')[0] + ', stopped early on a passing plan'
+        prov['search']['stopped_by_budget'] = False
+        prov['search']['early_stop'] = solve.get('early_stop')
+    return prov
+
+
+def merge_checker_cards(root, key, parts, dump, e):
+    """One card from the checker's partial cards (rules 1, 2, 3, 5 and rule 4 alone), the arm
+    verdict by checker.common.results.arm_verdict over the five results."""
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from checker.common.results import Reason, RuleResult, arm_verdict
+    rules, times, results, errors = {}, {}, [], []
+    base = None
+    for c in parts:
+        base = base or c
+        for k, r in c['rules'].items():
+            if r.get('verdict') == 'skipped':
+                continue
+            rules[k] = r
+            times[k] = (c.get('time_s') or {}).get(k)
+            if r['verdict'] == 'error':
+                errors.append(k)
+                continue
+            results.append(RuleResult(r['rule'], r['title'], r['verdict'],
+                                      [Reason(x['code'], x['text'], x.get('numbers'))
+                                       for x in r.get('reasons') or []],
+                                      r.get('numbers'), r.get('not_checked') or [],
+                                      r.get('information')))
+    verdict, not_judged = arm_verdict(results)
+    if errors:
+        verdict = 'ERROR'
+    prov = _dump_search(dump)
+    return {'format': base['format'], 'level': base['level'], 'scorer': 'checker-1',
+            'checker_commit': _checker_commit(root), 'generator_commit': _generator_commit(dump),
+            'arm': key,
+            'generator': base.get('generator'), 'plan_status': base.get('plan_status'),
+            'dump': os.path.relpath(base['dump'], REPO) if base['dump'].startswith(REPO)
+            else base['dump'], 'urdf': base.get('urdf'), 'verdict': verdict,
+            'not_judged': not_judged, 'errors': errors, 'rules': rules, 'time_s': times,
+            'provenance': prov, 'set': e.get('set'), 'headline': e.get('headline'),
+            'popularity_rank': e.get('popularity_rank'),
+            'parts': 'rules 1, 2, 3, 5 in one checker/run.py process, rule 4 alone in another'}
+
+
+def phase_check(a, corpus_path, arms):
+    """Score stored dumps with the checker (scorer checker-1): per arm, checker/run.py with
+    rules 1, 2, 3 and 5 (up to --jobs arms at a time), then rule 4 alone, one arm at a time, at
+    its stored settings; the merged card in --out-v1."""
+    root = os.path.abspath(a.checker_root)
+    runner = os.path.join(root, 'checker', 'run.py')
+    corpus = os.path.join(root, 'arms', 'corpus.json')
+    dumps = a.dumps or os.path.join(a.out, 'dumps')
+    out = a.out_v1
+    raw = dict((k, os.path.join(out, 'raw', k)) for k in ('rules1235', 'rule4'))
+    logs = os.path.join(out, 'logs')
+    for d in list(raw.values()) + [logs]:
+        os.makedirs(d, exist_ok=True)
+    todo = [e for e in arms if e.get('in_scope') and
+            os.path.isfile(os.path.join(dumps, e['key'] + '.plan.json'))]
+    if a.skip_done:
+        todo = [e for e in todo if not os.path.isfile(os.path.join(out, e['key'] + '.json'))]
+
+    def part(e, which, rules):
+        key = e['key']
+        if os.path.isfile(os.path.join(raw[which], key + '.json')):
+            return
+        lock = None
+        if which == 'rule4' and a.rule4_lock:
+            import fcntl
+            lock = open(a.rule4_lock, 'a')
+            fcntl.flock(lock, fcntl.LOCK_EX)        # one rule 4 at a time, across runs
+        cmd = [sys.executable, '-I', runner, '--dump',
+               os.path.join(dumps, key + '.plan.json'), '--corpus', corpus, '--rules', rules,
+               '--out', raw[which]]
+        print('check %-20s rules %s start' % (key, rules), flush=True)
+        r = run_one(cmd, os.path.join(logs, '%s.%s.log' % (key, which)), a.score_hard)
+        print('check %-20s rules %s %s in %.0f s' % (key, rules, 'TIMEOUT' if r['killed_at_s']
+                                                   else 'rc %s' % r['returncode'],
+                                                   r['wall_s']), flush=True)
+        if lock is not None:
+            lock.close()
+    with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+        list(ex.map(lambda e: part(e, 'rules1235', '1,2,3,5'), todo))
+    for e in todo:
+        part(e, 'rule4', '4')
+        key = e['key']
+        ps = [os.path.join(raw[w], key + '.json') for w in ('rules1235', 'rule4')]
+        if not all(os.path.isfile(x) for x in ps):
+            print('check %-20s no card (a part did not write one: see logs)' % key, flush=True)
+            continue
+        parts = []
+        for x in ps:
+            with open(x) as fh:
+                parts.append(json.load(fh))
+        with open(os.path.join(dumps, key + '.plan.json')) as fh:
+            dump = json.load(fh)
+        card = merge_checker_cards(root, key, parts, dump, e)
+        with open(os.path.join(out, key + '.json') + '.tmp', 'w') as fh:
+            json.dump(card, fh, indent=1, sort_keys=True, default=str)
+        os.replace(os.path.join(out, key + '.json') + '.tmp', os.path.join(out, key + '.json'))
+        print('check %-20s %s' % (key, card['verdict']), flush=True)
+
+
 def phase_rederive(a, corpus_path, arms):
     """Stored scorecards brought to the owner's rule 1 of 2026-12-01 (score_arm.rederive_rule1):
     rule 1 recomputed from each dump, verdicts and provenance updated, nothing else re-run."""
@@ -681,6 +824,59 @@ def glance(c):
 FOCUS = ('yam', 'franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14')
 
 
+CELL_V = {'pass': 'pass', 'fail': 'FAIL', 'not checked': 'n/c', 'error': 'ERR',
+          'not implemented': 'n/i', 'skipped': '-'}
+
+
+def is_checker(c):
+    return bool(c) and c.get('scorer') == 'checker-1'
+
+
+def norm_card(c):
+    """One reading of a scorer-3 v1 card or a checker-1 card for the tables: verdict, a cell
+    per rule, rule 4 with its interval, the stop-only bound, the search, the first failure."""
+    if not is_checker(c):
+        r = c['rules']
+        cells = dict((k, 'pass' if r[k]['pass'] else
+                      ('n/c' if (k == '4' and r['4'].get('scoreable') is False) else 'FAIL'))
+                     for k in '12345')
+        so = r['4'].get('stops_only')
+        return {'verdict': c['verdict'], 'cells': cells, 'r4': _r4(r['4']),
+                'stops_only': ('%.3f' % so['C_pose']) if so else '-',
+                'first': _first_failure(c), 'scorer': c.get('scorer') or 'scorer-1',
+                'codes': c.get('reason_codes') or []}
+    r = c['rules']
+    cells = dict((k, CELL_V.get((r.get(k) or {}).get('verdict'), '-')) for k in '12345')
+    n4 = (r.get('4') or {}).get('numbers') or {}
+    i4 = (r.get('4') or {}).get('information') or {}
+    v = n4.get('covered_share')
+    if v is None:
+        r4 = cells['4']
+    else:
+        r4 = '%.3f [%.3f, %.3f]' % (v, n4.get('ci95_low') or 0.0, n4.get('ci95_high') or 0.0)
+        if n4.get('home_moved_deg'):
+            r4 += ', home moved %.1f deg' % n4['home_moved_deg']
+        if cells['4'] != 'pass':
+            r4 = '%s (%s)' % (r4, cells['4'])
+    so = i4.get('stop_only_bound')
+    so_v = so.get('value') if isinstance(so, dict) else so
+    first = '-'
+    if c['verdict'] != 'REPRODUCED':
+        for k in '12345':
+            rr = r.get(k) or {}
+            if rr.get('verdict') in ('fail', 'not checked', 'error'):
+                x = (rr.get('reasons') or [{}])[0]
+                first = ('rule %s %s: %s' % (k, CELL_V.get(rr['verdict']),
+                                             x.get('text') or x.get('code') or
+                                             rr.get('error', ''))).replace('|', '/')
+                first = first if len(first) <= 150 else first[:147] + '...'
+                break
+    codes = [x['code'] for k in '12345' for x in ((r.get(k) or {}).get('reasons') or [])]
+    return {'verdict': c['verdict'], 'cells': cells, 'r4': r4,
+            'stops_only': ('%.3f' % so_v) if isinstance(so_v, (int, float)) else '-',
+            'first': first, 'scorer': 'checker-1', 'codes': codes}
+
+
 def _first_failure(c):
     """The one measurement that fails, from the first failing rule's first reason."""
     if c.get('verdict') == 'REPRODUCED':
@@ -718,6 +914,23 @@ def write_focus(w, corpus, versions):
       'stopped by budget); and, where the arm is not reproduced, the one measurement that '
       'fails first. One run per arm: a repeat run can give another plan.')
     w('')
+    desc = []
+    for lab, cs in vcards:
+        cks = [c for c in cs.values() if c]
+        if not cks:
+            continue
+        if is_checker(cks[0]):
+            desc.append('%s: generator commit %s, judged by the checker at %s' % (
+                lab, ', '.join(sorted(set(str(c.get('generator_commit')) for c in cks))),
+                ', '.join(sorted(set(str(c.get('checker_commit'))[:12] for c in cks)))))
+        else:
+            tags = sorted(set(str((c.get('planner') or {}).get('tag')) for c in cks))
+            desc.append('%s: generator %s, judged by %s' % (
+                lab, ', '.join(tags), ', '.join(sorted(set(str(c.get('scorer') or 'scorer-1')
+                                                         for c in cks)))))
+    if desc:
+        w('Versions: %s.' % '; '.join(desc))
+        w('')
     head = '| arm |' + ''.join(' %s verdict | %s rules 1/2/3a/5 | %s rule 4 [95 %%] (stops only) | '
                                 '%s budget, search | %s fails |' % ((lab,) * 5)
                                 for lab, _c in vcards)
@@ -733,21 +946,159 @@ def write_focus(w, corpus, versions):
             if c is None or c.get('scorer_failed'):
                 cells += ['not run' if c is None else 'scorer failed', '', '', '', '']
                 continue
-            r = c['rules']
-            so = r['4'].get('stops_only')
+            nc = norm_card(c)
             pv = c.get('provenance') or {}
             se = pv.get('search') or {}
-            cells += [c['verdict'],
-                      '/'.join(pf(r[x]['pass']) for x in ('1', '2', '3', '5')),
-                      '%s (%s)' % (_r4(r['4']), '%.3f' % so['C_pose'] if so else '-'),
+            cells += [nc['verdict'],
+                      '/'.join(nc['cells'][x] for x in ('1', '2', '3', '5')),
+                      '%s (%s)' % (nc['r4'], nc['stops_only']),
                       '%s s; %s of %s in full%s%s' % (
                           '%.0f' % se['budget_s'] if se.get('budget_s') else '?',
                           pv.get('combos_tried'), pv.get('combos_total'),
                           ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
                           ', stopped by budget' if pv.get('cut_short') else ', finished'),
-                      _first_failure(c)]
+                      nc['first']]
         w('| ' + ' | '.join(cells) + ' |')
     w('')
+
+
+S3_ROBOT_MODELS = ('yam', 'sawyer')   # the arms scorer-3 had a robot collision model for
+
+
+def difference_causes(ck, s3):
+    """Each rule whose verdict differs between the checker card and the scorer-3 card, with
+    its named cause read off the checker card (numbers, information, codes)."""
+    a, b = norm_card(ck), norm_card(s3)
+    out = []
+    for k in '12345':
+        if a['cells'][k] == b['cells'][k]:
+            continue
+        rr = ck['rules'].get(k) or {}
+        num, inf = rr.get('numbers') or {}, rr.get('information') or {}
+        codes = [x['code'] for x in rr.get('reasons') or []]
+        cause = []
+        if k == '4':
+            if num.get('home_moved_deg'):
+                cause.append('home moved %.1f deg off a contact at the URDF zero (scorer-3 scored '
+                             '0 for a clash at home)' % num['home_moved_deg'])
+            if inf.get('robot_model') and ck.get('arm') not in S3_ROBOT_MODELS:
+                src = str(inf.get('robot_collision_model') or '')
+                cause.append('robot model (%s%s): %s of %s drawn targets where the robot hits '
+                             'itself drawn again (scorer-3 had none)'
+                             % ('vendored meshes' if 'mesh' in src else 'URDF primitives',
+                                ', partial' if inf.get('robot_model_partial') else '',
+                                inf.get('targets_rejected_robot_self_collision'),
+                                inf.get('targets_drawn')))
+            if 'R4 not checked: placeholder URDF limits' in codes:
+                cause.append('placeholder URDF limits: NOT CHECKED (scorer-3: not scoreable)')
+            if any('gave up' in c_ for c_ in codes):
+                cause.append('the search gave up on the targets that decide it: NOT CHECKED')
+            if not cause:
+                cause.append('certified moves from home and witnesses inside the URDF limits '
+                             '(rule 4 README, changes from scorer-3)')
+        elif k == '5':
+            if 'R5 web under 3.0' in b['codes'] and 'R5 web under 3.0' not in codes:
+                cause.append('the 1e-3 mm tolerance on lengths (scorer-3 1e-6): webs of '
+                             '2.99988 mm pass')
+            if 'R5 plate or wall on a screw head' in b['codes'] and inf.get(
+                    'heads_freed_by_turning'):
+                cause.append('a head covered by another body, freed by turning a joint')
+        elif k == '3':
+            if any('placeholder' in c_.lower() for c_ in codes):
+                cause.append('placeholder URDF limits: those joints NOT CHECKED')
+        elif k == '2':
+            if any('pattern' in c_ for c_ in codes):
+                cause.append('the corpus names a flange pattern, the face is blank (owner)')
+        if not cause:
+            cause.append('checker codes %s, scorer-3 codes %s' % (
+                ', '.join(codes) or 'none', ', '.join(x for x in b['codes'] if x[:2] == 'R' + k)
+                or 'none'))
+        out.append('rule %s %s (scorer-3 %s): %s' % (k, a['cells'][k], b['cells'][k],
+                                                     '; '.join(cause)))
+    return out
+
+
+def write_summary_checker(out, s3_dir, corpus, meta):
+    """The summary of a checker-1 run: the focus table, scorer-3's verdict beside the
+    checker's with every difference's named cause, one row per arm."""
+    arms = corpus['arms']
+    cards = {}
+    for e in arms:
+        pth = os.path.join(out, e['key'] + '.json')
+        if os.path.isfile(pth):
+            with open(pth) as fh:
+                cards[e['key']] = json.load(fh)
+    s3 = {}
+    for e in arms:
+        pth = os.path.join(s3_dir, e['key'] + '.json') if s3_dir else ''
+        if pth and os.path.isfile(pth):
+            with open(pth) as fh:
+                s3[e['key']] = json.load(fh)
+    commits = sorted(set(c.get('checker_commit', '?') for c in cards.values()))
+    gcommits = sorted(set(c.get('generator_commit', '?') for c in cards.values()))
+    L = []
+    w = L.append
+    w('<!-- Generated by tools/run_corpus.py --phase summary --scorer checker-1 from the checker '
+      'cards in this directory; do not edit by hand. -->')
+    w('')
+    w('# Generator %s, criteria v1, the checker (checker-1), PLAN LEVEL ONLY (EXO-846)'
+      % meta['planner_tag'])
+    w('')
+    w('**PLAN LEVEL ONLY: every verdict judges the planner\'s geometry as data; nothing here is '
+      'built.** Judged by the `checker/` package (EXO-613) at commit %s, run from an export of '
+      'that commit; rules 1, 2, 3 and 5 in one checker/run.py process per arm, rule 4 alone in '
+      'another at its stored settings, merged by checker.common.results.arm_verdict. A rule that '
+      'could not be judged is NOT CHECKED (n/c), never a pass; the arm is then NOT CHECKED. Real '
+      'CPU per arm and the search status are in every row; versions were not given equal real '
+      'CPU (gen-v0 and gen-v2 1,800 s of process CPU per arm, gen-v3 2,700 of its own work '
+      'units). One run per arm. Generator %s at commit %s.'
+      % (', '.join(c[:12] for c in commits), meta['planner_tag'], ', '.join(gcommits)))
+    w('')
+    if meta.get('note'):
+        w('**%s**' % meta['note'])
+        w('')
+    if meta.get('focus_dirs'):
+        write_focus(w, corpus, meta['focus_dirs'])
+    w('## The checker beside scorer-3, arm by arm')
+    w('')
+    w('| arm | checker | scorer-3 | rules 1 2 3 4 5 (checker) | rule 4 checker (stop-only) | '
+      'rule 4 scorer-3 | real CPU, search | every verdict difference and its cause |')
+    w('|---|---|---|---|---|---|---|---|')
+    for e in arms:
+        c = cards.get(e['key'])
+        if c is None:
+            continue
+        a = norm_card(c)
+        b = norm_card(s3[e['key']]) if e['key'] in s3 else None
+        pv = c.get('provenance') or {}
+        se = pv.get('search') or {}
+        srch = '%s of %s in full%s, %s' % (
+            pv.get('combos_tried'), pv.get('combos_total'),
+            ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
+            'stopped by budget' if pv.get('cut_short') else 'finished')
+        diffs = difference_causes(c, s3[e['key']]) if b else ['no scorer-3 card']
+        w('| %s | %s | %s | %s | %s (%s) | %s | %s | %s |' % (
+            e['key'], a['verdict'], b['verdict'] if b else '-',
+            ' '.join(a['cells'][k] for k in '12345'), a['r4'], a['stops_only'],
+            b['r4'] if b else '-', srch, '; '.join(diffs) or 'none'))
+    w('')
+    w('## Every FAIL and NOT CHECKED, by arm')
+    w('')
+    for e in arms:
+        c = cards.get(e['key'])
+        if c is None or c['verdict'] == 'REPRODUCED':
+            continue
+        w('- **%s** (%s):' % (e['key'], c['verdict']))
+        for k in '12345':
+            rr = c['rules'].get(k) or {}
+            if rr.get('verdict') in ('fail', 'not checked', 'error'):
+                for x in rr.get('reasons') or [{'code': 'error', 'text': rr.get('error', '')}]:
+                    w('  rule %s %s, %s: %s' % (k, CELL_V.get(rr['verdict']), x['code'],
+                                               (x.get('text') or '').replace('\n', ' ')))
+    w('')
+    with open(os.path.join(out, 'summary.md'), 'w') as fh:
+        fh.write('\n'.join(L) + '\n')
+    print('summary checker-1: %d arms' % len(cards))
 
 
 def write_glance(w, cards, groups, budget):
@@ -1168,7 +1519,12 @@ def main(argv=None):
     ap.add_argument('--corpus', default=os.path.join(REPO, 'arms', 'corpus.json'))
     ap.add_argument('--out', required=True)
     ap.add_argument('--phase', default='all',
-                    choices=['plan', 'score', 'rederive', 'stoponly', 'summary', 'all'])
+                    choices=['plan', 'score', 'check', 'rederive', 'stoponly', 'summary', 'all'])
+    ap.add_argument('--rule4-lock', default='',
+                    help='a lock file: --phase check runs rule 4 only while holding it')
+    ap.add_argument('--checker-root', default='',
+                    help='an export of the checker (git archive <commit> checker arms yam, with '
+                         'a COMMIT file): --phase check scores with it as scorer checker-1')
     ap.add_argument('--jobs', type=int, default=2)
     ap.add_argument('--budget', type=float, default=2700.0,
                     help='planner time budget per arm, s of process CPU time (plan_dump stops '
@@ -1189,6 +1545,10 @@ def main(argv=None):
                     help='OTHER_V1_DIR,OTHER_V0_DIR,LABEL: add a comparison table to the v1 '
                          'summary')
     ap.add_argument('--note', default='', help='a sentence for the v1 summary header')
+    ap.add_argument('--scorer', default='scorer-3', choices=['scorer-3', 'checker-1'],
+                    help='the summary phase: which cards --out-v1 holds')
+    ap.add_argument('--scorer3-v1', default='',
+                    help='with --scorer checker-1: the scorer-3 v1 cards to compare with')
     ap.add_argument('--focus', default='', help='LABEL=V1_DIR,...: the focus-set table at the top '
                     'of the v1 summary, one column group per generator version')
     ap.add_argument('--robot-meshes', action='append', default=[],
@@ -1225,12 +1585,19 @@ def main(argv=None):
         phase_rederive(a, corpus_path, arms)
     if a.phase == 'stoponly':
         phase_stoponly(a, corpus_path, arms)
+    if a.phase == 'check':
+        if not a.checker_root or not a.out_v1:
+            raise SystemExit('--phase check needs --checker-root and --out-v1')
+        phase_check(a, corpus_path, arms)
     if a.phase in ('summary', 'all'):
         old['v0_dirname'] = os.path.basename(a.out)
         old['v1_dirname'] = os.path.basename(a.out_v1) if a.out_v1 else ''
         old['note'] = a.note
         old['focus_dirs'] = [(x.split('=', 1)[0], os.path.abspath(x.split('=', 1)[1]))
                              for x in a.focus.split(',') if x]
+        if a.scorer == 'checker-1':
+            write_summary_checker(os.path.abspath(a.out_v1), a.scorer3_v1, corpus, old)
+            return 0
         write_summary(a.out, corpus, old)
         if a.out_v1:
             cmp_ = None

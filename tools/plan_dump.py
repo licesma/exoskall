@@ -821,8 +821,50 @@ class GenV3Adapter(GenV2Adapter):
         return out
 
 
+class GenV4Adapter(GenV3Adapter):
+    """Planner generator v4 (EXO-672; the candidate at 2dd0880, plan fields EXO-821): called as
+    gen-v3 (`spec_from_entry`, `plan_arm`, `plan_data`, the planner's defaults), with:
+
+      * BUDGET: one work unit is one CPU second at v4 (EXO-821), so the budget is passed
+        unchanged (WORK_PER_CPU_S = 1.0); the real CPU is recorded as for every version;
+      * SEARCH: v4 stops early at the first plan that passes its own test (`search.early_stop`:
+        every part, nothing touching at home, its screening coverage); the dump's status is
+        `complete` when the search finished OR stopped early, `partial` when the budget stopped
+        it; `solve.stopped_by_budget` is the planner's own flag, `solve.early_stop` its sentence;
+      * STOPS: each module's own stator block (`modules[i].joint_stop`) and the link blocks' r_in,
+        r_out and shape are copied by `carry_stops` (EXO-736), the end link's block whole;
+      * CLAIMS recorded, never scored: stop windows, stop strength, the tool's and the mount
+        face's contacts, the coverage ledger, the work counts."""
+
+    name = 'gen-v4'
+    WORK_PER_CPU_S = 1.0
+
+    def search_record(self, se, budget):
+        rec, _finished = GenV3Adapter.search_record(self, se, budget)
+        early = se.get('early_stop')
+        stopped = bool(se.get('stopped_by_budget'))
+        rec.update({'stopped_by_budget': stopped, 'early_stop': early,
+                    'work_counts': _f(dict(se.get('work_counts') or {}))})
+        return rec, (bool(se.get('finished')) or bool(early)) and not stopped
+
+    def export_v2(self, plan):
+        out = GenV3Adapter.export_v2(self, plan)
+        pdat = self.s.plan_data(plan)
+        for k in ('stop_strength', 'tool_contacts', 'face_blocked', 'ledger'):
+            out['planner_' + k] = pdat.get(k)
+        # the flange (0ba3bd8, EXO-867): the pin and bolt holes are copied in `mount` by
+        # GenV3Adapter (pin {x, y, r, ...}, holes [{x, y, r, kind}]); the pin's direction in
+        # module a, where the pattern came from and why a pattern was refused, as written
+        E, E2 = pdat.get('end_link'), out.get('end_link')
+        if E is not None and E2 is not None:
+            for k in ('pin_direction_a', 'flange_source', 'flange_refused'):
+                if k in E:
+                    E2[k] = _f(E[k]) if isinstance(E[k], (list, tuple, float)) else E[k]
+        return out
+
+
 ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapter,
-            'gen-v3': GenV3Adapter}
+            'gen-v3': GenV3Adapter, 'gen-v4': GenV4Adapter}
 
 
 def main(argv=None):

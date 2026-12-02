@@ -1,0 +1,380 @@
+{
+ "arm": "kuka_iiwa14",
+ "dump": "scores/gen-v3__criteria-v0__scorer-3/dumps/kuka_iiwa14.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v3",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  3,
+  4,
+  5
+ ],
+ "plan_status": "complete",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "information": {
+    "axes": {
+     "fk_worst": {
+      "angle": {
+       "joint": "iiwa_joint_7",
+       "pose_deg": [
+        97.79535120725546,
+        -95.83827378182733,
+        -120.13589983095909,
+        115.90361320950821,
+        -83.41799805439176,
+        -12.934773236562279,
+        -64.34540153308508
+       ],
+       "value": 3.002224531865041e-16
+      },
+      "off_line": {
+       "joint": "iiwa_joint_7",
+       "pose_deg": [
+        -49.93186442314365,
+        8.72326258724938,
+        -79.85898150669617,
+        -14.166469146776834,
+        52.95930305309275,
+        82.28496060754667,
+        46.58130097778738
+       ],
+       "value": 3.6701870896715755e-13
+      }
+     },
+     "modules": [
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_1",
+       "module": "A1",
+       "off_line_mm": 0.0,
+       "slide_mm": 0.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_2",
+       "module": "A2",
+       "off_line_mm": 0.0,
+       "slide_mm": 0.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_3",
+       "module": "A3",
+       "off_line_mm": 0.0,
+       "slide_mm": 0.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_4",
+       "module": "A4",
+       "off_line_mm": 0.0,
+       "slide_mm": -0.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_5",
+       "module": "A5",
+       "off_line_mm": 3.1554436208840472e-30,
+       "slide_mm": 2.4161665356290758e-45
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_6",
+       "module": "A6",
+       "off_line_mm": 1.1473179790306906e-44,
+       "slide_mm": 2.524354896707238e-29
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "iiwa_joint_7",
+       "module": "A7",
+       "off_line_mm": 2.5637979419682884e-29,
+       "slide_mm": 28.999999999999773
+      }
+     ]
+    },
+    "documented_module": {},
+    "encoder_zero": {
+     "four_rotor_positions": "the link goes on the rotor in any of its four M3 positions, 90 deg apart (exo-joint.md, EXO-370): the zero must also be confirmed on the built arm",
+     "joints": [
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.19503950602483,
+        "gap": 0.0
+       },
+       "carrier": "link_A12",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_1",
+       "joint_stop_source": "documented",
+       "module": "A1",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A12 at -160.909 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 253.81446289336995,
+        "gap": 0.0
+       },
+       "carrier": "link_A23",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_2",
+       "joint_stop_source": "documented",
+       "module": "A2",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A23 at -120.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.19392295209872,
+        "gap": 0.0
+       },
+       "carrier": "link_A34",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_3",
+       "joint_stop_source": "documented",
+       "module": "A3",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A34 at -164.545 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 253.81446289336995,
+        "gap": 0.0
+       },
+       "carrier": "link_A45",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_4",
+       "joint_stop_source": "documented",
+       "module": "A4",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A45 at -120.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 36.19170057911424,
+        "gap": 0.0
+       },
+       "carrier": "link_A56",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_5",
+       "joint_stop_source": "documented",
+       "module": "A5",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A56 at -167.273 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 253.81446289336995,
+        "gap": 0.0
+       },
+       "carrier": "link_A67",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "iiwa_joint_6",
+       "joint_stop_source": "documented",
+       "module": "A6",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_A67 at -120.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 74.70114887336649,
+        "gap": 0.0
+       },
+       "carrier": "end_A7",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 5.949999999999999
+       },
+       "joint": "iiwa_joint_7",
+       "joint_stop_source": "documented",
+       "module": "A7",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of end_A7 at -158.636 deg"
+      }
+     ]
+    },
+    "gripper_mount": {
+     "corpus_flange_record_off": [
+      0.0,
+      3.749151392174999e-30
+     ],
+     "end_link_body": {
+      "components": [
+       [
+        "link_stop",
+        "mount",
+        "pad",
+        "top"
+       ]
+      ],
+      "missing": []
+     },
+     "face_z_mm": 16.0,
+     "flange_axis": "z",
+     "flange_beyond_previous_joint_mm": 126.0,
+     "flange_in_module_mm": [
+      2.9187853493177437e-29,
+      3.089377747692328e-31,
+      16.000000000000227
+     ],
+     "flange_link": "iiwa_link_ee_kuka",
+     "flange_normal": [
+      1.7256332301709633e-31,
+      1.2246467991473525e-16,
+      1.0
+     ],
+     "flange_off_axis_mm": 2.918948841771417e-29,
+     "flange_source": "corpus flange_link",
+     "mount_pieces": 11,
+     "planner_claim": {
+      "link": "iiwa_link_ee_kuka",
+      "mount_link": "iiwa_link_ee_kuka",
+      "off_robot_flange_mm": 2.2737367544323206e-13
+     },
+     "tool_side_hits": []
+    },
+    "pass_without_gripper_mount": true,
+    "same_urdf": {}
+   },
+   "not_checked": [
+    "plan level: the end link is judged as planned; whether the Fusion path builds it is not verified",
+    "the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm"
+   ],
+   "numbers": {
+    "axes_pass": true,
+    "axes_worst_angle_rad": 0.0,
+    "axes_worst_off_line_mm": 2.5637979419682884e-29,
+    "documented_module_pass": true,
+    "encoder_zero_pass": true,
+    "fk_poses": 25,
+    "fk_worst_angle_rad": 3.002224531865041e-16,
+    "fk_worst_off_line_mm": 3.6701870896715755e-13,
+    "flange_hole_worst_off_mm": 19.134171618254488,
+    "gripper_mount_pass": false,
+    "joints": 7,
+    "joints_with_zero_reference": 7,
+    "mount_face_off_mm": 2.2737367544323206e-13,
+    "mount_face_to_flange_deg": 9.923125453217428e-15,
+    "pin_hole_off_mm": 49.039264020161525,
+    "same_urdf_pass": true
+   },
+   "reasons": [
+    {
+     "code": "R2c flange holes not at the pattern",
+     "numbers": {
+      "holes": 4,
+      "need": 7,
+      "tol_mm": 0.1,
+      "worst_off_mm": 19.134171618254488
+     },
+     "text": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) calls for 7 threaded holes: 4 drilled (4 readable), the worst place 19.134 mm from one"
+    },
+    {
+     "code": "R2c pin hole not at its place",
+     "numbers": {
+      "off_mm": 49.039264020161525,
+      "tol_mm": 0.1
+     },
+     "text": "the locating pin hole of DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) is 49.039 mm off its place (its place (-25.00, 0.00), 25 mm out along the corpus pin direction)"
+    }
+   ],
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "fail"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "skipped"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "2": 0.08
+ },
+ "urdf": "/tmp/exo535/checker-23057d8/arms/kuka_iiwa14/iiwa14_primitive_collision.urdf",
+ "verdict": "FAILED"
+}

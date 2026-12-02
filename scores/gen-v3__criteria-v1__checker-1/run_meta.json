@@ -1,0 +1,48 @@
+{
+ "planner_tag": "gen-v3",
+ "planner_root": "/tmp/exo535/gen-v3",
+ "budget_s": 2700.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda",
+    "kuka_iiwa14",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "yam"
+   ],
+   "started": "2026-12-01 19:50:44"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda",
+    "kuka_iiwa14",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "yam"
+   ],
+   "started": "2026-12-01 20:22:16"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 20:22:35"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 20:22:49"
+  }
+ ]
+}

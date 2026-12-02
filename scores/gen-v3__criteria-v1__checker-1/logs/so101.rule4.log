@@ -1,0 +1,19 @@
+
+== so101 (gen-v3, plan complete): NOT CHECKED (not judged: rule 1, 2, 3, 5)
+  rule 1 Builds: skipped
+  rule 2 Matches the robot: skipped
+  rule 3 Reaches nothing the robot cannot: skipped
+  rule 4 Covers the robot's reach: pass
+    numbers: {"ci95_high": 0.9891009347644306, "ci95_low": 0.9635794314459021, "covered_share": 0.98, "home_in_collision": false, "home_moved_deg": 0.0, "home_moved_max_deg": 0.0, "targets": 500, "targets_covered": 490, "targets_lost_to_a_cause": 10, "targets_proven_not_covered": 0, "targets_search_gave_up": 0, "undecided_value": 0.98, "unresolved_share": 0.0}
+    not checked: a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered
+    not checked: a target the search gives up on counts as not covered (the value is a lower bound)
+    not checked: moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)
+    not checked: without a robot model the targets include poses the robot cannot take
+    not checked: the robot's flange is carried on the last module; the planned mount is rule 2's
+    not checked: no table, environment, cables or tool in the verdict (the tool box is information)
+    not checked: the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted
+  rule 5 Printable and assemblable: skipped
+
+| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |
+|---|---|---|---|---|---|---|---|---|---|
+| so101 | gen-v3 | complete | NOT CHECKED | - | - | - | pass | - |  |
