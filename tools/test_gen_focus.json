@@ -1,0 +1,1321 @@
+{
+ "replay": {
+  "franka_panda": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A4": 1,
+     "A6": 1,
+     "A7": 1
+    },
+    "slides": {
+     "A1": -38.0,
+     "A2": 0.0,
+     "A3": -3.1875,
+     "A4": 0.0,
+     "A5": -68.0,
+     "A6": 0.0,
+     "A7": 90.99999999999999
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -1.7628,
+      1.7628
+     ],
+     "A3": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A4": [
+      -3.0718,
+      -0.0698
+     ],
+     "A5": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A6": [
+      -0.0175,
+      3.7525
+     ],
+     "A7": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ]
+    }
+   },
+   "arm": "franka_panda",
+   "branch": 147,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.9967,
+   "coverage_samples": 600,
+   "coverage_tool": 0.995,
+   "cpu_s": 24.2,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "kuka_iiwa14": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A4": 1,
+     "A6": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 0.0,
+     "A3": 0.0,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 0.0,
+     "A7": 28.99999999999993
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A3": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A4": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A5": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A6": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A7": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ]
+    }
+   },
+   "arm": "kuka_iiwa14",
+   "branch": 80,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 1.0,
+   "coverage_samples": 600,
+   "coverage_tool": 1.0,
+   "cpu_s": 18.2,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "so101": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A3": 1,
+     "A4": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 42.22265625,
+     "A3": -17.722656250000185,
+     "A4": -15.222656250000227,
+     "A5": -16.0
+    },
+    "stop_windows": {
+     "A1": [
+      -1.91986,
+      1.91986
+     ],
+     "A2": [
+      -1.74533,
+      1.74533
+     ],
+     "A3": [
+      -1.69,
+      1.69
+     ],
+     "A4": [
+      -1.65806,
+      1.65806
+     ],
+     "A5": [
+      -2.74385,
+      2.84121
+     ]
+    }
+   },
+   "arm": "so101",
+   "branch": 0,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.0,
+   "coverage_samples": 600,
+   "coverage_tool": 0.0,
+   "cpu_s": 6.8,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [
+    "A4"
+   ],
+   "outside_stops": 0,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [
+    "link_A45"
+   ],
+   "status": "partial",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "ur5e": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1
+    },
+    "slides": {
+     "A1": -38.0,
+     "A2": 0.0,
+     "A3": 32.5,
+     "A4": -68.29999999999998,
+     "A5": 16.751953125,
+     "A6": -16.0
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A3": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A4": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ],
+     "A5": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A6": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ]
+    }
+   },
+   "arm": "ur5e",
+   "branch": 240,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.7183,
+   "coverage_samples": 600,
+   "coverage_tool": 0.7083,
+   "cpu_s": 51.6,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 4,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "vx300s": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1,
+     "A5": 1
+    },
+    "slides": {
+     "A1": -240.0,
+     "A2": -60.0,
+     "A3": 32.5,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 26.825000000000003
+    },
+    "stop_windows": {
+     "A1": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A2": [
+      -1.8500490071139892,
+      1.2566370614359172
+     ],
+     "A3": [
+      -1.7627825445142729,
+      1.6057029118347832
+     ],
+     "A4": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A5": [
+      -1.8675022996339325,
+      2.234021442552742
+     ],
+     "A6": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ]
+    }
+   },
+   "arm": "vx300s",
+   "branch": 77,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.9817,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9667,
+   "cpu_s": 15.8,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 9,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "wx250s": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1,
+     "A5": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 60.0,
+     "A3": 92.5,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 26.999999999999986
+    },
+    "stop_windows": {
+     "A1": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A2": [
+      -1.8849555921538759,
+      1.9896753472735358
+     ],
+     "A3": [
+      -2.1467549799530254,
+      1.6057029118347832
+     ],
+     "A4": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A5": [
+      -1.7453292519943295,
+      2.1467549799530254
+     ],
+     "A6": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ]
+    }
+   },
+   "arm": "wx250s",
+   "branch": 71,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.9217,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9183,
+   "cpu_s": 19.6,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 10,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  },
+  "yam": {
+   "answer": {
+    "combo": {
+     "Y1": 1,
+     "Y2": 1,
+     "Y3": 1,
+     "Y4": 1,
+     "Y5": 1
+    },
+    "slides": {
+     "Y1": 0.0,
+     "Y2": 11.1748046875,
+     "Y3": -55.47480468779569,
+     "Y4": 45.82519531220439,
+     "Y5": 0.0,
+     "Y6": -27.7470703125
+    },
+    "stop_windows": {
+     "Y1": [
+      -2.61799,
+      3.14159
+     ],
+     "Y2": [
+      -8.88178e-16,
+      3.66519
+     ],
+     "Y3": [
+      0.0,
+      3.14159
+     ],
+     "Y4": [
+      -1.69297,
+      1.5708
+     ],
+     "Y5": [
+      -1.5708,
+      1.5708
+     ],
+     "Y6": [
+      -2.0944,
+      2.0944
+     ]
+    }
+   },
+   "arm": "yam",
+   "branch": 0,
+   "budget": null,
+   "combos": [
+    0,
+    null
+   ],
+   "coverage_device": 0.9917,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9867,
+   "cpu_s": 20.9,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": null,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {},
+   "phase_work": {},
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    null,
+    null
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 0.0
+  }
+ },
+ "search": {
+  "franka_panda": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A4": 1,
+     "A6": 1,
+     "A7": 1
+    },
+    "slides": {
+     "A1": -38.0,
+     "A2": 0.0,
+     "A3": -3.1875,
+     "A4": 0.0,
+     "A5": -68.0,
+     "A6": 0.0,
+     "A7": 90.99999999999999
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -1.7628,
+      1.7628
+     ],
+     "A3": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A4": [
+      -3.0718,
+      -0.0698
+     ],
+     "A5": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A6": [
+      -0.0175,
+      3.7525
+     ],
+     "A7": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ]
+    }
+   },
+   "arm": "franka_panda",
+   "branch": 147,
+   "budget": 450.0,
+   "combos": [
+    1,
+    32
+   ],
+   "coverage_device": 0.9967,
+   "coverage_samples": 600,
+   "coverage_tool": 0.995,
+   "cpu_s": 414.6,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {
+    "first_full": 375.0,
+    "full": 0.0,
+    "gate": 39.2,
+    "quick": 0.0,
+    "windows": 0.4
+   },
+   "phase_work": {
+    "first_full": 389.1,
+    "full": 0.0,
+    "gate": 37.1,
+    "quick": 0.0,
+    "windows": 0.4
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "improved"
+   ],
+   "tool_contacts": [],
+   "windows": {
+    "joints": [
+     {
+      "joint": "A1",
+      "lever_mm": 986.2623327153457,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A3",
+      "lever_mm": 670.2623327153458,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A5",
+      "lever_mm": 194.99999999999997,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A7",
+      "lever_mm": 106.99999999999999,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     }
+    ],
+    "stop_only": 1.0,
+    "stop_only_full": 1.0
+   },
+   "work": 426.6
+  },
+  "kuka_iiwa14": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A4": 1,
+     "A6": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 0.0,
+     "A3": 0.0,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 0.0,
+     "A7": 28.99999999999993
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A3": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A4": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A5": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A6": [
+      -2.09439510239,
+      2.09439510239
+     ],
+     "A7": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ]
+    }
+   },
+   "arm": "kuka_iiwa14",
+   "branch": 80,
+   "budget": 450.0,
+   "combos": [
+    1,
+    16
+   ],
+   "coverage_device": 1.0,
+   "coverage_samples": 600,
+   "coverage_tool": 1.0,
+   "cpu_s": 140.1,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {
+    "first_full": 12.8,
+    "full": 0.0,
+    "gate": 32.4,
+    "quick": 93.2,
+    "windows": 1.6
+   },
+   "phase_work": {
+    "first_full": 8.4,
+    "full": 0.0,
+    "gate": 22.8,
+    "quick": 63.5,
+    "windows": 1.7
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "full"
+   ],
+   "tool_contacts": [],
+   "windows": {
+    "joints": [
+     {
+      "joint": "A1",
+      "lever_mm": 1148.4999999999998,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A3",
+      "lever_mm": 741.4999999999998,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A5",
+      "lever_mm": 341.49999999999983,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A7",
+      "lever_mm": 44.99999999999993,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     }
+    ],
+    "stop_only": 1.0,
+    "stop_only_full": 1.0
+   },
+   "work": 96.5
+  },
+  "so101": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A3": 1,
+     "A4": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 42.22265625,
+     "A3": -17.722656250000185,
+     "A4": -15.222656250000227,
+     "A5": -16.0
+    },
+    "stop_windows": {
+     "A1": [
+      -1.91986,
+      1.91986
+     ],
+     "A2": [
+      -1.74533,
+      1.74533
+     ],
+     "A3": [
+      -1.69,
+      1.69
+     ],
+     "A4": [
+      -1.65806,
+      1.65806
+     ],
+     "A5": [
+      -2.74385,
+      2.84121
+     ]
+    }
+   },
+   "arm": "so101",
+   "branch": 0,
+   "budget": 450.0,
+   "combos": [
+    1,
+    8
+   ],
+   "coverage_device": 0.0,
+   "coverage_samples": 600,
+   "coverage_tool": 0.0,
+   "cpu_s": 401.2,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [
+    "A4"
+   ],
+   "outside_stops": 0,
+   "phase_cpu_s": {
+    "first_full": 287.0,
+    "full": 82.3,
+    "gate": 0.0,
+    "quick": 31.9,
+    "windows": 0.0
+   },
+   "phase_work": {
+    "first_full": 268.3,
+    "full": 83.9,
+    "gate": 0.0,
+    "quick": 30.5,
+    "windows": 0.0
+   },
+   "refused": [
+    "link_A45"
+   ],
+   "status": "partial",
+   "taken": [
+    0,
+    "improved"
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 382.6
+  },
+  "ur5e": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1
+    },
+    "slides": {
+     "A1": -38.0,
+     "A2": 0.0,
+     "A3": 32.5,
+     "A4": -68.29999999999998,
+     "A5": 16.751953125,
+     "A6": -16.0
+    },
+    "stop_windows": {
+     "A1": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A2": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A3": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A4": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ],
+     "A5": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A6": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ]
+    }
+   },
+   "arm": "ur5e",
+   "branch": 240,
+   "budget": 450.0,
+   "combos": [
+    1,
+    8
+   ],
+   "coverage_device": 0.7183,
+   "coverage_samples": 600,
+   "coverage_tool": 0.7083,
+   "cpu_s": 465.2,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 4,
+   "phase_cpu_s": {
+    "first_full": 405.4,
+    "full": 0.0,
+    "gate": 54.3,
+    "quick": 0.0,
+    "windows": 5.5
+   },
+   "phase_work": {
+    "first_full": 384.3,
+    "full": 0.0,
+    "gate": 49.5,
+    "quick": 0.0,
+    "windows": 5.5
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "full"
+   ],
+   "tool_contacts": [],
+   "windows": {
+    "joints": [
+     {
+      "joint": "A1",
+      "lever_mm": 1038.5339073518728,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A2",
+      "lever_mm": 1038.5339073518728,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A3",
+      "lever_mm": 613.5339073518728,
+      "travel_deg": 350.0,
+      "window_deg": [
+       -175.0,
+       175.0
+      ]
+     },
+     {
+      "joint": "A4",
+      "lever_mm": 199.29999999999998,
+      "travel_deg": 340.0,
+      "window_deg": [
+       -170.0,
+       170.0
+      ]
+     },
+     {
+      "joint": "A5",
+      "lever_mm": 99.6,
+      "travel_deg": 350.0,
+      "window_deg": [
+       -175.0,
+       175.0
+      ]
+     },
+     {
+      "joint": "A6",
+      "lever_mm": 0.0,
+      "travel_deg": 350.0,
+      "window_deg": [
+       -175.0,
+       175.0
+      ]
+     }
+    ],
+    "stop_only": 0.9933333333333333,
+    "stop_only_full": 0.9983333333333333
+   },
+   "work": 439.2
+  },
+  "vx300s": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1,
+     "A5": 1
+    },
+    "slides": {
+     "A1": -240.0,
+     "A2": -60.0,
+     "A3": 32.5,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 26.825000000000003
+    },
+    "stop_windows": {
+     "A1": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A2": [
+      -1.8500490071139892,
+      1.2566370614359172
+     ],
+     "A3": [
+      -1.7627825445142729,
+      1.6057029118347832
+     ],
+     "A4": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A5": [
+      -1.8675022996339325,
+      2.234021442552742
+     ],
+     "A6": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ]
+    }
+   },
+   "arm": "vx300s",
+   "branch": 77,
+   "budget": 450.0,
+   "combos": [
+    1,
+    16
+   ],
+   "coverage_device": 0.9817,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9667,
+   "cpu_s": 462.9,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 9,
+   "phase_cpu_s": {
+    "first_full": 320.3,
+    "full": 0.0,
+    "gate": 22.0,
+    "quick": 118.1,
+    "windows": 2.5
+   },
+   "phase_work": {
+    "first_full": 283.5,
+    "full": 0.0,
+    "gate": 18.3,
+    "quick": 102.0,
+    "windows": 2.8
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "improved"
+   ],
+   "tool_contacts": [],
+   "windows": {
+    "joints": [
+     {
+      "joint": "A1",
+      "lever_mm": 766.4722368636959,
+      "travel_deg": 350.0,
+      "window_deg": [
+       -175.0,
+       175.0
+      ]
+     },
+     {
+      "joint": "A4",
+      "lever_mm": 212.56900000000007,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A6",
+      "lever_mm": 42.825,
+      "travel_deg": 340.0,
+      "window_deg": [
+       -170.0,
+       170.0
+      ]
+     }
+    ],
+    "stop_only": 0.985,
+    "stop_only_full": 0.99
+   },
+   "work": 406.5
+  },
+  "wx250s": {
+   "answer": {
+    "combo": {
+     "A1": 1,
+     "A2": 1,
+     "A3": 1,
+     "A5": 1
+    },
+    "slides": {
+     "A1": 0.0,
+     "A2": 60.0,
+     "A3": 92.5,
+     "A4": 0.0,
+     "A5": 0.0,
+     "A6": 26.999999999999986
+    },
+    "stop_windows": {
+     "A1": [
+      -3.0543261909900767,
+      3.0543261909900767
+     ],
+     "A2": [
+      -1.8849555921538759,
+      1.9896753472735358
+     ],
+     "A3": [
+      -2.1467549799530254,
+      1.6057029118347832
+     ],
+     "A4": [
+      -2.8797932657906435,
+      2.8797932657906435
+     ],
+     "A5": [
+      -1.7453292519943295,
+      2.1467549799530254
+     ],
+     "A6": [
+      -2.9670597283903604,
+      2.9670597283903604
+     ]
+    }
+   },
+   "arm": "wx250s",
+   "branch": 71,
+   "budget": 450.0,
+   "combos": [
+    2,
+    16
+   ],
+   "coverage_device": 0.9217,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9183,
+   "cpu_s": 431.9,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 10,
+   "phase_cpu_s": {
+    "first_full": 241.3,
+    "full": 21.8,
+    "gate": 22.1,
+    "quick": 144.2,
+    "windows": 2.5
+   },
+   "phase_work": {
+    "first_full": 230.8,
+    "full": 17.6,
+    "gate": 21.2,
+    "quick": 138.9,
+    "windows": 2.9
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "improved"
+   ],
+   "tool_contacts": [],
+   "windows": {
+    "joints": [
+     {
+      "joint": "A1",
+      "lever_mm": 651.552064526751,
+      "travel_deg": 350.0,
+      "window_deg": [
+       -175.0,
+       175.0
+      ]
+     },
+     {
+      "joint": "A4",
+      "lever_mm": 183.0,
+      "travel_deg": 330.0,
+      "window_deg": [
+       -165.0,
+       165.0
+      ]
+     },
+     {
+      "joint": "A6",
+      "lever_mm": 42.999999999999986,
+      "travel_deg": 340.0,
+      "window_deg": [
+       -170.0,
+       170.0
+      ]
+     }
+    ],
+    "stop_only": 0.9833333333333333,
+    "stop_only_full": 0.9866666666666667
+   },
+   "work": 411.3
+  },
+  "yam": {
+   "answer": {
+    "combo": {
+     "Y1": 1,
+     "Y2": 1,
+     "Y3": 1,
+     "Y4": 1,
+     "Y5": 1
+    },
+    "slides": {
+     "Y1": 0.0,
+     "Y2": 11.1748046875,
+     "Y3": -55.47480468779569,
+     "Y4": 45.82519531220439,
+     "Y5": 0.0,
+     "Y6": -27.7470703125
+    },
+    "stop_windows": {
+     "Y1": [
+      -2.61799,
+      3.14159
+     ],
+     "Y2": [
+      -8.88178e-16,
+      3.66519
+     ],
+     "Y3": [
+      0.0,
+      3.14159
+     ],
+     "Y4": [
+      -1.69297,
+      1.5708
+     ],
+     "Y5": [
+      -1.5708,
+      1.5708
+     ],
+     "Y6": [
+      -2.0944,
+      2.0944
+     ]
+    }
+   },
+   "arm": "yam",
+   "branch": 0,
+   "budget": 450.0,
+   "combos": [
+    1,
+    32
+   ],
+   "coverage_device": 0.9917,
+   "coverage_samples": 600,
+   "coverage_tool": 0.9867,
+   "cpu_s": 444.2,
+   "end_link": true,
+   "face_blocked": [],
+   "finished": false,
+   "home_contacts": [],
+   "joints_without_stop": [],
+   "outside_stops": 0,
+   "phase_cpu_s": {
+    "first_full": 392.5,
+    "full": 0.0,
+    "gate": 18.8,
+    "quick": 32.9,
+    "windows": 0.0
+   },
+   "phase_work": {
+    "first_full": 341.0,
+    "full": 0.0,
+    "gate": 19.7,
+    "quick": 43.0,
+    "windows": 0.0
+   },
+   "refused": [],
+   "status": "complete",
+   "taken": [
+    0,
+    "full"
+   ],
+   "tool_contacts": [],
+   "windows": null,
+   "work": 403.7
+  }
+ }
+}
