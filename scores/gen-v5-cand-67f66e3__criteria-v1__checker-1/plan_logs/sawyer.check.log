@@ -1,0 +1,5 @@
+check sawyer               rules 1,2,3,5 start
+check sawyer               rules 1,2,3,5 rc 0 in 7 s
+check sawyer               rules 4 start
+check sawyer               rules 4 rc 0 in 51 s
+check sawyer               FAILED

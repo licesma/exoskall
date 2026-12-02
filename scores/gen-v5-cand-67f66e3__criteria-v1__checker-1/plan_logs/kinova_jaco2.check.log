@@ -1,0 +1,5 @@
+check kinova_jaco2         rules 1,2,3,5 start
+check kinova_jaco2         rules 1,2,3,5 rc 0 in 10 s
+check kinova_jaco2         rules 4 start
+check kinova_jaco2         rules 4 rc 0 in 21 s
+check kinova_jaco2         FAILED

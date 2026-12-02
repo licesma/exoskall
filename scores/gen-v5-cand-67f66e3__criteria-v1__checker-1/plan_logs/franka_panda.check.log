@@ -1,0 +1,5 @@
+check franka_panda         rules 1,2,3,5 start
+check franka_panda         rules 1,2,3,5 rc 0 in 11 s
+check franka_panda         rules 4 start
+check franka_panda         rules 4 rc 0 in 27 s
+check franka_panda         REPRODUCED

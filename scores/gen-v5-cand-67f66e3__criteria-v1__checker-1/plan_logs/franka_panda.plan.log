@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER franka_panda: PARTIAL: links without a mesh [], files absent ['hand.stl'], links the map leaves out [] ***
+franka_panda: complete, 6 of 6 links planned, 399 s

@@ -1,0 +1,294 @@
+{
+ "arm": "so101",
+ "dump": "/tmp/exo966/runs/final_67f66e3/dumps/so101.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v5",
+ "home_moved": null,
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "complete",
+ "provenance": {
+  "checker": {
+   "commit": null,
+   "content_sha256": "94abdf6b0f62dd9f8674f88b403fe726628b59496bc9da6a33fcb2c9978bb09f",
+   "dirty": null
+  },
+  "corpus": "/tmp/exo966/checker_0056134/arms/corpus.json",
+  "corpus_sha256": "64f44257237cdfa4f0573c275a243e20e8caf6f59611dc3e5809d0d8ed15049e",
+  "dump_sha256": "d462427767fb2baff4cde3076cdc3013ab1803c1bc4298a9b8985c1a1c2a5799",
+  "dump_sha256_of": "file",
+  "environment": {
+   "implementation": "CPython",
+   "machine": "arm64",
+   "packages": {
+    "cmeel": "0.62.0",
+    "cmeel-assimp": "6.0.5",
+    "cmeel-boost": "1.90.0",
+    "cmeel-console-bridge": "1.0.2.3",
+    "cmeel-octomap": "1.10.0",
+    "cmeel-qhull": "8.0.2.1",
+    "cmeel-tinyxml2": "11.0.0",
+    "cmeel-urdfdom": "6.0.0",
+    "cmeel-zlib": "1.3.2",
+    "coal": "3.0.3",
+    "eigenpy": "3.13.0",
+    "libcoal": "3.0.3",
+    "libpinocchio": "4.1.0",
+    "manifold3d": "3.5.5",
+    "numpy": "2.5.5",
+    "pin": "4.1.0",
+    "scipy": "1.18.1",
+    "shapely": "2.2.0",
+    "trimesh": "5.2.2"
+   },
+   "platform": "macOS-15.7.3-arm64-arm-64bit-Mach-O",
+   "python": "3.13.7",
+   "requirements_sha256": "daf6713fde72adb7d505e3d92a02ed74d4f5cd1ac71fb88566b0870529eac48e"
+  },
+  "settings": {
+   "rule 1": {},
+   "rule 2": {
+    "fk_poses": 25
+   },
+   "rule 3": {
+    "r3b_samples": 1000
+   },
+   "rule 4": {
+    "settings": {
+     "batch": 500,
+     "cf_tries": 40,
+     "coarse_mm": 60.0,
+     "dedupe_deg": 0.5,
+     "device_samples": 60000,
+     "home_directions": 16,
+     "home_max_deg": 180.0,
+     "home_step_deg": 2.0,
+     "ik_damping": 5.0,
+     "ik_exit_fraction": 0.5,
+     "ik_iters": 40,
+     "ik_iters2": 80,
+     "ik_max_step_rad": 0.3,
+     "ik_seeds": 20,
+     "ik_seeds2": 20,
+     "marks": [
+      0.9,
+      0.95,
+      0.99
+     ],
+     "max_targets": 4000,
+     "pos_ik_seeds": 3,
+     "pos_robot_samples": 4000,
+     "pos_voxel_div": 40.0,
+     "pose_tol_deg": 0.5,
+     "pose_tol_mm": 1.0,
+     "resolution_mm": 0.01,
+     "roadmap_tries": 3,
+     "rot_scale_mm": 100.0,
+     "seed_device": 5353,
+     "seed_home": 5357,
+     "seed_ik": 5356,
+     "seed_pos": 5352,
+     "seed_targets": 5354,
+     "tool_box_mm": [
+      60.0,
+      80.0,
+      100.0
+     ],
+     "z": 1.96
+    }
+   },
+   "rule 5": {}
+  },
+  "urdf_sha256": "3a65d2d35e68a8d2f0c2cc176d19b884506543c93ba72980145b80abe276022c"
+ },
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 1.0,
+    "C_conf_closed_form": 0.9999999999999997,
+    "C_pos": 1.0,
+    "C_pos_voxel_mm": 11.11254666967027,
+    "C_pos_voxels": 3777,
+    "C_pose_cf_tool_box": 0.986,
+    "C_task": 1.0,
+    "C_task_cells": 11,
+    "C_task_targets": 11,
+    "at_marks": {
+     "90": true,
+     "95": true,
+     "99": true
+    },
+    "device_samples": 60000,
+    "flange_link": "gripper_link",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "home_moved": [],
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "home_note": "home is the URDF zero",
+    "home_source": "URDF zero",
+    "joint_states": {
+     "elbow_flex": "held",
+     "shoulder_lift": "held",
+     "shoulder_pan": "held",
+     "wrist_flex": "held",
+     "wrist_roll": "held"
+    },
+    "joints_cut_off_from_home": [],
+    "lost_to_pairs": {
+     "A1.xl330 x A5.stator": 0.002,
+     "end_A5.cup x link_A12.ribbon": 0.002
+    },
+    "met_at_urdf_zero": null,
+    "outcomes": {
+     "blocked": 0,
+     "colliding": 2,
+     "covered": 498,
+     "proven": 0,
+     "unresolved": 0
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 683.1475155334546,
+    "robot_collision_model": "robot meshes in /tmp/exo966/checker_0056134/checker/common/robot_models/so101 (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: none; PARTIAL: files absent: wrist_roll_follower_so101_v1.stl",
+    "robot_model": true,
+    "robot_model_partial": true,
+    "stop_intervals_deg": [
+     [
+      -110.0,
+      110.0,
+      false
+     ],
+     [
+      -100.0,
+      100.0,
+      false
+     ],
+     [
+      -96.83,
+      96.83,
+      false
+     ],
+     [
+      -95.0,
+      95.0,
+      false
+     ],
+     [
+      -157.211,
+      162.789,
+      false
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 500,
+     "outcomes": {
+      "covered": 500
+     },
+     "searched_again": 0,
+     "targets": 500,
+     "value": 1.0
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 582,
+    "targets_rejected_robot_self_collision": 82,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [],
+    "witness_box_deg": [
+     [
+      -110.0,
+      110.0,
+      false
+     ],
+     [
+      -100.0,
+      100.0,
+      false
+     ],
+     [
+      -96.83,
+      96.83,
+      false
+     ],
+     [
+      -95.0,
+      95.0,
+      false
+     ],
+     [
+      -157.211,
+      162.789,
+      false
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.9989023924587628,
+    "ci95_low": 0.9855339859585812,
+    "covered_share": 0.996,
+    "home_in_collision": false,
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "targets": 500,
+    "targets_covered": 498,
+    "targets_lost_to_a_cause": 2,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 0,
+    "undecided_value": 0.996,
+    "unresolved_share": 0.0
+   },
+   "reasons": [],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "pass"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 24.85
+ },
+ "urdf": "/tmp/exo966/checker_0056134/arms/so101/so101_new_calib.urdf",
+ "verdict": "NOT CHECKED"
+}

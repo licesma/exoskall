@@ -1,0 +1,5 @@
+check yam                  rules 1,2,3,5 start
+check yam                  rules 1,2,3,5 rc 0 in 14 s
+check yam                  rules 4 start
+check yam                  rules 4 rc 0 in 21 s
+check yam                  FAILED

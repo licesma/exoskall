@@ -1,0 +1,5 @@
+check unitree_z1           rules 1,2,3,5 start
+check unitree_z1           rules 1,2,3,5 rc 0 in 12 s
+check unitree_z1           rules 4 start
+check unitree_z1           rules 4 rc 0 in 16 s
+check unitree_z1           FAILED

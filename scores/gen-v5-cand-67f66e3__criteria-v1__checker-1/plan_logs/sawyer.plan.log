@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER sawyer: OFF: no vendored robot model for 'sawyer' (checker/common/robot_models/<key>/): targets the robot cannot take are not redrawn ***
+sawyer: complete, 6 of 6 links planned, 247 s

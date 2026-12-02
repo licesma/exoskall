@@ -9,7 +9,11 @@ package (EXO-613), the judge from EXO-846 on. Plan dumps (`<arm>.plan.json`, wri
 `tools/plan_dump.py`, committed) sit in a `dumps/` directory: gen-v0 in
 `gen-v0__criteria-v0/dumps/`, gen-v2 and gen-v3 in `<gen>__criteria-v0__scorer-3/dumps/`, gen-v4
 in `gen-v4__criteria-v1__checker-1/dumps/` (each card's `dump` and `generator_commit` name its
-plan and the commit it was planned at). Each `summary.md` says how it
+plan and the commit it was planned at). A candidate that is not a tag is named by its commit:
+`gen-v5-cand-67f66e3__criteria-v1__checker-1/` holds generator v5's candidate 67f66e3 on the 20
+headline arms and YAM (EXO-966, table EXO-974), checker 0056134: the cards, `dumps/` (written by
+`tools/plan_dump.py`'s gen-v5 adapter; the cards' `dump` paths are where they were written, in
+/tmp), `answers/` (each plan's answer, for `tools/test_gen_focus.py`), `plan_logs/`. Each `summary.md` says how it
 was made; the focus-set table (the six best ranked arms and YAM) is at its top.
 
 ## Score a plan with the checker

@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER arx_l5: OFF: no vendored robot model for 'arx_l5' (checker/common/robot_models/<key>/): targets the robot cannot take are not redrawn ***
+arx_l5: partial, 5 of 5 links planned, 1198 s; budget 

@@ -1,0 +1,5 @@
+check xarm7                rules 1,2,3,5 start
+check xarm7                rules 1,2,3,5 rc 0 in 12 s
+check xarm7                rules 4 start
+check xarm7                rules 4 rc 0 in 28 s
+check xarm7                REPRODUCED

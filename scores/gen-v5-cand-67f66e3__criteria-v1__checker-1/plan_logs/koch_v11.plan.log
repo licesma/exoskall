@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER koch_v11: OFF: no vendored robot model for 'koch_v11' (checker/common/robot_models/<key>/): targets the robot cannot take are not redrawn ***
+koch_v11: partial, 4 of 4 links planned, 995 s; budget 

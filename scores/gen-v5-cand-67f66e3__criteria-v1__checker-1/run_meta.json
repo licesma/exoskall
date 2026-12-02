@@ -1,0 +1,167 @@
+{
+ "planner_tag": "gen-v5",
+ "planner_root": "/tmp/exo966/gen-v5-cand-67f66e3",
+ "budget_s": 2700.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "check",
+   "arms": [
+    "ur10e"
+   ],
+   "started": "2026-12-02 07:24:43"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-02 07:27:45"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "unitree_z1"
+   ],
+   "started": "2026-12-02 07:36:53"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-02 07:45:46"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur3e"
+   ],
+   "started": "2026-12-02 07:55:48"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-02 08:01:38"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-02 08:03:16"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-02 08:05:21"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_jaco2"
+   ],
+   "started": "2026-12-02 08:06:54"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_fr3"
+   ],
+   "started": "2026-12-02 08:14:45"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "vx300s"
+   ],
+   "started": "2026-12-02 08:21:11"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "xarm6"
+   ],
+   "started": "2026-12-02 08:26:06"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-02 08:28:39"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "sawyer"
+   ],
+   "started": "2026-12-02 08:30:50"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "koch_v11"
+   ],
+   "started": "2026-12-02 08:31:56"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "xarm7"
+   ],
+   "started": "2026-12-02 08:36:40"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "flexiv_rizon4"
+   ],
+   "started": "2026-12-02 08:37:10"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa7"
+   ],
+   "started": "2026-12-02 08:40:37"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_gen3"
+   ],
+   "started": "2026-12-02 08:43:32"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "arx_l5"
+   ],
+   "started": "2026-12-02 08:57:19"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "piper"
+   ],
+   "started": "2026-12-02 09:06:28"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-02 10:22:14"
+  }
+ ],
+ "planner_commit": "67f66e3",
+ "planner_tag_note": "corrected from gen-v4 by hand (EXO-966): the check phase was started with --planner-tag gen-v4, which that phase does not use (it reads the dumps); every dump was written by tools/plan_dump.py's gen-v5 adapter (GenV5Adapter, dumps[i].planner.adapter gen-v5) from an export of the planner at 67f66e3 (planner_root), one arm at a time, 1,800 work units each (/tmp/exo966/scripts/plan_check.sh: dump_official.py runs plan_dump.py unchanged and writes the answer to answers/)",
+ "checker_commit": "0056134"
+}

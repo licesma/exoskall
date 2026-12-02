@@ -1,0 +1,350 @@
+{
+ "arm": "kinova_jaco2",
+ "dump": "/tmp/exo966/runs/final_67f66e3/dumps/kinova_jaco2.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v5",
+ "home_moved": null,
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "partial",
+ "provenance": {
+  "checker": {
+   "commit": null,
+   "content_sha256": "94abdf6b0f62dd9f8674f88b403fe726628b59496bc9da6a33fcb2c9978bb09f",
+   "dirty": null
+  },
+  "corpus": "/tmp/exo966/checker_0056134/arms/corpus.json",
+  "corpus_sha256": "64f44257237cdfa4f0573c275a243e20e8caf6f59611dc3e5809d0d8ed15049e",
+  "dump_sha256": "df3398c92f70fb4abf2e4b1b05a34153cf57dcbbbdcf5a54a1d961149794ef26",
+  "dump_sha256_of": "file",
+  "environment": {
+   "implementation": "CPython",
+   "machine": "arm64",
+   "packages": {
+    "cmeel": "0.62.0",
+    "cmeel-assimp": "6.0.5",
+    "cmeel-boost": "1.90.0",
+    "cmeel-console-bridge": "1.0.2.3",
+    "cmeel-octomap": "1.10.0",
+    "cmeel-qhull": "8.0.2.1",
+    "cmeel-tinyxml2": "11.0.0",
+    "cmeel-urdfdom": "6.0.0",
+    "cmeel-zlib": "1.3.2",
+    "coal": "3.0.3",
+    "eigenpy": "3.13.0",
+    "libcoal": "3.0.3",
+    "libpinocchio": "4.1.0",
+    "manifold3d": "3.5.5",
+    "numpy": "2.5.5",
+    "pin": "4.1.0",
+    "scipy": "1.18.1",
+    "shapely": "2.2.0",
+    "trimesh": "5.2.2"
+   },
+   "platform": "macOS-15.7.3-arm64-arm-64bit-Mach-O",
+   "python": "3.13.7",
+   "requirements_sha256": "daf6713fde72adb7d505e3d92a02ed74d4f5cd1ac71fb88566b0870529eac48e"
+  },
+  "settings": {
+   "rule 1": {},
+   "rule 2": {
+    "fk_poses": 25
+   },
+   "rule 3": {
+    "r3b_samples": 1000
+   },
+   "rule 4": {
+    "settings": {
+     "batch": 500,
+     "cf_tries": 40,
+     "coarse_mm": 60.0,
+     "dedupe_deg": 0.5,
+     "device_samples": 60000,
+     "home_directions": 16,
+     "home_max_deg": 180.0,
+     "home_step_deg": 2.0,
+     "ik_damping": 5.0,
+     "ik_exit_fraction": 0.5,
+     "ik_iters": 40,
+     "ik_iters2": 80,
+     "ik_max_step_rad": 0.3,
+     "ik_seeds": 20,
+     "ik_seeds2": 20,
+     "marks": [
+      0.9,
+      0.95,
+      0.99
+     ],
+     "max_targets": 4000,
+     "pos_ik_seeds": 3,
+     "pos_robot_samples": 4000,
+     "pos_voxel_div": 40.0,
+     "pose_tol_deg": 0.5,
+     "pose_tol_mm": 1.0,
+     "resolution_mm": 0.01,
+     "roadmap_tries": 3,
+     "rot_scale_mm": 100.0,
+     "seed_device": 5353,
+     "seed_home": 5357,
+     "seed_ik": 5356,
+     "seed_pos": 5352,
+     "seed_targets": 5354,
+     "tool_box_mm": [
+      60.0,
+      80.0,
+      100.0
+     ],
+     "z": 1.96
+    }
+   },
+   "rule 5": {}
+  },
+  "urdf_sha256": "7e100343165fad2c8d0fda1a2af0d2ab0f56bbe5909f600adbd7d8cc2864a420"
+ },
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 0.976,
+    "C_conf_closed_form": 0.9736024844720497,
+    "C_pos": 1.0,
+    "C_pos_voxel_mm": 25.548931432144133,
+    "C_pos_voxels": 3880,
+    "C_pose_cf_tool_box": 0.842,
+    "C_task": 0.8095238095238095,
+    "C_task_cells": 21,
+    "C_task_targets": 21,
+    "at_marks": {
+     "90": false,
+     "95": false,
+     "99": false
+    },
+    "device_samples": 60000,
+    "flange_link": "j2n6s300_link_6",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     0.0,
+     47.0,
+     23.25,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "home_moved": [
+     {
+      "home_deg": 47.0,
+      "joint": "j2n6s300_joint_2",
+      "why": "URDF zero outside the URDF limits [47.000, 313.000]"
+     },
+     {
+      "home_deg": 23.25,
+      "joint": "j2n6s300_joint_3",
+      "why": "URDF zero outside the URDF limits [19.000, 341.000]"
+     }
+    ],
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "home_note": "home is the URDF zero moved into the stops and URDF limits (j2n6s300_joint_2, j2n6s300_joint_3)",
+    "home_source": "URDF zero",
+    "joint_states": {
+     "j2n6s300_joint_1": "free",
+     "j2n6s300_joint_2": "held",
+     "j2n6s300_joint_3": "held",
+     "j2n6s300_joint_4": "free",
+     "j2n6s300_joint_5": "free",
+     "j2n6s300_joint_6": "free"
+    },
+    "joints_cut_off_from_home": [
+     {
+      "blocked_above": "link_A45.ribbon x link_A56.ribbon",
+      "blocked_below": "link_A45.ribbon x link_A56.ribbon",
+      "joint": "j2n6s300_joint_5",
+      "reach_deg": [
+       -122.503,
+       122.503
+      ],
+      "stop_interval_deg": null
+     }
+    ],
+    "lost_to_pairs": {
+     "link_A23.ribbon x link_A56.ribbon": 0.002,
+     "link_A45.ribbon x link_A56.ribbon": 0.144
+    },
+    "met_at_urdf_zero": null,
+    "outcomes": {
+     "blocked": 72,
+     "colliding": 1,
+     "covered": 422,
+     "proven": 0,
+     "unresolved": 5
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 957.6642945658733,
+    "robot_collision_model": "robot meshes in /tmp/exo966/checker_0056134/checker/common/robot_models/kinova_jaco2 (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: j2n6s300_link_6; PARTIAL: files absent: hand_3finger.STL",
+    "robot_model": true,
+    "robot_model_partial": true,
+    "stop_intervals_deg": [
+     [
+      -180.0,
+      180.0,
+      true
+     ],
+     [
+      47.0,
+      313.0,
+      false
+     ],
+     [
+      23.25,
+      336.75,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 498,
+     "outcomes": {
+      "covered": 498,
+      "unresolved": 2
+     },
+     "searched_again": 5,
+     "targets": 500,
+     "value": 0.996
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 509,
+    "targets_rejected_robot_self_collision": 9,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [],
+    "witness_box_deg": [
+     [
+      -180.0,
+      180.0,
+      true
+     ],
+     [
+      47.0,
+      313.0,
+      false
+     ],
+     [
+      23.25,
+      336.75,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ],
+     [
+      -122.503,
+      122.503,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.8731696966277049,
+    "ci95_low": 0.8095845658230336,
+    "covered_share": 0.844,
+    "home_in_collision": false,
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "targets": 500,
+    "targets_covered": 422,
+    "targets_lost_to_a_cause": 73,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 5,
+    "undecided_value": 0.854,
+    "unresolved_share": 0.01
+   },
+   "reasons": [
+    {
+     "code": "R4 covered share under 95 percent",
+     "numbers": {
+      "ci95_high": 0.8731696966277049,
+      "ci95_low": 0.8095845658230336,
+      "covered_share": 0.844,
+      "home_in_collision": false,
+      "home_moved_deg": 0.0,
+      "home_moved_max_deg": 0.0,
+      "pass_mark": 0.95,
+      "targets": 500,
+      "targets_covered": 422,
+      "targets_lost_to_a_cause": 73,
+      "targets_proven_not_covered": 0,
+      "targets_search_gave_up": 5,
+      "undecided_value": 0.854,
+      "unresolved_share": 0.01
+     },
+     "text": "covered share 0.844 (95 % interval 0.810 to 0.873) on 500 targets; at most 0.854 if every give-up were covered; pass mark 0.95"
+    }
+   ],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "fail"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 19.61
+ },
+ "urdf": "/tmp/exo966/checker_0056134/arms/kinova_jaco2/j2n6s300.urdf",
+ "verdict": "FAILED"
+}

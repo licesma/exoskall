@@ -1,0 +1,5 @@
+check xarm6                rules 1,2,3,5 start
+check xarm6                rules 1,2,3,5 rc 0 in 10 s
+check xarm6                rules 4 start
+check xarm6                rules 4 rc 0 in 26 s
+check xarm6                REPRODUCED
