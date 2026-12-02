@@ -36,7 +36,8 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VENDORED = ('yam', 'wx250s', 'vx300s', 'so101', 'ur5e', 'franka_panda', 'kuka_iiwa14', 'xarm7',
-            'kinova_gen3', 'franka_fr3', 'piper', 'kinova_jaco2', 'flexiv_rizon4', 'ur10e')
+            'kinova_gen3', 'franka_fr3', 'piper', 'kinova_jaco2', 'flexiv_rizon4', 'ur10e',
+            'ur3e')
 
 
 def mesh_dir(key):
