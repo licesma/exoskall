@@ -1127,10 +1127,66 @@ COV_CF_TRIES = 6          # in-window solutions checked for device contacts per 
 _IK_CACHE = {}            # kinematics key -> {'pool': [...], 'sols': {sample: [q, ...]}}
 
 
+# ---------------- EXO-916 6: the kinematics on pinocchio ----------------
+# The planner's chain (each joint's axis and origin at q = 0, mm, the plan's frame) as a
+# pinocchio model: a revolute joint about its axis at its origin, frames aligned with the
+# world at q = 0, so pinocchio's composition is the planner's product of exponentials. Used by
+# `_fk` (and so by the inverse kinematics) when pinocchio imports (KIN_LIBRARY); without it,
+# in Fusion, the own product of exponentials below. tools/test_gen_v2.py holds the two equal
+# and holds both to pinocchio's model of the URDF itself.
+KIN_LIBRARY = 'pinocchio'      # 'own': the product of exponentials below, always
+_PIN_CHAINS = {}
+
+
+def _pin_chain(J, pf):
+    """(model, data, flange frame id, pinocchio, numpy) for the chain J with flange point pf,
+    cached; None when pinocchio is not importable."""
+    key = (tuple((tuple(j['origin']), tuple(j['axis'])) for j in J), tuple(pf))
+    if key in _PIN_CHAINS:
+        return _PIN_CHAINS[key]
+    try:
+        import numpy as np
+        import pinocchio as pin
+    except ImportError:
+        _PIN_CHAINS[key] = None
+        return None
+    model = pin.Model()
+    parent, prev = 0, np.zeros(3)
+    for j in J:
+        o = np.array(j['origin'], dtype=float)
+        jid = model.addJoint(parent, pin.JointModelRevoluteUnaligned(
+            np.array(j['axis'], dtype=float)), pin.SE3(np.eye(3), o - prev), str(j['label']))
+        parent, prev = jid, o
+    fid = model.addFrame(pin.Frame('flange', parent, pin.SE3(
+        np.eye(3), np.array(pf, dtype=float) - prev), pin.FrameType.OP_FRAME))
+    if len(_PIN_CHAINS) > 16:
+        _PIN_CHAINS.clear()
+    _PIN_CHAINS[key] = (model, model.createData(), fid, pin, np)
+    return _PIN_CHAINS[key]
+
+
 def _fk(J, qv, pf):
     """The last body's rotation, the flange point `pf` (mm, drawn pose) carried by it, and
     every joint's current axis and axis point, at joint angles `qv` (a list along J): the same
-    product of exponentials as `motions`."""
+    product of exponentials as `motions` (EXO-916 6: pinocchio's forward kinematics where it
+    imports, `_fk_own` otherwise)."""
+    ch = _pin_chain(J, pf) if KIN_LIBRARY == 'pinocchio' else None
+    if ch is None:
+        return _fk_own(J, qv, pf)
+    model, data, fid, pin, np = ch
+    pin.forwardKinematics(model, data, np.asarray(qv, dtype=float))
+    pin.updateFramePlacement(model, data, fid)
+    ws, os_ = [], []
+    for k, j in enumerate(J):
+        M = data.oMi[k + 1]
+        ws.append(tuple((M.rotation @ np.asarray(j['axis'], dtype=float)).tolist()))
+        os_.append(tuple(M.translation.tolist()))
+    Mf = data.oMf[fid]
+    return Mf.rotation.tolist(), tuple(Mf.translation.tolist()), ws, os_
+
+
+def _fk_own(J, qv, pf):
+    """`_fk` in plain Python (the planner's own product of exponentials)."""
     R = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     t = (0.0, 0.0, 0.0)
     ws, os_ = [], []

@@ -860,6 +860,52 @@ if _many:
 ok('EXO-916 5: a link with more than one feasible placement can take another, and the plan '
    'carries the choice (Panda\'s gen-v4 answer, %s of %s)' % (_many[:1], _nv), _ok5)
 
+# ---- EXO-916 6 (fast): the planner's kinematics on pinocchio, behind parity ----
+try:
+    import numpy as _np
+    import pinocchio as _pin
+except ImportError:
+    _pin = None
+if _pin is None:
+    ok('EXO-916 6: without pinocchio the planner\'s own product of exponentials is used',
+       RG._pin_chain([{'origin': (0, 0, 0), 'axis': (0, 0, 1), 'label': 'A1'}], (1, 0, 0))
+       is None)
+else:
+    import random as _rnd6
+    _par = []
+    for _key in ('ur5e', 'franka_panda', 'kuka_iiwa14', 'kinova_gen3'):
+        _sp6 = s.spec_from_entry(s.corpus_entry(_key, _cp1), _cp1)
+        _jj6, _bc6 = g.parse_urdf(_sp6['urdf'])
+        _o6 = g.joint_world_pose(_sp6['origin_at'], _jj6, _bc6)[0]
+        _rows6 = s._joint_rows(_sp6, _jj6, _bc6, _o6)
+        _Rm6, _tm6 = s.link_world_frame(_sp6['mount_link'], _jj6, _bc6)
+        _pf6 = tuple((_tm6[i] - _o6[i]) * 1000.0 for i in range(3))
+        _um = _pin.buildModelFromUrdf(_sp6['urdf'])
+        _ud = _um.createData()
+        _fu = _um.getFrameId(_sp6['mount_link'])
+        _r6 = _rnd6.Random(916)
+        _w = [0.0, 0.0]
+        for _i in range(128):
+            _q = [_r6.uniform(-math.pi, math.pi) if r_['lower'] is None else
+                  _r6.uniform(r_['lower'], r_['upper']) for r_ in _rows6]
+            _A, _B = RG._fk_own(_rows6, _q, _pf6), RG._fk(_rows6, _q, _pf6)
+            _w[0] = max(_w[0], max(abs(_A[1][k_] - _B[1][k_]) for k_ in range(3)))
+            _x = _pin.neutral(_um)
+            for r_, v_ in zip(_rows6, _q):
+                _jm = _um.joints[_um.getJointId(r_['name'])]
+                if _jm.nq == 1:
+                    _x[_jm.idx_q] = v_
+                else:
+                    _x[_jm.idx_q:_jm.idx_q + 2] = [math.cos(v_), math.sin(v_)]
+            _pin.framesForwardKinematics(_um, _ud, _x)
+            _pu = _ud.oMf[_fu].translation * 1000.0 - _np.array(_o6) * 1000.0
+            _w[1] = max(_w[1], float(_np.max(_np.abs(_pu - _np.array(_B[1])))))
+        _par.append((_key, _w))
+    ok('EXO-916 6: the planner\'s flange by pinocchio equals its own product of exponentials and '
+       'pinocchio\'s model of the URDF itself on 128 poses of UR5e, Panda, iiwa 14 and Gen3 '
+       '(worst %.1e and %.1e mm)' % (max(w_[0] for _k, w_ in _par), max(w_[1] for _k, w_ in _par)),
+       all(w_[0] < 1e-9 and w_[1] < 1e-9 for _k, w_ in _par), str(_par))
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,
