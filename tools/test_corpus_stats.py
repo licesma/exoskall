@@ -182,6 +182,84 @@ class TestCorpus(unittest.TestCase):
                      flange_pin_basis='not verified: a guess')
         self.assertTrue(any('without a document' in p for p in cs.check_entry(guess)))
 
+    def test_tool_interface_on_every_required_arm(self):
+        # EXO-917: the arms sourced so far (the seven focus arms first) carry the arm side of
+        # their tool interface
+        arms = {e['key']: e for e in cs.load_index()['arms']}
+        for k in cs.TOOL_INTERFACE_REQUIRED:
+            self.assertIsInstance(arms[k]['tool_interface'], dict, k)
+            self.assertIn(arms[k]['tool_interface']['kind'], cs.TOOL_KINDS, k)
+
+    def test_tool_interface_agrees_with_the_iso_fields(self):
+        # the seven ISO 9409-1 flanges: tool_interface repeats the flange_* fields rule 2c reads
+        arms = {e['key']: e for e in cs.load_index()['arms']}
+        for k, e in arms.items():
+            if e['tool_interface'] is not None:
+                iso = e['tool_interface']['kind'] == 'iso9409_flange'
+                self.assertEqual(iso, e['flange_pattern'] is not None, k)
+        ur = arms['ur5e']['tool_interface']
+        self.assertEqual(cs.tool_point(ur, ur['pin']['x'], ur['pin']['y']), (0.0, 0.0, -25.0))
+        self.assertEqual(sorted(h['thread'] for h in arms['kuka_iiwa14']['tool_interface']
+                                ['holes']), ['M6'] * 7)
+
+    def test_tool_interface_rules(self):
+        arms = {e['key']: e for e in cs.load_index()['arms']}
+        model = cs.parse_urdf(os.path.join(REPO, arms['ur5e']['urdf']))
+
+        def probs(key='ur5e', top=None, **ti):
+            e = dict(arms[key], **(top or {}))
+            if ti:
+                e['tool_interface'] = dict(arms[key]['tool_interface'], **ti)
+            m = model if key == 'ur5e' else cs.parse_urdf(os.path.join(REPO, e['urdf']))
+            return cs.check_tool_interface(e, m)
+
+        def has(text, got):
+            self.assertTrue(any(text in p for p in got), (text, got))
+
+        self.assertEqual(probs(), [])
+        ur = arms['ur5e']['tool_interface']
+        # a headline arm without a record; an extended arm may have none
+        has('is null on an arm', probs(top={'tool_interface': None}))
+        self.assertEqual(probs('abb_irb120', top={'tool_interface': None}), [])
+        # the pin turned 90 deg off flange_pin_direction
+        has('not along flange_pin_direction', probs(pin=dict(ur['pin'], x=25.0, y=0.0)))
+        # a hole dropped, a hole off the 50 mm circle, a thread changed
+        has('3 threaded holes', probs(holes=ur['holes'][:3]))
+        off = [dict(ur['holes'][0], x=20.0)] + ur['holes'][1:]
+        has('not on flange_bolt_circle_mm', probs(holes=off))
+        has('differ from flange_thread', probs(holes=[dict(h, thread='M5') for h in ur['holes']]))
+        # an ISO record without the flange_* fields, and a pattern whose record is not ISO
+        has('flange_pattern is null', probs('abb_irb120', top={'tool_interface': ur}))
+        has('kind is not iso9409_flange', probs(kind='maker_flange'))
+        # the frame: its link, square unit axes
+        has('is not the flange link', probs(frame=dict(ur['frame'], link='wrist_3_link')))
+        has('not square', probs(frame=dict(ur['frame'], x_axis=[0.6, 0.8, 0.0])))
+        has('unit vectors', probs(frame=dict(ur['frame'], normal=[2.0, 0.0, 0.0])))
+        # holes: their kind, a tapped hole without a thread, two at one place, outside the face
+        has('kind \'drilled\'', probs(holes=[dict(ur['holes'][0], kind='drilled')]))
+        has('needs its thread', probs(holes=[dict(ur['holes'][0], thread=None)]))
+        has('same place', probs(holes=ur['holes'] + [dict(ur['holes'][0], x=ur['holes'][0]['x']
+                                                          + 0.1)]))
+        has('outside the', probs(face_diameter_mm=40.0))
+        # an unknown part: no confidence for it, and a reason
+        conf = dict(ur['confidence'])
+        has('unknown part', probs(register=None, unknown='the recess is not drawn'))
+        conf['register'] = None
+        self.assertEqual(probs(register=None, confidence=conf, unknown='not drawn'), [])
+        has('does not say why', probs(register=None, confidence=conf, unknown=None))
+        has('register must hold', probs(register={'kind': 'recess', 'diameter_mm': 31.5}))
+        has('carries no numbers', probs(pin={'kind': 'none', 'x': 1.0}))
+        has('unknown field', probs(colour='blue'))
+        # radial holes (YAM's hex hub) need their place along the normal; a hex register
+        yam = arms['yam']['tool_interface']
+        self.assertEqual(probs('yam'), [])
+        self.assertEqual(yam['register']['shape'], 'hex')
+        radial = dict(yam['holes'][0])
+        del radial['z_mm']
+        has('needs z_mm', probs('yam', holes=[radial]))
+        has('axis must be', probs('yam', holes=[dict(yam['holes'][0], axis='slanted')]))
+        has('register must hold', probs('yam', register=dict(yam['register'], shape='oval')))
+
     def test_headline_is_top_20_in_scope(self):
         arms = [e for e in cs.load_index()['arms'] if e['set'] == 'test']
         ins = sorted((e for e in arms if e['in_scope']), key=lambda e: e['popularity_rank'])

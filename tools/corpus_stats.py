@@ -3,7 +3,8 @@
     python3 tools/corpus_stats.py                    # one table per arm + the corpus summary
     python3 tools/corpus_stats.py --summary          # the summary only
     python3 tools/corpus_stats.py --write-md         # also (re)write arms/corpus_stats.md
-    python3 tools/corpus_stats.py --check            # sanity check every URDF and the index
+    python3 tools/corpus_stats.py --check            # sanity check every URDF and the index,
+                                                     # the flange fields and tool_interface
     python3 tools/corpus_stats.py --arm ur5e         # one arm
     python3 tools/corpus_stats.py --probe F.urdf     # list every joint of any URDF
 
@@ -73,6 +74,23 @@ MODULE_H_MM = 24.5 + 8.0                 # 32.5: stator underside -24.5 .. rotor
 MODULE_H_ACT_MM = 36.5 + 8.0             # 44.5: with the XL330 back at -36.5
 
 CLASSES = ('square', 'parallel', 'coaxial', 'int-obl', 'skew-obl', 'prismatic')
+# tool_interface (EXO-917): the arm side of the interface the robot's real gripper or tool bolts on
+TOOL_KINDS = ('iso9409_flange', 'maker_flange', 'servo_horn', 'bracket', 'integral_gripper')
+HOLE_KINDS = ('tapped_blind', 'tapped_through', 'clearance_through', 'counterbored',
+              'heat_set_insert', 'other')
+REGISTER_KINDS = ('recess', 'boss', 'none')
+REGISTER_SHAPES = ('round', 'hex')      # hex: diameter_mm is across flats
+HOLE_AXES = ('normal', 'radial')        # radial: into a hub's side, x, y on it, at z_mm
+PIN_KINDS = ('hole', 'pin', 'none')
+CONFIDENCE = ('high', 'medium', 'low')
+TOOL_PARTS = ('holes', 'register', 'pin', 'face', 'frame')
+# EXO-917 lands in batches, the seven focus arms first: these arms must carry a record (in the
+# end every headline arm and YAM)
+TOOL_INTERFACE_REQUIRED = ('franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14',
+                           'yam')
+UNIT_TOL = 1e-6          # unit and square axes
+PATTERN_TOL_MM = 0.05    # tool_interface holes against the flange_bolt_* pattern
+PIN_DIR_TOL = 1e-6       # tool_interface pin against flange_pin_direction
 # limits_basis prefix of limits taken from a third-party model's estimates (not placeholders, not
 # maker data): the Koch v1.1, EXO-849
 APPROXIMATE_BASIS = 'MuJoCo Menagerie, approximate'
@@ -483,6 +501,7 @@ def check_entry(entry):
                 probs.append('flange_pin_direction given without a document and page')
         if entry.get('flange_bolt_circle_mm') is not None and not entry.get('flange_bolt_basis'):
             probs.append('bolt pattern given without flange_bolt_basis')
+    probs += check_tool_interface(entry, model)
     # the index's joint table must agree with the URDF
     for rec in entry.get('joints', []):
         j = model['joints'].get(rec['name'])
@@ -499,6 +518,233 @@ def check_entry(entry):
         if sorted(row['flags']) != sorted(rec.get('flags', [])):
             probs.append('%s: index flags %s, URDF %s' % (rec['name'], rec.get('flags'),
                                                           row['flags']))
+    return probs
+
+
+def _num(v):
+    """A finite real number (not a bool)."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _pos(v):
+    return _num(v) and v > 0
+
+
+def _vec3(v):
+    return isinstance(v, list) and len(v) == 3 and all(_num(c) for c in v)
+
+
+def _text(v):
+    return isinstance(v, str) and v.strip() != ''
+
+
+def tool_face_axes(ti):
+    """(normal, x axis, y axis) of a tool_interface face frame, in its link's frame:
+    y = normal x x_axis."""
+    n, xa = tuple(ti['frame']['normal']), tuple(ti['frame']['x_axis'])
+    return n, xa, cross(n, xa)
+
+
+def tool_point(ti, x, y):
+    """A face point (x, y mm) in the tool_interface link's frame (mm)."""
+    _n, xa, ya = tool_face_axes(ti)
+    o = ti['frame']['origin_mm']
+    return tuple(o[i] + x * xa[i] + y * ya[i] for i in range(3))
+
+
+def check_tool_interface(entry, model):
+    """Problems of the tool_interface record (EXO-917), and its agreement with the flange_*
+    pattern fields rule 2c reads (empty list = clean)."""
+    if 'tool_interface' not in entry:
+        return ['index field tool_interface missing']
+    ti = entry['tool_interface']
+    if ti is None:
+        return (['tool_interface is null on an arm that must carry one']
+                if entry['key'] in TOOL_INTERFACE_REQUIRED else [])
+    if not isinstance(ti, dict):
+        return ['tool_interface is not a record']
+    probs = []
+    keys = ('kind', 'summary', 'frame', 'holes', 'register', 'pin', 'face_diameter_mm',
+            'protrusions', 'basis', 'confidence', 'unknown')
+    missing = [k for k in keys if k not in ti]
+    if missing:
+        return ['tool_interface lacks %s' % ', '.join(missing)]
+    extra = sorted(set(ti) - set(keys) - {'face_note'})
+    if extra:
+        probs.append('tool_interface has unknown field(s) %s' % ', '.join(extra))
+    if ti['kind'] not in TOOL_KINDS:
+        probs.append('tool_interface kind %r is not one of %s' % (ti['kind'], ', '.join(TOOL_KINDS)))
+    for k in ('summary', 'basis'):
+        if not _text(ti[k]):
+            probs.append('tool_interface %s is empty' % k)
+    if 'face_note' in ti and not _text(ti['face_note']):
+        probs.append('tool_interface face_note is empty')
+    # the face frame, in the flange link (the tip link where there is none)
+    fr = ti['frame']
+    want_link = entry.get('flange_link') or entry['tip_link']
+    frame_ok = False
+    if not isinstance(fr, dict) or sorted(fr) != ['basis', 'link', 'normal', 'origin_mm',
+                                                  'x_axis']:
+        probs.append('tool_interface frame must hold link, normal, x_axis, origin_mm, basis')
+    else:
+        if fr['link'] != want_link:
+            probs.append('tool_interface frame link %r is not the flange link %r'
+                         % (fr['link'], want_link))
+        elif fr['link'] not in model['links']:
+            probs.append('tool_interface frame link %s not in URDF' % fr['link'])
+        if not (_vec3(fr['normal']) and _vec3(fr['x_axis']) and _vec3(fr['origin_mm'])):
+            probs.append('tool_interface frame normal, x_axis, origin_mm must be 3 numbers each')
+        elif abs(norm(fr['normal']) - 1.0) > UNIT_TOL or abs(norm(fr['x_axis']) - 1.0) > UNIT_TOL:
+            probs.append('tool_interface frame normal and x_axis must be unit vectors')
+        elif abs(dot(fr['normal'], fr['x_axis'])) > UNIT_TOL:
+            probs.append('tool_interface frame x_axis is not square to the normal')
+        else:
+            frame_ok = True
+        if not _text(fr['basis']):
+            probs.append('tool_interface frame basis is empty')
+    # holes, register, pin, face
+    holes = ti['holes']
+    if holes is not None and not isinstance(holes, list):
+        probs.append('tool_interface holes must be a list or null')
+        holes = None
+    for i, h in enumerate(holes or []):
+        hk = sorted(h) if isinstance(h, dict) else None
+        if hk is None or not set(hk) >= {'x', 'y', 'thread', 'diameter_mm', 'depth_mm', 'kind'} \
+                or not set(hk) <= {'x', 'y', 'thread', 'diameter_mm', 'depth_mm', 'kind', 'note',
+                                   'axis', 'z_mm'}:
+            probs.append('tool_interface hole %d must hold x, y, thread, diameter_mm, depth_mm, '
+                         'kind (and optional note, axis, z_mm)' % i)
+            continue
+        if not (_num(h['x']) and _num(h['y'])):
+            probs.append('tool_interface hole %d: x, y must be numbers' % i)
+        if h.get('axis', 'normal') not in HOLE_AXES:
+            probs.append('tool_interface hole %d: axis must be one of %s'
+                         % (i, ', '.join(HOLE_AXES)))
+        if 'z_mm' in h and not _num(h['z_mm']):
+            probs.append('tool_interface hole %d: z_mm must be a number' % i)
+        if h.get('axis') == 'radial' and ('z_mm' not in h or (_num(h['x']) and _num(h['y']) and
+                                                              math.hypot(h['x'], h['y']) < 1.0)):
+            probs.append('tool_interface hole %d: a radial hole needs z_mm and a place off the '
+                         'axis' % i)
+        if h['kind'] not in HOLE_KINDS:
+            probs.append('tool_interface hole %d: kind %r is not one of %s'
+                         % (i, h['kind'], ', '.join(HOLE_KINDS)))
+        t = h['thread']
+        if t is not None and not (isinstance(t, str) and t[:1] == 'M' and
+                                  t[1:].replace('.', '', 1).isdigit()):
+            probs.append('tool_interface hole %d: thread %r is not a metric size like M6' % (i, t))
+        if h['kind'] in ('tapped_blind', 'tapped_through', 'heat_set_insert') and t is None:
+            probs.append('tool_interface hole %d: a %s hole needs its thread' % (i, h['kind']))
+        if h['kind'] in ('clearance_through', 'counterbored') and not _pos(h['diameter_mm']):
+            probs.append('tool_interface hole %d: a %s hole needs its diameter_mm'
+                         % (i, h['kind']))
+        for k in ('diameter_mm', 'depth_mm'):
+            if h[k] is not None and not _pos(h[k]):
+                probs.append('tool_interface hole %d: %s must be a positive number or null'
+                             % (i, k))
+        if 'note' in h and not _text(h['note']):
+            probs.append('tool_interface hole %d: note is empty' % i)
+    places = [(h['x'], h['y'], h.get('z_mm', 0.0) if _num(h.get('z_mm', 0.0)) else 0.0)
+              for h in holes or [] if isinstance(h, dict) and _num(h.get('x'))
+              and _num(h.get('y'))]
+    for i in range(len(places)):
+        for j in range(i):
+            if norm(vsub(places[i], places[j])) < 0.5:
+                probs.append('tool_interface holes %d and %d are at the same place' % (j, i))
+    # the face check reads the holes drilled along the normal (radial ones are in a hub's side)
+    xy = [(h['x'], h['y']) for h in holes or [] if isinstance(h, dict) and _num(h.get('x'))
+          and _num(h.get('y')) and h.get('axis', 'normal') == 'normal']
+    reg = ti['register']
+    if reg is not None:
+        if not isinstance(reg, dict) or reg.get('kind') not in REGISTER_KINDS:
+            probs.append('tool_interface register must be null or a record whose kind is one of '
+                         '%s' % ', '.join(REGISTER_KINDS))
+        elif reg['kind'] == 'none':
+            if sorted(reg) != ['kind']:
+                probs.append('tool_interface register of kind none carries no numbers')
+        elif sorted(set(reg) - {'shape'}) != ['depth_mm', 'diameter_mm', 'fit', 'kind'] or \
+                reg.get('shape', 'round') not in REGISTER_SHAPES or \
+                not _pos(reg['diameter_mm']) or \
+                (reg['depth_mm'] is not None and not _pos(reg['depth_mm'])) or \
+                (reg['fit'] is not None and not _text(reg['fit'])):
+            probs.append('tool_interface register must hold kind, diameter_mm (> 0), fit (text '
+                         'or null), depth_mm (> 0 or null) and an optional shape (%s)'
+                         % ', '.join(REGISTER_SHAPES))
+    pin = ti['pin']
+    pin_xy = None
+    if pin is not None:
+        if not isinstance(pin, dict) or pin.get('kind') not in PIN_KINDS:
+            probs.append('tool_interface pin must be null or a record whose kind is one of %s'
+                         % ', '.join(PIN_KINDS))
+        elif pin['kind'] == 'none':
+            if sorted(pin) != ['kind']:
+                probs.append('tool_interface pin of kind none carries no numbers')
+        elif sorted(pin) != ['depth_mm', 'diameter_mm', 'fit', 'kind', 'x', 'y'] or \
+                not (_num(pin['x']) and _num(pin['y']) and _pos(pin['diameter_mm'])) or \
+                (pin['depth_mm'] is not None and not _pos(pin['depth_mm'])) or \
+                (pin['fit'] is not None and not _text(pin['fit'])):
+            probs.append('tool_interface pin must hold kind, x, y, diameter_mm (> 0), fit (text '
+                         'or null), depth_mm (> 0 or null)')
+        else:
+            pin_xy = (pin['x'], pin['y'])
+    face = ti['face_diameter_mm']
+    if face is not None and not _pos(face):
+        probs.append('tool_interface face_diameter_mm must be a positive number or null')
+    elif face is not None:
+        out = [p for p in xy + ([pin_xy] if pin_xy else []) if math.hypot(*p) > face / 2.0]
+        if out:
+            probs.append('tool_interface: %d hole or pin centre(s) outside the %.1f mm face'
+                         % (len(out), face))
+    if not isinstance(ti['protrusions'], list) or not all(_text(p) for p in ti['protrusions']):
+        probs.append('tool_interface protrusions must be a list of texts')
+    # confidence per part: null exactly where the part is unknown
+    conf = ti['confidence']
+    if not isinstance(conf, dict) or sorted(conf) != sorted(TOOL_PARTS):
+        probs.append('tool_interface confidence must hold %s' % ', '.join(TOOL_PARTS))
+    else:
+        known = {'holes': holes is not None, 'register': reg is not None,
+                 'pin': pin is not None, 'face': face is not None, 'frame': True}
+        for k in TOOL_PARTS:
+            if known[k] and conf[k] not in CONFIDENCE:
+                probs.append('tool_interface confidence %s must be one of %s'
+                             % (k, ', '.join(CONFIDENCE)))
+            elif not known[k] and conf[k] is not None:
+                probs.append('tool_interface confidence %s is given for an unknown part' % k)
+        if not all(known.values()) and not _text(ti['unknown']):
+            probs.append('tool_interface leaves a part null but unknown does not say why')
+    if ti['unknown'] is not None and not _text(ti['unknown']):
+        probs.append('tool_interface unknown must be a text or null')
+    # agreement with the ISO 9409-1 pattern fields rule 2c reads
+    if entry.get('flange_pattern') is not None:
+        if ti['kind'] != 'iso9409_flange':
+            probs.append('flange_pattern is set but tool_interface kind is not iso9409_flange')
+        if frame_ok and norm(fr['origin_mm']) > PATTERN_TOL_MM:
+            probs.append('tool_interface origin is not the flange origin the flange_* pattern is '
+                         'centred on')
+        tapped = [h for h in holes or [] if isinstance(h, dict) and h.get('thread')]
+        n = entry.get('flange_bolt_count')
+        if n is not None and len(tapped) != n:
+            probs.append('tool_interface has %d threaded holes, flange_bolt_count %s'
+                         % (len(tapped), n))
+        pcd = entry.get('flange_bolt_circle_mm')
+        if pcd is not None and any(abs(2.0 * math.hypot(h['x'], h['y']) - pcd) > PATTERN_TOL_MM
+                                   for h in tapped if _num(h['x']) and _num(h['y'])):
+            probs.append('tool_interface threaded holes are not on flange_bolt_circle_mm %s' % pcd)
+        th = entry.get('flange_thread')
+        if th is not None and any(h['thread'] != th for h in tapped):
+            probs.append('tool_interface hole threads differ from flange_thread %s' % th)
+        want = entry.get('flange_pin_direction')
+        if want is not None:
+            if pin_xy is None or not frame_ok:
+                probs.append('flange_pin_direction is set but tool_interface gives no pin')
+            else:
+                o = fr['origin_mm']
+                d = vsub(tool_point(ti, *pin_xy), o)
+                d = vscale(d, 1.0 / norm(d)) if norm(d) > 0 else d
+                if max(abs(a - b) for a, b in zip(d, want)) > PIN_DIR_TOL:
+                    probs.append('tool_interface pin is not along flange_pin_direction')
+    elif ti['kind'] == 'iso9409_flange':
+        probs.append('tool_interface is an ISO 9409-1 flange but flange_pattern is null')
     return probs
 
 
@@ -699,6 +945,59 @@ def flange_lines(arms):
     return out
 
 
+def holes_text(holes):
+    """'4 x M6 8 deep on dia 50' style summary of tool_interface holes, by thread and circle."""
+    if holes is None:
+        return 'unknown'
+    if not holes:
+        return 'none'
+    groups = {}
+    for h in holes:
+        what = h['thread'] or ('dia %s' % fmt(h['diameter_mm']) if h['diameter_mm'] else
+                               'thread unknown')
+        key = (what, h['depth_mm'], h['kind'], h.get('axis', 'normal'))
+        groups.setdefault(key, []).append(2.0 * math.hypot(h['x'], h['y']))
+    out = []
+    for (what, depth, kind, axis), ds in sorted(groups.items(), key=lambda kv: str(kv[0])):
+        circ = (' on dia %g' % round(ds[0], 2) if max(ds) - min(ds) < 0.1 else
+                ' at dia %g..%g' % (round(min(ds), 2), round(max(ds), 2)))
+        out.append('%d x %s%s %s%s%s' % (len(ds), what, '' if depth is None else
+                                         ' %g deep' % depth, kind.replace('_', ' '),
+                                         ' radial' if axis == 'radial' else '', circ))
+    return '; '.join(out)
+
+
+def tool_lines(arms):
+    """The arm side of the tool interface per arm (tool_interface, EXO-917)."""
+    out = ['## Tool interface (tool_interface: where the real gripper or tool bolts on)', '',
+           'In the flange link (the tip link where flange_link is null), on a face frame: x, y in '
+           'the face, z its outward normal; mm. Confidence: holes / register / pin / face / '
+           'frame (h, m, l; - unknown).', '',
+           '| arm | kind | holes | register | pin | face mm | confidence |',
+           '|---|---|---|---|---|---:|---|']
+    for e in arms:
+        ti = e.get('tool_interface')
+        if ti is None:
+            continue
+        reg = ti['register']
+        reg_t = 'unknown' if reg is None else 'none' if reg['kind'] == 'none' else ' '.join(
+            t for t in (reg['kind'], 'hex, across flats' if reg.get('shape') == 'hex' else 'dia',
+                        '%g' % reg['diameter_mm'], reg['fit'],
+                        None if reg['depth_mm'] is None else '%g %s' % (
+                            reg['depth_mm'], 'high' if reg['kind'] == 'boss' else 'deep'))
+            if t)
+        pin = ti['pin']
+        pin_t = 'unknown' if pin is None else 'none' if pin['kind'] == 'none' else \
+            '%s dia %g%s at (%g, %g)' % (pin['kind'], pin['diameter_mm'],
+                                        ' ' + pin['fit'] if pin['fit'] else '', pin['x'], pin['y'])
+        conf = '/'.join((ti['confidence'][k] or '-')[0] for k in TOOL_PARTS)
+        out.append('| %s | %s | %s | %s | %s | %s | %s |' % (
+            e['key'], ti['kind'], holes_text(ti['holes']), reg_t, pin_t,
+            '-' if ti['face_diameter_mm'] is None else '%g' % ti['face_diameter_mm'], conf))
+    out.append('')
+    return out
+
+
 def load_index():
     with open(INDEX) as f:
         return json.load(f)
@@ -746,6 +1045,7 @@ def run(args):
             md.append('')
         md += indicator_notes(entries)
         md += flange_lines(idx['arms'])
+        md += tool_lines(idx['arms'])
         md.append('Per arm tables: `python3 tools/corpus_stats.py`.')
         with open(STATS_MD, 'w') as f:
             f.write('\n'.join(md) + '\n')

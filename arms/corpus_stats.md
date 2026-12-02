@@ -123,4 +123,18 @@ tip_link stays at the last moving link; the flange is where a gripper bolts on. 
 
 Placeholder joint limits (limits_placeholder true): none. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; approximate limits from a third-party model (MuJoCo Menagerie, not maker data): koch_v11; all other arms: URDF only.
 
+## Tool interface (tool_interface: where the real gripper or tool bolts on)
+
+In the flange link (the tip link where flange_link is null), on a face frame: x, y in the face, z its outward normal; mm. Confidence: holes / register / pin / face / frame (h, m, l; - unknown).
+
+| arm | kind | holes | register | pin | face mm | confidence |
+|---|---|---|---|---|---:|---|
+| franka_panda | iso9409_flange | 4 x M6 8.5 deep tapped blind on dia 50 | recess dia 31.5 H7 8 deep | hole dia 6 H7 at (25, 0) | 63 | m/m/m/h/m |
+| wx250s | servo_horn | 4 x M2 3.5 deep tapped blind on dia 16; 4 x dia 1.7 3.5 deep other on dia 16 | boss dia 8 1.9 high | none | 40 | l/l/m/m/m |
+| ur5e | iso9409_flange | 4 x M6 8 deep tapped blind on dia 50 | recess dia 31.5 H7 6.2 deep | hole dia 6 H7 at (0, -25) | 63 | h/h/h/h/h |
+| so101 | integral_gripper | 4 x M3 2.5 deep tapped through on dia 14 | boss dia 19.95 2.5 high | none | 19.95 | h/m/h/m/h |
+| vx300s | servo_horn | 8 x M2 2 deep tapped blind on dia 16 | boss dia 8 2.2 high | none | 40 | m/l/m/m/m |
+| kuka_iiwa14 | iso9409_flange | 7 x M6 6 deep tapped blind on dia 50 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (-25, 0) | 63 | h/m/h/h/m |
+| yam | maker_flange | 6 x thread unknown other radial on dia 35.54 | boss hex, across flats 35.54 9.8 high | none | 37.9 | m/h/m/m/h |
+
 Per arm tables: `python3 tools/corpus_stats.py`.
