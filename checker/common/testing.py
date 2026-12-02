@@ -30,13 +30,17 @@ STORED_DUMPS = {
     # a real round 4 plan (EXO-736): iiwa 14 by the planner at 1da0e77, each module with its own
     # joint stop (see MANIFEST.json there)
     'round-4': os.path.join(HERE, 'tests', 'fixtures', 'dumps_round4'),
+    # real generator v5 plans (EXO-965): UR5e, iiwa 14 (bored mounts, lanes, buttresses, pad
+    # ears), Kinova Gen3 (channels, notches), SO-101, ViperX (cups), Z1 (a register boss), YAM
+    # (a hex hub): see MANIFEST.json there
+    'gen-v5': os.path.join(HERE, 'tests', 'fixtures', 'dumps_gen_v5'),
 }
 _CACHE = {}
 
 
 def stored_dump_path(key, gen='gen-v0'):
-    """The stored plan dump of arm `key` planned by generator `gen` ('.gz' for gen-v2 and
-    round-4)."""
+    """The stored plan dump of arm `key` planned by generator `gen` ('.gz' for gen-v2,
+    round-4 and gen-v5)."""
     p = os.path.join(STORED_DUMPS[gen], key + '.plan.json')
     return p if os.path.isfile(p) else p + '.gz'
 

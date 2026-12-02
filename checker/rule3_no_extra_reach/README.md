@@ -73,6 +73,16 @@ shared `held_travel_deg`: the turn holding the URDF mid-range when that angle is
 turn overlapping the range most; the arc fits on some turn exactly when it fits on that one),
 has `max(0, lower - down) <= OVERTRAVEL_TOL_DEG` and `max(0, up - upper) <= OVERTRAVEL_TOL_DEG`.
 
+Generator v5's lanes (EXO-916 2, EXO-965): a block standing out past its part (the stator's r
+27, the link's pad) is carried by printed material its record draws, the stator's `buttress`
+(checker.common.module) or the pad's `pad_ear` (checker.common.stops.pad_ear); a block
+overhanging with no support, or a support that does not carry its overhang (its arc or outer
+radius short of the block's, off its part's edge, off the block's foot or the pad's z range),
+is no stop (`R3a stop is not a solid`, the support named); a `lane_r_out` that is not the
+block's r_out likewise. The support adds to the block's root and never replaces it: the
+attachment is measured on the pad alone, so a block moved off its pad onto its ear is
+`R3a stop not attached to its link` (R3-56).
+
 **3b, information (software.py).** The population (`population`, one state per joint):
 FREE_RANGE (no stop holds the joint: its URDF limits, one turn ONE_TURN_DEG for a continuous
 joint), BOUNDED (the held travel inside the URDF limits), EMPTY (no angle inside both: the

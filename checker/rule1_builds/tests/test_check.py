@@ -16,11 +16,13 @@ import re
 import sys
 import unittest
 
+from checker.common.collision import Prim
 from checker.common.dump import CLAIM_FIELDS
+from checker.common.proxies import Part
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
 from checker.common.testing import (arm_of, documented_joint_stops, load_fixture, patched_dump,
                                     stored_arm, stored_dump)
-from checker.common.transforms import add, col, cross, frame_of, mm, mul, mv, rod, sub, unit
+from checker.common.transforms import I3, add, col, cross, frame_of, mm, mul, mv, rod, sub, unit
 from checker.rule1_builds import RULE, TITLE, check
 from checker.rule1_builds.check import (CONNECT_OVERLAP_MM, CONNECT_TOL_MM, DIMENSION_TOL_MM,
                                         END_LINK_INVALID, END_LINK_NONE, END_LINK_NOT_MEASURED,
@@ -156,6 +158,44 @@ class RuleOneTest(unittest.TestCase):
     def reason(self, r, code, word=''):
         return [x for x in r.reasons if x.code == code and word in x.text][0]
 
+
+class GenV5(RuleOneTest):
+    """Generator v5's stop supports and second body (EXO-916, EXO-965) on real plans
+    (common/tests/fixtures/dumps_gen_v5): R1-70 to R1-73."""
+
+    def test_R1_70_a_pad_ear_is_one_body_with_its_pad(self):
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        self.assertPasses(judge(d))
+        d['end_link']['stop_block']['pad_ear'].update(r_in=34.0, r_out=40.0, z=[-20.0, -12.0])
+        r = judge(d)                                    # off its pad and under its block: a
+        self.assertFailsWith(r, ONE_BODY, 'end_A7')     # second body, its record carrying
+        self.assertFailsWith(r, INVALID, 'end_A7', 'pad ear')   # nothing
+
+    def test_R1_71_a_block_standing_out_is_carried(self):
+        # a block past its part's edge carried by nothing: the stator's r 27, the pad's r 26
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        module(d, 'A1')['joint_stop']['buttress'] = None
+        self.assertFailsWith(judge(d), INVALID, 'module 1 (A1)', 'no buttress')
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        link(d, 'link_A12')['stop_block']['pad_ear'] = None
+        self.assertFailsWith(judge(d), INVALID, 'link_A12', 'no pad ear')
+        d = stored_dump('kuka_iiwa14', 'gen-v5')        # a buttress off the stator wall,
+        module(d, 'A1')['joint_stop']['buttress'].update(z=[-40.0, -4.0])   # below it
+        self.assertFailsWith(judge(d), INVALID, 'module 1 (A1)', 'leaves the stator wall')
+        d = stored_dump('kuka_iiwa14', 'gen-v5')        # a lane stated that is not drawn
+        module(d, 'A1')['joint_stop']['lane_r_out'] = 33.0
+        self.assertFailsWith(judge(d), INVALID, 'module 1 (A1)', 'lane r 33')
+
+    def test_R1_72_a_link_against_the_buttress_of_the_module_it_lands_on(self):
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        arm = arm_of(d)
+        bt = [p for p in arm.model.module_parts(2) if p.role == 'buttress'][0]   # A3's
+        L = link(d, 'link_A23')                         # lands on A3
+        part = Part('planted.over_the_buttress', 2, [Prim('box', (1.0, 1.0, 1.0), I3, bt.c)],
+                    1, 'ribbon')
+        arm.model.add_part(part)
+        arm.model.link_parts[id(L)].append(part)
+        self.assertFailsWith(check(arm), LANDING, 'A3.buttress')
 
 class Interface(RuleOneTest):
 

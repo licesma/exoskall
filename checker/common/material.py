@@ -90,11 +90,14 @@ def stacked_join(A, B, flush_mm=FLUSH_TOL_MM, min_mm2=CONTACT_MIN_MM2):
 
 # ------------------------------------------------------------------ one connected body
 
-PRINTED_ROLES = ('pad', 'top', 'link_stop', 'ribbon', 'plate', 'mount')   # printed pieces of a
-                              # link or end link (checker.common.model roles); screw heads and
-                              # module parts are not printed with it
+PRINTED_ROLES = ('pad', 'top', 'link_stop', 'ribbon', 'plate', 'mount', 'pad_ear')   # printed
+                              # pieces of a link or end link (checker.common.model roles); screw
+                              # heads and module parts are not printed with it
 TOUCH_TOL_MM = FLUSH_TOL_MM   # two convex pieces of ONE part (cut from one outline, one sweep,
                               # one annulus) are one solid when they come this close
+ONE_OUTLINE_ROLES = (frozenset(('pad', 'pad_ear')),)   # two roles cut from one outline: the pad
+                              # ear is the pad grown over a stop block's arc (EXO-965), so it
+                              # joins the pad where it touches it, as two pieces of one role do
 
 
 def _grown(prim, d):
@@ -212,7 +215,7 @@ def pieces_join(a, b, min_mm2=CONTACT_MIN_MM2):
     join overlap of the rule) or are stacked face to face in one frame over at least min_mm2
     (`face_contact_mm2`, the pad's holes cut). Faces under min_mm2 each still join two groups
     of pieces whose faces add up to it (`components`)."""
-    if a.role == b.role:
+    if a.role == b.role or frozenset((a.role, b.role)) in ONE_OUTLINE_ROLES:
         return _overlap(a.grown, b.grown)
     if _overlap(a.core, b.core):
         return True
@@ -262,7 +265,8 @@ BodyReport = namedtuple('BodyReport', 'one_body components missing pieces')
 
 def required_interfaces(record):
     """What a planned record must carry as material: its pad; its plate when it has one; its
-    stop when it has a stop block; its mount when it has one (the end link). The ribbon is no
+    stop when it has a stop block, and the stop's pad ear when it declares one (EXO-965); its
+    mount when it has one (the end link). The ribbon is no
     interface: where its centre line lies within the pad's bore the bore cut takes all of it
     and the plate meets the pad directly (YAM link_12); when it has material, that material
     must join the rest like any piece."""
@@ -271,6 +275,8 @@ def required_interfaces(record):
         need.append('plate')
     if record.get('stop_block'):
         need.append('link_stop')
+        if isinstance(record['stop_block'], dict) and record['stop_block'].get('pad_ear'):
+            need.append('pad_ear')
     if record.get('mount'):
         need.append('mount')
     return tuple(need)

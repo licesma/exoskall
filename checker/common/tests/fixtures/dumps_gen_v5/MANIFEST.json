@@ -1,0 +1,156 @@
+{
+ "command": "python -I /tmp/exo965/scripts/replay_v5.py <repo tools> <export of the commit> <export>/arms/corpus.json <EXO-963 dump> <out> (the adapter of tools/plan_dump.py at 51e7bb9, its search replaced by plan_at on the recorded answer, as tools/test_gen_focus.py replays; the search record is the original run's)",
+ "files": {
+  "kinova_gen3.plan.json": {
+   "buttresses": 0,
+   "bytes": 529766,
+   "end_link": "planned",
+   "gz_bytes": 99249,
+   "index_notches": 4,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned",
+    "link_A67 planned"
+   ],
+   "mount_kind": "channels",
+   "pad_ears": 0,
+   "planner_commit": "4efe487",
+   "register": "recess round into the face",
+   "sha256": "3a4d367d9948d5af9eb4cddc22d5e67f145b452e5ce30dae3f7bae7686921bc3",
+   "status": "complete",
+   "tool_kind": "maker_flange"
+  },
+  "kuka_iiwa14.plan.json": {
+   "buttresses": 4,
+   "bytes": 616925,
+   "end_link": "planned",
+   "gz_bytes": 112047,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned",
+    "link_A67 planned"
+   ],
+   "mount_kind": "bore",
+   "pad_ears": 4,
+   "planner_commit": "4efe487",
+   "register": "recess round into the face",
+   "sha256": "ab57b2c0e6501b183c927c0831c50d250f654529862c691939202930a769e343",
+   "status": "complete",
+   "tool_kind": "iso9409_flange"
+  },
+  "so101.plan.json": {
+   "buttresses": 0,
+   "bytes": 295477,
+   "end_link": "planned",
+   "gz_bytes": 55107,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned"
+   ],
+   "mount_kind": "cup",
+   "pad_ears": 0,
+   "planner_commit": "4efe487",
+   "register": "boss round the face's own top",
+   "sha256": "f0d5dad8bd7538ada48a2f414f57d5054e05ebe7f010e3a0e488ad1f46e77c66",
+   "status": "partial",
+   "tool_kind": "integral_gripper"
+  },
+  "unitree_z1.plan.json": {
+   "buttresses": 1,
+   "bytes": 362328,
+   "end_link": "planned",
+   "gz_bytes": 71924,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned"
+   ],
+   "mount_kind": "channels",
+   "pad_ears": 1,
+   "planner_commit": "c069f60",
+   "register": "boss round proud of the face",
+   "sha256": "d322518d0c0ceaaca15d22a4a4700e458daad51e4b1a3c4d8ddf3311db92fad5",
+   "status": "complete",
+   "tool_kind": "maker_flange"
+  },
+  "ur5e.plan.json": {
+   "buttresses": 6,
+   "bytes": 350889,
+   "end_link": "planned",
+   "gz_bytes": 62775,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned"
+   ],
+   "mount_kind": "bore",
+   "pad_ears": 6,
+   "planner_commit": "4efe487",
+   "register": "recess round into the face",
+   "sha256": "bf53a2253a086a0705769a0b2654faa0837f427b50392024ed6aed43511c5b50",
+   "status": "partial",
+   "tool_kind": "iso9409_flange"
+  },
+  "vx300s.plan.json": {
+   "buttresses": 3,
+   "bytes": 356870,
+   "end_link": "planned",
+   "gz_bytes": 62633,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned"
+   ],
+   "mount_kind": "cup",
+   "pad_ears": 3,
+   "planner_commit": "4efe487",
+   "register": null,
+   "sha256": "6c6de025d754891684a12d4d7495640817c4cd876f6a31406e5b5593f9aad640",
+   "status": "partial",
+   "tool_kind": "servo_horn"
+  },
+  "yam.plan.json": {
+   "buttresses": 1,
+   "bytes": 383595,
+   "end_link": "planned",
+   "gz_bytes": 82041,
+   "index_notches": 0,
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned"
+   ],
+   "mount_kind": "channels",
+   "pad_ears": 1,
+   "planner_commit": "6b53f75",
+   "register": "boss hex proud of the face",
+   "sha256": "a4e9252b0c8f4e201be60fd9ca4241db3206cb62ed826b128ee873e557e1e2b3",
+   "status": "complete",
+   "tool_kind": "maker_flange"
+  }
+ },
+ "note": "urdf and planner.root name the planner exports the plans were made in (/tmp); the checker reads the corpus URDF and checks its sha256",
+ "verified": "every geometry and record field equals the EXO-963 dump (written by /tmp/exo916/scripts/dump_v5.py) except the fields that adapter did not copy (links[i].index, links[i].stop_block.pad_ear); Z1 planned end to end with plan_dump.py --planner-tag gen-v5 at c069f60 gives the same plan",
+ "what": "Real generator v5 plans (EXO-916, the EXO-963 round at 1,800 units), each the answer its EXO-963 dump records sized again by plan_at at the commit it was planned at, written by tools/plan_dump.py GenV5Adapter.run (EXO-965): the gen-v5 fields every rule reads (stop lanes, buttresses, pad ears, index notches, bored and cup mounts, registers, insert depths and walls)"
+}

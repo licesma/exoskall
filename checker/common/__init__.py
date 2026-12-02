@@ -7,7 +7,7 @@ pinned in checker/requirements.txt, EXO-885; this file and results.py stay stand
     geometry2d       plate and pad outlines: polygons, distances, clipping, convex pieces
     collision        convex primitives and the GJK overlap test
     module           the module's dimensions (the checker's own constants), the dump check,
-                     each module's own joint stop (module_joint_stop)
+                     each module's own joint stop (module_joint_stop) and its buttress
     validate         numbers, rotations, frames, signs and joint stops the dump must hold
                      before measuring; Problem, a named problem with its fields
     boundary         one boundary per outlined part (plate, pad chord, mount) for every rule
@@ -17,7 +17,8 @@ pinned in checker/requirements.txt, EXO-885; this file and results.py stay stand
                      device collisions named by their pair; probes by part identity
     material         where printed pieces meet; is a printed part one connected body; the
                      width of its thinnest join
-    stops            the stops, measured: carrier, solid, attachment, free arc, contacts
+    stops            the stops, measured: carrier, solid, attachment, free arc, contacts;
+                     the pad ear carrying a block's overhang (EXO-965)
     flange           the robot's flange link and tool direction
     joint_ranges     URDF joint classes, swept intervals and reference poses
     robot_collision  the robot's own collision geometry (URDF primitives or meshes)

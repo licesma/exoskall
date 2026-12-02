@@ -65,7 +65,7 @@ import math
 
 from .collision import COLLISION_TOL_MM
 from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM, stacked_contact
-from .module import DOC_MODULE
+from .module import DOC_MODULE, support_covers, support_sector
 from .transforms import wrap180
 from .urdf import REVOLUTE, REVOLUTE_WITHOUT_LIMITS, TURNING, joint_motion
 from .validate import finite as _finite
@@ -160,6 +160,45 @@ def stop_block_problem(sb):
     if not z0 < z1:
         return 'axial extent z %.6g to %.6g mm' % (z0, z1)
     return None
+
+
+def pad_ear(record):
+    """(drawn ear sector or None, problem or None) of a planned link's (or the end link's) stop
+    block support (EXO-965, generator v5's lanes): a block standing out past its pad's radius
+    is carried by its `pad_ear` (the pad grown over the block's arc, an annular sector on the
+    block's centre in the record's own frame, checker.common.module.support_sector), whose
+    arc and outer radius are at least the block's, its inner face on the pad's rim and its z
+    range the pad's; a block overhanging with no ear, or an ear that carries nothing, is named.
+    The block's root must still stand on the pad itself (`stop_attachment` measures the pad
+    alone). (None, None) for a record without a block of finite numbers. Never raises."""
+    sb = record.get('stop_block') if isinstance(record, dict) else None
+    pad = record.get('pad') if isinstance(record, dict) else None
+    if not has_numbers(sb) or not isinstance(pad, dict):
+        return None, None
+    pr = _finite(pad.get('r'))
+    pz = pad.get('z')
+    pz = [_finite(v) for v in pz] if isinstance(pz, (list, tuple)) and len(pz) == 2 else None
+    if pr is None or not pz or None in pz:
+        return None, None                          # the pad itself is named elsewhere
+    r_out, half = float(sb['r_out']), float(sb['half_deg'])
+    over = r_out > pr + FLUSH_TOL_MM
+    raw = sb.get('pad_ear')
+    if raw is None:
+        return None, ('its block stands out to r %.6g mm past its pad\'s r %.6g with no pad '
+                      'ear over it: the overhang is carried by nothing' % (r_out, pr)
+                      if over else None)
+    sector, bad = support_sector(raw, float(sb['centre_deg']))
+    if bad:
+        return None, 'its pad ear is no solid: %s' % bad
+    if not over:
+        return sector, ('its pad ear carries no overhang: the block ends at r %.6g mm, inside its '
+                        'pad\'s r %.6g' % (r_out, pr))
+    bad = support_covers(sector, half, r_out, pr)
+    if bad is None and max(abs(sector['z'][0] - min(pz)), abs(sector['z'][1] - max(pz))) > \
+            FLUSH_TOL_MM:
+        bad = ('its z %.6g to %.6g mm is not its pad\'s z %.6g to %.6g'
+               % (sector['z'][0], sector['z'][1], min(pz), max(pz)))
+    return sector, None if bad is None else 'its pad ear: %s' % bad
 
 
 def has_numbers(sb):
@@ -407,6 +446,8 @@ def measure_block(row, model, L, sb, lo, hi):
     that is a block), attachment, engagement, travel, window match."""
     js = row['joint_stop']
     row['stop_problem'] = stop_block_problem(sb)
+    if row['stop_problem'] is None:
+        row['stop_problem'] = pad_ear(L)[1]         # its overhang carried (EXO-965)
     if row['stop_problem'] is None and row['joint_stop_problem'] is not None:
         row['stop_problem'] = 'the joint stop of module %s: %s' % (row['module'],
                                                                   row['joint_stop_problem'])

@@ -255,6 +255,9 @@ proxies, overlaps under 0.1 mm and contacts shorter than RESOLUTION_MM of travel
   arc, and jams it when they overlap all the way round (EXO-880: 0.99 mm engagement at every
   angle passed 24 of 24).
 - The verdict reads the value, not the interval.
+- Generator v5's printed material is drawn as the collision model's parts, over the whole range
+  (EXO-965, `checker.common.model`): a stator block's buttress on the stator's body, a link
+  block's pad ear on the link's. R4-37.
 
 ## Cost
 

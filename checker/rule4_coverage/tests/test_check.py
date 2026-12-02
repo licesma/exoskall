@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 from checker.common.arm import DEFAULT_CORPUS, REPO, urdf_path_of
 from checker.common.collision import Prim
 from checker.common.flange import flange_link, tool_direction
+from checker.common import model as M
 from checker.common.model import collides, envelope_hits, pair_name
 from checker.common.proxies import Part, face_point
 from checker.common.results import FAIL, NOT_CHECKED, PASS, RuleResult, VERDICTS
@@ -142,6 +143,27 @@ def urdf_edit(base, edit, name):
 
 def cut_of(travel, joint):
     return [c for c in travel.cuts if c['joint'] == joint]
+
+
+class GenV5PrintedMaterial(unittest.TestCase):
+    """R4-37 (EXO-965): the collision model draws what generator v5 prints, over the whole
+    range: the buttress under a stator block's overhang (the stator's body), the pad ear over
+    a link block's (the link's)."""
+
+    def test_R4_37_supports_are_drawn_and_collide(self):
+        arm = stored_arm('kuka_iiwa14', 'gen-v5')
+        roles = dict((p.name, (p.role, p.body)) for p in arm.model.parts)
+        self.assertEqual(roles['A1.buttress'], ('buttress', 0))   # the stator's body
+        self.assertEqual(roles['link_A12.pad_ear'], ('pad_ear', 1))   # the rotor's
+        self.assertEqual(roles['end_A7.pad_ear'], ('pad_ear', 7))
+        # a planted solid on the next body where A1's buttress stands: a collision at home that
+        # turning A1 carries away (the buttress turns with nothing but the base)
+        bt = [p for p in arm.model.parts if p.name == 'A1.buttress'][0]
+        arm.model.add_part(Part('planted.on_the_buttress', 1,
+                                [Prim('box', (0.5, 0.5, 0.5), I3, bt.c)], 0, 'ribbon'))
+        self.assertTrue(collides(arm.model, [0.0] * arm.model.n))
+        hit = M.collision_at(arm.model, [0.0] * arm.model.n)
+        self.assertIn('A1.buttress', hit.name)
 
 
 class PlantedFaults(unittest.TestCase):

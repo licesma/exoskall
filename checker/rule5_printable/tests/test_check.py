@@ -1037,6 +1037,24 @@ class Placement(unittest.TestCase):
         self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [UNPLACED]))
 
 
+class GenV5Mounts(unittest.TestCase):
+    """Generator v5's stop supports (EXO-916, EXO-965), on real plans
+    (common/tests/fixtures/dumps_gen_v5): R5-60."""
+
+    def test_R5_60_a_stop_supports_root(self):
+        # a buttress or a pad ear is part of the stator or the link, its root the 3 mm wall too
+        r = dump_result(stored_dump('kuka_iiwa14', 'gen-v5'), 'kuka_iiwa14')
+        self.assertEqual(r.information['stators']['A7.stator']['stop_roots'][1]['block'],
+                         'buttress')
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        d['modules'][6]['joint_stop']['buttress']['arc_deg'] = 5.0       # 2.36 mm at r 27
+        self.assertTrue(found(dump_result(d, 'kuka_iiwa14'), STOP_ROOT))
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        d['end_link']['stop_block']['pad_ear']['arc_deg'] = 5.0          # 2.27 mm at r 26
+        got = found(dump_result(d, 'kuka_iiwa14'), STOP_ROOT, 'end_A7')
+        self.assertTrue(got)
+        self.assertEqual(got[0].numbers['block'], 'pad ear')
+
 class Information(unittest.TestCase):
 
     def test_R5_27_bed_fit_is_information(self):

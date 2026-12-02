@@ -36,7 +36,8 @@ check(arm)            no model: NOT CHECKED (R5 no plan); no planned part: NOT C
     web(part)         3 mm round the actuator opening, both plate faces
     screw_rings(part) 2 mm round every screw hole; 1 mm round every counterbore
     screw_heads(part) no solid on a screw head that cannot be moved off it
-  every module's printed stator (stop_roots.printed_stators): stop_root on its joint stop
+  every module's printed stator (stop_roots.printed_stators): stop_root on its joint stop and
+  its buttress
   information: bed fit, mass, part count, head clearances, driver paths (information.py)
 ```
 
@@ -164,6 +165,7 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | Pad frame is the record's (`common.model.Model.record_frame`) | a link or end link drawn in another of the rotor's four positions is measured in its own frame | EXO-733 |
 | The stators are printed parts (`stop_roots.printed_stators`), judged on their joint stop's root only | stored stators carry the documented or their own blocks (chords 5.5 to 21.05 mm) | EXO-880 |
 | Stop root chord at the inner radius, 3.0 mm, both blocks | a block under about 8.6 deg at r 20 fails: no gen-v0 to gen-v3 plan; gen-v4 UR5e (A3, A5, A6), ViperX and WidowX (A1), whose 5 deg blocks are 1.80 mm (link) and 1.84 mm (stator) | EXO-845, EXO-889, owner via EXO-880 |
+| A stop's supports are parts of their stator or link (EXO-965): the buttress and the pad ear drawn by the model, each with a root chord 2 r_in sin(arc / 2) held to the same 3.0 mm | they collide and cover heads like any solid; generator v5's (r 27 and 26, arcs of 7.25 to 65.5 deg) pass; a 5 deg one fails | EXO-916 2 |
 
 ## Reasons
 
@@ -181,7 +183,7 @@ names (parity; rename at the switch-over, Fable EXO-694).
 By part name: `web_min_mm` (links), `ring_min_mm`, `counterbore_wall_min_mm`,
 `section_min_side_mm` (parts with a ribbon), `bend_r_min_mm`, `bend_wall_min_mm` (parts with an
 arc), `screws_covered` (heads that fail), `stop_root_chord_min_mm` (parts with a stop block and
-every stator, by `<module>.stator`).
+every stator, by `<module>.stator`; the narrowest of a block's and its support's roots).
 
 ## Information only (never the verdict)
 

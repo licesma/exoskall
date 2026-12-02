@@ -32,9 +32,10 @@ from ..common.ribbon import arc_defects, transported
 from ..common.transforms import dot, mtv, norm, sub, unit, xf
 from ..common.validate import finite
 
-LANDING_ROLES = ('stator', 'joint_stop')     # a landing module's parts every link part is tested
-                                             # against (the actuator only below the plate)
-OWN_MODULE_ROLES = ('stator', 'xl330', 'joint_stop')   # the end link's module parts
+LANDING_ROLES = ('stator', 'joint_stop', 'buttress')   # a landing module's parts every link
+                                             # part is tested against (the actuator only below
+                                             # the plate; the buttress under a lug, EXO-965)
+OWN_MODULE_ROLES = ('stator', 'xl330', 'joint_stop', 'buttress')   # the end link's module parts
 
 
 def _line_angle_deg(u, v):
@@ -130,10 +131,10 @@ def actuator_below_plate(L, model, ib):
 
 def landing_module_hits(L, model, ib):
     """[(link part, module part)]: the link's parts (pad, top, stop, screw heads, ribbon, plate)
-    that overlap module ib's stator or joint stop, and its parts other than the plate that
-    overlap the actuator below the plate; at home, nothing exempt. A link and the module it
-    lands on are one rigid body, so no pose of the device ever tests them against each other.
-    Source: score_arm.own_module_hits."""
+    that overlap module ib's stator, joint stop or buttress, and its parts other than the plate
+    that overlap the actuator below the plate; at home, nothing exempt. A link and the module
+    it lands on are one rigid body, so no pose of the device ever tests them against each
+    other. Source: score_arm.own_module_hits."""
     module = model.module_parts(ib, LANDING_ROLES)
     below = actuator_below_plate(L, model, ib)
     hits = []

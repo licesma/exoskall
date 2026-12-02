@@ -135,6 +135,40 @@ def with_entry(arm_key, dump, **fields):
     return LoadedArm(dump, Urdf(path), entry, urdf_path=path)
 
 
+class GenV5Supports(unittest.TestCase):
+    """Generator v5's lanes (EXO-916 2, EXO-965): a block standing out past its part is carried
+    by a buttress (the stator) or a pad ear (the link); its root still stands on its part.
+    R3-54 to R3-56."""
+
+    def test_R3_54_lanes_as_planned_hold(self):
+        r = judge(stored_arm('kuka_iiwa14', 'gen-v5'))
+        self.assertEqual(r.verdict, PASS, [x.text for x in r.reasons])
+
+    def test_R3_55_a_support_that_carries_nothing_is_no_stop(self):
+        for edit, words in (
+                (lambda d: d['modules'][0]['joint_stop'].update(buttress=None), 'no buttress'),
+                (lambda d: d['modules'][0]['joint_stop']['buttress'].update(r_out=30.0),
+                 'its buttress'),
+                (lambda d: link(d, 'link_A12')['stop_block'].update(pad_ear=None),
+                 'no pad ear'),
+                (lambda d: link(d, 'link_A12')['stop_block']['pad_ear'].update(
+                    z=[0.0, 4.0]), 'its pad ear')):
+            d = stored_dump('kuka_iiwa14', 'gen-v5')
+            edit(d)
+            r = judge(arm_of(d))
+            self.assertEqual(r.verdict, FAIL)
+            self.assertEqual(reason(r, 'A1').code, 'R3a stop is not a solid')
+            self.assertIn(words, reason(r, 'A1').text)
+
+    def test_R3_56_a_root_must_stand_on_its_part(self):
+        # the ear adds to the root, never replaces it: a block moved out to r 26.5 to 38 (its
+        # ear r 26 to 38) leaves its pad
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        link(d, 'link_A12')['stop_block'].update(r_in=26.5)
+        r = judge(arm_of(d))
+        self.assertEqual(reason(r, 'A1').code, 'R3a stop not attached to its link')
+
+
 class Interface(unittest.TestCase):
 
     def test_returns_a_result_of_this_rule(self):

@@ -88,15 +88,70 @@ JOINT_STOP_AGREE_DEG = 1e-6   # a record's two angular descriptions (centre_deg 
 JOINT_STOP_FIELDS = ('centre_deg', 'arc_deg', 'lo_deg', 'hi_deg', 'r_in', 'r_out', 'z')
 DOCUMENTED = 'documented'     # `source` of a module without its own record
 MODULE_RECORD = 'module record'   # `source` of a module's own record
+# EXO-965, generator v5's lanes (EXO-916 2): a block may stand out past the part it stands on
+# (the stator's r 27, the link's pad) into a lane; the overhang is carried by printed material
+# drawn as its own record, an annular sector over the block's arc: under a joint stop the
+# `buttress` down the stator wall, over a link stop the pad's `pad_ear` (checker.common.stops).
+# The block's root must still stand on its part (the support adds to it, never replaces it).
+SUPPORT_AGREE_MM = 1e-6       # a support's numbers that repeat its block's (the overhang's
+                              # radius, the lane) agree this closely (the planner writes both
+                              # from one number)
+SUPPORT_FIELDS = ('r_in', 'r_out', 'arc_deg')   # a support record: these and z [z0, z1]
 
 
-def _block(lo, hi, r_in, r_out, z0, z1, shape, source):
+def _block(lo, hi, r_in, r_out, z0, z1, shape, source, buttress=None):
     """A joint stop as every consumer reads it: lo_deg, hi_deg (its angular ends), centre_deg
     and half_deg computed from them as the model and the stops always did, arc_deg, r_in,
-    r_out, z, shape, source."""
+    r_out, z, shape, source, and `buttress` (the stator material under its overhang, a sector
+    {lo_deg, hi_deg, centre_deg, half_deg, r_in, r_out, z} on the block's centre; None)."""
     return {'lo_deg': lo, 'hi_deg': hi, 'centre_deg': (lo + hi) / 2.0, 'half_deg': (hi - lo) / 2.0,
             'arc_deg': hi - lo, 'r_in': r_in, 'r_out': r_out, 'z': [z0, z1], 'shape': shape,
-            'source': source}
+            'source': source, 'buttress': buttress}
+
+
+def support_sector(rec, centre_deg):
+    """(sector, problem) of a support record (a buttress or a pad ear: {r_in, r_out, arc_deg,
+    z}) drawn on its block's centre: the sector {lo_deg, hi_deg, centre_deg, half_deg, r_in,
+    r_out, z} when its numbers draw a solid (finite, 0 < arc < 360, r_out > r_in >= 0,
+    z0 < z1), else (None, what is wrong). Never raises."""
+    if not isinstance(rec, dict):
+        return None, 'not a record (%r)' % (rec,)
+    v = dict((k, _number(rec.get(k))) for k in SUPPORT_FIELDS)
+    z = rec.get('z')
+    z0, z1 = (_number(z[0]), _number(z[1])) if isinstance(z, (list, tuple)) and len(z) == 2 \
+        else (None, None)
+    bad = [k for k, x in v.items() if x is None] + (['z'] if None in (z0, z1) else [])
+    if bad:
+        return None, 'not finite numbers: %s' % ', '.join(bad)
+    if not 0.0 < v['arc_deg'] < 360.0:
+        return None, 'an arc of %.6g deg (need over 0 and under 360)' % v['arc_deg']
+    if not 0.0 <= v['r_in'] < v['r_out']:
+        return None, 'radial extent r %.6g to %.6g mm' % (v['r_in'], v['r_out'])
+    if not z0 < z1:
+        return None, 'axial extent z %.6g to %.6g mm' % (z0, z1)
+    h = v['arc_deg'] / 2.0
+    return {'lo_deg': centre_deg - h, 'hi_deg': centre_deg + h, 'centre_deg': centre_deg,
+            'half_deg': h, 'arc_deg': v['arc_deg'], 'r_in': v['r_in'], 'r_out': v['r_out'],
+            'z': [z0, z1]}, None
+
+
+def support_covers(sector, block_half_deg, block_r_out, part_r):
+    """None when a drawn support sector covers its block's overhang past the part's radius
+    `part_r` (its arc at least the block's, its outer radius at least the block's, within
+    SUPPORT_AGREE_MM, its inner radius reaching the part, within the flush tolerance of
+    checker.common.material), else what it leaves unsupported."""
+    from .material import FLUSH_TOL_MM          # material imports this module
+    if sector['half_deg'] < block_half_deg - JOINT_STOP_AGREE_DEG:
+        return ('its arc %.6g deg is narrower than its block\'s %.6g deg'
+                % (2.0 * sector['half_deg'], 2.0 * block_half_deg))
+    if sector['r_out'] < block_r_out - SUPPORT_AGREE_MM:
+        return ('it reaches r %.6g mm, its block r %.6g: the block\'s overhang past r %.6g is '
+                'carried only to r %.6g' % (sector['r_out'], block_r_out, part_r,
+                                            sector['r_out']))
+    if sector['r_in'] > part_r + FLUSH_TOL_MM:
+        return ('it starts at r %.6g mm, %.3g mm off its part\'s edge at r %.6g'
+                % (sector['r_in'], sector['r_in'] - part_r, part_r))
+    return None
 
 
 DOC_JOINT_STOP_BLOCK = _block(DOC_MODULE['joint_stop']['lo_deg'],
@@ -135,7 +190,15 @@ def module_joint_stop(m):
         apart was not flagged when centre_deg was absent);
       * a plain block: a `shape` other than 'plain' (a strong stop's tapered flanks, EXO-736)
         is drawn by no number of the dump, so it is refused, named, not drawn as a sector
-        (EXO-845 I; no stored or gen-v4 plan has one).
+        (EXO-845 I; no stored or gen-v4 plan has one);
+      * EXO-965 (generator v5's lanes): a block standing out past the stator's radius is carried
+        by its `buttress` (the stator material under the overhang, an annular sector drawn on
+        the block's centre, `support_sector`): its arc and outer radius at least the block's,
+        its inner face on the stator wall, its top on the block's foot and its z range on the
+        stator (`_buttress_problem`); a block overhanging with no buttress, or a buttress that
+        carries nothing, is named. A `lane_r_out` the record states is the block's r_out. A
+        drawable buttress is drawn (block['buttress']) even when it is misplaced, so the model
+        collides what the plan declares.
     A module without a record has the documented block only when no module of the plan carries
     one (`module_joint_stops`)."""
     rec = m.get('joint_stop') if isinstance(m, dict) else None
@@ -194,8 +257,47 @@ def module_joint_stop(m):
         bad = _off_the_stator(lo, hi, r_in, r_out, z0, z1)
         if bad:
             problems.append(bad)
-    block = _block(lo, hi, r_in, r_out, z0, z1, shape, MODULE_RECORD) if drawable else None
+    buttress = None
+    if drawable:
+        buttress, bad = _buttress_of(rec, (lo + hi) / 2.0, (hi - lo) / 2.0, r_out, z0)
+        if bad:
+            problems.append(bad)
+        lane = rec.get('lane_r_out')
+        if lane is not None and (_number(lane) is None or
+                                 abs(_number(lane) - r_out) > SUPPORT_AGREE_MM):
+            problems.append('it states the lane r %r, its block reaches r %.6g' % (lane, r_out))
+    block = _block(lo, hi, r_in, r_out, z0, z1, shape, MODULE_RECORD, buttress) \
+        if drawable else None
     return block, MODULE_RECORD, '; '.join(problems) if problems else None
+
+
+def _buttress_of(rec, centre, half, r_out, foot_z):
+    """(drawn buttress sector or None, problem or None) of a joint stop record whose block
+    reaches r_out with its foot at foot_z (`module_joint_stop`, EXO-965)."""
+    from .material import FLUSH_TOL_MM          # material imports this module
+    r_st = DOC_MODULE['stator_r']
+    z_st = DOC_MODULE['stator_z']
+    raw = rec.get('buttress')
+    over = r_out > r_st + FLUSH_TOL_MM
+    if raw is None:
+        return None, ('its block stands out to r %.6g mm past the stator\'s r %.6g with no '
+                      'buttress under it: the overhang is carried by nothing' % (r_out, r_st)
+                      if over else None)
+    sector, bad = support_sector(raw, centre)
+    if bad:
+        return None, 'its buttress is no solid: %s' % bad
+    if not over:
+        return sector, ('its buttress carries no overhang: the block ends at r %.6g mm, inside '
+                        'the stator\'s r %.6g' % (r_out, r_st))
+    bad = support_covers(sector, half, r_out, r_st)
+    if bad is None and abs(sector['z'][1] - foot_z) > FLUSH_TOL_MM:
+        bad = ('its top at z %.6g mm is off its block\'s foot at z %.6g'
+               % (sector['z'][1], foot_z))
+    if bad is None and (sector['z'][0] < z_st[0] - FLUSH_TOL_MM or
+                        sector['z'][1] > z_st[1] + FLUSH_TOL_MM):
+        bad = ('its z %.6g to %.6g mm leaves the stator wall (z %.6g to %.6g)'
+               % (sector['z'][0], sector['z'][1], z_st[0], z_st[1]))
+    return sector, None if bad is None else 'its buttress: %s' % bad
 
 
 def module_joint_stops(mods):
@@ -256,7 +358,8 @@ def stator_cm3(block):
     (a mass estimate)."""
     if block is None or block is DOC_JOINT_STOP_BLOCK:
         return STATOR_CM3
-    return STATOR_CM3 + (joint_stop_volume_mm3(block)
+    extra = joint_stop_volume_mm3(block['buttress']) if block.get('buttress') else 0.0
+    return STATOR_CM3 + (joint_stop_volume_mm3(block) + extra
                          - joint_stop_volume_mm3(DOC_JOINT_STOP_BLOCK)) / 1000.0
 
 

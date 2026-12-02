@@ -107,6 +107,18 @@ step 1, 2 or 5 has said why.
     not run into the module it turns on, the pairs meant to touch excepted
     (`R1 link runs into its own module`).
 
+Generator v5's stop supports (EXO-965): a block standing out past the stator's r 27 is carried
+by its module record's `buttress`, past its pad's radius by the stop block's `pad_ear` (both
+annular sectors on the block's centre, `checker.common.module.support_sector`): each must cover
+the block's arc and overhang, start on its part's edge (within FLUSH_TOL_MM), the buttress on
+the stator wall under the block's foot, the ear in the pad's z range; a block overhanging with
+no support, a support under no overhang and a `lane_r_out` that is not the block's r_out are
+step 5's (`R1 plan record invalid`). The ear is printed with its link: one body with the pad
+(two roles cut from one outline, `material.ONE_OUTLINE_ROLES`, join where they touch) and an
+interface the link must hold (d); the buttress is the stator's, tested in f and g with the
+module's other parts. The block's root still stands on its part: its attachment is measured on
+the pad alone (`common.stops.stop_attachment`).
+
 Measurements: `link_body.py` (numbers, no tolerance); run records: `run_records.py`.
 
 ## Implementation choices and their effects
@@ -146,6 +158,7 @@ Shared (checker.common), on which rule 1's verdict depends:
 | what is cut | the pad's bore and chord, the plate's actuator opening, the ribbon over the bore | the opening cut through a ribbon in the slab, holes and counterbores are not modelled |
 | proxies | straights in 40 mm boxes, arcs in 3 deg, stops in 10 deg sectors, pads in 15 deg, outlines simplified to 0.05 mm; GJK undecided after 80 steps counts as touching | approximations of the solids; no sampling anywhere in rule 1 |
 | ARC_AGREE_MM, ARC_DEGENERATE_MM | 1e-6 mm, 1e-9 | an arc is drawn from its three points unless its declared c, r agree |
+| supports (EXO-965) | a buttress and a pad ear drawn from their records, SUPPORT_AGREE_MM 1e-6 mm on the numbers they repeat | an overhang carried by nothing, a support off its part or narrower than its block, a lane that is not the block's radius fail step 5; no stored or gen-v4 plan has an overhang (their blocks end at r 27 and the pad's r 26) |
 
 ## Failure reasons
 

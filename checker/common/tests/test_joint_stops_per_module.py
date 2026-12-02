@@ -153,18 +153,70 @@ class AnyArc(unittest.TestCase):
         self.assertEqual(row['travel_state'], stops.BLOCKED)
 
 
+class Supports(unittest.TestCase):
+    """EXO-965: the buttress and pad ear records, read and checked (common.module
+    .support_sector, support_covers; common.stops.pad_ear) on a real generator v5 plan."""
+
+    def test_the_records_draw_and_cover(self):
+        arm = stored_arm('kuka_iiwa14', 'gen-v5')
+        self.assertEqual(arm.plan_problems(), [])
+        bt = arm.model.joint_stops[0]['buttress']
+        js = arm.model.joint_stops[0]
+        self.assertEqual((bt['r_in'], bt['r_out'], bt['z']), (27.0, 38.0, [-15.0, -4.0]))
+        self.assertAlmostEqual(bt['centre_deg'], js['centre_deg'], places=9)
+        ear, bad = stops.pad_ear(arm.dump['links'][0])
+        self.assertIsNone(bad)
+        self.assertEqual((ear['r_in'], ear['r_out'], ear['z']), (26.0, 38.0, [0.0, 8.0]))
+        for rec, why in (({'r_in': 27.0, 'r_out': 38.0, 'arc_deg': 0.0, 'z': [-1, 0]}, 'arc'),
+                         ({'r_in': 27.0, 'r_out': 20.0, 'arc_deg': 5.0, 'z': [-1, 0]}, 'radial'),
+                         ({'r_in': 27.0, 'r_out': 38.0, 'arc_deg': 5.0, 'z': [0, -1]}, 'axial'),
+                         ({'r_in': 'x', 'r_out': 38.0, 'arc_deg': 5.0, 'z': [0, 1]}, 'finite'),
+                         ('a buttress', 'record')):
+            self.assertIn(why, MOD.support_sector(rec, 0.0)[1])
+        sec = MOD.support_sector({'r_in': 27.0, 'r_out': 38.0, 'arc_deg': 10.0,
+                                  'z': [-15.0, -4.0]}, 100.0)[0]
+        self.assertIsNone(MOD.support_covers(sec, 5.0, 38.0, 27.0))
+        self.assertIn('narrower', MOD.support_covers(sec, 6.0, 38.0, 27.0))
+        self.assertIn('carried only to', MOD.support_covers(sec, 5.0, 39.0, 27.0))
+        self.assertIn('off its part', MOD.support_covers(dict(sec, r_in=28.0), 5.0, 38.0, 27.0))
+
+    def test_a_support_under_no_overhang_is_named(self):
+        d = stored_dump('kuka_iiwa14', 'gen-v5')
+        d['modules'][0]['joint_stop'].update(r_out=27.0, lane_r_out=27.0)
+        what = [p.what for p in arm_of(d).plan_problems()]
+        self.assertTrue(any('carries no overhang' in w for w in what), what)
+
+
 class StrongStop(unittest.TestCase):
     """A stop grown to r 33 (the stator's block a lug out of the shell), drawn as a plain sector
-    (a `strong` shape's tapered flanks are refused: AllOrNone)."""
+    (a `strong` shape's tapered flanks are refused: AllOrNone), its overhang carried by a
+    buttress down the stator wall and its link block's by a pad ear (EXO-965, generator v5's
+    lanes)."""
 
-    def strong(self):
+    def strong(self, supported=True):
         d = stored_dump('franka_panda', 'gen-v2')
         _arm, r0 = row_of(stored_dump('franka_panda', 'gen-v2'), 1, 'franka_panda')
         lo, hi = r0['urdf_lower_deg'], r0['urdf_upper_deg']
         a = (360.0 - (hi - lo)) / 2.0
         set_stops(d, 1, a, a, r0['sign'], lo, r_out=33.0, shape='plain')
         carrier(d, 1)['stop_block'].update(r_out=33.0, shape='plain')
+        if supported:
+            d['modules'][1]['joint_stop'].update(
+                lane_r_out=33.0, buttress={'r_in': 27.0, 'r_out': 33.0, 'arc_deg': a,
+                                           'z': [-10.0, -4.0]})
+            carrier(d, 1)['stop_block']['pad_ear'] = {'r_in': 26.0, 'r_out': 33.0,
+                                                      'arc_deg': a, 'z': [0.0, 8.0]}
         return d, lo, hi
+
+    def test_a_lug_carried_by_nothing_is_no_stop(self):
+        # EXO-965: the overhang past the stator's r 27 and the pad's r 26 carried by nothing
+        d, _lo, _hi = self.strong(supported=False)
+        arm, row = row_of(d, 1, 'franka_panda')
+        self.assertEqual(row['travel_state'], stops.NOT_SOLID)
+        self.assertIn('no pad ear', row['stop_problem'])
+        what = [p.what for p in arm.plan_problems()]
+        self.assertTrue(any('no buttress' in w for w in what), what)
+        self.assertTrue(any('no pad ear' in w for w in what), what)
 
     def test_engaged_and_held(self):
         d, lo, hi = self.strong()
@@ -392,8 +444,13 @@ class AttachedByAFace(unittest.TestCase):
     def test_flush_under_the_pad_but_beside_it_is_detached(self):
         d = stored_dump('kuka_iiwa14', 'round-4')
         pad_r = d['links'][0]['pad']['r']
-        d['links'][0]['stop_block'].update(r_in=pad_r + 1.0, r_out=pad_r + 4.0)   # z -3.6..0
-        row = arm_of(d, 'kuka_iiwa14').stops()[0]
+        sb = d['links'][0]['stop_block']
+        sb.update(r_in=pad_r + 1.0, r_out=pad_r + 4.0)   # z -3.6..0
+        row = arm_of(d, 'kuka_iiwa14').stops()[0]       # its overhang carried by nothing
+        self.assertEqual(row['travel_state'], stops.NOT_SOLID)
+        sb['pad_ear'] = {'r_in': pad_r, 'r_out': pad_r + 4.0, 'arc_deg': 2.0 * sb['half_deg'],
+                         'z': [0.0, 8.0]}               # an ear over it (EXO-965): the ear
+        row = arm_of(d, 'kuka_iiwa14').stops()[0]       # adds to a root, never replaces it
         self.assertLessEqual(row['attachment_mm']['gap'], 0.0)        # flush: z ranges meet
         self.assertEqual(row['attachment_mm']['contact_mm2'], 0.0)    # no face shared
         self.assertEqual(row['travel_state'], stops.DETACHED)

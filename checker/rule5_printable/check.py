@@ -30,7 +30,7 @@ from .information import report
 from .parts import Poses, printed_parts
 from .rings import counterbore_walls, insert_rings, mount_face_rings, rotor_pad_rings
 from .screw_heads import covered_heads
-from .stop_roots import joint_stop_root, link_stop_root, printed_stators
+from .stop_roots import link_roots, printed_stators, stator_roots
 from .web import plate_webs
 
 RULE = 5
@@ -98,7 +98,8 @@ REASONS = {
     'R5 plate or wall on a screw head': 'a solid in a screw head\'s volume that cannot be '
         'moved off it: of its own rigid body, or of another at every sampled angle',
     'R5 stop root chord under 3.0': 'a stop block\'s root (the link stop on its pad, the '
-        'joint stop on its stator) is narrower than STOP_ROOT_CHORD_MIN_MM',
+        'joint stop on its stator; the pad ear or buttress carrying its overhang) is narrower '
+        'than STOP_ROOT_CHORD_MIN_MM',
 }
 
 # ---- numbers this rule reports, each by part name (README "Numbers") ----
@@ -135,7 +136,7 @@ def check(arm):
                           not_checked=NOT_COVERED)
     poses = Poses(model, arm.stops())
     found = [(part, judge(part, poses)) for part in parts]
-    stators = [(st, [stop_root(st.name, joint_stop_root(st.block))])
+    stators = [(st, [stop_root(st.name, stator_roots(st.block))])
                for st in printed_stators(model)]
     failures = [r for _p, fs in found + stators for f in fs for r in f.reasons]
     unchecked = [r for _p, fs in found for f in fs for r in f.unchecked]
@@ -164,7 +165,7 @@ def judge(part, poses):
     if part.unreadable:
         return [Finding(unchecked=[why.not_on_modules(part)])]
     found = [outlines(part), section(part), bends(part),
-             stop_root(part.name, link_stop_root(part.record))]
+             stop_root(part.name, link_roots(part.record))]
     if part.not_placed:
         return found + [Finding(unchecked=[why.not_on_modules(part)])]
     if any(f.unchecked for f in found):
@@ -227,16 +228,21 @@ def bends(part):
                        b['segment'] for b in arcs if b['turn_deg'] > BEND_CAP_DEG]})
 
 
-def stop_root(name, root):
-    """A stop block's root chord (stop_roots: the link stop on its pad, the joint stop on its
-    stator) at least STOP_ROOT_CHORD_MIN_MM; nothing to judge without a block."""
-    if root is None:
+def stop_root(name, roots):
+    """Every stop root a part prints (stop_roots: the link stop on its pad, the joint stop on
+    its stator, and the pad ear or buttress carrying a block's overhang, EXO-965) at least
+    STOP_ROOT_CHORD_MIN_MM; nothing to judge without a block. The narrowest is the number."""
+    if not roots:
         return Finding()
+    root = min(roots, key=lambda r: r.chord_mm)
+    detail = {'stop_root': {'block': root.block, 'chord_mm': root.chord_mm,
+                            'root_r_mm': root.r_mm, 'half_deg': root.half_deg}}
+    if len(roots) > 1:
+        detail['stop_roots'] = [{'block': r.block, 'chord_mm': r.chord_mm, 'root_r_mm': r.r_mm,
+                                 'half_deg': r.half_deg} for r in roots]
     return Finding({'stop_root_chord_min_mm': root.chord_mm},
-                   [why.stop_root_under(name, root, STOP_ROOT_CHORD_MIN_MM)]
-                   if under(root.chord_mm, STOP_ROOT_CHORD_MIN_MM) else [],
-                   detail={'stop_root': {'block': root.block, 'chord_mm': root.chord_mm,
-                                         'root_r_mm': root.r_mm, 'half_deg': root.half_deg}})
+                   [why.stop_root_under(name, r, STOP_ROOT_CHORD_MIN_MM) for r in roots
+                    if under(r.chord_mm, STOP_ROOT_CHORD_MIN_MM)], detail=detail)
 
 
 def web(part, faces):

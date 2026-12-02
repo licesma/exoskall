@@ -5,13 +5,16 @@
     XL330 box) with the checker's own dimensions (checker.common.module.DOC_MODULE; the dump's
     module record is never read here), and its joint stop: the module's own block when its
     record has one (`joint_stop`, read and checked by checker.common.module.module_joint_stop:
-    `joint_stops`, `joint_stop_problems`; EXO-736), else the documented 15 deg sector;
+    `joint_stops`, `joint_stop_problems`; EXO-736), else the documented 15 deg sector; the
+    buttress its record draws under a block's overhang past the stator (part role 'buttress',
+    EXO-965);
   * per planned link, on body ia + 1 (the rotor of the module its pad sits on): the rotor side
     (pad as annular pieces round the bore, cut by the pad chord when it has an outline; the
-    fused top; the link stop; the four rotor M3 heads), the swept ribbon (checker.common.ribbon,
-    starting where its centre line leaves the bore), the landing plate (outline simplified to
-    OUTLINE_TOL_MM less the actuator opening, convex pieces) and the three insert M3 heads under
-    the plate;
+    fused top; the link stop and the pad ear its record draws over a block's overhang past the
+    pad, role 'pad_ear', EXO-965; the four rotor M3 heads), the swept ribbon
+    (checker.common.ribbon, starting where its centre line leaves the bore), the landing plate
+    (outline simplified to OUTLINE_TOL_MM less the actuator opening, convex pieces) and the
+    three insert M3 heads under the plate;
   * the end link (gen-v2 on), when planned and on a rotor: the rotor side of a link plus its
     mount block (the dumped convex pieces over the mount's z range).
 A link is placed by MEASURED geometry, not by its labels a / b (`locate`): its pad on the
@@ -70,7 +73,7 @@ from .module import (DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R,
 from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pieces,
                       sector_pieces)
 from .ribbon import bore_skip, ribbon_pieces
-from .stops import has_numbers
+from .stops import has_numbers, pad_ear
 from .transforms import IDENTITY, col, dot, frame_of, mul, norm, sub, xf
 from .validate import (END_LINK, LINK, PLACED_ON_TOL_RAD, SAME_DIRECTION_TOL_RAD, UNREADABLE,
                        Problem, finite, frame_problem, plan_problems)
@@ -259,6 +262,12 @@ class Model(object):
                 sector_pieces(js['centre_deg'], js['half_deg'], js['r_in'], js['r_out'],
                               js['z'][0], js['z'][1])],
                 i, 'joint_stop'))
+            bt = js.get('buttress')
+            if bt:                            # EXO-965: the stator material under its overhang
+                self._add(Part('%s.buttress' % lab, body, [
+                    Prim('prism', pc, F[0], F[1]) for pc in
+                    sector_pieces(bt['centre_deg'], bt['half_deg'], bt['r_in'], bt['r_out'],
+                                  bt['z'][0], bt['z'][1])], i, 'buttress'))
         for L in self.links:
             if not isinstance(L, dict) or L.get('status') != 'planned':
                 continue
@@ -430,6 +439,12 @@ class Model(object):
                 Prim('prism', pc, FA[0], FA[1]) for pc in
                 sector_pieces(sb['centre_deg'], sb['half_deg'], sb['r_in'], sb['r_out'],
                               sb['z'][0], sb['z'][1])], ia, 'link_stop'))
+            ear = pad_ear(L)[0]
+            if ear:                           # EXO-965: the pad grown over the block's arc
+                self._add(Part('%s.pad_ear' % name, body, [
+                    Prim('prism', pc, FA[0], FA[1]) for pc in
+                    sector_pieces(ear['centre_deg'], ear['half_deg'], ear['r_in'],
+                                  ear['r_out'], ear['z'][0], ear['z'][1])], ia, 'pad_ear'))
         heads = []
         for a in rh['angles_deg']:
             hc = (rh['radius'] * math.cos(math.radians(a)),
@@ -500,9 +515,10 @@ class Model(object):
         EXO-651: two records of one name shared their exemptions)?"""
         return frozenset((id(pa), id(pb))) in self.exempt_parts
 
-    def module_parts(self, i, roles=('stator', 'xl330', 'joint_stop')):
+    def module_parts(self, i, roles=('stator', 'xl330', 'joint_stop', 'buttress')):
         """Module i's own parts (on its stator body i) of the given roles, found by module
-        index and part role (never by a display label)."""
+        index and part role (never by a display label); the buttress under a joint stop's
+        overhang is the stator's (EXO-965)."""
         return [p for p in self.body_parts[i] if p.joint == i and p.role in roles]
 
     def placement_of(self, L):

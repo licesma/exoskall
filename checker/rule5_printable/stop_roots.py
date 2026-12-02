@@ -10,11 +10,16 @@ The narrowest chord of a block's root is at its inner radius r_in: 2 r_in sin(h)
 width (at most 90 deg: past a half turn the root is as wide as the circle), from the drawn
 numbers. `PrintedStator` is a module's stator as a printed part of the plan: its name, the
 module, the block it carries.
+
+EXO-965 (generator v5's lanes): a block standing out past its part is carried by printed
+material, the stator's buttress or the pad's ear (checker.common.module.support_sector,
+checker.common.stops.pad_ear); each is part of the stator or the link and meets it on a face
+whose narrowest chord is at its inner radius, the same 2 r sin(h) (`support_root`).
 """
 import collections
 import math
 
-from ..common.stops import stop_block_problem
+from ..common.stops import pad_ear, stop_block_problem
 
 Root = collections.namedtuple('Root', 'block chord_mm r_mm half_deg')
 PrintedStator = collections.namedtuple('PrintedStator', 'name index block source')
@@ -49,3 +54,27 @@ def printed_stators(model):
     the documented one), named '<module>.stator' after the model's unique module names."""
     return [PrintedStator('%s.stator' % model.mod_names[i], i, model.joint_stops[i],
                           model.joint_stop_sources[i]) for i in range(model.n)]
+
+
+def support_root(what, sector):
+    """The Root of a block's support (a buttress on the stator wall, a pad ear on its pad's rim)
+    where it meets its part, or None without one."""
+    if not sector:
+        return None
+    return Root(what, root_chord_mm(sector['half_deg'], sector['r_in']), sector['r_in'],
+                sector['half_deg'])
+
+
+def link_roots(record):
+    """The roots a planned link (or the end link) prints: its stop block's on the pad and its
+    pad ear's on the pad's rim, those it has."""
+    return [r for r in (link_stop_root(record), support_root('pad ear', pad_ear(record)[0]))
+            if r is not None]
+
+
+def stator_roots(block):
+    """The roots a module's printed stator carries: its joint stop's and its buttress's."""
+    if block is None:
+        return []
+    return [r for r in (joint_stop_root(block), support_root('buttress', block.get('buttress')))
+            if r is not None]

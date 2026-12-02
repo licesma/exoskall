@@ -201,6 +201,15 @@ class Fixtures(unittest.TestCase):
                 n += 1
         self.assertGreater(n, 80)
 
+    def test_gen_v5_dumps_are_the_stored_ones(self):
+        import gzip
+        fx = os.path.join(CHECKER, 'common', 'tests', 'fixtures', 'dumps_gen_v5')
+        man = json.loads(read(os.path.join(fx, 'MANIFEST.json')))
+        self.assertEqual(len(man['files']), 7)
+        for name, rec in man['files'].items():
+            with gzip.open(os.path.join(fx, name + '.gz'), 'rb') as fh:
+                self.assertEqual(hashlib.sha256(fh.read()).hexdigest(), rec['sha256'], name)
+
     def test_gen_v2_dumps_are_the_stored_ones(self):
         import gzip
         fx = os.path.join(CHECKER, 'common', 'tests', 'fixtures', 'dumps_gen_v2')
