@@ -77,7 +77,10 @@ STEP 2, HOME (`reach.find_home`). Per joint, z_j = 0, or the nearest URDF limit 
 outside the limits [l_j, u_j]; the box H_j = the piece of S_j inside [l_j, u_j] (modulo turns)
 nearest z_j; the URDF zero moved into H_j. If the device's parts meet there, home is the first
 collision-free shape on rings of HOME_STEP_DEG around it (HOME_DIRECTIONS directions each, seed
-SEED_HOME, out to HOME_MAX_DEG; each point moved into H). The card reports `home_source`,
+SEED_HOME, out to HOME_MAX_DEG; each point moved into H) that is also a pose the robot itself
+can take: inside its URDF limits and, where a robot model exists, free of its own collisions
+(`reach.robot_can_take`; EXO-880: gen-v3 Panda passed 24 of 24 from a home moved 38.86 deg that
+the robot's model rejected). The card reports `home_source`,
 `home_moved_deg` (Euclidean, from the zero) and `home_moved_max_deg`. No free shape found: FAIL
 `R4 the device collides with itself at home`, value 0; a joint whose stops never meet its
 limits (H_j empty): FAIL `R4 a joint's stops never meet its URDF limits`, value 0.
@@ -271,7 +274,7 @@ they replace). CHEAP: the rule's tests run in about 160 s.
   the FAIL (no assumed self-collision share).
 - YAM's mesh set without the gripper counts as a model, its gap reported.
 - Home moved off a contact is intended (device collisions only lower rule 4); the card says so
-  first (`home_note`, `home_moved_deg`).
+  first (`home_note`, `home_moved_deg`). The moved home is a pose the robot can take (EXO-880).
 
 ## Open (owner)
 

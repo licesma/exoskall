@@ -5,10 +5,13 @@ joint 2 at 14 deg scored 0.962 shape by shape; the real share was 0.077).
   find_home         step 2. The URDF zero (a joint whose zero lies outside its URDF limits
                     takes the nearest limit), moved into the box the device and the robot share
                     (each joint's stop interval inside its URDF limits). If the device collides
-                    there, the nearest collision-free shape: rings of HOME_STEP_DEG around it,
-                    HOME_DIRECTIONS seeded directions each, first free one (nearest to that
-                    resolution). The card says which was used and how far it moved. None when
-                    no free shape is found, or a joint's stops never meet its URDF limits.
+                    there, the nearest collision-free shape that is also a pose the robot itself
+                    can take (inside its URDF limits and, where a robot model exists, free of
+                    the robot's own collisions: EXO-880, Panda passed from a home its own model
+                    rejects): rings of HOME_STEP_DEG around it, HOME_DIRECTIONS seeded
+                    directions each, first such one (nearest to that resolution). The card says
+                    which was used and how far it moved. None when no such shape is found, or a
+                    joint's stops never meet its URDF limits.
   travel_from_home  each joint turned alone from home, both ways, until its own two bodies meet
                     (exact: contacts.turning). Bodies k and k + 1 move against each other by
                     joint k alone, so a contact between them blocks every shape beyond it
@@ -97,16 +100,30 @@ def find_home(device, robot, contacts, s):
         return _home(zero, URDF_ZERO, zero, device, robot, None, [])
     touching = contacts.all_at(zero)
     rnd = stream(s.seed_home)
+    robot_refused = 0
     for ring in range(1, int(math.ceil(s.home_max_deg / s.home_step_deg)) + 1):
         for _k in range(s.home_directions):
             u = [rnd.gauss(0.0, 1.0) for _j in zero]
             n = math.sqrt(sum(x * x for x in u)) or 1.0
             q = nearest([z + ring * s.home_step_deg * x / n for z, x in zip(zero, u)], ivs)
-            if contacts.at(q) is None:
-                return _home(q, NEAREST_FREE, zero, device, robot, met, touching)
+            if contacts.at(q) is not None:
+                continue
+            if not robot_can_take(robot, q):
+                robot_refused += 1
+                continue
+            return _home(q, NEAREST_FREE, zero, device, robot, met, touching)
     return Home(None, None, None, None, [], met, touching,
                 'the device collides at the URDF zero (%s) and at every shape tried within %g '
-                'deg of it' % (met, s.home_max_deg))
+                'deg of it%s' % (met, s.home_max_deg, '' if not robot_refused else
+                                 ' that the robot itself can take (%d shapes free for the '
+                                 'device were poses the robot cannot take)' % robot_refused))
+
+
+def robot_can_take(robot, q):
+    """Is shape q (deg) a pose the robot itself can take: inside its URDF limits (whole turns
+    allowed on a joint under one turn) and, where a robot collision model exists, free of the
+    robot's own collisions? A moved home must be one (EXO-880)."""
+    return robot.in_limits(q) and (robot.collision is None or not robot.collision.collides(q))
 
 
 def _home(q, source, zero, device, robot, met, touching):

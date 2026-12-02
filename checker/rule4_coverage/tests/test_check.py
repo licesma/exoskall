@@ -10,12 +10,13 @@ import json
 import math
 import os
 import random
+import shutil
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from checker.common.arm import DEFAULT_CORPUS, urdf_path_of
+from checker.common.arm import DEFAULT_CORPUS, REPO, urdf_path_of
 from checker.common.collision import Prim
 from checker.common.flange import flange_link, tool_direction
 from checker.common.model import collides, envelope_hits, pair_name
@@ -520,6 +521,56 @@ class Findings(unittest.TestCase):
         arm = edited(r_out=21.1)                                   # 0.05 mm: under the 0.1 mm
         self.assertFalse(arm.stops()[1]['solids_meet'])            # collision tolerance
         self.assertTrue(Device(arm).stops[1].free)
+
+    def test_R4_35_a_model_with_no_pair_to_test_is_no_model(self):
+        # Codex EXO-877 item 7 (partial.py): SO-101 meshes on two adjacent chain links (zero
+        # eligible pairs) counted as a partial model, so 10 colliding targets decided a FAIL;
+        # the same tally without a model is NOT CHECKED
+        from checker.common.robot_collision import LINK_FILES, chain_links
+        d = tempfile.mkdtemp(prefix='r4_pairless_')
+        self.addCleanup(shutil.rmtree, d)
+        arm = stored_arm('so101', robot_meshes=d)
+        chain = chain_links(arm.urdf, arm.entry)
+        stl = sorted(f for f in os.listdir(mesh_dir('so101')) if f.endswith('.stl'))[0]
+        shutil.copy(os.path.join(mesh_dir('so101'), stl), os.path.join(d, 'p.stl'))
+        with open(os.path.join(d, LINK_FILES), 'w') as fh:
+            json.dump(dict((ln, ['p.stl']) for ln in chain[:2]), fh)
+        robot = Robot(arm)
+        self.assertFalse(robot.has_model)
+        self.assertIn('no pair of links it can test', robot.collision_source)
+        t = Tally()
+        for k in range(100):
+            t.add(Target([0.0], None), Outcome(COVERED if k < 90 else COLLIDING, None, None))
+        r = decide(arm, robot, t, CHEAP)
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NO_ROBOT_MODEL]))
+
+    def test_R4_36_a_moved_home_is_a_pose_the_robot_can_take(self):
+        # Codex EXO-877 item 8 (home_robot.py): gen-v3 Panda's home moved 38.86 deg off a
+        # contact to a shape its own collision model rejects, and passed 24 of 24 from there
+        from checker.rule4_coverage.reach import find_home, robot_can_take
+        from types import SimpleNamespace
+        with open(os.path.join(REPO, 'scores', 'gen-v3__criteria-v0__scorer-3', 'dumps',
+                               'franka_panda.plan.json')) as fh:
+            arm = arm_of(json.load(fh), 'franka_panda')
+        device, robot = Device(arm), Robot(arm)
+        contacts = Contacts(arm.model, CHEAP.resolution_mm, CHEAP.coarse_mm)
+        first = find_home(device, robot, contacts, CHEAP)
+        self.assertEqual(first.source, NEAREST_FREE)
+        self.assertAlmostEqual(first.moved_deg, 38.86, places=2)
+
+        def at(q, p):
+            return max(abs(a - b) for a, b in zip(q, p)) < 1e-9
+        robot.collision = SimpleNamespace(collides=lambda q: at(q, first.q))
+        self.assertFalse(robot_can_take(robot, first.q))
+        moved = find_home(device, robot, contacts, CHEAP)
+        self.assertEqual(moved.source, NEAREST_FREE)
+        self.assertFalse(at(moved.q, first.q))
+        self.assertTrue(robot_can_take(robot, moved.q))
+        self.assertIsNone(contacts.at(moved.q))
+        robot.collision = SimpleNamespace(collides=lambda q: True)    # the robot takes none
+        none = find_home(device, robot, contacts, CHEAP)
+        self.assertIsNone(none.q)
+        self.assertIn('poses the robot cannot take', none.why)
 
     def test_R4_33_planner_claims_and_rule_1_are_not_read(self):
         a = cheap_check('piper')

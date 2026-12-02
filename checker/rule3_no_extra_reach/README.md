@@ -81,6 +81,12 @@ R3B_SAMPLES draws from the seeded stream R3B_SEED, each joint uniform and indepe
 free of the device's own collisions, the share the robot model (COMPLETE, PARTIAL or
 UNAVAILABLE) finds free of its own collisions, with up to R3B_WITNESSES poses where it is not
 (WITNESS_DECIMALS). The result says what the share is conditioned on (`conditioned_on`, CONDITIONED_ON).
+The robot model is UNAVAILABLE, named, for a mesh that cannot be read, a mesh scale that is not
+three finite non-zero numbers, a malformed or null folder record, or no pair of links it can
+test (checker.common.robot_collision); PARTIAL when it leaves a body out (a file absent, a link
+the folder's file map leaves out while the URDF gives it geometry, a degenerate piece lost). An
+error inside 3b is reported in it (`why`), never raised past the 3a verdict (EXO-880: a
+two-number mesh scale turned YAM's 3a PASS into ERROR).
 
 ## Constants
 

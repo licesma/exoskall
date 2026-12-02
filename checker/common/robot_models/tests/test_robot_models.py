@@ -107,7 +107,9 @@ class Chains(unittest.TestCase):
                 shutil.copy(os.path.join(mesh_dir('kuka_iiwa14'), f), d)
         self.assertEqual([ln for ln, found, _a in chain_files('kuka_iiwa14', d) if found], [])
         urdf, entry = arm('kuka_iiwa14')
-        self.assertEqual(robot_model(urdf, entry, d), (None, 'not computed, needs robot meshes'))
+        rm, why = robot_model(urdf, entry, d)           # meshes given, none found: named
+        self.assertIsNone(rm)
+        self.assertTrue(why.startswith(UNAVAILABLE) and 'no pair of links' in why, why)
 
     def test_kuka_model_from_links_json(self):
         urdf, entry = arm('kuka_iiwa14')
@@ -166,6 +168,39 @@ class FolderRecords(unittest.TestCase):
             rm, why = robot_model(urdf, entry, self.folder('franka_panda', DISABLED_PAIRS, text))
             self.assertIsNone(rm, text)
             self.assertTrue(why.startswith('%s: %s' % (UNAVAILABLE, DISABLED_PAIRS)), why)
+
+    def test_a_null_record_is_no_record(self):
+        # EXO-880 (Codex lib_loader.py): a disabled_pairs.json of JSON null was read as no file,
+        # testing the pair the maker disables (20 eligible pairs became 21)
+        for key, name in (('franka_panda', DISABLED_PAIRS), ('kuka_iiwa14', LINK_FILES)):
+            urdf, entry = arm(key)
+            rm, why = robot_model(urdf, entry, self.folder(key, name, 'null'))
+            self.assertIsNone(rm, key)
+            self.assertTrue(why.startswith('%s: %s: JSON null' % (UNAVAILABLE, name)), why)
+
+    def test_a_file_map_key_that_is_no_link(self):
+        urdf, entry = arm('kuka_iiwa14')
+        with open(os.path.join(mesh_dir('kuka_iiwa14'), LINK_FILES)) as fh:
+            files = json.load(fh)
+        files['spelling_error'] = ['link_1.stl']
+        rm, why = robot_model(urdf, entry, self.folder('kuka_iiwa14', LINK_FILES,
+                                                        json.dumps(files)))
+        self.assertIsNone(rm)
+        self.assertIn('spelling_error not a link of the URDF', why)
+
+    def test_a_file_map_cannot_make_a_left_out_body_complete(self):
+        # EXO-880 (Codex lib_loader.py): Panda's eight arm meshes with a links.json naming them
+        # loaded COMPLETE although the hand the URDF fixes to link8 is still absent
+        urdf, entry = arm('franka_panda')
+        plain, _s = robot_model(urdf, entry, mesh_dir('franka_panda'))
+        self.assertTrue(plain.partial)
+        files = dict(('panda_link%d' % k, ['link%d.stl' % k]) for k in range(8))
+        rm, source = robot_model(urdf, entry, self.folder('franka_panda', LINK_FILES,
+                                                          json.dumps(files)))
+        self.assertTrue(rm.partial)
+        self.assertIn('panda_hand', rm.unmapped)
+        self.assertIn('gives no file: ', source)
+        self.assertEqual(len(rm._pairs()), len(plain._pairs()))
 
     def test_no_other_arm_declares_one(self):
         self.assertEqual([k for k in VENDORED if os.path.isfile(

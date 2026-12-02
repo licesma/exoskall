@@ -165,8 +165,13 @@ def extra_modules(arm):
 
 
 def result(arm, verdict, reasons, joints=(), faults=(), r3b_samples=software.R3B_SAMPLES):
-    """The RuleResult: numbers per corpus joint, 3b and the joint report as information."""
-    r3b = software.robot_also_reaches(arm, joints, r3b_samples)
+    """The RuleResult: numbers per corpus joint, 3b and the joint report as information. 3b
+    is information: an error there is reported in it, never raised past the 3a verdict."""
+    try:
+        r3b = software.robot_also_reaches(arm, joints, r3b_samples)
+    except Exception as e:                  # information must never block the verdict (EXO-880)
+        r3b = {'computed': False, 'share_robot_also_reaches': None,
+               'why': 'not computed, an error in 3b: %s: %s' % (type(e).__name__, e)}
     numbers = {'joints_passing': sum(1 for (_n, row), f in zip(joints, faults)
                                      if row is not None and f is None),
                'joints_total': len(joints),

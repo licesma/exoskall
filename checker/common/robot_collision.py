@@ -19,20 +19,29 @@ Measured, not assumed (EXO-653, after Codex EXO-642):
     mesh set leaves out, and a mesh set that leaves chain links out is marked `partial` (the
     links in `missing`, the absent files in `missing_files`) rather than taken as whole;
   * a mesh file that cannot be read (not an STL, a vertex that is not three finite numbers,
-    no triangles) makes the mesh model unavailable: `robot_model` returns (None, 'robot model
-    unavailable: ...'), never an exception.
+    no triangles), or a mesh scale that is not three finite non-zero numbers, makes the mesh
+    model unavailable: `robot_model` returns (None, 'robot model unavailable: ...'), never an
+    exception;
+  * a convex piece that vanishes when eroded by the collision tolerance (a flat or degenerate
+    piece: it can never meet anything) is lost, named in `lost_pieces`; a chain link that loses
+    every piece has no geometry (in `missing`), and any lost piece makes the model `partial`;
+  * a model with no pair of links it can test (fewer than two links at least two apart in the
+    chain, less the maker's disabled pairs) tells nothing: it is no model (unusable, `why`),
+    whatever its parts (EXO-880: two adjacent SO-101 links decided a FAIL as a model).
 
 What a model folder may add (EXO-794; checker.common.robot_models):
   * LINK_FILES (`links.json`, {URDF link: [STL file, ...]}, metres, each in its link's own
     frame): the files to use for each link instead of the names the URDF's <mesh> elements
     give, for a URDF whose own geometry the checker cannot read (KUKA iiwa: cylinders, glTF,
-    OBJ); a link it does not list has no mesh;
+    OBJ); a link it does not list has no mesh, and when the URDF gives that link geometry the
+    model is `partial` (`unmapped`: a map cannot make a body the folder leaves out, Panda's
+    hand, complete); a key that is no URDF link makes the model unavailable;
   * DISABLED_PAIRS (`disabled_pairs.json`, {"source": text, "pairs": [[link, link], ...]}):
     pairs of chain links its MAKER documents as never checked (Franka's SRDF disables
     panda_link5 x panda_link7: its padded collision meshes overlap at the default pose), each
     file citing its source; those pairs are never tested.
-Either file malformed (not JSON of that shape, a link off the chain, no source) makes the model
-unavailable, named, never silently ignored.
+Either file malformed (not JSON of that shape, JSON null, a link off the chain, no source)
+makes the model unavailable, named, never silently ignored.
 
 Rule 3's software half (the share of device poses the robot also reaches without hitting
 itself; reported, not a verdict) and rule 4 (robot targets drawn where the robot does not hit
@@ -67,20 +76,25 @@ DISABLED_PAIRS = 'disabled_pairs.json'    # a model folder's maker-documented un
 
 def _folder_json(mesh_dir, name):
     """The parsed JSON file `name` of a model folder, or None when it has none; MeshError
-    when it is not JSON."""
+    when it is not JSON, or is JSON null (a file that says nothing is not an absent file:
+    EXO-880, a null disabled_pairs.json re-enabled the pair it disables)."""
     p = os.path.join(mesh_dir, name)
     if not os.path.isfile(p):
         return None
     try:
         with open(p) as fh:
-            return json.load(fh)
+            rec = json.load(fh)
     except ValueError as e:
         raise MeshError('%s: not JSON (%s)' % (name, e))
+    if rec is None:
+        raise MeshError('%s: JSON null, not a record' % name)
+    return rec
 
 
-def link_files(mesh_dir):
+def link_files(mesh_dir, urdf=None):
     """{URDF link: [file name, ...]} from the folder's LINK_FILES, or None when it has none;
-    MeshError unless it is an object of lists of plain file names."""
+    MeshError unless it is an object of lists of plain file names whose keys are links of the
+    URDF (when given)."""
     files = _folder_json(mesh_dir, LINK_FILES)
     if files is None:
         return None
@@ -88,6 +102,9 @@ def link_files(mesh_dir):
             isinstance(v, list) and all(isinstance(f, str) and f and os.path.basename(f) == f
                                         for f in v) for v in files.values()):
         raise MeshError('%s: not {URDF link: [file name, ...]}' % LINK_FILES)
+    unknown = sorted(k for k in files if urdf is not None and k not in urdf.links)
+    if unknown:
+        raise MeshError('%s: %s not a link of the URDF' % (LINK_FILES, ', '.join(unknown)))
     return files
 
 
@@ -115,6 +132,25 @@ def disabled_pairs(mesh_dir, chain):
                                                            ' - '.join(chain)))
         out.add(frozenset(p))
     return out, source
+
+
+def _has_geometry(el):
+    """Does a URDF <link> element carry any <collision> or <visual> geometry?"""
+    return el is not None and any(g.find('geometry') is not None
+                                  for tag in ('collision', 'visual') for g in el.findall(tag))
+
+
+def _scale(text, link, filename):
+    """A <mesh> scale as three finite non-zero numbers ('1 1 1' when absent); MeshError
+    otherwise (EXO-880: a two-number scale raised IndexError in rule 3)."""
+    try:
+        sc = tuple(float(v) for v in (text or '1 1 1').split())
+    except ValueError:
+        sc = ()
+    if len(sc) != 3 or not all(math.isfinite(v) and v != 0.0 for v in sc):
+        raise MeshError('%s of %s: mesh scale %r is not three finite non-zero numbers'
+                        % (filename, link, text))
+    return sc
 
 
 def chain_links(urdf, entry):
@@ -195,6 +231,8 @@ class RobotModel(object):
                 self.why = 'link %s has no collision geometry' % ln
                 break
             self.prims[ln] = ps
+        if self.why is None and len(chain) < 3:
+            self.why = 'no pair of links it can test (a chain of %d links)' % len(chain)
         self.usable = self.why is None
 
     def _body_prims(self, urdf, ln, is_base):
@@ -347,47 +385,67 @@ class RobotMeshModel(object):
         self.names = list(entry['arm_joints'])
         chain = chain_links(urdf, entry)
         self.links, self.missing, self.missing_files, self.pieces = [], [], [], {}
+        self.unmapped, self.lost_pieces = [], {}
         self.position = {}
         self.unreadable = None
         self.link_files, self.disabled, self.disabled_source = None, set(), None
         try:
-            self.link_files = link_files(mesh_dir)
+            self.link_files = link_files(mesh_dir, urdf)
             self.disabled, self.disabled_source = disabled_pairs(mesh_dir, chain)
         except MeshError as e:
             self.unreadable = str(e)
             chain = []
         for k, ln in enumerate(chain):
-            meshes = self._body_meshes(urdf, ln, mesh_dir, k == 0, self.link_files)
-            present = [m for m in meshes if os.path.isfile(m[0])]
-            self.missing_files += [os.path.basename(m[0]) for m in meshes if m not in present]
-            if not present:
-                self.missing.append(ln)
-                continue
             try:
+                meshes = self._body_meshes(urdf, ln, mesh_dir, k == 0, self.link_files,
+                                           self.unmapped)
+                present = [m for m in meshes if os.path.isfile(m[0])]
+                self.missing_files += [os.path.basename(m[0]) for m in meshes
+                                       if m not in present]
+                if not present:
+                    self.missing.append(ln)
+                    continue
                 tris = self._triangles(present)
             except (MeshError, OSError, struct.error) as e:
                 self.unreadable = str(e)
                 break
+            pieces = self._pieces(tris)
+            lost = sum(1 for p in pieces if p.ero is None)
+            if lost:
+                self.lost_pieces[ln] = '%d of %d' % (lost, len(pieces))
+            pieces = [p for p in pieces if p.ero is not None]
+            if not pieces:
+                self.missing.append(ln)               # every piece degenerate: no geometry
+                continue
             self.links.append(ln)
             self.position[ln] = k
-            self.pieces[ln] = self._pieces(tris)
-        self.partial = bool(self.missing or self.missing_files)
-        self.usable = self.unreadable is None and len(self.links) >= 2
+            self.pieces[ln] = pieces
+        self.partial = bool(self.missing or self.missing_files or self.unmapped or
+                            self.lost_pieces)
+        self.why = self.unreadable or (None if self._pairs() else
+                                       'no pair of links it can test (%d links with geometry, '
+                                       'none two apart in the chain outside the disabled '
+                                       'pairs)' % len(self.links))
+        self.usable = self.why is None
         self.baseline = self._baseline() if self.usable else set()
 
     @staticmethod
-    def _body_meshes(urdf, ln, mesh_dir, is_base, files=None):
+    def _body_meshes(urdf, ln, mesh_dir, is_base, files=None, unmapped=None):
         """[(file path, T chain-link-from-mesh, scale)] of chain link ln's rigid body: per link
         of `rigid_group`, its collision meshes, else its visual ones; with a folder's
         LINK_FILES map (`files`), the files it lists for that link instead (metres, the link's
-        own frame)."""
+        own frame), and a link of the body the map leaves out while the URDF gives it geometry
+        is appended to `unmapped`. MeshError for a mesh scale that is not three finite
+        non-zero numbers."""
         out = []
         for gl, T in rigid_group(urdf, ln, follow_parents=is_base):
+            el = urdf.links.get(gl)
             if files is not None:
+                if gl not in files and _has_geometry(el) and unmapped is not None:
+                    unmapped.append(gl)
                 out += [(os.path.join(mesh_dir, fn), T, (1.0, 1.0, 1.0))
                         for fn in files.get(gl, [])]
                 continue
-            el = urdf.links.get(gl)
             for tag in ('collision', 'visual'):
                 found = []
                 for g in ([] if el is None else el.findall(tag)):
@@ -396,8 +454,8 @@ class RobotMeshModel(object):
                     if m is None:
                         continue
                     R, xyz = _origin(g)
-                    sc = tuple(float(v) for v in (m.get('scale') or '1 1 1').split())
                     fn = os.path.basename(m.get('filename'))
+                    sc = _scale(m.get('scale'), gl, fn)
                     found.append((os.path.join(mesh_dir, fn), _posed(T, R, xyz), sc))
                 if found:
                     out += found
@@ -486,7 +544,7 @@ def robot_model(urdf, entry, mesh_dir=None):
     that cannot be read gives (None, 'robot model unavailable: ...'); a partial mesh set is
     used and said to be partial (the model's `partial`, and the source text).
     Source: score_arm.robot_model."""
-    rm, source = None, None
+    rm, source, mesh_why = None, None, None
     if mesh_dir:
         rm = RobotMeshModel(urdf, entry, mesh_dir)
         if rm.unreadable:
@@ -496,10 +554,17 @@ def robot_model(urdf, entry, mesh_dir=None):
                   % (mesh_dir, ', '.join(rm.missing) or 'none'))
         if rm.partial:
             source += '; PARTIAL: files absent: %s' % (', '.join(rm.missing_files) or 'none')
+            if rm.unmapped:
+                source += '; links the URDF gives geometry and %s gives no file: %s' % (
+                    LINK_FILES, ', '.join(rm.unmapped))
+            if rm.lost_pieces:
+                source += '; degenerate pieces lost: %s' % ', '.join(
+                    '%s %s' % kv for kv in sorted(rm.lost_pieces.items()))
         if rm.disabled:
             source += '; never tested (the maker\'s): %s (%s)' % (', '.join(sorted(
                 ' x '.join(sorted(p)) for p in rm.disabled)), rm.disabled_source)
         if not rm.usable:
+            mesh_why = 'the meshes in %s: %s' % (mesh_dir, rm.why)
             rm = None
     if rm is None:
         pm = RobotModel(urdf, entry)
@@ -508,5 +573,7 @@ def robot_model(urdf, entry, mesh_dir=None):
             if pm.partial:
                 source += '; PARTIAL: left out: %s' % '; '.join(pm.missing)
     if rm is None:
+        if mesh_why:
+            return None, '%s: %s' % (UNAVAILABLE, mesh_why)
         return None, 'not computed, needs robot meshes'
     return rm, source

@@ -902,6 +902,33 @@ class PerJointStops(unittest.TestCase):
         self.assertEqual(sorted(m for m, c in failing(r)), ['A2', 'A4', 'A6'])
         self.assertEqual(set(c for _m, c in failing(r)), set([OVERTRAVEL]))
 
+    def test_R3_52_a_malformed_mesh_scale_leaves_3a_alone(self):
+        # Codex EXO-877 item 7 (lib_scale.py): scale="1 1" on YAM's base mesh turned 3a's PASS
+        # into ERROR (IndexError in the robot model); now 3b is unavailable, named
+        base = stored_arm('yam', 'gen-v2')
+        with open(base.urdf_path) as fh:
+            text = fh.read()
+        u = os.path.join(tempfile.mkdtemp(prefix='r3_scale_'), 'yam.urdf')
+        with open(u, 'w') as fh:
+            fh.write(text.replace('filename="assets/base.stl" scale="1 1 1"',
+                                  'filename="assets/base.stl" scale="1 1"'))
+        arm = arm_of(judged_against(stored_dump('yam', 'gen-v2'), u), 'yam', urdf_path=u,
+                     robot_meshes=mesh_dir('yam'))
+        r = judge(arm, 4)
+        self.assertEqual((r.verdict, r.codes), (PASS, []))
+        b = r.information['3b']
+        self.assertEqual((b['computed'], b['robot_model']), (False, software.UNAVAILABLE))
+        self.assertIn('mesh scale', b['why'])
+        # an error inside 3b itself is reported there, never raised past 3a
+        saved = software.draw
+        software.draw = lambda *a: 1 / 0
+        try:
+            r = judge(stored_arm('yam', 'gen-v2', robot_meshes=mesh_dir('yam')), 4)
+        finally:
+            software.draw = saved
+        self.assertEqual((r.verdict, r.codes), (PASS, []))
+        self.assertIn('ZeroDivisionError', r.information['3b']['why'])
+
     def test_R3_51_a_joint_stop_in_the_bearing_seat_holds_nothing(self):
         # Codex EXO-877 item 3 (st_stops.py): A2's joint stop at r 19.5 to 21.04 stands in the
         # bearing seat (r 21.05), on no stator material; it passed 3a
