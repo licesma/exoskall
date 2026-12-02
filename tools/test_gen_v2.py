@@ -394,12 +394,20 @@ _rows = []
 for rng_deg in (180.0, 330.0, 332.0, 340.0, 350.0):
     a_, b_ = g.stop_arcs(math.radians(rng_deg))
     _rows.append((rng_deg, math.degrees(a_), math.degrees(b_)))
-ok('EXO-672 cap: under 330 deg the stator keeps its 15 deg block and the link stop takes the '
-   'rest; above, both blocks are (360 - range) / 2 (%s); one turn reaches %.1f deg (floor %.1f)'
-   % (', '.join('%.0f: %.1f/%.1f' % r_ for r_ in _rows), math.degrees(g.max_limited_range()),
-      _fl), abs(_rows[0][1] - 15.0) < 1e-9 and abs(_rows[0][2] - 165.0) < 1e-9
-   and abs(_rows[2][1] - 14.0) < 1e-9 and abs(_rows[2][2] - 14.0) < 1e-9
+_m = g.STOP_ARC_MAX_DEG
+ok('EXO-672 cap: the stator keeps the module\'s drawn %.4f deg block up to 320 deg of travel, '
+   'the link stop takes the rest; above, both blocks are (360 - range) / 2 (%s); one turn '
+   'reaches %.1f deg (floor %.1f)' % (_m, ', '.join('%.0f: %.1f/%.1f' % r_ for r_ in _rows),
+                                      math.degrees(g.max_limited_range()), _fl),
+   abs(_rows[0][1] - _m) < 1e-9 and abs(_rows[0][2] - (180.0 - _m)) < 1e-9
+   and abs(_rows[1][1] - 15.0) < 1e-9 and abs(_rows[2][1] - 14.0) < 1e-9
+   and abs(_rows[2][2] - 14.0) < 1e-9
    and abs(math.degrees(g.max_limited_range()) - (360.0 - 2.0 * _fl)) < 1e-9)
+_r5 = g.stop_root_r(math.radians(5.0))
+ok('EXO-672 cap: a 5 deg link stop has its root moved out to r %.3f, where its chord is the '
+   '%.2f mm print minimum (r 20: 1.745 mm)' % (_r5, g.STOP_MIN_CHORD_MM),
+   abs(2.0 * _r5 * math.sin(math.radians(2.5)) - g.STOP_MIN_CHORD_MM) < 1e-9
+   and g.stop_root_r(math.radians(30.0)) == g.STOP_R_IN)
 _pj = {'name': 'pj', 'lower': math.radians(-166.0031), 'upper': math.radians(166.0031)}
 _lp = g.limited_joint(_pj, 1)
 _gap = [g.stop_gap(_lp, _pj['lower']), g.stop_gap(_lp, _pj['upper']),
@@ -407,15 +415,19 @@ _gap = [g.stop_gap(_lp, _pj['lower']), g.stop_gap(_lp, _pj['upper']),
 ok('EXO-672 cap: Panda\'s 332 deg joint is no longer capped: the stops touch exactly at '
    '-166.0031 and +166.0031 deg (gaps %.1e, %.1e) and clear at 0' % tuple(_gap[:2]),
    not _lp['capped'] and abs(_gap[0]) < 1e-9 and abs(_gap[1]) < 1e-9 and _gap[2] > 0.0)
-_old = g.STOP_ARC_FLOOR_DEG
+_old = (g.STOP_ARC_FLOOR_DEG, g.STOP_ARC_MAX_DEG)
 try:
-    g.STOP_ARC_FLOOR_DEG = 15.0
+    g.STOP_ARC_FLOOR_DEG, g.STOP_ARC_MAX_DEG = 15.0, 15.0
     _l15 = g.limited_joint(_pj, 1)
-    ok('EXO-672 cap: STOP_ARC_FLOOR_DEG = 15 gives back the 330 deg cap (both blocks 15 deg)',
+    _l15b = g.limited_joint({'name': 'h', 'lower': -math.pi / 2.0, 'upper': math.pi / 2.0}, 1)
+    ok('EXO-672 cap: STOP_ARC_FLOOR_DEG = STOP_ARC_MAX_DEG = 15 give back EXO-208 exactly '
+       '(the 330 deg cap, the 15 deg stator block on a 180 deg joint)',
        _l15['capped'] and abs(math.degrees(_l15['range']) - 330.0) < 1e-9
-       and abs(_l15['stop_half'] - 7.5) < 1e-9)
+       and abs(_l15['stop_half'] - 7.5) < 1e-9
+       and abs(math.degrees(_l15b['joint_stop_arc']) - 15.0) < 1e-9
+       and abs(_l15b['stop_half'] - 82.5) < 1e-9)
 finally:
-    g.STOP_ARC_FLOOR_DEG = _old
+    g.STOP_ARC_FLOOR_DEG, g.STOP_ARC_MAX_DEG = _old
 
 # a plan is sized end to end with the per-joint stop fields (10a835c passed them to
 # sweep_route, which refused the keyword: every plan crashed and no fast test planned)
@@ -429,6 +441,18 @@ except Exception as e_:
 ok('EXO-672 cap: an arm with capped and narrowed stops is sized end to end by plan_at '
    '(iiwa 14, joints of 340 and 350 deg)', _p1 is not None and _p1['stops']
    and all('joint_stop_arc' in v for v in _p1['stops'].values()), _e1)
+if _p1 is not None:
+    _ss = s.stop_strength(_p1)
+    _strong = [r_['joint'] for r_ in _ss if r_['shape'] == 'strong']
+    _nb = dict((b_.name.split('.')[0], b_) for body in RG.bodies(_p1) for b_ in body
+               if b_.name.endswith('.jointstop'))
+    _F1 = RG._frame_mm(_p1, 'A1')
+    ok('EXO-672 strong stop: on iiwa 14 the joints whose plain block is under a safety factor '
+       'of 2 get the strong stop (%s), their stator lug drawn to r %.0f in the range gate'
+       % (', '.join(_strong), g.STOP_STRONG_R),
+       'A1' in _strong and all(r_['sf_built'][0] >= r_['sf_plain'][0] for r_ in _ss)
+       and abs(max(math.hypot(*RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[:2])
+                   for p_ in _nb['A1'].pts) - g.STOP_STRONG_R) < 1e-6)
 
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):

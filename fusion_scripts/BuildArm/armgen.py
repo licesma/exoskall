@@ -1376,6 +1376,12 @@ def stop_block_points(ang, half, pad_r, r_in=STOP_R_IN, step=0.5):
 # STOP_ARC_FLOOR_DEG = 15.0 gives back the 330 deg cap to the bit. Strength at narrow arcs
 # is not proven (EXO-550): `sweepgen.stop_strength` reports it, information only.
 STOP_ARC_FLOOR_DEG = 5.0
+# EXO-672 (owner, 2026-12-01: the joint module is an output of the generator): where Fable's
+# strength estimate (EXO-550) puts the plain block under its safety factor, the joint gets the
+# STRONG stop, "v2": the stop lane grown to this radius on both blocks (the stator's joint stop
+# as a lug out of the stator shell, the link stop as a lug past the rotor pad), tapered flanks.
+# A new stator print for that joint; the bearing and the actuator are unchanged.
+STOP_STRONG_R = 33.0
 
 
 def stop_arc_floor():
@@ -1392,14 +1398,29 @@ def max_limited_range():
 MAX_LIMITED_RANGE = max_limited_range()     # at import; the code reads max_limited_range()
 
 
+# EXO-672 (EXO-550's rule, Codex EXO-739, coordinator): the stator block is the module's own
+# block AS DRAWN (JOINT_STOP_MEASURED_ARC, 19.9993 deg) up to 320 deg of travel, and the two
+# blocks are equal above it: a = min(STOP_ARC_MAX_DEG, (360 - W) / 2), b = 360 - W - a. It is
+# stronger everywhere than EXO-208's 15 deg block. STOP_ARC_MAX_DEG = 15.0 with
+# STOP_ARC_FLOOR_DEG = 15.0 gives back EXO-208's blocks and the 330 deg cap exactly.
+STOP_ARC_MAX_DEG = math.degrees(JOINT_STOP_MEASURED_ARC)
+# The floor is a printed CHORD as well as an angle: the link block's root (STOP_R_IN, r 20)
+# moves out until the block's chord there is STOP_MIN_CHORD_MM (5 deg: r 20.63).
+STOP_MIN_CHORD_MM = 1.80
+
+
 def stop_arcs(rng):
     """EXO-672: (a, b) rad, the stator's joint stop arc and the link stop arc for a travel of
-    `rng` (already capped). Under the old cap: a = JOINT_STOP_ARC and b the rest, today's
-    blocks; over it: a = b = (2*pi - rng) / 2."""
-    if rng <= TWO_PI - 2.0 * JOINT_STOP_ARC + LINK_STOP_B_TOL:
-        return JOINT_STOP_ARC, TWO_PI - JOINT_STOP_ARC - rng
-    a = (TWO_PI - rng) / 2.0
-    return a, a
+    `rng` (already capped): a = min(STOP_ARC_MAX_DEG, (2*pi - rng) / 2), b = the rest."""
+    a = min(math.radians(STOP_ARC_MAX_DEG), (TWO_PI - rng) / 2.0)
+    return a, TWO_PI - rng - a
+
+
+def stop_root_r(arc):
+    """EXO-672: the link stop's root radius for a block of `arc` rad: STOP_R_IN, moved out
+    until the block's chord there is STOP_MIN_CHORD_MM."""
+    s = math.sin(arc / 2.0)
+    return STOP_R_IN if s <= 0.0 else max(STOP_R_IN, STOP_MIN_CHORD_MM / (2.0 * s))
 
 
 def capped_joint(joint):
@@ -1489,6 +1510,7 @@ def limited_joint(joint, axis_sign=1, pad_r=ROTOR_PAD_R, stop_h=STOP_H):
         'urdf_lower': urdf_lower, 'urdf_upper': urdf_upper,
         'urdf_range': urdf_upper - urdf_lower, 'capped': capped, 'cap_why': cap_why,
         'max_range': max_limited_range(), 'stop_arc_floor_deg': STOP_ARC_FLOOR_DEG,
+        'stop_arc_max_deg': STOP_ARC_MAX_DEG, 'stop_r_in': stop_root_r(b),
         'joint_stop_arc': a_js, 'joint_stop_mid': JOINT_STOP_MID,
         'joint_stop_lo_deg': math.degrees(JOINT_STOP_MID - a_js / 2.0),
         'joint_stop_hi_deg': math.degrees(JOINT_STOP_MID + a_js / 2.0),

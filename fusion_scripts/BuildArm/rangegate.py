@@ -299,7 +299,8 @@ def _box(name, F, box):
                        for z in (z0, z1)])
 
 
-def _stop_pieces(name, F, ang, half, pad_r, h):
+def _stop_pieces(name, F, ang, half, pad_r, h, r_in=None):
+    r_in = g.STOP_R_IN if r_in is None else r_in
     out = []
     lo, hi = ang - half, ang + half
     n = max(1, int(math.ceil((hi - lo) / 30.0)))
@@ -308,7 +309,7 @@ def _stop_pieces(name, F, ang, half, pad_r, h):
         a1 = math.radians(lo + (hi - lo) * (k + 1) / n)
         pts = []
         for a in (a0, (a0 + a1) / 2.0, a1):
-            for r in (g.STOP_R_IN, pad_r):
+            for r in (r_in, pad_r):
                 for z in (-h, 0.0):
                     pts.append(_to_world(F, (r * math.cos(a), r * math.sin(a), z)))
         # the outer arc bulges past its chord by r (1 - cos(span/4)) between the samples
@@ -443,6 +444,9 @@ def bodies(plan):
         js = JOINT_STOP if a_js is None else (
             math.degrees(g.JOINT_STOP_MID - a_js / 2.0),
             math.degrees(g.JOINT_STOP_MID + a_js / 2.0)) + JOINT_STOP[2:]
+        r_js = ((plan.get('stops') or {}).get(lab) or {}).get('joint_stop_r_out')
+        if r_js:
+            js = js[:3] + (r_js,) + js[4:]       # EXO-672: the strong stop's lug
         B[k].append(_sector('%s.jointstop' % lab, F, *js))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
@@ -456,8 +460,9 @@ def bodies(plan):
         r = L.get('route')
         st = (plan.get('stops') or {}).get(a)
         if st:
-            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], L['pad_r'],
-                                 st.get('stop_h', g.STOP_H))
+            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'],
+                                 st.get('stop_r_out') or L['pad_r'], st.get('stop_h', g.STOP_H),
+                                 st.get('stop_r_in'))
         B[k] += _rotor_heads(a, F)
         if r is not None:
             B[k] += _ribbon_pieces(L['name'], F, r)
@@ -474,8 +479,9 @@ def bodies(plan):
         B[k] += _rotor_heads(a, F)
         st = E.get('stop')
         if st:
-            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'], E['pad_r'],
-                                 st.get('stop_h', g.STOP_H))
+            B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'],
+                                 st.get('stop_r_out') or E['pad_r'], st.get('stop_h', g.STOP_H),
+                                 st.get('stop_r_in'))
         if E.get('tool'):
             B[k].append(Hull('%s.tool' % E['name'], [_to_world(F, c) for c in E['tool']['corners']]))
         z0, z1 = E['mount_z']

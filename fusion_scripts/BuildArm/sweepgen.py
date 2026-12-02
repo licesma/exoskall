@@ -536,7 +536,8 @@ ROUTE_MEMO_MAX = 4096           # square routes kept per process (EXO-526: the s
 def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
                 landings=LANDINGS, plate_check=True, share=None, window=None,
-                joint_stop_arc=None, stop_r_out=None, joint_stop_r_out=None, stop_shape=None):
+                joint_stop_arc=None, stop_r_out=None, joint_stop_r_out=None, stop_shape=None,
+                stop_r_in=None):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
     shallow copy of the same answer, or raises the same refusal (EXO-526). `window` (the
     joint's travel the stop was sized for, EXO-608), `joint_stop_arc` (the stator's block,
@@ -2742,6 +2743,7 @@ def joint_stops(spec, joints, links, signs):
         links = list(links) + [('end', spec_joints(spec)[-1]['label'], None, g.ROTOR_PAD_R,
                                 None)]
     windows = spec.get('stop_windows') or {}
+    levers = _stop_levers(spec, joints)
     for name, a, b, pad_r, width in links:
         if a not in spec['limited'] or a not in by_label:
             continue
@@ -2754,9 +2756,17 @@ def joint_stops(spec, joints, links, signs):
             jw['lower'], jw['upper'] = window_in_limits(windows[a], jw['lower'], jw['upper'],
                                                         jd['name'])
         lj = g.limited_joint(jw, signs[a], pad_r)
+        # EXO-672: the strong stop where the plain block is under STOP_SAFETY (EXO-550)
+        weak = min(math.degrees(lj['joint_stop_arc']), 2.0 * lj['stop_half'])
+        demand = STOP_FORCE_N * levers.get(a, 0.0) / 1000.0 + STOP_TORQUE_NM
+        strong = STOP_STRONG and _break_nm(STOP_BREAK_PLAIN, weak)[0] < STOP_SAFETY * demand
         out[a] = {'stop_angle': lj['stop_angle'], 'stop_half': lj['stop_half'],
                   'stop_h': lj['stop_h'], 'window': (lj['lower'], lj['upper']),
                   'joint_stop_arc': lj['joint_stop_arc'],      # EXO-672: per joint
+                  'stop_shape': 'strong' if strong else 'plain',
+                  'stop_r_in': lj['stop_r_in'],        # EXO-672: the printed chord's root
+                  'stop_r_out': g.STOP_STRONG_R if strong else pad_r,
+                  'joint_stop_r_out': g.STOP_STRONG_R if strong else g.MODULE_R,
                   'stop_why': ('EXO-204/EXO-208: sized from %s\'s URDF limits %+.4f .. '
                                '%+.4f rad (range %.4f rad = %.3f deg) beside the module\'s '
                                '%.3f deg joint stop, axis_sign %+d; built as ONE block of '
@@ -2802,6 +2812,28 @@ STOP_BREAK_V2 = ((5.0, 6.5, 12.0), (7.0, 16.0, 23.0), (10.0, 27.0, 30.0), (14.0,
                  (15.0, 41.0, 41.0))
 
 
+STOP_STRONG = True       # EXO-672: give the strong stop (armgen.STOP_STRONG_R) to every joint
+                         # whose plain block is under STOP_SAFETY; False: plain blocks only
+
+
+def _stop_levers(spec, joints):
+    """{label: mm} the chain length from each arm joint's origin through the later ones to
+    the mount link's origin at q = 0: an upper bound on the lever a push at the flange has
+    about that joint (EXO-550's demand)."""
+    by_child = dict((jd['child'], nm) for nm, jd in joints.items() if jd.get('child'))
+    js = spec_joints(spec)
+    pts = [g.joint_world_pose(j['name'], joints, by_child)[0] for j in js]
+    tip = spec.get('mount_link') or spec.get('tip_link')
+    if tip:
+        pts.append(link_world_frame(tip, joints, by_child)[1])
+    out = {}
+    for k, j in enumerate(js):
+        out[j['label']] = 1000.0 * sum(math.sqrt(sum((pts[i + 1][c] - pts[i][c]) ** 2
+                                                     for c in range(3)))
+                                       for i in range(k, len(pts) - 1))
+    return out
+
+
 def _break_nm(tab, arc_deg):
     """(lowest, highest) break torque for a block of `arc_deg`, linear between Fable's arcs
     (held at the end values outside them: a block over 15 deg is read as 15)."""
@@ -2837,7 +2869,12 @@ def stop_strength(plan):
         b = 2.0 * st['stop_half']
         weak = min(a, b)
         bp, bv = _break_nm(STOP_BREAK_PLAIN, weak), _break_nm(STOP_BREAK_V2, weak)
-        out.append({'joint': j['label'], 'name': j.get('name'), 'joint_stop_arc_deg': a,
+        shape = st.get('stop_shape', 'plain')
+        built = bv if shape == 'strong' else bp
+        out.append({'joint': j['label'], 'name': j.get('name'), 'shape': shape,
+                    'r_out': st.get('stop_r_out'), 'sf_built': [built[0] / demand,
+                                                              built[1] / demand],
+                    'joint_stop_arc_deg': a,
                     'link_stop_arc_deg': b, 'weaker_deg': weak, 'lever_mm': lever,
                     'demand_nm': demand, 'break_plain_nm': list(bp), 'break_v2_nm': list(bv),
                     'sf_plain': [bp[0] / demand, bp[1] / demand],
@@ -3748,9 +3785,10 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     out = {'name': 'end_%s' % lab, 'a': lab, 'joint': last['name'], 'tip_link': tip,
            'mount_link': tip, 'mount_link_why': spec.get('mount_link_why'),
            'pad_r': R, 'pad_z': [0.0, g.ROTOR_PAD_T],
-           'stop': None if st is None else {'stop_angle': st['stop_angle'],
-                                            'stop_half': st['stop_half'],
-                                            'stop_h': st['stop_h'], 'stop_why': st['stop_why']},
+           'stop': None if st is None else dict(
+               (k_, st[k_]) for k_ in ('stop_angle', 'stop_half', 'stop_h', 'stop_why',
+                                       'joint_stop_arc', 'stop_shape', 'stop_r_out',
+                                       'joint_stop_r_out', 'stop_r_in') if k_ in st),
            'index': None if st is not None else {
                'angle_deg': 0.0, 'kind': 'a notch on the pad rim at module +X, read against '
                'the stator\'s mark at the URDF zero; the pad is keyed to the rotor (EXO-370)'},
@@ -3925,6 +3963,10 @@ def setback(spec, combo, slides, plan):
     return None
 
 
+WINDOW_PLACE = False         # EXO-672: place capped windows by the stop-only bound before the
+                             # search (place_windows); False: centred on the URDF range (Codex
+                             # EXO-739: at 350 deg placing buys at most 0.15 points, and a
+                             # window chosen before the links can put a stop in a ribbon)
 WEDGE_STEP_DEG = 10.0        # EXO-672: a joint of a full turn or more: where its 330 deg window
                              # may start, every this many degrees round the turn
 WEDGE_SLACK_STEP_DEG = 5.0   # ... a joint between 330 and 360 deg: its window slides inside the
@@ -4121,7 +4163,12 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     _DEADLINE[0] = search_deadline
     spec0 = spec
     try:
-        spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
+        if WINDOW_PLACE:
+            spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
+        else:
+            search['wedges'] = {'placed': False, 'why': 'WINDOW_PLACE False: every capped '
+                                'window is centred on its URDF range (Codex EXO-739: placing '
+                                'it buys at most 0.15 points at 350 deg)'}
     except BudgetExceeded:
         search['wedges'] = {'stopped': 'budget: the symmetric windows are kept'}
     finally:
@@ -4318,11 +4365,13 @@ def plan_data(plan):
         carriers[E['a']] = E['name']
     def jstop(lab):
         # EXO-672: the stator's own joint stop, per module (its arc is per joint now)
-        a_ = (plan['stops'].get(lab) or {}).get('joint_stop_arc', g.JOINT_STOP_ARC)
+        st_ = plan['stops'].get(lab) or {}
+        a_ = st_.get('joint_stop_arc', g.JOINT_STOP_ARC)
         mid = math.degrees(g.JOINT_STOP_MID)
         return {'centre_deg': mid, 'arc_deg': math.degrees(a_),
                 'lo_deg': mid - math.degrees(a_) / 2.0, 'hi_deg': mid + math.degrees(a_) / 2.0,
-                'r_in': g.JOINT_STOP_R_IN, 'r_out': g.MODULE_R, 'z': list(g.JOINT_STOP_Z),
+                'r_in': g.JOINT_STOP_R_IN, 'r_out': st_.get('joint_stop_r_out', g.MODULE_R),
+                'shape': st_.get('stop_shape', 'plain'), 'z': list(g.JOINT_STOP_Z),
                 'frame': 'module (stator side), at q = 0'}
     out['modules'] = [{'label': lab, 'joint': plan['names'][lab],
                        'joint_stop': jstop(lab),
@@ -4384,7 +4433,8 @@ def plan_data(plan):
                         'frame': 'module a'},
                    stop_block=None if not st else {
                        'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
-                       'r_in': g.STOP_R_IN, 'r_out': r['pad_r'], 'z': [-st['stop_h'], 0.0],
+                       'r_in': st.get('stop_r_in', g.STOP_R_IN), 'r_out': st.get('stop_r_out', r['pad_r']),
+                       'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
                        'frame': 'module a at q = 0'},
                    plate={'R': plate_R, 'origin': w_pt(r['numbers']['t_ab']),
                           'z': [g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z],
@@ -4404,7 +4454,8 @@ def plan_data(plan):
             'pad': {'r': E['pad_r'], 'z': list(E['pad_z']), 'frame': 'module a'},
             'stop_block': None if not st else {
                 'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
-                'r_in': g.STOP_R_IN, 'r_out': E['pad_r'], 'z': [-st['stop_h'], 0.0],
+                'r_in': st.get('stop_r_in', g.STOP_R_IN), 'r_out': st.get('stop_r_out') or E['pad_r'],
+                'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
                 'frame': 'module a at q = 0'},
             'mount': {'outline_xy': [list(p) for p in E['mount_ring']],
                       'pieces_xy': [[list(p) for p in pc] for pc in E['mount_pieces']],
