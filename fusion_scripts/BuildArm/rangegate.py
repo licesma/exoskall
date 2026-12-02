@@ -447,7 +447,13 @@ def bodies(plan):
         r_js = ((plan.get('stops') or {}).get(lab) or {}).get('joint_stop_r_out')
         if r_js:
             js = js[:3] + (r_js,) + js[4:]       # EXO-672: the strong stop's lug
-        B[k].append(_sector('%s.jointstop' % lab, F, *js))
+        # EXO-672: a wide stator block (equal arcs: 90 deg on a 180 deg joint) in pieces of at
+        # most 30 deg, so the sagitta pad stays under 0.25 mm (one 90 deg hull was padded 2 mm
+        # past r 27 and touched the outgoing ribbon at home)
+        npc = max(1, int(math.ceil((js[1] - js[0]) / 30.0 - 1e-9)))
+        for ip in range(npc):
+            B[k].append(_sector('%s.jointstop' % lab, F, js[0] + (js[1] - js[0]) * ip / npc,
+                                js[0] + (js[1] - js[0]) * (ip + 1) / npc, *js[2:]))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
         if L.get('route') is None:
