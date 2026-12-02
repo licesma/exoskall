@@ -842,6 +842,41 @@ class SharedCode(unittest.TestCase):
         self.assertAlmostEqual(grams, 0.2, places=6)
 
 
+class FixRoundExo880(unittest.TestCase):
+    """The final Codex check (EXO-877) and its fix round (EXO-880)."""
+
+    def test_R5_49_a_head_freed_only_inside_the_devices_own_travel(self):
+        # Codex EXO-877 item 9 (mat_heads.py): Unitree Z1's insert head under link_23's ribbon is
+        # freed by turning joint3 to -9.5 deg; with the stops of joints 3 and 4 narrowed to a
+        # 0.0001 deg travel round the reference pose the head can never be freed, yet the
+        # sweep swapped in the robot's whole range and still freed it
+        from checker.common.module import DOC_JOINT_STOP_BLOCK
+        from checker.rule5_printable.parts import Poses
+        base = stored_result('unitree_z1')
+        cover = base.information['parts']['link_45']['heads_freed_by_turning'][0]
+        self.assertEqual(cover['freed'], {'link_23.ribbon': ('joint3', -9.5)})
+        d = stored_dump('unitree_z1')
+        arm = arm_of(d, 'unitree_z1')                    # its records, to find them by module
+        ref = Poses(arm.model, arm.stops()).reference_deg
+        width = 0.0001
+        for k in (2, 3):                                  # the joints between the two bodies
+            L = [x for x in d['links'] if arm.model.link_module(x)[0] == k][0]
+            sign = arm.model.axis_sign[k]
+            L['stop_block']['centre_deg'] = DOC_JOINT_STOP_BLOCK['centre_deg'] - sign * (
+                ref[k] - 180.0)
+            L['stop_block']['half_deg'] = (360.0 - width - 2.0 * DOC_JOINT_STOP_BLOCK[
+                'half_deg']) / 2.0
+        arm = arm_of(d, 'unitree_z1')
+        held = arm.stops()[2]['held_travel_deg']
+        self.assertAlmostEqual(held[1] - held[0], width, places=9)
+        poses = Poses(arm.model, arm.stops())
+        self.assertEqual(poses.swept(2, 5.0), [(held[0] + held[1]) / 2.0])
+        r = check(arm)
+        self.assertEqual(r.verdict, FAIL)
+        self.assertEqual([x.text.split(':')[0] for x in found(r, HEAD)], ['link_45'])
+        self.assertIn('link_23.ribbon', found(r, HEAD, 'link_45')[0].text)
+
+
 class OneSolid(unittest.TestCase):
 
     def test_R5_31_measurement_and_collision_see_one_boundary(self):

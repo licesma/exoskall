@@ -2,7 +2,9 @@
 
 `load_arm(dump_path, corpus_path, key)` reads the corpus entry, the arm's URDF (the path the
 corpus names, relative to the repository the corpus sits in) and the plan dump, then:
-  * refuses a dump whose arm_joints are not the corpus entry's (a different arm: ValueError);
+  * refuses a dump whose arm_joints are not the corpus entry's (a different arm: ValueError),
+    and one whose `units` are not the millimetres and degrees every adapter states
+    (checker.common.dump.UNITS: DumpError, a ValueError; EXO-880);
   * compares the dump's urdf_sha256 with the URDF file and states the result in
     `urdf_identity` (URDF_MATCHES, URDF_HASH_MISSING, URDF_HASH_MISMATCH, URDF_NOT_HASHED) with
     its sentence `urdf_identity_why`: only URDF_MATCHES shows the plan was made for the URDF it
@@ -35,7 +37,7 @@ import gzip
 import json
 import os
 
-from .dump import has_geometry, load_dump, schema_records
+from .dump import DumpError, has_geometry, load_dump, schema_records, units_problem
 from .model import Model
 from .robot_collision import robot_model
 from .robot_models import mesh_dir
@@ -68,6 +70,8 @@ class LoadedArm(object):
         if dump.get('arm_joints') and list(dump['arm_joints']) != names:
             raise ValueError('the dump\'s arm joints %r are not the corpus entry\'s %r'
                              % (dump['arm_joints'], names))
+        if units_problem(dump):
+            raise DumpError(units_problem(dump))
         dump.setdefault('arm_joints', names)          # scorer-3 does the same
         self.dump, self.urdf, self.entry = dump, urdf, entry
         self.key = entry['key']

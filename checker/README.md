@@ -43,7 +43,9 @@ draw the end link yet (Codex EXO-596), so nothing judged here is buildable as is
 are approximate (fillets, labels and counterbores are not modelled; overlaps under 0.1 mm are
 not counted), and the sampled rules (2's posed axes, 3's software half, 4) are samples, not
 certificates. What the planner says about its own plan (its failure list, module record,
-coverage estimate, claimed mount frame, labels) is never trusted (`checker/common/dump.py`).
+coverage estimate, claimed mount frame, labels) is never trusted (`checker/common/dump.py`). A
+dump whose `units` are not the millimetres and degrees every adapter states is refused, not
+loaded (`checker.common.dump.UNITS`).
 
 ## Layout
 

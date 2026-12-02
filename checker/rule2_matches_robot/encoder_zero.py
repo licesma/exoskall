@@ -24,8 +24,11 @@ from ..common.stops import (BLOCKED, DETACHED, FREE, HELD, NOT_ENGAGED, NOT_SOLI
 from ..common.validate import finite
 from .finding import Finding
 
-INDEX_FEATURE = 'notch on the pad rim'   # the one index feature a plan may carry (gen-v3's
-                                         # end link `index` kind; read against the stator)
+INDEX_FEATURE = 'a notch on the pad rim'   # the one index feature a plan may carry: its
+                                           # `index` kind begins with these words (gen-v3's
+                                           # end link; read against the stator). Words that
+                                           # merely hold them ('no notch on the pad rim is
+                                           # cut') are no notch (EXO-880)
 FOUR_POSITIONS = ('the link goes on the rotor in any of its four M3 positions, 90 deg apart '
                   '(exo-joint.md, EXO-370): the zero must also be confirmed on the built arm')
 
@@ -116,13 +119,13 @@ def notch_reference(arm, i):
 
 
 def notch_problem(index):
-    """None when an index record is a supported physical feature (its kind names INDEX_FEATURE)
-    at a finite angle, else what it lacks."""
+    """None when an index record is a supported physical feature (its kind begins with
+    INDEX_FEATURE) at a finite angle, else what it lacks."""
     if not isinstance(index, dict):
         return 'not a record (%r)' % (index,)
     kind = index.get('kind')
-    if not isinstance(kind, str) or INDEX_FEATURE not in kind:
-        return 'its kind %r is not a %s' % (kind, INDEX_FEATURE)
+    if not isinstance(kind, str) or not kind.startswith(INDEX_FEATURE):
+        return 'its kind %r is not %s' % (kind, INDEX_FEATURE)
     if finite(index.get('angle_deg')) is None:
         return 'its angle %r is not a finite number' % (index.get('angle_deg'),)
     return None

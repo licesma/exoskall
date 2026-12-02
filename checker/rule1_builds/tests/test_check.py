@@ -623,6 +623,19 @@ class ReviewFaults(RuleOneTest):
         d['solve'] = d['seed'] = d['failures'] = None
         self.assertNotChecked(judge(d), 'R1 run record missing', 'seed or solve')
 
+    def test_R1_68_an_emptied_seed_record_says_nothing(self):
+        # Codex EXO-877 item 5 (mat_seed.py): gen-v0 Unitree Z1, rescued by the adapter's seed;
+        # its seed record replaced by {} turned the FAIL into a PASS
+        for seed in ({}, {'crash_without_seed': False}, {'events': []}):
+            d = stored_dump('unitree_z1')
+            d['seed'] = seed
+            r = judge(d)
+            self.assertNotChecked(r, 'R1 run record missing', 'seed')
+            self.assertEqual(r.information['provenance']['rescued'], None, seed)
+        d = stored_dump('yam')                                   # a native plan says so
+        self.assertEqual(sorted(d['seed']), ['crash_without_seed', 'events'])
+        self.assertPasses(judge(d))
+
     def test_R1_56_the_budget_is_not_judged_a_killed_run_is(self):
         # 61 s of CPU against a budget of 60: the clock is information
         d = stored_dump('yam')

@@ -29,6 +29,10 @@ unknown, never "native"; the budget is information, a plan not returned is a fai
 
 PLAN_STATUSES = ('complete', 'partial')     # the statuses of a dump that holds a plan
 RUN_RECORDS = ('seed', 'solve')             # what the adapter writes on every run that starts
+SEED_FIELDS = ('crash_without_seed', 'events')   # what its seed record always says (every
+                                            # stored dump, gen-v0 to round 4): a seed record
+                                            # without them says nothing (EXO-880: an emptied
+                                            # record turned a rescued plan into a PASS)
 SEED_CRASH_WHERE = 'first module seed'      # the adapter's failure record of its own seed
 UNKNOWN = 'unknown'
 
@@ -40,16 +44,18 @@ def holds_a_plan(dump):
 
 
 def missing_records(dump):
-    """The run records (RUN_RECORDS) the dump lacks: without them nothing says how the plan
-    was made."""
-    return [k for k in RUN_RECORDS if not isinstance(dump.get(k), dict)]
+    """The run records (RUN_RECORDS) the dump lacks, a seed record without its SEED_FIELDS
+    counted as lacking: without them nothing says how the plan was made."""
+    return [k for k in RUN_RECORDS if not isinstance(dump.get(k), dict) or (
+        k == 'seed' and any(f not in dump[k] for f in SEED_FIELDS))]
 
 
 def rescued_by_seed(dump):
     """True when the seed record says the adapter seeded the first module (gen-v0 first_hint,
-    EXO-524): either of its two fields; None when there is no seed record."""
+    EXO-524): either of its two fields; None when there is no seed record, or one without its
+    SEED_FIELDS (it says nothing either way)."""
     seed = dump.get('seed')
-    if not isinstance(seed, dict):
+    if not isinstance(seed, dict) or any(f not in seed for f in SEED_FIELDS):
         return None
     return bool(seed.get('crash_without_seed') or seed.get('events'))
 

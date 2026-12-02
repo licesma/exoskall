@@ -207,6 +207,19 @@ class Notch(unittest.TestCase):
             self.assertTrue(starts(r, NO_REFERENCE, 'A1 '), index)
             self.assertEqual(r.verdict, 'fail', index)       # a 2b failure fails the rule
 
+    def test_R2_53_words_that_hold_the_name_are_no_notch(self):
+        # Codex EXO-877 item 6 (st_stops.py): gen-v2 YAM link_12 with no stop and the index
+        # kind 'no notch on the pad rim is cut' passed 2b; the kind must begin with the feature
+        for kind, ok in (('no notch on the pad rim is cut', False),
+                         ('there is not a notch on the pad rim', False),
+                         ('a notch on the pad rim', True),
+                         ('a notch on the pad rim at module +X, read against the stator\'s mark '
+                          'at the URDF zero; the pad is keyed to the rotor (EXO-370)', True)):
+            d = stored_dump('yam', 'gen-v2')
+            d['links'][0].update(stop_block=None, index={'angle_deg': 0.0, 'kind': kind})
+            r = checked(d)
+            self.assertEqual(starts(r, NO_REFERENCE, 'A1 '), not ok, kind)
+
     def test_a_valid_notch_beside_a_stop_that_misses(self):
         d = stored_dump('yam', 'gen-v2')
         d['end_link']['index'] = dict(PAD_NOTCH)

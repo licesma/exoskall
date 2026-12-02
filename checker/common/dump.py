@@ -69,6 +69,10 @@ from .validate import DUMP, END_LINK, INVALID, LINK, MISSING, MODULE, Problem
 
 FORMAT = 'exo-plan-dump/1'
 GENERATOR_VERSIONS = ('gen-v0', 'gen-v1', 'gen-v2', 'gen-v3')
+UNITS = 'mm and deg unless a key says _rad, _m or _s'   # the `units` every adapter writes
+                              # (tools/plan_dump.py): the only units the checker reads; a dump
+                              # stating any other, or none, is refused (EXO-880: it was never
+                              # read, so a plan in inches would have been measured in mm)
 
 # Fields the planner fills with its own account of the plan. Never a verdict's input.
 CLAIM_FIELDS = (
@@ -92,9 +96,18 @@ class DumpError(ValueError):
     """The file is not a plan dump this checker reads."""
 
 
+def units_problem(dump):
+    """None when the dump states the units the checker reads (UNITS), else why it is refused."""
+    units = dump.get('units') if isinstance(dump, dict) else None
+    if units == UNITS:
+        return None
+    return ('the dump states its units as %r: the checker reads only %r (millimetres and '
+            'degrees)' % (units, UNITS))
+
+
 def load_dump(path):
     """The dump at `path` (plain, or gzipped when the name ends in .gz) as its raw dict;
-    DumpError when it is not JSON of FORMAT."""
+    DumpError when it is not JSON of FORMAT, or states units other than UNITS."""
     opener = gzip.open if path.endswith('.gz') else open
     try:
         with opener(path, 'rt') as fh:
@@ -104,6 +117,9 @@ def load_dump(path):
     if not isinstance(dump, dict) or dump.get('format') != FORMAT:
         raise DumpError('%s is not a plan dump of format %s (format %r)'
                         % (path, FORMAT, dump.get('format') if isinstance(dump, dict) else None))
+    bad = units_problem(dump)
+    if bad:
+        raise DumpError('%s: %s' % (path, bad))
     return dump
 
 

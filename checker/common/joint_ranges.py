@@ -57,7 +57,11 @@ def sweep_interval(j, dev=None):
     joint of 360 deg or more, or continuous, with no stop is swept over one full turn (the
     geometry repeats). The reference pose is the URDF zero, or the nearest swept angle to it.
     A revolute joint without limits is swept over one full turn; a joint that does not turn is
-    held at 0, (0, 0, 0, False). Source: score_arm.sweep_interval."""
+    held at 0, (0, 0, 0, False). Where the device's travel inside the URDF range is narrower
+    than the two margins, the device's own travel is kept (its middle; its whole stop interval
+    when that lies outside the URDF range), never the robot's range: an angle the device cannot
+    reach frees nothing (EXO-880; scorer-3 swept the whole URDF range there).
+    Source: score_arm.sweep_interval."""
     cls, _rng = urdf_class(j)
     if cls == 'unsupported':
         return 0.0, 0.0, 0.0, False
@@ -72,7 +76,10 @@ def sweep_interval(j, dev=None):
     else:
         lo = max(math.degrees(j['lower']), dev[0])
         hi = min(math.degrees(j['upper']), dev[1])
-        if hi - lo < 2.0 * SWEEP_MARGIN_DEG:
-            lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
+        if hi < lo:                                # the travel lies off the URDF range
+            lo, hi = dev
+        if hi - lo < 2.0 * SWEEP_MARGIN_DEG:       # narrower than the margins: its middle
+            mid = (lo + hi) / 2.0
+            return mid, mid, mid, False
     a, b = lo + SWEEP_MARGIN_DEG, hi - SWEEP_MARGIN_DEG
     return a, b, min(max(0.0, a), b), False

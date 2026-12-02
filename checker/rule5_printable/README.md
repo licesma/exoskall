@@ -83,7 +83,8 @@ placement and poses in `parts.py`.
    at its URDF zero or nearest swept angle; module i is corpus joint i). A cover by the part's
    own rigid body FAILS; a cover by another body fails only if no angle frees it: each joint
    between the two bodies alone, every HEAD_FREE_STEP_DEG of the range the device turns it
-   (URDF range less 0.5 deg, narrowed to its stop contacts where the stop holds), the others
+   (URDF range less 0.5 deg, narrowed to its stop contacts where the stop holds; a held travel
+   narrower than the two margins is its own middle, never the URDF range: EXO-880), the others
    at the reference pose.
 
 Module dimensions are checker.common.module's (exo-joint.md); the dump's module record is
@@ -132,6 +133,7 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | Exemptions by part identity, never names | a renamed end link no longer hides 8 hits | Codex #6 |
 | Own printed parts count only above the pad face | the own plate inside the pad slab (R5-19) passes; raised 1 mm it fails | decision |
 | Cover by another body: free at a sampled angle is information | FANUC, Unitree Z1 pass | decision |
+| The sampled angles inside the device's own travel (`common.joint_ranges.sweep_interval`: a held travel under 1 deg is its middle) | a head freed only at an angle the stops forbid fails (R5-49; was freed at -9.5 deg inside a 0.0001 deg travel) | Codex EXO-877 |
 | Placement measured; no label; module i is corpus joint i | no frame_a is NOT CHECKED; a wrong joint label does not raise | Codex #6, Fable #5 |
 | Section, bends, outlines judged before placement | an unplaced 0.2 mm ribbon fails | Codex |
 | Section: thinner side under 3 mm only | 52 x 7.79, 24.9 x 8, 8 x 52 pass | decision, Codex #8 |

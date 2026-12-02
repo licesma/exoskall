@@ -43,8 +43,9 @@ what it is (NOT_CHECKED_CODES); else PASS. A FAIL lists those not-checked reason
    (`run_records.holds_a_plan`, the one definition) (`R1 no plan`).
 2. `made_for_this_urdf`: the dump's `urdf_sha256` is the judged URDF's
    (`checker.common.arm` `urdf_identity`) (`R1 URDF not verified`, NOT CHECKED).
-3. `run_records_present`: the `seed` and `solve` records exist (`R1 run record missing`,
-   NOT CHECKED).
+3. `run_records_present`: the `seed` and `solve` records exist, the seed record with both its
+   fields (`run_records.SEED_FIELDS`: an emptied record says nothing, EXO-880)
+   (`R1 run record missing`, NOT CHECKED).
 4. `generator_ran_as_shipped`: no seed rescue, either field of the seed record
    (`R1 rescued by the adapter seed`); no crash, `status` crash or `solve.crashes`
    (`R1 crash`); the plan is the run's returned result: no kill recorded (`arm.timeout_s`)

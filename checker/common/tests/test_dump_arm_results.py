@@ -35,6 +35,32 @@ class Dump(unittest.TestCase):
         self.assertIn('link link_34 segment 0: no n1', probs)
         self.assertIn('link link_12 segment 0: roll_rad is not [r0, r1]', probs)
 
+    def test_units_other_than_mm_and_deg_are_refused(self):
+        # Codex EXO-877 item 6 (mat_preflight.py): the dump's units were never read
+        self.assertEqual(D.UNITS, stored_dump('yam')['units'])
+        folder = tempfile.mkdtemp(prefix='checker_dump_')
+        for units in ('in and deg unless a key says _rad, _m or _s', None, 'mm and rad'):
+            d = stored_dump('yam')
+            if units is None:
+                del d['units']
+            else:
+                d['units'] = units
+            self.assertIsNotNone(D.units_problem(d), units)
+            with self.assertRaises(D.DumpError):
+                arm_of(d, 'yam')
+            p = os.path.join(folder, 'yam.plan.json')
+            with open(p, 'w') as fh:
+                json.dump(d, fh)
+            with self.assertRaises(D.DumpError):
+                D.load_dump(p)
+        import contextlib
+        import io
+        from checker import run
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run.main(['--dumps', folder, '--rules', '1']), 0)
+        self.assertIn('| yam | - | - | NOT LOADED |', out.getvalue())
+
     def test_not_a_dump(self):
         p = os.path.join(tempfile.mkdtemp(prefix='checker_dump_'), 'x.json')
         with open(p, 'w') as fh:
@@ -100,7 +126,6 @@ class Results(unittest.TestCase):
         self.assertEqual(R.arm_verdict(bad)[0], R.FAILED)
         stub = [R.RuleResult.not_implemented(k, 't', 'stub') for k in range(1, 6)]
         self.assertEqual(R.arm_verdict(stub), (R.NOT_JUDGED, [1, 2, 3, 4, 5]))
-
 
 class Patches(unittest.TestCase):
 
