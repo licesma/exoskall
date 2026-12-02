@@ -5399,7 +5399,11 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
                 search.setdefault('face_pin', []).append(
                     [k, plan['slides'].get(last_), len(home_), slF.get(last_),
                      list(consider(pF, rowsF, k, 'face'))])
-                starts.append((pF, rowsF, 'face improved'))
+                # EXO-966: improved only when every part builds at the face; a part refused
+                # there (the setback was what built it: Koch v1.1's end link) is ranked and left,
+                # so the set-back answer keeps the whole improvement budget
+                if rangegate.plan_complete(pF):
+                    starts.append((pF, rowsF, 'face improved'))
             except BudgetExceeded:
                 pass
             finally:
