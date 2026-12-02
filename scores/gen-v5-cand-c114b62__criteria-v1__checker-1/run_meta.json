@@ -1,0 +1,98 @@
+{
+ "planner_tag": "gen-v5",
+ "planner_root": "/tmp/exo966/gen-v5-cand-c114b62",
+ "budget_s": 2700.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "check",
+   "arms": [
+    "sawyer"
+   ],
+   "started": "2026-12-02 11:17:20"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "unitree_z1"
+   ],
+   "started": "2026-12-02 11:26:01"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "koch_v11",
+    "so101"
+   ],
+   "started": "2026-12-02 11:29:40"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "vx300s"
+   ],
+   "started": "2026-12-02 11:30:24"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "piper"
+   ],
+   "started": "2026-12-02 11:33:04"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-02 11:37:41"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "arx_l5"
+   ],
+   "started": "2026-12-02 11:54:12"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-02 11:55:31"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-02 12:01:51"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-02 12:17:19"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-02 12:20:53"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-02 12:21:41"
+  }
+ ],
+ "planner_commit": "c114b62",
+ "checker_commit": "ac9b967",
+ "note": "EXO-966 round 2: the arms its items change (Sawyer, Z1, PiPER, ARX L5, Koch v1.1, SO-101, ViperX) and the seven focus arms, planned at c114b62 (1,800 units, tools/plan_dump.py gen-v5 adapter), judged at ac9b967 (645 tests green). Koch v1.1 and SO-101 were planned in /tmp/exo966/runs/item3_c114b62 and their dumps judged here; the other 20 headline arms keep 67f66e3 (gen-v5-cand-67f66e3__criteria-v1__checker-1); planner_tag corrected as there"
+}

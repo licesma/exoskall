@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER wx250s: PARTIAL: links without a mesh ['wx250s/gripper_link'], files absent ['wx250s_7_gripper.stl', 'wx250s_9_gripper_bar.stl'], links the map leaves out [] ***
+wx250s: partial, 5 of 5 links planned, 1034 s; budget 

@@ -1,0 +1,5 @@
+check kuka_iiwa14          rules 1,2,3,5 start
+check kuka_iiwa14          rules 1,2,3,5 rc 0 in 13 s
+check kuka_iiwa14          rules 4 start
+check kuka_iiwa14          rules 4 rc 0 in 21 s
+check kuka_iiwa14          REPRODUCED

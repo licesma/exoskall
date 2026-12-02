@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER vx300s: PARTIAL: links without a mesh ['vx300s/gripper_link'], files absent ['vx300s_7_gripper.stl', 'vx300s_9_gripper_bar.stl'], links the map leaves out [] ***
+vx300s: partial, 5 of 5 links planned, 1035 s; budget 

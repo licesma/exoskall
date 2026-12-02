@@ -1,0 +1,5 @@
+check wx250s               rules 1,2,3,5 start
+check wx250s               rules 1,2,3,5 rc 0 in 7 s
+check wx250s               rules 4 start
+check wx250s               rules 4 rc 0 in 45 s
+check wx250s               NOT CHECKED

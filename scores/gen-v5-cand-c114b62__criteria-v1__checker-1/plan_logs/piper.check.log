@@ -1,0 +1,5 @@
+check piper                rules 1,2,3,5 start
+check piper                rules 1,2,3,5 rc 0 in 11 s
+check piper                rules 4 start
+check piper                rules 4 rc 0 in 18 s
+check piper                REPRODUCED

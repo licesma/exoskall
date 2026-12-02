@@ -1,0 +1,66 @@
+{
+ "collars": {
+  "link_A56": [
+   0.0,
+   "EXO-966: no collar: the 3.0 mm fillet would stand 2.536 mm inside the rotor pad screw head at 90 deg"
+  ]
+ },
+ "combo": {
+  "A1": 1,
+  "A2": 1,
+  "A3": 1,
+  "A4": -1,
+  "A5": 1
+ },
+ "face_pin": null,
+ "route_variants": {},
+ "shape_variants": {
+  "link_A12": 0,
+  "link_A23": 0,
+  "link_A34": 0,
+  "link_A45": 0,
+  "link_A56": 0
+ },
+ "slides": {
+  "A1": -120.0,
+  "A2": 90.0,
+  "A3": 24.499999999892058,
+  "A4": 0.0,
+  "A5": 0.0,
+  "A6": -18.5505859375
+ },
+ "stop_lanes": {
+  "A1": 38.0,
+  "A2": null,
+  "A3": null,
+  "A4": null,
+  "A5": null,
+  "A6": null
+ },
+ "stop_windows": {
+  "A1": [
+   -3.1058866807507575,
+   2.5838866807507572
+  ],
+  "A2": [
+   -0.05,
+   3.5
+  ],
+  "A3": [
+   -0.1,
+   3.2
+  ],
+  "A4": [
+   -1.6,
+   1.55
+  ],
+  "A5": [
+   -1.57,
+   1.57
+  ],
+  "A6": [
+   -2.0,
+   2.0
+  ]
+ }
+}

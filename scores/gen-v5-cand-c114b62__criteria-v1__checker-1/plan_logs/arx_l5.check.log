@@ -1,0 +1,5 @@
+check arx_l5               rules 1,2,3,5 start
+check arx_l5               rules 1,2,3,5 rc 0 in 3 s
+check arx_l5               rules 4 start
+check arx_l5               rules 4 rc 0 in 123 s
+check arx_l5               REPRODUCED
