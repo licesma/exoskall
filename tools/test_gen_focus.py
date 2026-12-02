@@ -81,8 +81,8 @@ def plan_one(key, budget, gate):
 
 def record_of(plan, key, budget, cpu):
     E = plan.get('end_link')
-    end_ok = bool(E is not None and not E.get('refused') and (E.get('stop') or E.get('index'))
-                  and E.get('mount_ring'))
+    end_ok = bool(E is not None and not E.get('refused') and not E.get('flange_refused')
+                  and (E.get('stop') or E.get('index')) and E.get('mount_ring'))
     cov = plan.get('coverage') or {}
     se = plan['search']
     return {'arm': key, 'budget': budget, 'status': plan['status'],

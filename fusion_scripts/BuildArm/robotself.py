@@ -1,28 +1,46 @@
-"""EXO-672: the ROBOT's own self-collision, so the planner's coverage targets are poses the robot
-can take (rule 4 counts only those; the scorer redraws the others when it has a robot model).
+"""EXO-672, EXO-916 item 1: the ROBOT's own self-collision, so the planner's coverage targets are
+poses the robot can take (rule 4 counts only those; the checker redraws the others with its
+robot model).
 
-Data only: the robot's link meshes (STL, one file per URDF link name) in a directory, by default
-checker/common/robot_models/<arm key>/ (vendored by the checker; read as files, the checker
-package is never imported, so planner and judge stay independent). Each mesh is cut into
-ROBOT_PIECES convex pieces (k-means on its vertices, deterministic), each piece the hull of its
-extreme vertices in ROBOT_DIRS directions (an over-approximation of the piece). Only links that
-are not neighbours in the chain are tested, and piece pairs already overlapping at the URDF zero
-are skipped (the usual exclusions). Pure Python.
+Standard libraries (owner: a standard library that solves the problem is used, never rebuilt):
+pinocchio builds the robot's kinematic model from its URDF and places the collision geometry,
+coal tests the robot's link meshes against each other (a bounding volume hierarchy of the
+triangles, exact on the meshes, no own hulls). The pins are the checker's migration pins
+(EXO-885, /tmp/exo885/requirements.txt: pin 4.1.0, coal 3.0.3, numpy 2.5.5, Python 3.13).
+Both are imported only when a model is built, so the Fusion-facing modules (armgen, sweepgen,
+pairgen, rangegate, BuildArmGen) import without them; without them the filter is OFF and every
+plan says so, loudly, on stderr and in `status_of` (EXO-913: it was silently off on 12 of 18
+arms).
+
+Data only: the vendored model folder checker/common/robot_models/<arm key>/ (the checker package
+is never imported, planner and judge stay independent), read by the folder's own rules
+(checker/common/robot_models/README.md):
+  * `links.json` {URDF link: [file, ...]} (metres, the link's own frame) replaces the URDF's mesh
+    names where present; otherwise each link's <collision> meshes, else its <visual> ones, by
+    file name (basename) in the folder, with the URDF's origin and scale;
+  * each chain link is a rigid body: the meshes of every link joined to it by fixed joints
+    (and, for the base, its fixed parents) are placed by pinocchio's frames, so a fixed child's
+    geometry rides on its parent;
+  * links are tested when their chain positions are at least two apart, less the maker's
+    `disabled_pairs.json`; no pair is exempted because it touches at the URDF zero (on the
+    vendored sets coal without that exemption agrees with the checker on 99.77 percent of
+    38,000 shapes; with it, Jaco2 and Z1 drop to 0.983 and 0.963: EXO-885 robot_self.py).
+A link of the chain with no mesh, a missing file or an unreadable one makes the model PARTIAL
+(said in `status_of` and on stderr); a model with no pair of links to test is no model.
 """
+import json
 import math
 import os
-import struct
+import sys
 import xml.etree.ElementTree as ET
 
-import armgen as g
-
-ROBOT_PIECES = 8
-ROBOT_KMEANS_ITERS = 12
-ROBOT_DIRS = sorted(set(tuple(round(c / math.sqrt(x * x + y * y + z * z), 9) for c in (x, y, z))
-                       for x in range(-2, 3) for y in range(-2, 3) for z in range(-2, 3)
-                       if (x, y, z) != (0, 0, 0)))      # 98 directions (the scorer: 162)
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+LINK_FILES = 'links.json'
+DISABLED_PAIRS = 'disabled_pairs.json'
+ROBOT_LIBS = ('pinocchio', 'coal', 'numpy')
 _MODELS = {}
+_STATUS = {}
+_WARNED = set()
 
 
 def default_dir(key):
@@ -30,130 +48,255 @@ def default_dir(key):
     return d if key and os.path.isdir(d) else None
 
 
-def read_stl(path):
-    """Vertices (m, deduplicated) of a binary or ASCII STL."""
-    with open(path, 'rb') as fh:
-        data = fh.read()
-    pts = set()
-    if len(data) >= 84:
-        n = struct.unpack('<I', data[80:84])[0]
-        if 84 + 50 * n == len(data):
-            for i in range(n):
-                o = 84 + 50 * i + 12
-                v = struct.unpack('<9f', data[o:o + 36])
-                pts.update([v[0:3], v[3:6], v[6:9]])
-            return [tuple(p) for p in pts]
-    for line in data.decode('ascii', 'ignore').splitlines():
-        w = line.split()
-        if len(w) == 4 and w[0] == 'vertex':
-            pts.add((float(w[1]), float(w[2]), float(w[3])))
-    return list(pts)
+def warn(key, text):
+    """Say it loudly, once per arm and text: the planner then optimises for poses the robot
+    may not take."""
+    if (key, text) in _WARNED:
+        return
+    _WARNED.add((key, text))
+    sys.stderr.write('*** ROBOT SELF-COLLISION FILTER %s: %s ***\n' % (key or '?', text))
+    sys.stderr.flush()
 
 
-def _kmeans(pts, k):
-    """Deterministic k-means (farthest-point start): lists of points."""
-    if len(pts) <= k:
-        return [[p] for p in pts]
-    step = max(1, len(pts) // 3000)
-    sub = pts[::step]
-    cs = [sub[0]]
-    while len(cs) < k:
-        cs.append(max(sub, key=lambda p: min(sum((p[i] - c[i]) ** 2 for i in range(3))
-                                             for c in cs)))
-    for _ in range(ROBOT_KMEANS_ITERS):
-        acc = [[0.0, 0.0, 0.0, 0] for _ in cs]
-        for p in sub:
-            j = min(range(len(cs)), key=lambda j_: sum((p[i] - cs[j_][i]) ** 2 for i in range(3)))
-            a = acc[j]
-            a[0] += p[0]
-            a[1] += p[1]
-            a[2] += p[2]
-            a[3] += 1
-        cs = [(a[0] / a[3], a[1] / a[3], a[2] / a[3]) if a[3] else c for a, c in zip(acc, cs)]
-    groups = [[] for _ in cs]
-    for p in pts:
-        groups[min(range(len(cs)), key=lambda j_: sum((p[i] - cs[j_][i]) ** 2
-                                                       for i in range(3)))].append(p)
-    return [gr for gr in groups if gr]
+def libraries():
+    """(pinocchio, coal, numpy) or None when any is missing (the filter is then off)."""
+    try:
+        import numpy as np
+        import pinocchio as pin
+        import coal
+    except ImportError:
+        return None
+    return pin, coal, np
 
 
-def _extreme(gr):
-    out = set()
-    for d in ROBOT_DIRS:
-        out.add(max(gr, key=lambda p: p[0] * d[0] + p[1] * d[1] + p[2] * d[2]))
-    return list(out)
+def versions():
+    libs = libraries()
+    if libs is None:
+        return None
+    pin, coal, np = libs
+    return {'python': '%d.%d.%d' % sys.version_info[:3], 'pinocchio': pin.__version__,
+            'coal': getattr(coal, '__version__', '?'), 'numpy': np.__version__}
 
 
-def _mesh_origin(urdf, link):
-    """(R, t m, scale) of a link's collision (else visual) mesh in its link frame, from the URDF."""
-    root = ET.parse(urdf).getroot()
-    for L in root.findall('link'):
-        if L.get('name') != link:
-            continue
-        for tag in ('collision', 'visual'):
-            for el in L.findall(tag):
-                m = el.find('geometry/mesh')
-                if m is None:
-                    continue
-                o = el.find('origin')
-                xyz = [float(v) for v in (o.get('xyz', '0 0 0') if o is not None else
-                                          '0 0 0').split()]
-                rpy = [float(v) for v in (o.get('rpy', '0 0 0') if o is not None else
-                                          '0 0 0').split()]
-                sc = [float(v) for v in m.get('scale', '1 1 1').split()]
-                return g._rpy_to_R(*rpy), xyz, sc
-    return [[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]
+def status_of(plan):
+    """What the planner's robot self-collision filter was for this plan: {'on': bool, 'why',
+    'partial', 'missing', 'pairs', 'source', 'libraries'} (plain data, for plan_data)."""
+    model_for(plan)
+    return dict(_STATUS.get(_key(plan)) or {'on': False, 'why': 'no plan key or URDF'})
+
+
+def _key(plan):
+    d = plan.get('robot_meshes') or default_dir(plan.get('key'))
+    return (plan.get('urdf'), d, tuple(plan['names'][lab] for lab in plan['order']))
+
+
+def _folder_json(mesh_dir, name):
+    p = os.path.join(mesh_dir, name)
+    if not os.path.isfile(p):
+        return None
+    with open(p) as fh:
+        rec = json.load(fh)
+    if rec is None:
+        raise ValueError('%s: JSON null, not a record' % name)
+    return rec
+
+
+def _urdf(path):
+    """(links {name: element}, joints {name: {parent, child, type}}) of a URDF."""
+    root = ET.parse(path).getroot()
+    links = dict((L.get('name'), L) for L in root.findall('link'))
+    joints = {}
+    for j in root.findall('joint'):
+        joints[j.get('name')] = {'parent': j.find('parent').get('link'),
+                                 'child': j.find('child').get('link'), 'type': j.get('type')}
+    return links, joints
+
+
+def rigid_group(joints, link, follow_parents=False):
+    """Every link joined to `link` by fixed joints only (its fixed children, recursively; with
+    `follow_parents` also its fixed parents and their fixed children), `link` first."""
+    kids, parent_of = {}, {}
+    for nm, j in joints.items():
+        kids.setdefault(j['parent'], []).append(j)
+        parent_of[j['child']] = j
+    out, seen, todo = [], set([link]), [link]
+    while todo:
+        ln = todo.pop(0)
+        out.append(ln)
+        for j in sorted(kids.get(ln, []), key=lambda j_: j_['child']):
+            if j['type'] == 'fixed' and j['child'] not in seen:
+                seen.add(j['child'])
+                todo.append(j['child'])
+        pj = parent_of.get(ln)
+        if follow_parents and pj is not None and pj['type'] == 'fixed' \
+                and pj['parent'] not in seen:
+            seen.add(pj['parent'])
+            todo.append(pj['parent'])
+    return out
+
+
+def _origin(el):
+    o = el.find('origin')
+    xyz, rpy = [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
+    if o is not None:
+        if o.get('xyz'):
+            xyz = [float(v) for v in o.get('xyz').split()]
+        if o.get('rpy'):
+            rpy = [float(v) for v in o.get('rpy').split()]
+    return xyz, rpy
+
+
+def _has_geometry(el):
+    return el is not None and any(g_.find('geometry') is not None
+                                  for tag in ('collision', 'visual') for g_ in el.findall(tag))
+
+
+def link_meshes(links, link, mesh_dir, files):
+    """[(path, xyz, rpy, scale)] of one URDF link's meshes in the folder: the files `links.json`
+    maps it to (metres, link frame), else its <collision> meshes, else its <visual> ones."""
+    if files is not None:
+        return [(os.path.join(mesh_dir, fn), [0.0] * 3, [0.0] * 3, [1.0] * 3)
+                for fn in files.get(link, [])]
+    el = links.get(link)
+    for tag in ('collision', 'visual'):
+        found = []
+        for g_ in ([] if el is None else el.findall(tag)):
+            m = g_.find('geometry/mesh')
+            if m is None:
+                continue
+            xyz, rpy = _origin(g_)
+            sc = [float(v) for v in (m.get('scale') or '1 1 1').split()]
+            if len(sc) != 3 or not all(math.isfinite(v) and v != 0.0 for v in sc):
+                raise ValueError('%s: mesh scale %r is not three finite non-zero numbers'
+                                 % (link, m.get('scale')))
+            found.append((os.path.join(mesh_dir, os.path.basename(m.get('filename'))),
+                          xyz, rpy, sc))
+        if found:
+            return found
+    return []
 
 
 class RobotSelf(object):
-    """The robot's links as convex pieces on the plan's bodies (body 0 the base link, body k the
-    child of arm joint k), in the plan's frame (mm, drawn pose); `collides(qv)`."""
+    """The robot's own links as coal meshes on a pinocchio model of its URDF. `collides(qv)`:
+    does the robot hit itself at the arm joint angles qv (radians, along plan['joints'])?"""
 
     def __init__(self, plan, mesh_dir):
-        import rangegate as RG
-        import sweepgen as s
-        joints, by_child = g.parse_urdf(plan['urdf'])
+        pin, coal, np = libraries()
+        self.key = plan.get('key')
+        urdf = plan['urdf']
         names = [plan['names'][lab] for lab in plan['order']]
+        links, joints = _urdf(urdf)
         chain = [joints[names[0]]['parent']] + [joints[n]['child'] for n in names]
-        sh = plan['shift']
-        self.bodies, self.missing = [], []
-        for k, link in enumerate(chain):
-            body = RG.Body()
-            path = os.path.join(mesh_dir, link + '.stl')
-            if os.path.exists(path):
-                Rm, tm, sc = _mesh_origin(plan['urdf'], link)
-                RL, tL = s.link_world_frame(link, joints, by_child)
-                verts = [(p[0] * sc[0], p[1] * sc[1], p[2] * sc[2]) for p in read_stl(path)]
-                for gr in _kmeans(verts, ROBOT_PIECES):
-                    world = []
-                    for p in _extreme(gr):
-                        q = [sum(Rm[i][j] * p[j] for j in range(3)) + tm[i] for i in range(3)]
-                        w = [sum(RL[i][j] * q[j] for j in range(3)) + tL[i] for i in range(3)]
-                        world.append(tuple((w[i] - sh[i]) * 1000.0 for i in range(3)))
-                    body.append(RG.Hull('robot_%s.piece' % link, world))
-            else:
-                self.missing.append(link)
-            self.bodies.append(body)
-        n = len(self.bodies)
-        self.pairs = [(i, j) for i in range(n) for j in range(i + 2, n)]
-        self.plan = plan
-        zero = RG.motions(plan, dict((j['label'], 0.0) for j in plan['joints']))
-        self.home = set(RG.contacts(self.bodies, zero, self.pairs))
-        self.usable = sum(1 for b in self.bodies if b) >= 2
+        files = _folder_json(mesh_dir, LINK_FILES)
+        dis = _folder_json(mesh_dir, DISABLED_PAIRS)
+        disabled = set(frozenset(p) for p in (dis or {}).get('pairs', []))
+        self.model = pin.buildModelFromUrdf(urdf)
+        self.gmodel = pin.GeometryModel()
+        self.missing, self.missing_files, self.unmapped = [], [], []
+        loader = coal.MeshLoader()
+        pos = []
+        for k, ln in enumerate(chain):
+            n0 = len(pos)
+            for gl in rigid_group(joints, ln, follow_parents=(k == 0)):
+                if files is not None and gl not in files and _has_geometry(links.get(gl)):
+                    self.unmapped.append(gl)
+                fid = self.model.getFrameId(gl)
+                if fid >= self.model.nframes:
+                    continue
+                fr = self.model.frames[fid]
+                for i, (path, xyz, rpy, sc) in enumerate(link_meshes(links, gl, mesh_dir,
+                                                                      files)):
+                    if not os.path.isfile(path):
+                        self.missing_files.append(os.path.basename(path))
+                        continue
+                    geom = loader.load(path, np.asarray(sc, dtype=float))
+                    M = pin.SE3(pin.rpy.rpyToMatrix(*rpy), np.asarray(xyz, dtype=float))
+                    go = pin.GeometryObject('%s/%s/%d' % (ln, gl, i), fr.parentJoint, fid,
+                                            fr.placement * M, geom)
+                    self.gmodel.addGeometryObject(go)
+                    pos.append(k)
+            if len(pos) == n0:
+                self.missing.append(ln)
+        self.chain = chain
+        npairs = 0
+        for a in range(len(pos)):
+            for b in range(a + 1, len(pos)):
+                if abs(pos[a] - pos[b]) < 2:
+                    continue
+                if frozenset((chain[pos[a]], chain[pos[b]])) in disabled:
+                    continue
+                self.gmodel.addCollisionPair(pin.CollisionPair(a, b))
+                npairs += 1
+        self.pairs = npairs
+        self.data = self.model.createData()
+        self.gdata = pin.GeometryData(self.gmodel)
+        self.partial = bool(self.missing or self.missing_files or self.unmapped)
+        self.usable = npairs > 0
+        self.disabled = sorted(' x '.join(sorted(p)) for p in disabled)
+        # the arm joints' places in pinocchio's configuration (a continuous joint is cos, sin)
+        self.slots = []
+        for n in names:
+            jm = self.model.joints[self.model.getJointId(n)]
+            self.slots.append((jm.idx_q, jm.nq))
+        self.q0 = pin.neutral(self.model)
+        self._pin = pin
 
     def collides(self, qv):
-        import rangegate as RG
-        M = RG.motions(self.plan, dict(zip([j['label'] for j in self.plan['joints']], qv)))
-        return bool(RG.contacts(self.bodies, M, self.pairs, home=self.home))
+        q = self.q0.copy()
+        for (i, nq), a in zip(self.slots, qv):
+            if nq == 1:
+                q[i] = a
+            else:
+                q[i], q[i + 1] = math.cos(a), math.sin(a)
+        return bool(self._pin.computeCollisions(self.model, self.data, self.gmodel, self.gdata,
+                                                q, True))
 
 
 def model_for(plan):
-    """The robot self-collision model for a plan (cached per arm), or None when no meshes."""
-    d = plan.get('robot_meshes') or default_dir(plan.get('key'))
-    if not d:
+    """The robot self-collision model for a plan (cached per arm), or None when the filter is
+    off - said loudly every time a new arm finds it off (no libraries, no model folder, an
+    unreadable folder, nothing to test); a partial model is used and said to be partial."""
+    if not plan.get('urdf') or not plan.get('names'):
         return None
-    key = (plan.get('urdf'), d, tuple(round(v, 9) for v in plan['shift']))
-    if key not in _MODELS:
-        m = RobotSelf(plan, d)
-        _MODELS[key] = m if m.usable else None
-    return _MODELS[key]
+    key = _key(plan)
+    if key in _MODELS:
+        return _MODELS[key]
+    d = key[1]
+    arm = plan.get('key')
+    st = {'on': False, 'source': d, 'libraries': None, 'partial': None, 'missing': None,
+          'pairs': 0, 'why': None}
+    m = None
+    if not d:
+        st['why'] = ('no vendored robot model for %r (checker/common/robot_models/<key>/): '
+                     'targets the robot cannot take are not redrawn' % arm)
+    elif libraries() is None:
+        st['why'] = ('pinocchio, coal or numpy cannot be imported in this Python (%s): run the '
+                     'planner in the pinned environment (EXO-885 requirements)'
+                     % sys.executable)
+    else:
+        st['libraries'] = versions()
+        try:
+            m = RobotSelf(plan, d)
+        except Exception as e:          # an unreadable folder or URDF: off, named, never silent
+            st['why'] = 'the model folder %s cannot be read: %s: %s' % (d, type(e).__name__, e)
+            m = None
+        if m is not None:
+            st.update(partial=m.partial, missing=m.missing, missing_files=m.missing_files,
+                      unmapped=m.unmapped, pairs=m.pairs, disabled=m.disabled)
+            if not m.usable:
+                st['why'] = 'no pair of links two apart in the chain has a mesh: no model'
+                m = None
+            else:
+                st['on'] = True
+                st['why'] = ('coal on the meshes of %s, %d object pairs (links two or more '
+                             'apart in the chain%s)' % (
+                                 d, m.pairs, ', less the maker\'s %s' % m.disabled
+                                 if m.disabled else ''))
+                if m.partial:
+                    warn(arm, 'PARTIAL: links without a mesh %s, files absent %s, links the '
+                              'map leaves out %s' % (m.missing, m.missing_files, m.unmapped))
+    if m is None:
+        warn(arm, 'OFF: ' + st['why'])
+    _MODELS[key] = m
+    _STATUS[key] = st
+    return m

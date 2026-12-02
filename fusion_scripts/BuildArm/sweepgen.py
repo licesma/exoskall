@@ -3380,15 +3380,30 @@ def spec_from_entry(entry, corpus_path, prefix='A'):
                           'the tip link %s, which the corpus names as the flange'
                           % entry.get('tip_link'))
     # EXO-672 (EXO-822, EXO-842): the flange as the maker draws it, when the corpus has it: the
-    # locating pin's direction in the flange frame, the bolt circle, the bolt count, the thread
-    if entry.get('flange_pin_direction') and entry.get('flange_bolt_count'):
-        spec['end_mount_flange'] = {
-            'pin_direction': [float(v) for v in entry['flange_pin_direction']],
-            'bolt_circle_mm': float(entry.get('flange_bolt_circle_mm') or 50.0),
-            'bolt_count': int(entry['flange_bolt_count']),
-            'thread': entry.get('flange_thread') or 'M6',
-            'source': 'corpus flange_pin_direction, flange_bolt_circle_mm, flange_bolt_count, '
-                      'flange_thread'}
+    # locating pin's direction in the flange frame, the bolt circle, the bolt count, the thread.
+    # EXO-916 1 (Codex EXO-913): nothing is invented - a field the corpus leaves out is not
+    # filled with 50 mm or M6; the face is then not drilled and the spec says which is missing
+    need = ('flange_pin_direction', 'flange_bolt_circle_mm', 'flange_bolt_count', 'flange_thread')
+    have = [k for k in need if entry.get(k)]
+    if len(have) == len(need):
+        th = str(entry['flange_thread']).upper()
+        if not (th.startswith('M') and th[1:].isdigit() and int(th[1:]) in INSERT_BORE_R):
+            spec['end_mount_flange_why'] = ('the corpus thread %r has no heat-set insert bore '
+                                            'here (INSERT_BORE_R): not drilled'
+                                            % entry['flange_thread'])
+        else:
+            spec['end_mount_flange'] = {
+                'pin_direction': [float(v) for v in entry['flange_pin_direction']],
+                'bolt_circle_mm': float(entry['flange_bolt_circle_mm']),
+                'bolt_count': int(entry['flange_bolt_count']),
+                'thread': th,
+                'source': 'corpus flange_pin_direction, flange_bolt_circle_mm, '
+                          'flange_bolt_count, flange_thread'}
+    elif have:
+        spec['end_mount_flange_why'] = ('the corpus gives %s but not %s: the pattern is not '
+                                        'drilled (nothing is assumed)'
+                                        % (', '.join(have),
+                                           ', '.join(k for k in need if k not in have)))
     return spec
 
 
@@ -3447,13 +3462,16 @@ def flange_pattern(text):
         return None
     d1 = float(m.group(1))
     row = ISO9409.get(d1)
-    if row is None and not m.group(2):
+    # EXO-916 1: a size whose pin the table does not hold, or a thread without a known insert
+    # bore, is not drilled (no 6 mm pin or 0.7 x thread bore invented)
+    if row is None:
         return None
     n = int(m.group(2)) if m.group(2) else row[0]
     th = int(m.group(3)) if m.group(3) else row[1]
-    pin = row[2] if row else 6.0
-    return {'pcd': d1, 'n': n, 'thread': 'M%d' % th, 'hole_r': INSERT_BORE_R.get(th, th * 0.7),
-            'pin_r': pin / 2.0, 'text': text}
+    if th not in INSERT_BORE_R:
+        return None
+    return {'pcd': d1, 'n': n, 'thread': 'M%d' % th, 'hole_r': INSERT_BORE_R[th],
+            'pin_r': row[2] / 2.0, 'text': text}
 
 
 FLANGE_PIN_D = 6.0      # EXO-672: the locating pin hole, 6 mm (H7 on the robot's flange)
@@ -3463,7 +3481,7 @@ def flange_from_corpus(fl):
     """EXO-672: the corpus flange fields as a pattern (`flange_pattern`'s shape)."""
     th = int(str(fl['thread']).upper().lstrip('M'))
     return {'pcd': fl['bolt_circle_mm'], 'n': fl['bolt_count'], 'thread': 'M%d' % th,
-            'hole_r': INSERT_BORE_R.get(th, th * 0.7), 'pin_r': FLANGE_PIN_D / 2.0,
+            'hole_r': INSERT_BORE_R[th], 'pin_r': FLANGE_PIN_D / 2.0,
             'text': '%s: %.0f mm circle, %d x M%d, 6 mm pin' % (fl['source'], fl['bolt_circle_mm'],
                                                                fl['bolt_count'], th)}
 
@@ -3897,7 +3915,9 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                          't': [t_tip[i] * 1000.0 for i in range(3)],
                          'face_normal_world': zA,
                          'pattern': spec.get('end_mount_pattern'),
-                         'pattern_why': ('blank: the corpus gives no flange bolt pattern'
+                         'pattern_why': (('blank: %s' % spec['end_mount_flange_why'])
+                                         if pat is None and spec.get('end_mount_flange_why')
+                                         else 'blank: the corpus gives no flange bolt pattern'
                                          if pat is None else
                                          '%d x %s on a %.1f mm pitch circle and a %.0f mm dowel '
                                          'pin hole%s, drilled in the plan (holes, pin)'
@@ -4035,7 +4055,9 @@ def plan_rank(plan, k=0):
     import rangegate
     ok = sum(1 for L in plan['links'] if L['route'] is not None)
     E = plan.get('end_link')
-    ok += 1 if (E is not None and not E.get('refused')) else 0
+    # EXO-916 1 (Codex EXO-913): an end link whose corpus flange pattern could not be drilled
+    # is not a planned end link (it fails rule 2c): it neither ranks as one nor stops the search
+    ok += 1 if end_link_planned(E) else 0
     total = sum(path_length(L['route']) for L in plan['links'] if L['route'] is not None)
     qd = rangegate.quality(plan)
     plan['quality_screen'] = rangegate.quality_record(qd)
@@ -4259,14 +4281,23 @@ GATE_RESERVE = 0.15      # EXO-608: the share of plan_arm's budget kept for the 
                          # and range gate, which run INSIDE the budget
 
 
+def end_link_planned(E):
+    """EXO-916 1: an end link that is built AND carries the tool interface the corpus gives
+    (a refused flange pattern leaves a blank face: rule 2c fails)."""
+    return E is not None and not E.get('refused') and not E.get('flange_refused')
+
+
 def plan_status(plan):
     """EXO-608: (status, refused, joints_without_stop). 'complete' only when every link and
     the end link planned and every limited joint has a stop on a planned carrier (a joint
-    without limits counts when an index mark gives its zero)."""
+    without limits counts when an index mark gives its zero). EXO-916 1: an end link whose
+    corpus flange could not be drilled is refused here (named with the flange)."""
     refused = [L['name'] for L in plan['links'] if L['route'] is None]
     E = plan.get('end_link')
     if E is not None and E.get('refused'):
         refused.append(E['name'])
+    elif E is not None and E.get('flange_refused'):
+        refused.append('%s (its flange pattern)' % E['name'])
     carriers = set(L['a'] for L in plan['links'] if L['route'] is not None)
     if E is not None and not E.get('refused'):
         carriers.add(E['a'])
@@ -4462,6 +4493,11 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         plan['ledger'] = rangegate.ledger(plan) if rangegate.plan_complete(plan) else None
         if plan['ledger'] is not None:
             plan['ledger']['robot_self_share'] = rangegate.robot_self_share(plan)
+        # EXO-916 1: whether the robot self-collision filter was on, and why (never silent)
+        import robotself
+        plan['robot_model'] = robotself.status_of(plan)
+        if plan['ledger'] is not None:
+            plan['ledger']['robot_model'] = plan['robot_model']
         plan['stop_strength'] = stop_strength(plan)
         cov, st = rangegate.coverage(plan)
         plan['coverage'] = {'share': cov, 'stats': st,
@@ -4673,6 +4709,7 @@ def plan_data(plan):
     out['tool_contacts'] = _jf(plan.get('tool_contacts'))
     out['face_blocked'] = _jf(plan.get('face_blocked'))
     out['ledger'] = _jf(plan.get('ledger'))
+    out['robot_model'] = _jf(plan.get('robot_model'))
     out['stop_strength'] = _jf(plan.get('stop_strength') or stop_strength(plan))
     out['reference_pose_deg'] = None if rg is None else _jf(rg.get('reference_deg'))
     cov = plan.get('coverage')

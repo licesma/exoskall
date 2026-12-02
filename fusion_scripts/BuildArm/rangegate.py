@@ -1351,17 +1351,21 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
         free_dev += 1 if got_dev else 0
         if got_all or not first:
             continue
-        for a_, b_ in set(first):
+        # EXO-916 1 (Codex EXO-913): the pairs in a fixed order, never a set's (three hash seeds
+        # gave three module lists on tied counts)
+        for a_, b_ in sorted(set(first)):
             touch[(a_, b_)] = touch.get((a_, b_), 0) + 1
             for nm in (a_, b_):
                 lab = nm.split('.', 1)[0]
                 for m in (link_ends.get(lab) or (lab,)):
                     if m in plan['order']:
                         mods[m] = mods.get(m, 0) + 1
+    # ties broken by name and by joint order (EXO-916 1: deterministic whatever the hash seed)
     stats.update(free=free, outside_stops=outside, free_device=free_dev,
                  share_device=free_dev / float(n), branch=branch,
-                 touching=sorted(touch.items(), key=lambda kv: -kv[1])[:12],
-                 modules=sorted(mods.items(), key=lambda kv: -kv[1]))
+                 touching=sorted(touch.items(), key=lambda kv: (-kv[1], kv[0]))[:12],
+                 modules=sorted(mods.items(), key=lambda kv: (-kv[1],
+                                                              plan['order'].index(kv[0]))))
     return free / float(n), stats
 
 
@@ -1388,8 +1392,10 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                 int(bool(p.get('end_link') and p['end_link'].get('refused'))))
 
     def take(best):
-        """Accept the round's best move if it helps: (plan, quality) or None."""
-        if best is None or not better(best[0], q0):
+        """Accept the round's best move if it helps: (plan, quality) or None. EXO-916 1: a move
+        that plans a part refused before helps whatever the rest (a refused link covers
+        nothing)."""
+        if best is None or not (refused(best[3]) < refused(cur) or better(best[0], q0)):
             return None
         qb = best[0]
         rec['rounds'].append({'module': best[1], 'slide': best[2],
@@ -1434,8 +1440,8 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                            for k in gaps):
                         continue
                     qt = quality(trial)
-                    if best is None or (quality_key(qt), abs(ds)) < (quality_key(best[0]),
-                                                                     abs(best[2])):
+                    if best is None or (refused(trial), quality_key(qt), abs(ds)) < (
+                            refused(best[3]), quality_key(best[0]), abs(best[2])):
                         best = (qt, lab, ds, trial)
             got = take(best)
             best = None
@@ -1561,10 +1567,20 @@ def repair_moves(plan, named):
 
 
 def repair_modules(plan, qd):
-    """EXO-672: the modules a repair round slides: those named by a device contact at the
-    reference pose first, then by the tool box at rest, then the COV_MODULES most often named
-    in the coverage contacts."""
+    """EXO-672: the modules a repair round slides: EXO-916 1 (Codex EXO-913: one refused
+    interior link with home clear tried no move at all) first both ends of every refused link
+    and the end link's module when it is refused, in joint order; then those named by a device
+    contact at the reference pose, then by the tool box at rest, then the COV_MODULES most often
+    named in the coverage contacts."""
     out = []
+    for L in plan['links']:
+        if L.get('route') is None:
+            for m in (L['a'], L['b']):
+                if m not in out:
+                    out.append(m)
+    E = plan.get('end_link')
+    if E is not None and (E.get('refused') or E.get('flange_refused')) and E['a'] not in out:
+        out.append(E['a'])
     for a_, b_ in qd['home']:
         for nm in (a_, b_):
             for m in _modules_of(plan, nm):

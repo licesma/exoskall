@@ -460,15 +460,112 @@ if _p1 is not None:
 import robotself                                          # noqa: E402
 _spy = s.spec_from_entry(s.corpus_entry('yam', _cp1), _cp1)
 _py = s.plan_at(_spy, {}, {})
-_rm = robotself.model_for(_py)
-_q661 = [math.radians(v) for v in (0.0, 0.0, 0.0, -65.0, 0.0, 0.0)]
-_shr = RG.robot_self_share(_py, n=200)
-ok('EXO-672 robot: YAM\'s meshes (checker/common/robot_models/yam, read as data) make a robot '
-   'model (298 of 300 random poses agree with the scorer\'s); the folded pose (0, 0, 0, -65, '
-   '0, 0) is the robot hitting itself, and %.3f of the drawn configurations are redrawn as '
-   'such' % (_shr or 0.0),
-   _rm is not None and _rm.collides(_q661) and not _rm.collides([0.0] * 6)
-   and _shr is not None and 0.0 < _shr < 0.3)
+if robotself.libraries() is None:
+    ok('EXO-916 1: the robot self-collision filter needs pinocchio and coal (EXO-885 pins); '
+       'without them it is OFF and says so', robotself.model_for(_py) is None
+       and not robotself.status_of(_py)['on'] and 'cannot be imported'
+       in robotself.status_of(_py)['why'])
+else:
+    _rm = robotself.model_for(_py)
+    _q661 = [math.radians(v) for v in (0.0, 0.0, 0.0, -65.0, 0.0, 0.0)]
+    _shr = RG.robot_self_share(_py, n=200)
+    ok('EXO-672 robot: YAM\'s meshes (checker/common/robot_models/yam, read as data) make a '
+       'robot model; the folded pose (0, 0, 0, -65, 0, 0) is the robot hitting itself, and '
+       '%.3f of the drawn configurations are redrawn as such' % (_shr or 0.0),
+       _rm is not None and _rm.collides(_q661) and not _rm.collides([0.0] * 6)
+       and _shr is not None and 0.0 < _shr < 0.3)
+    # EXO-916 1 (Codex EXO-913): every vendored folder gives a model with every arm link mapped
+    # (links.json or the URDF's mesh names), and the colliding share on EXO-885's draws (seed
+    # 885, uniform in the URDF box, one turn at most) is coal's on the same meshes there
+    _want = {'franka_panda': 0.0295, 'wx250s': 0.063, 'ur5e': 0.3625, 'so101': 0.12,
+             'vx300s': 0.0465, 'kuka_iiwa14': 0.002, 'xarm7': 0.0715, 'kinova_gen3': 0.0065,
+             'franka_fr3': 0.0295, 'piper': 0.0175, 'kinova_jaco2': 0.0165,
+             'flexiv_rizon4': 0.024, 'ur10e': 0.2005, 'ur3e': 0.2905, 'xarm6': 0.085,
+             'kuka_iiwa7': 0.0015, 'unitree_z1': 0.0425, 'yam': 0.072}
+    _bad = []
+    import random as _random                              # noqa: E402
+    for _key, _share in sorted(_want.items()):
+        _e = s.corpus_entry(_key, _cp1)
+        _labs = ['A%d' % (i_ + 1) for i_ in range(len(_e['arm_joints']))]
+        _pk = {'urdf': os.path.join(REPO, _e['urdf']), 'key': _key, 'order': _labs,
+               'names': dict(zip(_labs, _e['arm_joints']))}
+        _m = robotself.model_for(_pk)
+        _jj, _bc = g.parse_urdf(_pk['urdf'])
+        _rnd = _random.Random(885)
+        _hit = 0
+        for _i in range(2000):
+            _qq = []
+            for _jn in _e['arm_joints']:
+                _j = _jj[_jn]
+                _qq.append(_rnd.uniform(-math.pi, math.pi) if _j['lower'] is None else
+                           _rnd.uniform(_j['lower'], min(_j['upper'], _j['lower'] + 2 * math.pi)))
+            _hit += 1 if (_m is not None and _m.collides(_qq)) else 0
+        _st = robotself.status_of(_pk)
+        # partial only where the folder leaves the gripper out (its README): the Interbotix
+        # gripper link, the Jaco2 hand, YAM's gripper, and files of the hands
+        if _m is None or abs(_hit / 2000.0 - _share) > 1e-9 or any(
+                not any(w_ in ln_ for w_ in ('gripper', 'link_6')) for ln_ in _st['missing']):
+            _bad.append('%s %s %.4f' % (_key, _st.get('why'), _hit / 2000.0))
+    ok('EXO-916 1: all 18 vendored robot models load (links.json or the URDF mesh names, fixed '
+       'links folded, the maker\'s disabled pairs), and on 2,000 of EXO-885\'s draws each '
+       'arm\'s colliding share is coal\'s there (the old hulls found files for 6 of 18)',
+       not _bad, '; '.join(_bad[:3]))
+    _pk = {'urdf': os.path.join(REPO, s.corpus_entry('koch_v11', _cp1)['urdf']), 'key':
+           'koch_v11', 'order': ['A1'], 'names': {'A1': s.corpus_entry('koch_v11',
+                                                                      _cp1)['arm_joints'][0]}}
+    ok('EXO-916 1: an arm without a vendored model (Koch v1.1) has the filter OFF, said in its '
+       'status', robotself.model_for(_pk) is None and not robotself.status_of(_pk)['on']
+       and 'no vendored robot model' in robotself.status_of(_pk)['why'])
+
+# ---- EXO-916 1 (fast): Codex EXO-913's defects, each its reproduction ----
+_REPRO = r'''
+import sys, json
+sys.path.insert(0, %r)
+import rangegate as rg
+labels = ["A%%d" %% (i + 1) for i in range(6)]
+joints = [dict(label=s_, origin=(k * 100., 0., 0.), axis=(0., 0., 1.), lower=None, upper=None)
+          for k, s_ in enumerate(labels)]
+plan = dict(order=labels, slides={}, links=[], end_link=None, joints=joints)
+hits = [("A1.pad", "A2.stator"), ("A3.pad", "A4.stator"), ("A5.pad", "A6.stator")]
+rg.coverage_targets = lambda *a, **k: [[0.] * 6]
+rg.contacts = lambda *a, **k: list(hits)
+_, st = rg.coverage(plan, n=1, Bs=[[], []], branches=False)
+print(json.dumps(rg.repair_modules(plan, dict(home=[], tool=[], stats=st))))
+'''
+import subprocess as _sp                                   # noqa: E402
+_outs = set()
+for _seed in ('1', '2', '3'):
+    _env = dict(os.environ, PYTHONHASHSEED=_seed)
+    _p = _sp.run([sys.executable, '-c', _REPRO % os.path.join(REPO, 'fusion_scripts', 'BuildArm')],
+                 stdout=_sp.PIPE, stderr=_sp.PIPE, universal_newlines=True, env=_env)
+    _outs.add(_p.stdout.strip() or _p.stderr[-300:])
+ok('EXO-916 1: three tied contact pairs name the same modules under PYTHONHASHSEED 1, 2, 3 '
+   '(Codex repair_repro.py: three seeds gave three lists)', len(_outs) == 1, str(sorted(_outs)))
+_lab6 = ['A%d' % (i_ + 1) for i_ in range(6)]
+_pl6 = dict(order=_lab6, slides={}, end_link=None,
+            links=[dict(name='link_A34', a='A3', b='A4', route=None)],
+            joints=[dict(label=l_, origin=(k_ * 100., 0., 0.), axis=(0., 0., 1.), lower=None,
+                         upper=None) for k_, l_ in enumerate(_lab6)])
+ok('EXO-916 1: a refused interior link names both its ends for the repair, home clear '
+   '(Codex: zero moves were tried)', RG.repair_modules(_pl6, dict(home=[], tool=[],
+                                                                   stats={}))[:2] == ['A3', 'A4'])
+_ei = dict(s.corpus_entry('kuka_iiwa14', _cp1))
+_ei['flange_bolt_circle_mm'] = _ei['flange_thread'] = None
+_si = s.spec_from_entry(_ei, _cp1)
+ok('EXO-916 1: a corpus flange without its bolt circle and thread is not drilled at an '
+   'invented 50 mm and M6 (Codex round4_cases.py), and the spec says what is missing',
+   'end_mount_flange' not in _si and 'flange_bolt_circle_mm' in _si['end_mount_flange_why'],
+   _si.get('end_mount_flange_why', '')[:90])
+ok('EXO-916 1: an ISO size the table does not hold, or a thread without an insert bore, is no '
+   'pattern (no 6 mm pin or bore invented)', s.flange_pattern('ISO 9409-1-45-4-M5') is None
+   and s.flange_pattern('ISO 9409-1-50-4-M7') is None
+   and s.flange_pattern('ISO 9409-1-50-4-M6')['pin_r'] == 3.0)
+_Ef = {'name': 'end_A7', 'a': 'A7', 'refused': None, 'flange_refused': 'no channel'}
+ok('EXO-916 1: an end link whose corpus flange was refused is not a planned end link (rank, '
+   'early stop, status)', not s.end_link_planned(_Ef) and s.end_link_planned(
+       dict(_Ef, flange_refused=None)) and s.plan_status(
+       {'links': [], 'end_link': _Ef, 'joints': [], 'stops': {}})[1] == [
+       'end_A7 (its flange pattern)'])
 
 # ---- EXO-672 (fast): the flange from the corpus (EXO-822, EXO-842) ----
 ok('EXO-672 flange: four holes sit at +-45 and +-135 deg from the pin, seven every 45 deg with '
