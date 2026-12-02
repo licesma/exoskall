@@ -825,7 +825,7 @@ _bad5 = []
 _Bs5 = RG.bodies(_p5)
 for _k, _j in enumerate(_p5['joints']):
     _lo, _hi = _tr[_j['label']]
-    _pairs = RG._pairs_across(len(_Bs5), [_k])
+    _pairs = [(_k, _k + 1)]
     for _end, _sg in ((_hi, 1.0), (_lo, -1.0)):
         _lim = _win[_j['label']][1 if _sg > 0 else 0]
         if abs(_end - _lim) < 1e-6:
@@ -833,7 +833,8 @@ for _k, _j in enumerate(_p5['joints']):
         _past = _end + _sg * math.radians(RG.REACH_REFINE_DEG * 1.01)
         if not RG.contacts(_Bs5, RG.motions(_p5, {_j['label']: _past}), _pairs):
             _bad5.append('%s %.2f' % (_j['label'], math.degrees(_end)))
-ok('EXO-916 5: where a travel from home is cut short of its stop, two bodies meet just past it',
+ok('EXO-916 5: where a travel from home is cut short of its stop, the two bodies the joint joins '
+   'meet just past it (the checker\'s R_j)',
    not _bad5, str(_bad5[:3]))
 _cv_end, _st_end = None, None
 _old = RG.REACH_FROM_HOME

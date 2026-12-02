@@ -1021,21 +1021,24 @@ def _wrap_into(a, window):
 # bodies first meet, bounds its witness box; then a certified straight move from home). The
 # planner ranked end poses only (Codex EXO-913: UR10e's shoulder lift was cut at +8.4 deg by
 # link_A12's pad on link_A23's ribbon, 0.742 against 0.984 stops alone). Now `coverage` takes
-# a joint's angles only inside its travel from home (`home_travel`), and a free end pose only
-# when the straight move to it from home, sampled at REACH_PATH_SAMPLES points, is free.
+# a joint's angles only inside its travel from home (`home_travel`: the checker's R_j, where the
+# two bodies the joint joins first meet; a far body met on the way is the roadmap's to go
+# round, as the checker's does), and, with REACH_PATH_SAMPLES over 0, a free end pose only when
+# the straight move to it from home is free at that many points (off: the checker joins a
+# pose to home through a roadmap, and the straight move alone read YAM's final plan at 0.405
+# against the checker's 0.961).
 REACH_STEP_DEG = 4.0       # the travel from home walked in these steps,
 REACH_REFINE_DEG = 0.25    # its first contact bisected to this
-REACH_PATH_SAMPLES = 6     # points on the straight move from home a covered pose must pass
+REACH_PATH_SAMPLES = 0     # points on the straight move from home a covered pose must pass
 REACH_FROM_HOME = True     # False: gen-v4's end poses only
 
 
 def home_travel(plan, Bs=None, cuts=None):
     """{label: (lo, hi) rad}: each joint turned ALONE from the reference pose both ways, inside
-    its stops (a joint without limits half a turn each way), cut where any two bodies on its
-    two sides first touch (the bodies on one side move rigidly against the other): the stretch
-    of its window a path from home can use (rule 4's R_j). A joint already touching at home
-    keeps only its reference angle. `cuts`, a dict, gets {(label, +1 or -1): the contact pairs
-    that cut that end}."""
+    its stops (a joint without limits half a turn each way), cut where the two bodies it joins
+    first touch: the stretch of its window rule 4's witness box uses (the checker's R_j: bodies
+    j and j + 1 only). A joint whose two bodies already touch at home keeps only its reference
+    angle. `cuts`, a dict, gets {(label, +1 or -1): the contact pairs that cut that end}."""
     Bs = Bs or bodies(plan)
     nb = len(Bs)
     ref = reference_pose(plan)
@@ -1044,7 +1047,7 @@ def home_travel(plan, Bs=None, cuts=None):
     for k, j in enumerate(plan['joints']):
         lab = j['label']
         w = _device_range(j, plan) or (ref[lab] - math.pi, ref[lab] + math.pi)
-        pairs = _pairs_across(nb, [k])
+        pairs = [(k, k + 1)] if k + 1 < nb else []
         h = ref[lab]
 
         def hit(a):
@@ -1500,7 +1503,7 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
             hits = contacts(Bs, motions(plan, dict(zip(labs, cands[k]))), pairs)
             tried += 1
             dev, tool = split_contacts(hits)
-            if not dev and REACH_FROM_HOME:
+            if not dev and REACH_FROM_HOME and REACH_PATH_SAMPLES > 0:
                 # a free end pose the straight move from home cannot reach (EXO-916 5): its
                 # first contact on the way is what the repair is told
                 pb = _path_block(plan, Bs, pairs, labs, q_home, cands[k])
