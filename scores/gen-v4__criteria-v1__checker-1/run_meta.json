@@ -157,6 +157,94 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 21:44:02"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_gen3"
+   ],
+   "started": "2026-12-01 22:16:24"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda",
+    "kuka_iiwa14",
+    "so101",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "yam"
+   ],
+   "started": "2026-12-01 22:16:25"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_fr3"
+   ],
+   "started": "2026-12-01 22:19:24"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "piper"
+   ],
+   "started": "2026-12-01 22:20:43"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kinova_jaco2"
+   ],
+   "started": "2026-12-01 22:22:15"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "piper"
+   ],
+   "started": "2026-12-01 22:30:40"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_fr3"
+   ],
+   "started": "2026-12-01 22:32:11"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "koch_v11"
+   ],
+   "started": "2026-12-01 22:33:57"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "flexiv_rizon4"
+   ],
+   "started": "2026-12-01 22:37:12"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "flexiv_rizon4"
+   ],
+   "started": "2026-12-01 22:42:29"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "ur10e"
+   ],
+   "started": "2026-12-01 22:45:39"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 22:46:08"
   }
  ]
 }

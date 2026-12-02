@@ -1,0 +1,24 @@
+{
+ "returncode": 0,
+ "killed_at_s": null,
+ "wall_s": 317.85656213760376,
+ "hard_limit_s": 43200.0,
+ "cmd": [
+  "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+  "-I",
+  "/Users/esteban/repos/exo/tools/plan_dump.py",
+  "--planner-root",
+  "/tmp/exo535/gen-v4-cand-0ba3bd8",
+  "--planner-tag",
+  "gen-v4",
+  "--corpus",
+  "/Users/esteban/repos/exo/arms/corpus.json",
+  "--arm",
+  "sawyer",
+  "--budget",
+  "1800.0",
+  "--out",
+  "/Users/esteban/repos/exo/scores/gen-v4__criteria-v1__checker-1/dumps/sawyer.plan.json"
+ ],
+ "arm": "sawyer"
+}

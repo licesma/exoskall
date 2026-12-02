@@ -6,7 +6,7 @@
     not checked: proxies, not solids: holes, counterbores, fillets and the actuator opening cut through a ribbon are not modelled; overlaps under 0.1 mm are not counted
     not checked: the end link's mount pose, face and holes are rule 2 (2c); the budget is not judged
   rule 2 Matches the robot: pass
-    numbers: {"axes_pass": true, "axes_worst_angle_rad": 0.0, "axes_worst_off_line_mm": 4.733165431326071e-30, "documented_module_pass": true, "encoder_zero_pass": true, "fk_poses": 25, "fk_worst_angle_rad": 2.2887833992611187e-16, "fk_worst_off_line_mm": 4.223398122381235e-13, "flange_hole_worst_off_mm": 0.0, "gripper_mount_pass": true, "joints": 7, "joints_with_zero_reference": 7, "mount_face_off_mm": -1.136
+    numbers: {"axes_pass": true, "axes_worst_angle_rad": 0.0, "axes_worst_off_line_mm": 4.733165431326071e-30, "documented_module_pass": true, "encoder_zero_pass": true, "fk_poses": 25, "fk_worst_angle_rad": 2.2887833992611187e-16, "fk_worst_off_line_mm": 4.223398122381235e-13, "flange_hole_d_off_mm": 0.0, "flange_hole_worst_off_mm": 0.0, "gripper_mount_pass": true, "joints": 7, "joints_with_zero_reference": 7
     not checked: plan level: the end link is judged as planned; whether the Fusion path builds it is not verified
     not checked: the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm
   rule 3 Reaches nothing the robot cannot: pass
