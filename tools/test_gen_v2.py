@@ -794,6 +794,72 @@ ok('EXO-916 4: plan_data writes the mount\'s kind, bore, register, insert depths
    and all('depth' in h_ and 'wall' in h_ for h_ in _mo.get('holes') or [])
    and 'face_frame' in _mo and 'tool_notes' in _mo)
 
+# ---- EXO-916 5 (fast): coverage reachable from home, more than one shape per link ----
+_rec5 = json.load(open(os.path.join(HERE, 'test_gen_focus.json')))['search']
+
+
+def _recorded(key):
+    sp_ = s.spec_from_entry(s.corpus_entry(key, _cp1), _cp1)
+    a_ = _rec5[key]['answer']
+    sp_['stop_windows'] = dict((k_, tuple(v_)) for k_, v_ in a_['stop_windows'].items())
+    return sp_, s.plan_at(sp_, a_['combo'], a_['slides'])
+
+
+_sp5, _p5 = _recorded('ur5e')
+_tr = RG.home_travel(_p5)
+_win = dict((j_['label'], RG._device_range(j_, _p5)) for j_ in _p5['joints'])
+ok('EXO-916 5: every joint\'s travel from home lies inside its stops and holds its reference '
+   'angle (UR5e at its gen-v4 answer: the shoulder lift cut at +8 deg, as UR10e\'s: %s)'
+   % ', '.join(
+       '%s %.0f..%.0f' % (k_, math.degrees(v_[0]), math.degrees(v_[1]))
+       for k_, v_ in sorted(_tr.items())),
+   all(_win[k_][0] - 1e-9 <= v_[0] <= v_[1] <= _win[k_][1] + 1e-9 for k_, v_ in _tr.items())
+   and all(v_[0] <= RG.reference_pose(_p5)[k_] <= v_[1] for k_, v_ in _tr.items()))
+# the travel stops where two bodies first meet: just past each cut end, a contact
+_bad5 = []
+_Bs5 = RG.bodies(_p5)
+for _k, _j in enumerate(_p5['joints']):
+    _lo, _hi = _tr[_j['label']]
+    _pairs = RG._pairs_across(len(_Bs5), [_k])
+    for _end, _sg in ((_hi, 1.0), (_lo, -1.0)):
+        _lim = _win[_j['label']][1 if _sg > 0 else 0]
+        if abs(_end - _lim) < 1e-6:
+            continue
+        _past = _end + _sg * math.radians(RG.REACH_REFINE_DEG * 1.01)
+        if not RG.contacts(_Bs5, RG.motions(_p5, {_j['label']: _past}), _pairs):
+            _bad5.append('%s %.2f' % (_j['label'], math.degrees(_end)))
+ok('EXO-916 5: where a travel from home is cut short of its stop, two bodies meet just past it',
+   not _bad5, str(_bad5[:3]))
+_cv_end, _st_end = None, None
+_old = RG.REACH_FROM_HOME
+try:
+    RG.REACH_FROM_HOME = False
+    _cv_end, _st_end = RG.coverage(_p5, n=60)
+finally:
+    RG.REACH_FROM_HOME = _old
+_cv_home, _st_home = RG.coverage(_p5, n=60)
+_cut2 = [p_ for p_, c_ in _st_home['touching'] if 'link_A23.ribbon' in p_]
+ok('EXO-916 5: on that answer the targets the shoulder\'s cut travel excludes are lost to the '
+   'pair that cuts it (what the repair is told: %s), and the travel cut is the robot-side '
+   'reach rule 4 measures (A2 %.0f..%.0f deg)' % (_cut2[:1], math.degrees(_tr['A2'][0]),
+                                                 math.degrees(_tr['A2'][1])),
+   bool(_cut2) and _tr['A2'][1] < math.radians(20.0))
+_spP, _pP = _recorded('franka_panda')
+_nv = [(L_['name'], L_['route'].get('variants')) for L_ in _pP['links']
+       if L_['route'] is not None]
+_many = [n_ for n_, v_ in _nv if (v_ or 1) > 1]
+_ok5 = False
+if _many:
+    _aP = _rec5['franka_panda']['answer']
+    _pPv = s.plan_at(dict(_spP, route_variants={_many[0]: 1}), _aP['combo'], _aP['slides'])
+    _L0 = [L_ for L_ in _pP['links'] if L_['name'] == _many[0]][0]['route']
+    _L1 = [L_ for L_ in _pPv['links'] if L_['name'] == _many[0]][0]['route']
+    _ok5 = (_L1 is not None and _L1['variant'] == 1 and _pPv['route_variants'] == {
+        _many[0]: 1} and (_L1['landing'], _L1['level_order']) != (_L0['landing'],
+                                                                   _L0['level_order']))
+ok('EXO-916 5: a link with more than one feasible placement can take another, and the plan '
+   'carries the choice (Panda\'s gen-v4 answer, %s of %s)' % (_many[:1], _nv), _ok5)
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,

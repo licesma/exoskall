@@ -1015,6 +1015,90 @@ def _wrap_into(a, window):
     return b if b <= hi + 1e-12 else None
 
 
+# ---------------- EXO-916 5: coverage reachable from home ----------------
+# Rule 4 counts a pose only when the device gets there from home without passing through a
+# collision (the checker: each joint's travel from home R_j, turned alone both ways until two
+# bodies first meet, bounds its witness box; then a certified straight move from home). The
+# planner ranked end poses only (Codex EXO-913: UR10e's shoulder lift was cut at +8.4 deg by
+# link_A12's pad on link_A23's ribbon, 0.742 against 0.984 stops alone). Now `coverage` takes
+# a joint's angles only inside its travel from home (`home_travel`), and a free end pose only
+# when the straight move to it from home, sampled at REACH_PATH_SAMPLES points, is free.
+REACH_STEP_DEG = 4.0       # the travel from home walked in these steps,
+REACH_REFINE_DEG = 0.25    # its first contact bisected to this
+REACH_PATH_SAMPLES = 6     # points on the straight move from home a covered pose must pass
+REACH_FROM_HOME = True     # False: gen-v4's end poses only
+
+
+def home_travel(plan, Bs=None, cuts=None):
+    """{label: (lo, hi) rad}: each joint turned ALONE from the reference pose both ways, inside
+    its stops (a joint without limits half a turn each way), cut where any two bodies on its
+    two sides first touch (the bodies on one side move rigidly against the other): the stretch
+    of its window a path from home can use (rule 4's R_j). A joint already touching at home
+    keeps only its reference angle. `cuts`, a dict, gets {(label, +1 or -1): the contact pairs
+    that cut that end}."""
+    Bs = Bs or bodies(plan)
+    nb = len(Bs)
+    ref = reference_pose(plan)
+    out = {}
+    step = math.radians(REACH_STEP_DEG)
+    for k, j in enumerate(plan['joints']):
+        lab = j['label']
+        w = _device_range(j, plan) or (ref[lab] - math.pi, ref[lab] + math.pi)
+        pairs = _pairs_across(nb, [k])
+        h = ref[lab]
+
+        def hit(a):
+            return bool(contacts(Bs, motions(plan, {lab: a}), pairs))
+        if hit(h):
+            out[lab] = (h, h)
+            if cuts is not None:
+                cuts[(lab, 1)] = cuts[(lab, -1)] = sorted(set(contacts(
+                    Bs, motions(plan, {lab: h}), pairs)))
+            continue
+        ends = []
+        for sgn, lim in ((1.0, w[1]), (-1.0, w[0])):
+            free, a = h, h
+            blocked = None
+            while True:
+                a2 = a + sgn * step
+                if (a2 - lim) * sgn >= 0.0:
+                    a2 = lim
+                if hit(a2):
+                    blocked = a2
+                    break
+                free = a2
+                if a2 == lim:
+                    break
+                a = a2
+            if blocked is not None:
+                if cuts is not None:
+                    cuts[(lab, int(sgn))] = sorted(set(contacts(Bs, motions(plan, {lab: blocked}),
+                                                                pairs)))
+                lo_, hi_ = (free, blocked) if sgn > 0 else (blocked, free)
+                while abs(hi_ - lo_) > math.radians(REACH_REFINE_DEG):
+                    m = (lo_ + hi_) / 2.0
+                    if hit(m) == (sgn > 0):
+                        hi_ = m
+                    else:
+                        lo_ = m
+                free = lo_ if sgn > 0 else hi_
+            ends.append(free)
+        out[lab] = (min(ends[1], h), max(ends[0], h))
+    return out
+
+
+def _path_block(plan, Bs, pairs, labs, q_from, q_to):
+    """The device contacts at the first of REACH_PATH_SAMPLES inner points of the straight
+    joint move from q_from to q_to that has any ([] when every point is free)."""
+    for i in range(1, REACH_PATH_SAMPLES + 1):
+        f = i / float(REACH_PATH_SAMPLES + 1)
+        q = dict((lb, a + f * (b - a)) for lb, a, b in zip(labs, q_from, q_to))
+        dev, _tool = split_contacts(contacts(Bs, motions(plan, q), pairs))
+        if dev:
+            return dev
+    return []
+
+
 def plan_complete(plan):
     """Every link and the end link planned?"""
     E = plan.get('end_link')
@@ -1318,7 +1402,18 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
     J = plan['joints']
     labs = [j['label'] for j in J]
     windows = dict((j['label'], _device_range(j, plan)) for j in J)
+    ref = reference_pose(plan)
+    q_home = [ref[lb] for lb in labs]
+    stop_windows = dict(windows)
+    cuts = {}
+    if REACH_FROM_HOME:
+        # EXO-916 5: a joint's angles only inside its travel from home
+        travel = home_travel(plan, Bs, cuts)
+        stats['home_travel_deg'] = dict((lb, [math.degrees(v[0]), math.degrees(v[1])])
+                                        for lb, v in travel.items())
+        windows = dict((lb, travel[lb]) for lb in labs)
     free, free_dev, touch, mods, outside, branch = 0, 0, {}, {}, 0, 0
+    path_cut = 0
     link_ends = dict((L['name'], (L['a'], L['b'])) for L in plan['links'])
     E = plan.get('end_link')
     if E is not None:
@@ -1349,6 +1444,13 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
             hits = contacts(Bs, motions(plan, dict(zip(labs, cands[k]))), pairs)
             tried += 1
             dev, tool = split_contacts(hits)
+            if not dev and REACH_FROM_HOME:
+                # a free end pose the straight move from home cannot reach (EXO-916 5): its
+                # first contact on the way is what the repair is told
+                pb = _path_block(plan, Bs, pairs, labs, q_home, cands[k])
+                if pb:
+                    path_cut += 1
+                    hits, dev = pb, pb
             if not dev:
                 if not got_dev and (same is None or k > 0):
                     branch += 1       # reached by another branch than the robot's own
@@ -1359,8 +1461,30 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
                 first = hits
             k += 1
         if not cands:
-            outside += 1
-            continue
+            # EXO-916 5: a target inside the stops that only the travel from home excludes is
+            # lost to the pair that cuts that travel (what the repair is told to move)
+            cut_hits = []
+            if REACH_FROM_HOME:
+                alts_ = ([qv] + ik_alternatives(plan, tuple(round(v, 9) for v in qv), qv)[1:]
+                         if branches else [qv])
+                for s_ in alts_:
+                    w_ = _in_windows(s_, J, stop_windows)
+                    if w_ is None:
+                        continue
+                    for lb, a in zip(labs, w_):
+                        lo_, hi_ = windows[lb]
+                        if a > hi_ + 1e-12:
+                            cut_hits = cuts.get((lb, 1)) or []
+                        elif a < lo_ - 1e-12:
+                            cut_hits = cuts.get((lb, -1)) or []
+                        if cut_hits:
+                            break
+                    if cut_hits:
+                        break
+            if not cut_hits:
+                outside += 1
+                continue
+            first = cut_hits
         free += 1 if got_all else 0
         free_dev += 1 if got_dev else 0
         if got_all or not first:
@@ -1375,6 +1499,7 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
                     if m in plan['order']:
                         mods[m] = mods.get(m, 0) + 1
     # ties broken by name and by joint order (EXO-916 1: deterministic whatever the hash seed)
+    stats['path_cut'] = path_cut
     stats.update(free=free, outside_stops=outside, free_device=free_dev,
                  share_device=free_dev / float(n), branch=branch,
                  touching=sorted(touch.items(), key=lambda kv: (-kv[1], kv[0]))[:12],
@@ -1383,7 +1508,31 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
     return free / float(n), stats
 
 
-def coverage_repair(make, plan, rep=None, slide_max=None):
+COV_VARIANT_LINKS = 3      # EXO-916 5: the links most often named in contacts whose other
+                           # shapes (sweepgen route variants) a repair round tries
+
+
+def repair_links(plan, qd):
+    """EXO-916 5: the planned links a repair round may give another shape: those named by a
+    device contact at the reference pose, then the COV_VARIANT_LINKS most often named in the
+    coverage contacts, each with more than one feasible shape."""
+    names = []
+    counts = {}
+    for a_, b_ in qd['home']:
+        for nm in (a_, b_):
+            counts[nm.split('.', 1)[0]] = counts.get(nm.split('.', 1)[0], 10 ** 6)
+    for (a_, b_), c in qd['stats'].get('touching', []):
+        for nm in (a_, b_):
+            counts[nm.split('.', 1)[0]] = counts.get(nm.split('.', 1)[0], 0) + c
+    by_name = dict((L['name'], L) for L in plan['links'])
+    for nm, _c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])):
+        L = by_name.get(nm)
+        if L is not None and L['route'] is not None and L['route'].get('variants', 1) > 1:
+            names.append(nm)
+    return names[:COV_VARIANT_LINKS]
+
+
+def coverage_repair(make, plan, rep=None, slide_max=None, make_variant=None):
     """EXO-578 (item 4c; Fable EXO-582, Codex EXO-575): improve a plan's module slides by POSE
     COVERAGE, once, on the chosen sign combination. EXO-672: by `quality` (contacts at the
     reference pose, device coverage, tool box at rest, coverage with the tool, `better`).
@@ -1445,7 +1594,8 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                         sl[m] = sl.get(m, 0.0) + sg * ds
                     if any(m in slide_max and sl[m] > slide_max[m] + 1e-9 for m, _sg in grp):
                         continue
-                    trial = make(sl)
+                    trial = make(sl) if make_variant is None else make_variant(cur, None,
+                                                                                None, sl)
                     if refused(trial) > refused(cur):
                         continue
                     gaps = dict(((a, b), d)
@@ -1457,6 +1607,21 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                     if best is None or (refused(trial), quality_key(qt), abs(ds)) < (
                             refused(best[3]), quality_key(best[0]), abs(best[2])):
                         best = (qt, lab, ds, trial)
+            # EXO-916 5: the other shapes of the links the contacts name, at these slides
+            if make_variant is not None:
+                for nm in repair_links(cur, q0):
+                    L = [L_ for L_ in cur['links'] if L_['name'] == nm][0]
+                    for vk in range(L['route']['variants']):
+                        if vk == L['route'].get('variant', 0):
+                            continue
+                        s.check_deadline()
+                        trial = make_variant(cur, nm, vk)
+                        if refused(trial) > refused(cur):
+                            continue
+                        qt = quality(trial)
+                        if best is None or (refused(trial), quality_key(qt), 0.0) < (
+                                refused(best[3]), quality_key(best[0]), abs(best[2])):
+                            best = (qt, '%s shape %d' % (nm, vk), 0.0, trial)
             got = take(best)
             best = None
             if got is None:

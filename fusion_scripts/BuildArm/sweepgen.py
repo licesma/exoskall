@@ -537,7 +537,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
                 landings=LANDINGS, plate_check=True, share=None, window=None,
                 joint_stop_arc=None, stop_r_out=None, joint_stop_r_out=None, stop_shape=None,
-                stop_r_in=None, **stop_info):
+                stop_r_in=None, variant=0, **stop_info):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
     shallow copy of the same answer, or raises the same refusal (EXO-526). `window` (the
     joint's travel the stop was sized for, EXO-608), `joint_stop_arc` (the stator's block,
@@ -546,7 +546,8 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
     a stop (EXO-916 2, `stop_info`: its lane, roots, buttress, pad ear and strength)."""
     key = (tuple(tuple(round(v, 12) for v in r) for r in R_ab),
            tuple(round(v, 9) for v in t_ab), pad_r, width, thickness, web,
-           stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
+           stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share,
+           variant)
     hit = _ROUTE_MEMO.get(key)
     if hit is None:
         sq_ = is_square(R_ab, t_ab)
@@ -554,7 +555,8 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                  'route_square' if sq_ else 'route_general')
         try:
             hit = (_sweep_route(R_ab, t_ab, pad_r, width, thickness, web, stop_angle,
-                                stop_half, stop_h, stop_why, landings, plate_check, share),
+                                stop_half, stop_h, stop_why, landings, plate_check, share,
+                                variant),
                    None)
         except ValueError as e:
             hit = (None, str(e))
@@ -585,7 +587,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
 
 def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                  stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
-                 landings=LANDINGS, plate_check=True, share=None):
+                 landings=LANDINGS, plate_check=True, share=None, variant=0):
     """Size the one route for one joint pair. Raises ValueError naming the number that fails.
 
     `plate_check=False` only REPORTS an actuator opening that breaks out of the plate outline
@@ -1238,7 +1240,11 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         raise ValueError('no landing and no placement of the level change fits this pair: %s'
                          % '; '.join('%s landing, %s leg: %s' % (ln, o, e)
                                      for ln, o, _r, e in tried))
-    landing, order, route = feasible[0]
+    # EXO-916 5: every feasible placement is a shape the plan may take (`variant`, by the
+    # rule's own order; past the last, the last); the first stays the default
+    vk = min(max(int(variant or 0), 0), len(feasible) - 1)
+    landing, order, route = feasible[vk]
+    route['variant'], route['variants'] = vk, len(feasible)
     route['level_tried'] = [(o, None if r is None else path_length(r), e)
                             for ln, o, r, e in tried if ln == 'square']
     route['landing_tried'] = [(ln, o, None if r is None else path_length(r), e)
@@ -3040,7 +3046,8 @@ def upgrade_lanes(spec, plan):
         i0 = STOP_LANES.index(lanes.get(lab))
         for lane in STOP_LANES[i0 + 1:]:
             check_deadline()
-            sp2 = dict(spec, stop_lanes=dict(lanes, **{lab: lane}))
+            sp2 = dict(spec, stop_lanes=dict(lanes, **{lab: lane}),
+                       route_variants=dict(cur.get('route_variants') or {}))
             trial = plan_at(sp2, cur['combo'], cur['slides'])
             qt = rangegate.quality(trial)
             fits = (nref(trial) <= nref(cur) and len(qt['home']) <= len(q0['home'])
@@ -5175,11 +5182,19 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             consider(plan, rows, k, 'setback')
         if improve:
             _DEADLINE[0] = improve_cut
+            def make_variant(cur, name, vk, sl=None, combo=combo):
+                # EXO-916 5: a plan at these slides with one link's shape changed (or none)
+                var = dict(cur.get('route_variants') or {})
+                if name is not None:
+                    var[name] = vk
+                return plan_at(dict(spec, route_variants=var), combo,
+                               cur['slides'] if sl is None else sl)
             try:
                 plan2, imp = rangegate.coverage_repair(
                     lambda sl: plan_at(spec, combo, sl), plan, rep=rep,
                     slide_max=end_slide_max(spec, joints, by_child,
-                                            axis_signs_of(spec, combo, table)) or {})
+                                            axis_signs_of(spec, combo, table)) or {},
+                    make_variant=make_variant)
             finally:
                 _DEADLINE[0] = None
             if imp.get('rounds'):
@@ -5571,7 +5586,8 @@ def plan_at(spec, combo, slides, gate=False):
     stops = joint_stops(spec, joints, links, signs)
     plan = _plan_links({'key': spec.get('key'), 'urdf': spec['urdf'], 'order': order,
                         'names': names, 'shift': shift, 'signs': signs, 'joints': jrows,
-                        'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
+                        'stops': stops, 'slide_rows': [], 'combo': dict(combo),
+                        'route_variants': dict(spec.get('route_variants') or {})},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
     # EXO-916 3: a link on the rotor of a joint without a stop carries its index notch
@@ -5606,6 +5622,7 @@ def _plan_links(base, seed, links, slides):
                'R_ab': R_ab, 't_ab': t_ab, 'route': None, 'refused': None}
         try:
             row['route'] = sweep_route(R_ab, t_ab, pad_r, width,
+                                       variant=(base.get('route_variants') or {}).get(name, 0),
                                        **dict(base['stops'].get(a, {})))
         except ValueError as e:
             row['refused'] = str(e)

@@ -65,6 +65,8 @@ def replay_one(key, answer):
         sp['stop_windows'] = dict((k, tuple(v)) for k, v in answer['stop_windows'].items())
     if answer.get('stop_lanes'):
         sp['stop_lanes'] = dict(answer['stop_lanes'])      # EXO-916 2: each joint's stop lane
+    if answer.get('route_variants'):
+        sp['route_variants'] = dict(answer['route_variants'])   # EXO-916 5: link shapes
     plan = s.plan_at(sp, answer['combo'], answer['slides'])
     plan['home_contacts'], plan['tool_contacts'] = RG.rest_contacts(plan)
     plan['face_blocked'] = RG.face_blocked(plan)
@@ -118,7 +120,8 @@ def record_of(plan, key, budget, cpu):
                                             for k, v in plan['stops'].items()
                                             if v.get('window')),
                        'stop_lanes': dict((k, v.get('stop_lane'))
-                                          for k, v in plan['stops'].items())}}
+                                          for k, v in plan['stops'].items()),
+                       'route_variants': dict(plan.get('route_variants') or {})}}
 
 
 def _strength(plan):
