@@ -1,0 +1,24 @@
+{
+ "returncode": 0,
+ "killed_at_s": null,
+ "wall_s": 1980.6346831321716,
+ "hard_limit_s": 43200.0,
+ "cmd": [
+  "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+  "-I",
+  "/Users/esteban/repos/exo/tools/plan_dump.py",
+  "--planner-root",
+  "/tmp/exo535/gen-v3",
+  "--planner-tag",
+  "gen-v3",
+  "--corpus",
+  "/Users/esteban/repos/exo/arms/corpus.json",
+  "--arm",
+  "so101",
+  "--budget",
+  "1800.0",
+  "--out",
+  "/Users/esteban/repos/exo/scores/gen-v3__criteria-v0__scorer-3/dumps/so101.plan.json"
+ ],
+ "arm": "so101"
+}

@@ -1,0 +1,2 @@
+| 4 | so101 | FAILED | pass | pass (p/p/p) | pass | 5/5 | FAIL | pass | 4/4 | 1.000 | 1.000 | 1.000 | 0.894 | 0.893 | 663 | R4 collision, neighbouring joints |
+v1: FAILED, rule 4 0.894, 1+2(no end)+3a+5 True

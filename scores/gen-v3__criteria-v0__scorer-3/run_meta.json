@@ -130,6 +130,32 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 16:40:57"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 16:44:49"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 16:54:02"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-01 16:54:05"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:54:18"
   }
  ]
 }
