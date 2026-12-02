@@ -170,8 +170,12 @@ ok('EXO-608 1c: UR5e\'s ISO 9409-1-50-4-M6 flange is drilled in the plan: 4 M6 i
    and e_u['pad_r'] > 26.0 and min(r['ring'] for r in e_u['rings']) >= 2.0,
    'pin at the ISO place: %s; channel turns %s'
    % (e_u['pin_iso'], [c['turn_deg'] for c in e_u['channels']]))
-ok('EXO-608 1c: an arm whose corpus gives no pattern keeps a blank face (SO-101)',
-   _end_of('so101')['holes'] == [])
+_e101 = dict(s.corpus_entry('so101', corpus_path))
+_e101.pop('tool_interface', None)
+_s101 = s.spec_from_entry(_e101, corpus_path)
+ok('EXO-608 1c: an arm whose corpus gives no pattern and no tool interface keeps a blank '
+   'face (SO-101 without its EXO-917 record)', s.interface_spec(_s101) is None
+   and not _s101.get('end_mount_flange'))
 miss = []
 for ph in range(0, 90, 5):
     try:
@@ -679,12 +683,116 @@ for _key, _n in (('franka_panda', 4), ('ur5e', 4), ('kuka_iiwa14', 7), ('yam', 0
            _err < 1e-6 and abs(2 * _pr - 6.0) < 1e-12 and len(_E['holes']) == _n
            and _ring >= g.HOLE_FLAT_RING and not RG.face_blocked(_pl) and not _E['refused'])
     elif _fl:
-        ok('EXO-672 flange: %s\'s %d-hole flange leaves no channel to the rotor screws: the face '
-           'stays BLANK (not drilled wrong) and the end link is kept' % (_key, _n),
-           not _E['holes'] and _E['pin'] is None and _E['flange_refused'] and not _E['refused'])
+        ok('EXO-916 4: %s\'s %d-hole flange is drilled (gen-v4 left it blank)' % (_key, _n),
+           len(_E['holes']) == _n and _E['pin'] is not None and not _E['flange_refused'])
     else:
         ok('EXO-672 flange: %s has no corpus flange: nothing drilled' % _key,
            not _E['holes'] and _E['pin'] is None and not _E['refused'])
+
+# ---- EXO-916 4 (fast): the end link as the robot's real tool interface ----
+def _end_first(key, spec=None):
+    """The end link of `key` at the first sign combination that plans it, the last module at
+    its slide bound (the face at end_h_min)."""
+    import itertools
+    sp = spec or s.spec_from_entry(s.corpus_entry(key, _cp1), _cp1)
+    jj, bc = g.parse_urdf(sp['urdf'])
+    o = g.joint_world_pose(sp['origin_at'], jj, bc)[0]
+    _f0, _l0, tb = s.seed_frames(sp, jj, bc, o)
+    free = sorted(k for k, v in tb.items() if v['solved'])
+    E = None
+    for bits in itertools.product((1, -1), repeat=len(free)):
+        cb = dict(zip(free, bits))
+        sl = dict(s.end_slide_max(sp, jj, bc, s.axis_signs_of(sp, cb, tb)) or {})
+        fr = s.seed_frames(sp, jj, bc, o, signs=cb, slides=sl)[0]
+        sg = s._signs_of(sp, jj, bc, fr)
+        E = s.end_link(sp, jj, bc, o, fr, sg, s.joint_stops(sp, jj, s.spec_links(sp), sg))
+        if not E['refused']:
+            break
+    return sp, E
+
+
+def _dist(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+_ti_ok = []
+for _key, _n in (('kuka_iiwa14', 7), ('franka_panda', 4), ('ur5e', 4)):
+    _spk, _Ek = _end_first(_key)
+    _ti = s.corpus_entry(_key, _cp1).get('tool_interface') or {}
+    _bo = _Ek.get('bore') or {}
+    _rot = [(g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a_)),
+             g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a_))) for a_ in g.ROTOR_HOLE_ANGLES]
+    _good = (_Ek['mount_kind'] == 'bore' and not _Ek['refused'] and not _Ek['flange_refused']
+             and len(_Ek['holes']) == _n and _Ek['pin'] is not None
+             and all(r_['ring'] >= r_.get('need', 2.0) - 1e-9 for r_ in _Ek['rings'])
+             and all(i_['insert_depth'] + s.INSERT_FLOOR_MM <= _Ek['tip_local'][2] + 1e-9
+                     for i_ in _Ek['hole_inserts'])
+             and abs(2.0 * _bo.get('r', 0.0) - _ti['register']['diameter_mm']) < 1e-9
+             and all(_dist(p_, (_bo['x'], _bo['y'])) + s.DRIVER_R <= _bo['r'] + 1e-9
+                     for p_ in _rot)
+             and 2.0 * _Ek['pad_r'] >= _ti['face_diameter_mm'] - 1e-9
+             and not any(RG.intersect(
+                 RG.Cyl('h', (x_, y_, g.rotor_head_seat_z()), (0.0, 0.0, 1.0), 0.0,
+                        3.0 + 1.0, RG.HEAD_R), RG.IDENT,
+                 RG.Hull('m', [(px, py, z_) for (px, py) in pc
+                               for z_ in (g.ROTOR_PAD_T, _Ek['mount_z'][1])]), RG.IDENT)
+                 for x_, y_ in _rot for pc in _Ek['mount_pieces']))
+    _ti_ok.append('%s %s' % (_key, 'ok' if _good else 'BAD'))
+ok('EXO-916 4: iiwa 14 (7 x M6), Panda and UR5e (4 x M6) are drilled from the corpus '
+   'tool_interface on one printed piece whose register is a bore down to the pad (Codex '
+   'EXO-914\'s recess-as-access): every insert %.1f deep under the face with its %.1f mm wall, '
+   'the pin, the recess at the maker\'s diameter, the face at least the maker\'s, a straight '
+   'driver reaching all four rotor screws down the bore and no piece of the mount on a rotor '
+   'head (%s)' % (s.INSERTS[6][1], s.INSERTS[6][2], ', '.join(_ti_ok)),
+   all(t_.endswith(' ok') for t_ in _ti_ok))
+_old_style = s.MOUNT_STYLE
+try:
+    s.MOUNT_STYLE = 'cup'
+    _spc, _Ec = _end_first('kuka_iiwa14', s.spec_from_entry(s.corpus_entry('kuka_iiwa14', _cp1),
+                                                            _cp1))
+finally:
+    s.MOUNT_STYLE = _old_style
+_cup = _Ec.get('cup') or {}
+_feat = [(h[0], h[1], h[2] + 3.3) for h in _Ec['holes']] + (
+    [(_Ec['pin'][0][0], _Ec['pin'][0][1], _Ec['pin'][0][2] + 2.0)] if _Ec['pin'] else [])
+_clear = [_dist((c_['x'], c_['y']), (fx, fy)) - c_['cbore_r'] - fr
+          for c_ in _cup.get('screws', []) for fx, fy, fr in _feat]
+_clear += [_dist((c_['x'], c_['y']), (p_['x'], p_['y'])) - max(
+    c_['cbore_r'], s.INSERTS[3][0] / 2.0 + s.INSERTS[3][2]) - p_['r']
+    for c_ in _cup.get('screws', []) for p_ in _cup.get('head_pockets', [])]
+ok('EXO-916 4: with MOUNT_STYLE cup (the owner\'s first ask) iiwa 14 gets the two-piece mount: '
+   'the pad, then a printed cup on its own four M3 into pad inserts, clocked by a dowel, '
+   'pocketed over the rotor heads, face %.1f mm up (end_h_min %.1f; clearances %.2f mm at '
+   'least)' % (_Ec['tip_local'][2], _spc['end_h_min'], min(_clear or [-1.0])),
+   _Ec['mount_kind'] == 'cup' and not _Ec['refused'] and len(_Ec['holes']) == 7
+   and min(_clear) >= -1e-9 and _spc['end_h_min'] >= g.ROTOR_PAD_T + 13.7 + s.CUP_FLOOR_MM
+   - 1e-9 and all(c_['seat_z'] + s.M3_HEAD_H <= _Ec['tip_local'][2] - s.CUP_HEAD_CLEAR + 1e-9
+                  for c_ in _cup['screws']), _Ec.get('refused'))
+_spw, _Ew = _end_first('wx250s')
+_spv, _Ev = _end_first('vx300s')
+_jjw, _bcw = g.parse_urdf(_spw['urdf'])
+_Rg, _tg = s.link_world_frame('wx250s/gripper_link', _jjw, _bcw)
+ok('EXO-916 4: the Interbotix faces stand at the tool interface\'s face (gripper_link, 43 mm '
+   'behind ee_arm_link), not at the flange link; WidowX\'s low-confidence horn holes and boss '
+   'are not built and said; ViperX\'s 8 x M2 (medium) are, on a cup over the rotor screws',
+   max(abs(_Ew['face_frame']['t'][i] - 1000.0 * _tg[i]) for i in range(3)) < 1e-6
+   and not _Ew['holes'] and any('confidence low' in n_ for n_ in _Ew['tool_notes'])
+   and _Ev['mount_kind'] == 'cup' and len(_Ev['holes']) == 8 and not _Ev['refused'],
+   '%s %s' % (_Ew['tool_notes'][:1], _Ev.get('refused')))
+_tix = {'kind': 'maker_flange', 'frame': {'link': 'flange', 'normal': [1.0, 0.0, 0.0],
+                                          'x_axis': [0.0, 1.0, 0.0], 'origin_mm': [0, 0, 0]},
+        'holes': [{'x': 20.0, 'y': 0.0, 'thread': 'M7', 'depth_mm': 8.0}],
+        'confidence': {'frame': 'high', 'holes': 'high'}, 'register': None, 'pin': None}
+_ix = s.interface_spec({'tool_interface': _tix})
+ok('EXO-916 4: a corpus hole whose thread has no insert here is not drilled, and said '
+   '(nothing invented)', _ix is not None and not _ix['holes'] and 'M7' in _ix['notes'][0])
+_dm = s.plan_data(s.plan_at(s.spec_from_entry(s.corpus_entry('ur5e', _cp1), _cp1), {}, {}))
+_mo = (_dm.get('end_link') or {}).get('mount') or {}
+ok('EXO-916 4: plan_data writes the mount\'s kind, bore, register, insert depths and walls, '
+   'face frame and notes (the fields the checker must read)',
+   _mo.get('kind') in ('bore', 'channels', 'cup') and 'register' in _mo and 'bore' in _mo
+   and all('depth' in h_ and 'wall' in h_ for h_ in _mo.get('holes') or [])
+   and 'face_frame' in _mo and 'tool_notes' in _mo)
 
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):

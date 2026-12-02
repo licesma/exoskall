@@ -3624,6 +3624,11 @@ def spec_from_entry(entry, corpus_path, prefix='A'):
                                         'drilled (nothing is assumed)'
                                         % (', '.join(have),
                                            ', '.join(k for k in need if k not in have)))
+    # EXO-916 4 (EXO-917): the arm side of the real tool interface, where the corpus has it
+    ti = entry.get('tool_interface')
+    if isinstance(ti, dict) and isinstance(ti.get('frame'), dict):
+        spec['tool_interface'] = ti
+    spec['end_h_min'] = end_h_min(spec)
     return spec
 
 
@@ -3667,7 +3672,13 @@ END_CHANNEL_TURNS = tuple([0.0] + [sg * 2.5 * k for k in range(1, 49) for sg in 
 # thread is a heat-set insert bore of INSERT_BORE_R
 ISO9409 = {31.5: (4, 5, 5.0), 40.0: (4, 6, 6.0), 50.0: (4, 6, 6.0), 63.0: (4, 6, 6.0),
            80.0: (6, 8, 8.0), 100.0: (6, 8, 8.0), 125.0: (6, 10, 10.0)}
-INSERT_BORE_R = {5: 3.5, 6: 4.05, 8: 5.0, 10: 6.0}
+# EXO-916 4: thread -> (bore, hole depth, least wall), mm, of a standard heat-set insert
+# (CNC Kitchen's insert sheet, standard lengths 3.0, 5.7, 8.1, 9.5, 12.7 mm; the M6 bore 8.1 and
+# its 13.7 x 3.3 the checker's and Codex EXO-912's; the walls scaled from M6's 3.3 / 8.1).
+# Provisional until a printed test piece; a thread not here is not drilled, and said.
+INSERTS = {2: (3.2, 4.0, 1.3), 3: (4.0, 6.7, 1.6), 4: (5.6, 9.1, 2.3), 5: (6.4, 10.5, 2.6),
+           6: (8.1, 13.7, 3.3)}
+INSERT_BORE_R = dict((d_, v_[0] / 2.0) for d_, v_ in INSERTS.items())
 
 
 def flange_pattern(text):
@@ -3950,10 +3961,10 @@ def end_slide_max(spec, joints, by_child, signs):
         return None
     last = spec_joints(spec)[-1]
     t_j, ax = g.joint_world_pose(last['name'], joints, by_child)
-    _R, t_tip = link_world_frame(tip, joints, by_child)
+    _R, t_tip = face_frame(spec, joints, by_child)      # EXO-916 4: the tool interface's face
     z = [signs.get(last['label'], 1) * v for v in ax]
     along = g.dot([(t_tip[i] - t_j[i]) * 1000.0 for i in range(3)], z)
-    return {last['label']: along - END_H_MIN}
+    return {last['label']: along - spec.get('end_h_min', END_H_MIN)}
 
 
 def _point_in_poly(p, poly):
@@ -4005,6 +4016,405 @@ def _mount_layout(pat, phi):
                      '(%.1f deg): %s' % (pat['text'], phi, why))
 
 
+# ---------------- EXO-916 4: the end link as the robot's real tool interface ----------------
+# The owner (EXO-916, coordinator 2026-12-01): the corpus `flange_link` stays the frame rule 4
+# is measured at; the end link's mount is generated at the tool interface's FACE frame (the
+# corpus `tool_interface` of EXO-917: link, outward normal, x axis, origin), from its fields
+# only: every hole drilled along the normal as a heat-set insert bore for its thread, deeper
+# than the insert, with the insert's wall; the pin hole; a recess at its diameter and depth or
+# a boss at the face origin; a face at least `face_diameter_mm` across. A part the corpus gives
+# as null or at low confidence, a hole whose thread has no insert here, a radial hole: nothing
+# is built for it and the plan says so (`tool_notes`). Without a tool_interface the flange
+# fields of EXO-822 drill the pattern as before (at the mount link). A face whose holes leave
+# a rotor screw no channel (KUKA's seven M6 and the pin take every 45 deg place; a servo horn's
+# M2 circle inside the rotor screws) is a TWO-PIECE mount, Codex EXO-914's cup kept printable:
+# the end link's pad, screwed to the rotor first, then a printed cup carrying the interface,
+# clocked by a dowel and held by its own four M3s into heat-set inserts in the pad, its
+# underside pocketed over the rotor screw heads. A machined metal cup would add tapped threads
+# (no inserts: a cup about 6 mm shorter), a true H7 register and pin bore, and stiffness; it
+# costs a machined part per arm.
+TI_BUILD = ('high', 'medium')   # a corpus interface part is built at these confidences only
+INSERT_FLOOR_MM = 1.0        # material left under an insert bore
+CUP_INSERT_D = 3             # the cup's own screws: M3 into heat-set inserts in the pad
+CUP_SCREW_RADII = (11.0, 9.0, 8.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0)   # tried in turn, four at
+CUP_SCREW_STEP_DEG = 7.5     # 90 deg spacing turned in these steps (45 deg first)
+CUP_FLOOR_MM = 1.5           # the cup's material under its deepest bore and its screw seats
+CUP_HEAD_CLEAR = 1.0         # a cup screw head stays this far under the face
+HEAD_POCKET_CLEAR = 0.4      # the cup's pockets over the rotor heads (top z 9), radial and up
+DOWEL_D, DOWEL_DEPTH = 3.0, 4.0   # the dowel that clocks the cup (Codex: 3 mm)
+M3_HEAD_H = 3.0
+M3_LENGTHS = (6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 25.0, 30.0)
+
+
+def _thread_d(text):
+    t = str(text or '').upper()
+    return int(t[1:]) if t.startswith('M') and t[1:].isdigit() else None
+
+
+def interface_spec(spec):
+    """The tool interface the end link reproduces, in its FACE frame (mm; z out of the face):
+    {'kind', 'holes': [(x, y, thread d)], 'pin': (x, y, d, depth) or None, 'register': {kind
+    recess or boss, shape, d, depth, fit} or None, 'face_d', 'frame' (the corpus face frame, or
+    None: the mount link's, the pin on +x), 'notes' (what is not built and why), 'source'}, or
+    None when nothing can be built from the corpus. Nothing is invented."""
+    ti = spec.get('tool_interface')
+    if ti:
+        conf = ti.get('confidence') or {}
+        notes = []
+        fr = ti.get('frame') or {}
+        if conf.get('frame') not in TI_BUILD or not fr.get('link') or not fr.get('normal') \
+                or not fr.get('x_axis'):
+            return None
+        holes = []
+        if ti.get('holes') and conf.get('holes') in TI_BUILD:
+            for h in ti['holes']:
+                th = _thread_d(h.get('thread'))
+                if h.get('axis', 'normal') != 'normal':
+                    notes.append('a %s hole at (%.2f, %.2f): not built (only holes along the '
+                                 'normal are)' % (h.get('axis'), h['x'], h['y']))
+                elif th is None and h.get('kind') == 'pin_hole' and h.get('diameter_mm'):
+                    # a plain locating hole (PiPER's three 4 mm, a key hole): drilled as is
+                    holes.append((float(h['x']), float(h['y']), None,
+                                  float(h['diameter_mm']), h.get('depth_mm')))
+                elif th is None or th not in INSERTS:
+                    notes.append('a hole at (%.2f, %.2f), thread %s: not built (no insert '
+                                 'for it here)' % (h['x'], h['y'], h.get('thread')))
+                else:
+                    holes.append((float(h['x']), float(h['y']), th, None, None))
+        elif ti.get('holes'):
+            notes.append('holes: confidence %s, none built' % conf.get('holes'))
+        pin = None
+        p = ti.get('pin')
+        if p and p.get('kind') == 'hole' and conf.get('pin') in TI_BUILD:
+            pin = (float(p['x']), float(p['y']), float(p['diameter_mm']), p.get('depth_mm'))
+        elif p and p.get('kind') not in (None, 'none'):
+            notes.append('pin (%s, confidence %s): not built' % (p.get('kind'),
+                                                                 conf.get('pin')))
+        reg = None
+        r = ti.get('register')
+        if r and r.get('kind') in ('recess', 'boss') and conf.get('register') in TI_BUILD \
+                and r.get('diameter_mm'):
+            reg = {'kind': r['kind'], 'shape': r.get('shape') or 'round',
+                   'd': float(r['diameter_mm']), 'depth': r.get('depth_mm'), 'fit': r.get('fit')}
+        elif r and r.get('kind') not in (None, 'none'):
+            notes.append('register (%s, confidence %s): not built' % (r.get('kind'),
+                                                                      conf.get('register')))
+        face_d = ti.get('face_diameter_mm') if conf.get('face') in TI_BUILD else None
+        return {'kind': ti.get('kind'), 'holes': holes, 'pin': pin, 'register': reg,
+                'face_d': face_d, 'frame': fr, 'notes': notes,
+                'source': 'corpus tool_interface (EXO-917, %s)' % ti.get('kind')}
+    fl = spec.get('end_mount_flange')
+    if fl:
+        th = _thread_d(fl['thread'])
+        if th not in INSERTS:
+            return None
+        rp = fl['bolt_circle_mm'] / 2.0
+        holes = [(rp * math.cos(math.radians(a)), rp * math.sin(math.radians(a)), th, None,
+                  None) for a in flange_hole_angles(fl['bolt_count'], 0.0)]
+        return {'kind': 'iso9409_flange', 'holes': holes,
+                'pin': (rp, 0.0, FLANGE_PIN_D, None), 'register': None, 'face_d': None,
+                'frame': None, 'notes': ['no corpus tool_interface: no register, no face size'],
+                'source': fl['source']}
+    return None
+
+
+def face_frame(spec, joints, by_child):
+    """(R, t m) in the world at q = 0 of the plane the end link's face holds: the corpus tool
+    interface's face frame (R's columns its x, y and outward normal), else the mount link's
+    frame."""
+    iface = interface_spec(spec)
+    if iface is not None and iface['frame'] is not None:
+        fr = iface['frame']
+        RL, tL = link_world_frame(fr['link'], joints, by_child)
+        x = [float(v) for v in fr['x_axis']]
+        z = [float(v) for v in fr['normal']]
+        y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]]
+        o = [float(v) / 1000.0 for v in fr.get('origin_mm') or (0.0, 0.0, 0.0)]
+        R = [[sum(RL[i][k] * c[k] for k in range(3)) for c in (x, y, z)] for i in range(3)]
+        t = [tL[i] + sum(RL[i][k] * o[k] for k in range(3)) for i in range(3)]
+        return R, t
+    return link_world_frame(spec.get('mount_link') or spec.get('tip_link'), joints, by_child)
+
+
+def interface_in_a(spec, iface, RA, R_face, loc):
+    """The interface's features in module a's frame (loc: the face origin there): (holes [(x, y,
+    bore r, thread d, wall, depth)], pin (x, y, r, depth) or None, register {kind, shape, x, y,
+    r, depth, fit} or None, the face x axis angle). The face normal must lie along module a's
+    axis (ValueError otherwise)."""
+    def to_a(v_world):
+        return [g.dot(v_world, [RA[i][c] for i in range(3)]) for c in range(3)]
+    if iface['frame'] is None:
+        # the flange fields: x on the corpus pin direction in the mount link (EXO-672's rule)
+        fl = spec['end_mount_flange']
+        xa = to_a([sum(R_face[i][k] * fl['pin_direction'][k] for k in range(3))
+                   for i in range(3)])
+        if abs(xa[2]) > 1e-6:
+            raise ValueError('the corpus pin direction is %.3f out of the mount face' % xa[2])
+        ya = [-xa[1], xa[0], 0.0]
+    else:
+        xa = to_a([R_face[i][0] for i in range(3)])
+        ya = to_a([R_face[i][1] for i in range(3)])
+        za = to_a([R_face[i][2] for i in range(3)])
+        if abs(za[2]) < 1.0 - 1e-6:
+            raise ValueError('the tool interface\'s face normal is %.1f deg off the last axis'
+                             % math.degrees(math.acos(max(-1.0, min(1.0, abs(za[2]))))))
+    cx, cy = loc[0], loc[1]
+
+    def place(px, py):
+        return cx + px * xa[0] + py * ya[0], cy + px * xa[1] + py * ya[1]
+    holes = []
+    for px, py, th, plain_d, plain_depth in iface['holes']:
+        hx, hy = place(px, py)
+        if th is None:
+            holes.append((hx, hy, plain_d / 2.0, None, g.HOLE_FLAT_RING, plain_depth))
+        else:
+            bore, depth, wall = INSERTS[th]
+            holes.append((hx, hy, bore / 2.0, th, wall, depth))
+    pin = None
+    if iface['pin']:
+        px, py, pd, pdep = iface['pin']
+        hx, hy = place(px, py)
+        pin = (hx, hy, pd / 2.0, pdep)
+    reg = None
+    if iface['register']:
+        rr = iface['register']
+        reg = dict(rr, x=cx, y=cy, r=rr['d'] / 2.0,
+                   stands=('proud of the face' if rr['kind'] == 'boss' and iface['face_d']
+                           and iface['face_d'] > rr['d'] + 1e-6 else
+                           'the face\'s own top' if rr['kind'] == 'boss' else 'into the face'))
+    return holes, pin, reg, math.degrees(math.atan2(xa[1], xa[0]))
+
+
+def _feature_reach(holes, pin, face_r):
+    """The radius (mm, about the module axis) the face reaches to hold every hole and the pin
+    with its wall, and the maker's face size."""
+    rr = [math.hypot(h[0], h[1]) + h[2] + h[4] for h in holes]
+    if pin:
+        rr.append(math.hypot(pin[0], pin[1]) + pin[2] + g.HOLE_FLAT_RING)
+    return max(rr + [END_MOUNT_R - END_RING_MARGIN, face_r or 0.0]) + END_RING_MARGIN
+
+
+def one_piece_layout(holes, pin, face_r=None):
+    """The one-piece mount (gen-v4's channels, now with the inserts' walls): (R, ring, pieces,
+    channels) or ValueError."""
+    need = g.HOLE_FLAT_RING + END_RING_MARGIN
+    feats = [(h[0], h[1], h[2] + max(0.0, h[4] - need)) for h in holes]
+    if pin:
+        feats.append((pin[0], pin[1], pin[2]))
+    R = _feature_reach(holes, pin, face_r)
+    ring, pieces, chans = end_mount_outline(features=feats, R=R)
+    return R, ring, pieces, chans
+
+
+MOUNT_STYLE = 'bore'         # EXO-916 4: the mount tried first where the interface has a
+                             # recess: 'bore' (one printed piece, the register a bore down to
+                             # the pad: Codex EXO-914's recess-as-access, no channels, full
+                             # insert walls), 'cup' (the same split in two: the pad, then a
+                             # printed cup bolted on after the rotor screws, the owner's first
+                             # ask for the iiwa), 'channels' (gen-v4's). Then channels, then
+                             # the cup, whichever fits first.
+DRIVER_R = 3.5               # a straight driver down the bore to a rotor screw (Codex: dia 7)
+BORE_PIECES = 24             # the bored mount's ring in this many convex pieces
+
+
+def bore_layout(holes, pin, reg, face_r=None):
+    """EXO-916 4: the bored one-piece mount: a tube on the pad, its bore the register recess
+    carried down to the pad's top, through which a straight driver reaches the four rotor
+    screws; every hole and the pin in the tube wall with its wall to the bore and the rim.
+    (R, outer ring, pieces, bore record) or ValueError."""
+    if not reg or reg['kind'] != 'recess':
+        raise ValueError('no recess to bore')
+    rb, cx, cy = reg['r'], reg['x'], reg['y']
+    for a in g.ROTOR_HOLE_ANGLES:
+        sx = g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a))
+        sy = g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))
+        if math.hypot(sx - cx, sy - cy) + max(DRIVER_R, g.ROTOR_CBORE_R) > rb + 1e-9:
+            raise ValueError('a rotor screw at %.0f deg is not reachable down the %.1f mm bore'
+                             % (a, 2.0 * rb))
+    for h in holes:
+        if math.hypot(h[0] - cx, h[1] - cy) - h[2] - h[4] < rb - 1e-9:
+            raise ValueError('a hole is closer to the bore than its insert\'s wall')
+    if pin and math.hypot(pin[0] - cx, pin[1] - cy) - pin[2] - g.HOLE_FLAT_RING < rb - 1e-9:
+        raise ValueError('the pin hole is too close to the bore')
+    R = _feature_reach(holes, pin, face_r)
+    pieces = []
+    for k in range(BORE_PIECES):
+        a0 = 2.0 * math.pi * k / BORE_PIECES
+        a1 = 2.0 * math.pi * (k + 1) / BORE_PIECES
+        outer = [(R * math.cos(a0 + (a1 - a0) * i / 3.0), R * math.sin(a0 + (a1 - a0) * i / 3.0))
+                 for i in range(4)]
+        # the inner edge a chord of the bore circle pushed out by its sagitta, so no piece
+        # reaches into the bore
+        rr = rb / math.cos((a1 - a0) / 2.0)
+        inner = [(cx + rr * math.cos(a1), cy + rr * math.sin(a1)),
+                 (cx + rr * math.cos(a0), cy + rr * math.sin(a0))]
+        pieces.append(outer + inner)
+    return R, _circle(R), pieces, {'x': cx, 'y': cy, 'r': rb, 'z': [g.ROTOR_PAD_T, None],
+                                   'inner_xy': [(cx + rb * math.cos(2.0 * math.pi * k / 72.0),
+                                                 cy + rb * math.sin(2.0 * math.pi * k / 72.0))
+                                                for k in range(72)],
+                                   'why': 'the register recess carried down to the pad: the '
+                                          'rotor screws are driven down it'}
+
+
+def _circle(R, step_deg=5.0):
+    n = int(round(360.0 / step_deg))
+    return [(R * math.cos(2.0 * math.pi * k / n), R * math.sin(2.0 * math.pi * k / n))
+            for k in range(n)]
+
+
+def two_piece_layout(holes, pin, reg, face_z, face_r=None):
+    """EXO-916 4: the cup on the pad (see above): its record, or ValueError naming the number
+    that fails."""
+    R = _feature_reach(holes, pin, face_r)
+    deep = max([h[5] or 0.0 for h in holes] + [0.0])
+    if reg and reg['kind'] == 'recess' and reg.get('depth'):
+        deep = max(deep, reg['depth'])
+    if face_z - deep < g.ROTOR_PAD_T + CUP_FLOOR_MM - 1e-9:
+        raise ValueError('the cup needs its face %.1f mm over the rotor face (pad %.1f, bores '
+                         '%.1f deep, floor %.1f); it is %.1f'
+                         % (g.ROTOR_PAD_T + deep + CUP_FLOOR_MM, g.ROTOR_PAD_T, deep,
+                            CUP_FLOOR_MM, face_z))
+    cb = g.ROTOR_CBORE_R
+    keep = [(h[0], h[1], h[2] + h[4]) for h in holes]
+    if pin:
+        keep.append((pin[0], pin[1], pin[2] + g.HOLE_FLAT_RING))
+    rot = [(g.ROTOR_HOLE_RADIUS * math.cos(math.radians(a)),
+            g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))) for a in g.ROTOR_HOLE_ANGLES]
+    pocket_r = cb + HEAD_POCKET_CLEAR
+    ins_bore, ins_depth, ins_wall = INSERTS[CUP_INSERT_D]
+    screws = None
+    for rs in CUP_SCREW_RADII:
+        if rs + cb + g.HOLE_FLAT_RING > R + 1e-9:
+            continue
+        for k in range(int(round(90.0 / CUP_SCREW_STEP_DEG))):
+            a0 = 45.0 + CUP_SCREW_STEP_DEG * ((k + 1) // 2) * (1 if k % 2 else -1)
+            cand = [(rs * math.cos(math.radians(a0 + 90.0 * m)),
+                     rs * math.sin(math.radians(a0 + 90.0 * m))) for m in range(4)]
+            if all(math.hypot(sx - fx, sy - fy) >= cb + fr - 1e-9
+                   for sx, sy in cand for fx, fy, fr in keep) and all(
+                    math.hypot(sx - rx, sy - ry) >= max(cb, ins_bore / 2.0 + ins_wall)
+                    + pocket_r - 1e-9 for sx, sy in cand for rx, ry in rot):
+                screws = cand
+                break
+        if screws:
+            break
+    if screws is None:
+        raise ValueError('no place for the cup\'s four M3 screws clear of the interface and '
+                         'the rotor heads')
+    top = face_z
+    if reg and reg['kind'] == 'recess' and reg.get('depth'):
+        if all(math.hypot(sx - reg['x'], sy - reg['y']) + cb <= reg['r'] + 1e-9
+               for sx, sy in screws):
+            top = face_z - reg['depth']
+    seat = min(top, face_z - CUP_HEAD_CLEAR - M3_HEAD_H)
+    if seat - g.ROTOR_PAD_T < CUP_FLOOR_MM - 1e-9:
+        raise ValueError('the cup screws\' seat at z %.1f leaves %.1f mm of floor (need %.1f)'
+                         % (seat, seat - g.ROTOR_PAD_T, CUP_FLOOR_MM))
+    everything = keep + [(rx, ry, pocket_r) for rx, ry in rot] + [(sx, sy, cb)
+                                                                    for sx, sy in screws]
+    dowel = None
+    for rd in (19.0, 17.0, 21.0, 15.0, 23.0):
+        if rd + DOWEL_D / 2.0 + 1.5 > R:
+            continue
+        for k in range(48):
+            a = math.radians(22.5 + 7.5 * k)
+            p = (rd * math.cos(a), rd * math.sin(a))
+            if all(math.hypot(p[0] - fx, p[1] - fy) >= fr + DOWEL_D / 2.0 + 1.5 - 1e-9
+                   for fx, fy, fr in everything):
+                dowel = p
+                break
+        if dowel:
+            break
+    if dowel is None:
+        raise ValueError('no place for the cup\'s %.0f mm dowel' % DOWEL_D)
+    length = seat - (g.ROTOR_PAD_T - (ins_depth - 1.0))
+    std = [L for L in M3_LENGTHS if L <= length + 1e-9]
+    ring = _circle(R)
+    return {'R': R, 'ring': ring, 'pieces': [ring], 'z': [g.ROTOR_PAD_T, face_z],
+            'screws': [{'x': x, 'y': y, 'thread': 'M3', 'through_r': g.HOLE_R, 'cbore_r': cb,
+                        'seat_z': seat, 'length_mm': std[-1] if std else None}
+                       for x, y in screws],
+            'pad_inserts': [{'x': x, 'y': y, 'thread': 'M3', 'bore_r': ins_bore / 2.0,
+                             'depth': ins_depth} for x, y in screws],
+            'head_pockets': [{'x': x, 'y': y, 'r': pocket_r,
+                              'z': [g.ROTOR_PAD_T, g.rotor_head_seat_z() + M3_HEAD_H
+                                    + HEAD_POCKET_CLEAR]} for x, y in rot],
+            'dowel': {'x': dowel[0], 'y': dowel[1], 'd': DOWEL_D, 'depth_each': DOWEL_DEPTH},
+            'assembly': ['the end link\'s pad on the last rotor, its four rotor M3 x 18',
+                         'the cup on the pad, clocked by the %.0f mm dowel' % DOWEL_D,
+                         'the cup\'s four M3 x %s through its floor into the pad\'s inserts'
+                         % ('%.0f' % std[-1] if std else '?'),
+                         'the tool on the face: its register, its pin, its screws into the '
+                         'cup\'s inserts']}
+
+
+def _features_at(iface, deg):
+    """The interface's holes and pin about the module axis, its face x turned to `deg`."""
+    c, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    holes = []
+    for x, y, th, plain_d, plain_depth in iface['holes']:
+        if th is None:
+            holes.append((x * c - y * sn, x * sn + y * c, plain_d / 2.0, None,
+                          g.HOLE_FLAT_RING, plain_depth))
+        else:
+            bore, depth, wall = INSERTS[th]
+            holes.append((x * c - y * sn, x * sn + y * c, bore / 2.0, th, wall, depth))
+    pin = None
+    if iface['pin']:
+        x, y, d, dep = iface['pin']
+        pin = (x * c - y * sn, x * sn + y * c, d / 2.0, dep)
+    return holes, pin
+
+
+def end_h_min(spec):
+    """EXO-916 4: the least height of the face over the last rotor face: END_H_MIN and an
+    insert bore with its floor (one piece), or the pad, the cup's deepest bore and its floor
+    where the interface leaves a rotor screw no channel at some clocking (two pieces)."""
+    iface = interface_spec(spec)
+    h = END_H_MIN
+    if iface is None:
+        return h
+    deep = max([INSERTS[h[2]][1] for h in iface['holes'] if h[2] is not None] + [0.0])
+    reg = iface['register']
+    rdeep = reg['depth'] if reg and reg['kind'] == 'recess' and reg.get('depth') else 0.0
+    h = max(h, deep + INSERT_FLOOR_MM)
+    face_r = (iface['face_d'] or 0.0) / 2.0
+    cup_h = max(h, g.ROTOR_PAD_T + max(deep, rdeep) + CUP_FLOOR_MM,
+                g.ROTOR_PAD_T + CUP_FLOOR_MM + CUP_HEAD_CLEAR + M3_HEAD_H)
+    styles = mount_styles(reg)
+    if styles[0] == 'cup':
+        return cup_h
+    for k in range(18):
+        holes, pin = _features_at(iface, 5.0 * k)
+        reg_k = None if not reg else dict(reg, x=0.0, y=0.0, r=reg['d'] / 2.0)
+        ok_ = False
+        for style in styles:
+            try:
+                if style == 'bore':
+                    bore_layout(holes, pin, reg_k, face_r)
+                elif style == 'channels':
+                    one_piece_layout(holes, pin, face_r)
+                else:
+                    break
+                ok_ = True
+                break
+            except ValueError:
+                continue
+        if not ok_:
+            return cup_h
+    return h
+
+
+def mount_styles(reg):
+    """The mount styles tried, in order (MOUNT_STYLE first where it applies)."""
+    order = ['bore', 'channels', 'cup'] if MOUNT_STYLE == 'bore' else \
+        ['cup', 'channels'] if MOUNT_STYLE == 'cup' else ['channels', 'cup']
+    if not reg or reg.get('kind') != 'recess':
+        order = [st for st in order if st != 'bore']
+    return order
+
+
 def end_link_rings(E):
     """EXO-608: the flat seating ring (mm beyond the hole edge) of every rotor screw hole on the
     end link's outer pad face, measured as `hole_rings` measures any link's: to the pad rim,
@@ -4023,22 +4433,35 @@ def end_link_rings(E):
                 bounds.append(('the hole at %.0f deg' % b,
                                math.hypot(c[0] - c2[0], c[1] - c2[1]) - 2.0 * g.HOLE_R))
         dm = _ring_dist(c, ring) - g.HOLE_R
-        bounds.append(('the mount block (its channel wall)',
-                       -dm if _point_in_poly(c, ring) else dm))
+        if E.get('mount_kind') == 'bore':
+            # EXO-916 4: the screw stands in the bore; its wall bounds the seating ring
+            b_ = E['bore']
+            bounds.append(('the bore wall', b_['r'] - math.hypot(c[0] - b_['x'], c[1] - b_['y'])
+                           - g.HOLE_R))
+        elif E.get('mount_kind') != 'cup':
+            # (a cup goes on after the rotor screws, pocketed over their heads: EXO-916 4)
+            bounds.append(('the mount block (its channel wall)',
+                           -dm if _point_in_poly(c, ring) else dm))
         bnd, val = min(bounds, key=lambda b_: b_[1])
         out.append({'what': 'rotor M3', 'angle': a, 'ring': val, 'bound': bnd})
-    feats = [('flange %s' % E['pattern']['thread'], (x, y), r) for x, y, r in E['holes']]
+    walls = [h['insert_wall'] for h in E.get('hole_inserts') or []]
+    feats = [('flange %s' % E['pattern']['thread'], (x, y), r,
+              walls[i] if i < len(walls) else g.HOLE_FLAT_RING)
+             for i, (x, y, r) in enumerate(E['holes'])]
     if E.get('pin'):
         (px, py, pr), _off = E['pin']
-        feats.append(('dowel pin', (px, py), pr))
-    for nm, c, r in feats:
+        feats.append(('dowel pin', (px, py), pr, g.HOLE_FLAT_RING))
+    for ph in E.get('pin_holes') or []:
+        feats.append(('locating hole', (ph['x'], ph['y']), ph['r'], g.HOLE_FLAT_RING))
+    for nm, c, r, need in feats:
         bounds = [('the mount block outline', _ring_dist(c, ring) - r)]
-        for nm2, c2, r2 in feats:
+        for nm2, c2, r2, _n2 in feats:
             if c2 != c:
                 bounds.append((nm2, math.hypot(c[0] - c2[0], c[1] - c2[1]) - r - r2))
         bnd, val = min(bounds, key=lambda b_: b_[1])
+        # EXO-916 4: an insert bore needs its insert's wall (3.3 mm for M6), not 2.0
         out.append({'what': nm, 'angle': math.degrees(math.atan2(c[1], c[0])), 'ring': val,
-                    'bound': bnd})
+                    'bound': bnd, 'need': need})
     return out
 
 
@@ -4115,19 +4538,68 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     lab = last['label']
     RA, tA = frames[lab]
     R_tip, t_tip = link_world_frame(tip, joints, by_child)
+    # EXO-916 4: the face holds the tool interface's face frame (the mount link's without one)
+    R_face, t_face = face_frame(spec, joints, by_child)
     tA_w = [(tA[i] + shift[i]) * 1000.0 for i in range(3)]
-    d = [t_tip[i] * 1000.0 - tA_w[i] for i in range(3)]
-    loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # mount origin, module A
+    d = [t_face[i] * 1000.0 - tA_w[i] for i in range(3)]
+    loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # face origin, module A
     st = (stops or {}).get(lab)
     fl = spec.get('end_mount_flange')
+    iface = interface_spec(spec)
     pat = flange_from_corpus(fl) if fl else flange_pattern(spec.get('end_mount_pattern'))
     phi = _flange_reference_deg(RA, R_tip)
     refused = None
     holes, pin, pin_iso, R = [], None, None, END_MOUNT_R
     pin_dir_a = None
     flange_refused = None
+    kind, reg, cup, bore, hole_rec, tool_notes = 'channels', None, None, None, [], []
+    pin_holes = []
+    h_need = spec.get('end_h_min', END_H_MIN)
     try:
-        if pat is None:
+        if iface is not None:
+            tool_notes = list(iface['notes'])
+            ih, ipin, reg, phi = interface_in_a(spec, iface, RA, R_face, loc)
+            pin_dir_a = [math.cos(math.radians(phi)), math.sin(math.radians(phi)), 0.0]
+            pat = {'pcd': round(2.0 * max([math.hypot(h[0] - loc[0], h[1] - loc[1])
+                                           for h in ih] or [0.0]), 6) or None,
+                   'n': len([h for h in ih if h[3] is not None]),
+                   'thread': '/'.join(sorted(set('M%d' % h[3] for h in ih
+                                                 if h[3] is not None))),
+                   'hole_r': max([h[2] for h in ih] or [0.0]),
+                   'pin_r': ipin[2] if ipin else None, 'text': iface['source']}
+            face_r = (iface['face_d'] or 0.0) / 2.0
+            tried_ = []
+            for style in mount_styles(reg):
+                try:
+                    if style == 'bore':
+                        R, ring, pieces, bore = bore_layout(ih, ipin, reg, face_r)
+                        bore['z'][1] = loc[2]
+                        chans = []
+                    elif style == 'channels':
+                        R, ring, pieces, chans = one_piece_layout(ih, ipin, face_r)
+                    else:
+                        cup = two_piece_layout(ih, ipin, reg, loc[2], face_r)
+                        cup['other_styles_refused'] = list(tried_)
+                        R, ring, pieces, chans = cup['R'], cup['ring'], cup['pieces'], []
+                    kind = style
+                    break
+                except ValueError as e_st:
+                    tried_.append('%s: %s' % (style, e_st))
+            else:
+                ring, pieces, chans = end_mount_outline()
+                flange_refused = '; '.join(tried_)
+                ih, ipin, kind = [], None, 'channels'
+            holes = [(h[0], h[1], h[2]) for h in ih if h[3] is not None]
+            hole_rec = [{'x': h[0], 'y': h[1], 'r': h[2], 'thread': 'M%d' % h[3],
+                         'insert_depth': h[5], 'insert_wall': h[4]} for h in ih
+                        if h[3] is not None]
+            pin_holes = [{'x': h[0], 'y': h[1], 'r': h[2], 'depth': h[5]} for h in ih
+                         if h[3] is None]
+            pin = None if not ipin else ((ipin[0], ipin[1], ipin[2]), 0.0)
+            pin_iso = True if ipin else None
+            if reg and reg['kind'] == 'recess' and reg.get('depth'):
+                reg['depth'] = min(reg['depth'], loc[2] - g.ROTOR_PAD_T)
+        elif pat is None:
             ring, pieces, chans = end_mount_outline()
         elif fl:
             # EXO-672: the pin on the corpus direction (flange frame -> world -> module a)
@@ -4177,8 +4649,17 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
            'mount_z': [g.ROTOR_PAD_T, loc[2]], 'mount_ring': ring, 'mount_pieces': pieces,
            'channels': [{'screw_deg': c['screw_deg'], 'turn_deg': c['turn_deg']} for c in chans],
            'pattern': pat, 'holes': holes, 'pin': pin, 'pin_iso': pin_iso,
-           'pin_direction_a': pin_dir_a, 'flange_source': fl and fl['source'],
+           'pin_direction_a': pin_dir_a, 'flange_source': (iface or {}).get('source') or (
+               fl and fl['source']),
            'flange_refused': flange_refused,
+           # EXO-916 4: one piece or pad and cup; the register; every insert's depth and wall;
+           # what the corpus gives that is not built, and why
+           'mount_kind': kind, 'register': reg, 'cup': cup, 'bore': bore,
+           'hole_inserts': hole_rec, 'pin_holes': pin_holes,
+           'pin_depth': None if not (iface and iface.get('pin')) else iface['pin'][3],
+           'tool_notes': tool_notes, 'tool_kind': (iface or {}).get('kind'),
+           'face_frame': {'R': [list(r) for r in R_face],
+                          't': [t_face[i] * 1000.0 for i in range(3)]},
            'clocking_deg': phi, 'outward': out_dir, 'outward_why': out_why,
            'tip_local': loc, 'face_h': loc[2],
            'end_mount': {'joint': lab, 'link': tip, 'R': [list(r) for r in R_tip],
@@ -4191,8 +4672,8 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                                          if pat is None else
                                          '%d x %s on a %.1f mm pitch circle and a %.0f mm dowel '
                                          'pin hole%s, drilled in the plan (holes, pin)'
-                                         % (pat['n'], pat['thread'], pat['pcd'],
-                                            2.0 * pat['pin_r'],
+                                         % (pat['n'], pat['thread'], pat['pcd'] or 0.0,
+                                            2.0 * (pat['pin_r'] or 0.0),
                                             '' if pin_iso else ' moved off the ISO place over '
                                             'a rotor screw'))},
            'refused': refused}
@@ -4200,6 +4681,14 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     if flange_refused:
         out['end_mount']['pattern_why'] = ('BLANK, not drilled: %s (the corpus flange: %s)'
                                            % (flange_refused, pat['text']))
+    elif iface is not None:
+        out['end_mount']['pattern_why'] = (
+            'the corpus tool interface (%s, %s) at its face frame, a %s mount: %d hole(s) %s as '
+            'heat-set insert bores, %s, %s%s' % (
+                iface['kind'], iface['source'], kind, len(holes), pat['thread'] or '-',
+                'the pin hole' if pin else 'no pin hole',
+                'the %s %s' % (reg['kind'], reg.get('shape')) if reg else 'no register',
+                ('; not built: ' + '; '.join(tool_notes)) if tool_notes else ''))
     elif fl:
         out['end_mount']['pattern_why'] = (
             '%d x %s on a %.1f mm circle about the flange origin and the %.0f mm pin hole on the '
@@ -4222,27 +4711,29 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                        'why': 'spec tool_box' if 'tool_box' in spec else 'TOOL_BOX default'}
     else:
         out['tool'] = None
-    bad = [r for r in out['rings'] if r['ring'] < g.HOLE_FLAT_RING - 1e-9]
+    bad = [r for r in out['rings'] if r['ring'] < r.get('need', g.HOLE_FLAT_RING) - 1e-9]
     if out['refused']:
         pass
     elif st is None and lab in spec.get('limited', ()):
         out['refused'] = 'the last joint is limited but no stop was sized for it'
-    elif g.dot(zA, out_dir) <= 0.0:
+    elif g.dot(zA, out_dir) <= 0.0 or (
+            iface is not None and iface['frame'] is not None
+            and g.dot(zA, [R_face[i][2] for i in range(3)]) <= 0.0):
         out['refused'] = ('the mount faces back into the arm (its face normal is %.0f deg from '
                           'outward: %s); the tool would enter its own block'
                           % (math.degrees(math.acos(max(-1.0, min(1.0, g.dot(zA, out_dir))))),
                              out_why))
-    elif loc[2] < END_H_MIN - 1e-6:
-        out['refused'] = ('the mount frame lies %.3f mm over the last rotor face; the end link '
-                          'needs %.1f (pad %.1f + mount %.1f)' % (loc[2], END_H_MIN,
-                                                                g.ROTOR_PAD_T, END_MOUNT_T))
+    elif loc[2] < h_need - 1e-6:
+        out['refused'] = ('the face lies %.3f mm over the last rotor face; the end link needs '
+                          '%.1f (pad %.1f, its mount and inserts: end_h_min)'
+                          % (loc[2], h_need, g.ROTOR_PAD_T))
     elif not _point_in_poly((loc[0], loc[1]), ring):
         out['refused'] = ('the mount frame is %.3f mm off the last axis, outside the mount face'
                           % math.hypot(loc[0], loc[1]))
     elif bad:
         out['refused'] = ('a seating ring is %.3f mm (need %.1f): %s at %.0f deg, bounded by %s'
-                          % (bad[0]['ring'], g.HOLE_FLAT_RING, bad[0]['what'], bad[0]['angle'],
-                             bad[0]['bound']))
+                          % (bad[0]['ring'], bad[0].get('need', g.HOLE_FLAT_RING),
+                             bad[0]['what'], bad[0]['angle'], bad[0]['bound']))
     return out
 
 
@@ -4980,9 +5471,27 @@ def plan_data(plan):
                       'z': list(E['mount_z']), 'frame': 'module a',
                       # EXO-608: real holes on the face (x, y, r in module a, through the
                       # block), the dowel pin that clocks the tool, the channel turns
-                      'holes': [{'x': x, 'y': y, 'r': r, 'kind': '%s heat-set insert bore'
-                                 % (E['pattern'] or {}).get('thread', '')}
-                                for x, y, r in E.get('holes') or []],
+                      'holes': [dict({'x': x, 'y': y, 'r': r,
+                                       'kind': '%s heat-set insert bore'
+                                       % ((hi_ or {}).get('thread')
+                                          or (E['pattern'] or {}).get('thread', ''))},
+                                      **(dict(depth=hi_['insert_depth'],
+                                              wall=hi_['insert_wall']) if hi_ else {}))
+                                for (x, y, r), hi_ in zip(
+                                    E.get('holes') or [],
+                                    (E.get('hole_inserts') or []) + [None] * len(
+                                        E.get('holes') or []))],
+                      # EXO-916 4: one piece or pad and cup; the register (a recess cut into
+                      # the face or a boss on it); the cup with its screws, pad inserts,
+                      # pockets, dowel and assembly order; what is not built and why
+                      'kind': E.get('mount_kind', 'channels'), 'register': E.get('register'),
+                      'bore': E.get('bore'),
+                      'second_body': None if not E.get('cup') else dict(
+                          (k_, v_) for k_, v_ in E['cup'].items()
+                          if k_ not in ('ring', 'pieces')),
+                      'pin_depth': E.get('pin_depth'), 'tool_kind': E.get('tool_kind'),
+                      'pin_holes': E.get('pin_holes'),
+                      'tool_notes': E.get('tool_notes'), 'face_frame': E.get('face_frame'),
                       'pin': None if not E.get('pin') else {
                           'x': E['pin'][0][0], 'y': E['pin'][0][1], 'r': E['pin'][0][2],
                           'iso_place': E.get('pin_iso'),
