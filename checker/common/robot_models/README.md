@@ -17,6 +17,7 @@ file with its bytes and sha256 (checked by `tests/test_robot_models.py`). Data o
 | kuka_iiwa14 | RobotLocomotion/models @a7ba22f (Drake), from iiwa_stack | BSD | 8 STL converted from OBJ; `links.json` | EXO-794 |
 | xarm7 | xArm-Developer/xarm_ros2 @ac736c9 | BSD-3-Clause | 8 STL, byte for byte | EXO-851 |
 | kinova_gen3 | Kinovarobotics/ros2_kortex @b2aa46b | BSD-3-Clause | 8 STL, decimated (1 mm vertex clustering, extents within 0.42 mm); `links.json` | EXO-851 |
+| franka_fr3 | frankarobotics/franka_description @7aeeddc, collision set | Apache-2.0 | 8 STL, byte for byte | EXO-851 |
 
 ## Choices and their effects
 
