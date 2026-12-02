@@ -84,11 +84,6 @@ HOLE_AXES = ('normal', 'radial')        # radial: into a hub's side, x, y on it,
 PIN_KINDS = ('hole', 'pin', 'none')
 CONFIDENCE = ('high', 'medium', 'low')
 TOOL_PARTS = ('holes', 'register', 'pin', 'face', 'frame')
-# EXO-917 lands in batches, the seven focus arms first: these arms must carry a record (in the
-# end every headline arm and YAM)
-TOOL_INTERFACE_REQUIRED = ('franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14',
-                           'yam', 'sawyer', 'xarm7', 'kinova_gen3', 'franka_fr3', 'piper',
-                           'kinova_jaco2', 'koch_v11')
 UNIT_TOL = 1e-6          # unit and square axes
 PATTERN_TOL_MM = 0.05    # tool_interface holes against the flange_bolt_* pattern
 PIN_DIR_TOL = 1e-6       # tool_interface pin against flange_pin_direction
@@ -559,9 +554,9 @@ def check_tool_interface(entry, model):
     if 'tool_interface' not in entry:
         return ['index field tool_interface missing']
     ti = entry['tool_interface']
+    must = bool(entry.get('headline')) or entry.get('set') == 'development'
     if ti is None:
-        return (['tool_interface is null on an arm that must carry one']
-                if entry['key'] in TOOL_INTERFACE_REQUIRED else [])
+        return ['tool_interface is null on a headline or development arm'] if must else []
     if not isinstance(ti, dict):
         return ['tool_interface is not a record']
     probs = []

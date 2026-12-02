@@ -3505,16 +3505,100 @@
     ]
    },
    "flange_basis": "Flexiv's own flange link (81 mm past link7); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null,
+   "flange_pattern": "ISO 9409-1-50-4-M6 (Flexiv Rizon datasheet)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
    "flange_pin_direction": null,
-   "flange_pin_basis": null,
-   "flange_bolt_circle_mm": null,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": null,
-   "tool_interface": null
+   "flange_pin_basis": "not verified: Flexiv publishes no flange drawing (its user manual is behind a customer login); Flexiv's own link7.obj has a 6 mm hole at flange -x (tool_interface pin, medium)",
+   "flange_bolt_circle_mm": 50.0,
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "from the designation 'Mounting flange ISO 9409-1-50-4-M6' in the Rizon Datasheet (2024-09-02), p. 3, Rizon 4 column (pitch circle 50 mm, 4 holes, M6)",
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "ISO 9409-1-50-4-M6 (Flexiv datasheet); measured on Flexiv's mesh: 4 x M6 at 45 deg from a 6 mm pin hole on flange -x, 31.5 recess 6 deep, 63 boss 7 high",
+    "frame": {
+     "link": "flange",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "flange is link7 turned pi about z and 81 mm out; Flexiv's link7.obj (flexiv_description 2fc4f62) has its tool face at link7 z 81.00, the flange origin. The 6 mm hole is at link7 (+25, 0) = flange (-25, 0). No Flexiv drawing shows the flange axes."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": null,
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": -25.0,
+     "y": 0.0,
+     "diameter_mm": 6.0,
+     "fit": null,
+     "depth_mm": 4.5
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "dia 63 boss 7 high on a dia 80 shoulder (mesh); Flexiv's Grav gripper seats over it (a dia 63 x 2 counterbore) and does not enter the recess",
+    "protrusions": [
+     "none past the face; a recessed dia 16 round socket on flange -y, 36 mm behind the face (perhaps the tool connector, no document)"
+    ],
+    "basis": "maker document: Rizon Datasheet (2024-09-02), p. 3, Rizon 4 column, 'Mounting flange ISO 9409-1-50-4-M6' (also the Adaptive Robot Product Brochure 2023-08-23, p. 5). Flexiv's flange drawing is in its user manual, behind a customer login. Measured on Flexiv's link7.obj (flexiv_description 2fc4f62): holes at r 24.99 on the diagonals, dia 6.0 for 6.0 then dia 5.0 to 8.0 with a drill point (an M6 thread 6 deep over a tap drill, inferred); pin hole dia 5.995 at flange (-25, 0), 4.5 deep then a drill point; recess dia 31.49, 6.0 deep; boss dia 62.99. Cross-check: Flexiv's Grav gripper base mesh, 4 x dia 6.65 clearance holes on the diagonals of a 50 circle.",
+    "confidence": {
+     "holes": "medium",
+     "register": "medium",
+     "pin": "medium",
+     "face": "medium",
+     "frame": "medium"
+    },
+    "unknown": "no Flexiv drawing: every dimension but the designation is measured on Flexiv's mesh; no fits; hole and pin depths inferred from the mesh; the connector"
+   }
   },
   {
    "key": "ur10e",
@@ -3682,8 +3766,92 @@
    "flange_bolt_circle_mm": 50.0,
    "flange_bolt_count": 4,
    "flange_thread": "M6",
-   "flange_bolt_basis": "from the designation EN ISO 9409-1-50-4-M6 in the UR e-Series datasheet (pitch circle 50 mm, 4 holes, M6)",
-   "tool_interface": null
+   "flange_bolt_basis": "maker drawing: UR10e User Manual PolyScope 5 (711-039-00, SW 5.25.1 download), 9.2 Securing Tool, printed p. 99, 'Dimensions and hole pattern of the tool flange': '4 x dia 5 depth 8, M6 - 6H depth 8' on 'dia 50 +-0,1' (pitch circle 50 mm, 4 holes, M6, 8 deep); the e-Series datasheet's designation EN ISO 9409-1-50-4-M6 says the same",
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "ISO 9409-1-50-4-M6: 4 x M6 on a 50 mm circle at 45 deg from a 6 H7 pin hole, 31.5 H7 recess, 63 h8 face; tool connector at the pin",
+    "frame": {
+     "link": "flange",
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "face x, y, normal = UR's tool0 x, y, z (tool0 x = flange +y, tool0 y = flange +z, tool0 z = flange +x, the URDF's flange-tool0 joint rpy (pi/2, 0, pi/2)); the flange origin is on the face (UR's DH d6 ends at the flange face). The pin and connector are on tool0 -y: e-Series Service Handbook SW 5.23, 5.2.11 Zeroing of Joints, printed p. 50, 'Wrist 3 zero position is aligned so the tool connector is pointing upward', which is tool0 -y at 0, -90, 0, -90, 0, 0 (EXO-839). Confirmed on UR's wrist3.dae (Universal_Robots_ROS2_Description 0eb1a86): the 6 mm hole 25 mm out on wrist_3_link -y (= flange -z)."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 6.2
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 0.0,
+     "y": -25.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 6.2
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "63 h8 (a 63 mm spigot standing '6,50' proud of the 'dia 90 +-0,1' wrist body); the recess and holes are open to the face",
+    "protrusions": [
+     "Lumberg RKMW 8-354 tool connector, radial, on the pin side (face -y), its axis '35,65' mm behind the face (SECTION A-A)"
+    ],
+    "basis": "maker drawing: UR10e User Manual PolyScope 5 (711-039-00, copyright 2009-2025, SW 5.25.1 download), 9.2 Securing Tool, printed p. 99, 'Dimensions and hole pattern of the tool flange': '4 x dia 5 depth 8, M6 - 6H depth 8', '4 x 90 deg', '45 deg' from the 'dia 6 H7 depth 6,20 +-0,20' hole under the connector, on 'dia 50 +-0,1'; 'dia 31,50 H7' with the recess floor '6,20' behind the face in SECTION A-A; 'dia 63 h8'; 'Do not use bolts that extend beyond 8 mm'. Mesh: UR's wrist3.dae (Universal_Robots_ROS2_Description 0eb1a86) in wrist_3_link: recess 31.5 mm, floor 6.2 mm (UR10e 6.3) behind the face; pin hole and holes as EXO-839.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "high"
+    },
+    "unknown": null
+   }
   },
   {
    "key": "ur3e",
@@ -3852,8 +4020,92 @@
    "flange_bolt_circle_mm": 50.0,
    "flange_bolt_count": 4,
    "flange_thread": "M6",
-   "flange_bolt_basis": "from the designation EN ISO 9409-1-50-4-M6 in the UR e-Series datasheet (pitch circle 50 mm, 4 holes, M6)",
-   "tool_interface": null
+   "flange_bolt_basis": "maker drawing: UR3e User Manual PolyScope 5 (710-943-00, SW 5.25.1 download), 9.2 Securing Tool, printed p. 98, 'Dimensions and hole pattern of the tool flange': '4 x dia 5 depth 8, M6 - 6H depth 8' on 'dia 50 +-0,1' (pitch circle 50 mm, 4 holes, M6, 8 deep); the e-Series datasheet's designation EN ISO 9409-1-50-4-M6 says the same",
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "ISO 9409-1-50-4-M6: 4 x M6 on a 50 mm circle at 45 deg from a 6 H7 pin hole, 31.5 H7 recess, 63 h8 face; tool connector at the pin",
+    "frame": {
+     "link": "flange",
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "face x, y, normal = UR's tool0 x, y, z (tool0 x = flange +y, tool0 y = flange +z, tool0 z = flange +x, the URDF's flange-tool0 joint rpy (pi/2, 0, pi/2)); the flange origin is on the face (UR's DH d6 ends at the flange face). The pin and connector are on tool0 -y: e-Series Service Handbook SW 5.23, 5.2.11 Zeroing of Joints, printed p. 50, 'Wrist 3 zero position is aligned so the tool connector is pointing upward', which is tool0 -y at 0, -90, 0, -90, 0, 0 (EXO-839). Confirmed on UR's wrist3.dae (Universal_Robots_ROS2_Description 0eb1a86): the 6 mm hole 25 mm out on wrist_3_link -y (= flange -z)."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 6.2
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 0.0,
+     "y": -25.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 6.2
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "63 h8 (the 63 mm flange body itself); the recess and holes are open to the face",
+    "protrusions": [
+     "Lumberg RKMW 8-354 tool connector, radial, on the pin side (face -y), its axis '29,60' mm behind the face (SECTION A-A)"
+    ],
+    "basis": "maker drawing: UR3e User Manual PolyScope 5 (710-943-00, copyright 2009-2025, SW 5.25.1 download), 9.2 Securing Tool, printed p. 98, 'Dimensions and hole pattern of the tool flange': '4 x dia 5 depth 8, M6 - 6H depth 8', '4 x 90 deg', '45 deg' from the 'dia 6 H7 depth 6,20 +-0,20' hole under the connector, on 'dia 50 +-0,1'; 'dia 31,50 H7' with the recess floor '6,20' behind the face in SECTION A-A; 'dia 63 h8'; 'Do not use bolts that extend beyond 8 mm'. Mesh: UR's wrist3.dae (Universal_Robots_ROS2_Description 0eb1a86) in wrist_3_link: recess 31.5 mm, floor 6.2 mm (UR10e 6.3) behind the face; pin hole and holes as EXO-839.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "high"
+    },
+    "unknown": null
+   }
   },
   {
    "key": "xarm6",
@@ -4007,7 +4259,111 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "xArm 1305 flange: 4 x M6 10 deep on 50 mm at 45 deg from a 6 H7 pin hole (the ISO 9409-1-50-4-M6 places), 2 x M6 10 deep on 63 mm square to the pin, 31.5 H7 recess 6 deep, 63 mm boss 6 high",
+    "frame": {
+     "link": "link_eef",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link_eef is the maker's default TCP frame: UFACTORY Studio User Manual v2.8.2, p. 15 (xArm User Manual V2.0.0, 1.5.3.2): 'defined at the centre point of the end flange ... rotating (180 deg, 0 deg, 0 deg) around the X/Y/Z-axis of the base coordinate system', and this URDF's zero pose gives link_eef x = base X, z = -base Z. No document ties x, y to the pin: UFACTORY's pre-1300, 1300 and 1305 meshes all put the connector and pin at -y."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind",
+      "z_mm": -6.0,
+      "note": "opens on the shoulder 6 mm behind the face, notched into the boss"
+     },
+     {
+      "x": -31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind",
+      "z_mm": -6.0,
+      "note": "opens on the shoulder 6 mm behind the face, notched into the boss"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 0.0,
+     "y": -25.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "dia 63 boss, 6 high, C1, on a dia 78 body with a lobe toward -y (R44.75); a flush 2 x 6 contact array (dia 2, 1.2 deep, pitch 2.54) centred (0, 23)",
+    "protrusions": [
+     "12-pin tool connector socket on the lobe, radial along -y, its axis about 18 mm behind the face"
+    ],
+    "basis": "maker drawing: xArm Hardware Manual (1305) v2.7.1 (2026-11-17), 4.1 End Flange, p. 36: '4xM6 depth 10mm PCD dia 50', '45 deg', '2xM6 depth 10mm PCD dia 63', 'dia 6 +0.012/0 depth 6mm', 'dia 31.50 +0.025/0 depth 6mm', 'dia 63', 'dia 78', 'R44.75', '43.50', '25', '23', SECTION E-E '6' and 'C1'. Cross-check: UFACTORY's xarm7_1305 link7.stl (xarm_ros2 ac736c9, the same file for xArm 6) and the XS1305 and XI1305 STEP: holes at these places, pin dia 5.97 at (0, -25) 6 deep, recess dia 31.44, contacts at y 21.7 to 24.3. The corpus URDF, expanded with default xacro arguments, carries the pre-1300 meshes: that flange (xArm User Manual 2020-09-17, p. 27) has '14xM6-6H' on dia 50 (4, on the axes) and dia 63 (10), a dia 5 H7 pin at 45 deg and a dia 40 H7 recess 0.6 deep; the 1300 flange (User Manual V2.0.0, p. 33) has the 1305 holes and pin on a flat dia 75 face. Recorded: the 1305 flange, sold today.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "which flange generation an arm has (pre-1300, 1300 and 1305 differ; the M6 holes at (+-31.5, 0) and the frame are common to all); the x, y axes against the pin rest on UFACTORY's meshes, not a document"
+   }
   },
   {
    "key": "kuka_iiwa7",
@@ -4180,7 +4536,113 @@
    "flange_bolt_count": 7,
    "flange_thread": "M6",
    "flange_bolt_basis": "maker drawing: KUKA Media Flange instructions, Option Media Flange V7 (29.02.2016), p. 11 'The basic flange has a hole pattern conforming to DIN ISO 9409-1-50-7-M6' and Fig. 4-1, p. 26: '7x M6 x6' on 'dia 50' at 45 deg steps from the 'dia 6 H7' pin (pitch circle 50 mm, 7 holes, M6, 6 deep; not the 4 holes of 9409-1-50-4-M6)",
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "DIN ISO 9409-1-50-7-M6 basic flange: 7 x M6 6 deep at 45 deg steps on a 50 mm circle, a 6 H7 pin hole in the eighth place, 31.5 H7 recess, 63 h8 spigot",
+    "frame": {
+     "link": "iiwa_link_ee",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "flange link axes: normal +z (45 mm past link 7, 126 mm above axis 6: the basic flange face, Fig. 4-9), x = link +x. Fig. 4-1: 'The media flange is depicted with axis 7 in the zero position. The symbol Xm indicates the position of the locating element in the zero position', Xm drawn on the side of the base's connector housing; in this URDF at zero the flange +x points away from that housing, so the pin is on -x (EXO-841). No KUKA statement of the flange frame's X and Y was found: the last step rests on the third-party URDF's zero pose."
+    },
+    "holes": [
+     {
+      "x": 25.0,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 0.0,
+      "y": 25.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 0.0,
+      "y": -25.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": -25.0,
+     "y": 0.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 7.0
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "63 h8 spigot standing '6' proud of the flange body (35 mm high); the basic flange carries no connector",
+    "protrusions": [],
+    "basis": "maker drawing: KUKA 'Media Flange, For Product Family LBR iiwa, Assembly and Operating Instructions', Option Media Flange V7 (issued 29.02.2016, archived copy), Fig. 4-1 'Dimensions, basic flange', p. 26: '7x M6 x6', '45 deg', '6x 45 deg = 270 deg' from the 'dia 6 H7' hole on 'dia 50', its depth '7' in the side view; 'dia 31,5 H7'; 'dia 63 h8' with '6' its height; p. 11 'hole pattern conforming to DIN ISO 9409-1-50-7-M6'. The recess depth is not dimensioned: 6.0 is measured on the link_7 meshes of both URDF sources (third party: RobotLocomotion/models iiwa14 link_7.obj, differentiable-robot-model iiwa7 link_7.stl), which also show the 6 mm hole 7 deep at -x and seven 5 mm (M6 tap drill) holes 6 deep at 45 deg steps.",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "high",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "the recess depth (third-party meshes only); the outer diameter of the flange body behind the spigot is not dimensioned"
+   }
   },
   {
    "key": "arx_l5",
@@ -4327,7 +4789,106 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "integral_gripper",
+    "summary": "link6 is the gripper: its hex adapter screws onto the J6 motor's dia 35 output disc with 6 M3 on a 27 mm circle, from the tool side",
+    "frame": {
+     "link": "link6",
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link6's origin is on the joint 6 axis (x) at the adapter's face: ARX's link6 meshes (ARX_Model af6fe43 R5a, X5A; X5-2023 at a45e8db) all start at x 0 with the adapter face; L5.urdf's joint 5 and 6 origins equal X5A's. Face x = link6 +y, face y = +z. Clocking: ARX's meshes and ARX's gripper-2023.STEP put a hole on link6 +y (the finger rail axis); the arx5-sdk X5 link6.STL (third party) puts them 30 deg off."
+    },
+    "holes": [
+     {
+      "x": 13.5,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     },
+     {
+      "x": 6.75,
+      "y": 11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     },
+     {
+      "x": -6.75,
+      "y": 11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     },
+     {
+      "x": -13.5,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     },
+     {
+      "x": -6.75,
+      "y": -11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     },
+     {
+      "x": 6.75,
+      "y": -11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind",
+      "note": "M3 from the STEP tap drill: dia 2.5 cylinders 5.0 deep"
+     }
+    ],
+    "register": {
+     "kind": "none"
+    },
+    "pin": {
+     "kind": "none"
+    },
+    "face_diameter_mm": 35.0,
+    "face_note": "the J6 motor's dia 35 output disc; the adapter's dia 33 neck (dia 18 bore) sits on it; a fixed dia 57 stator ring 1.0 behind carries ARX's J6 stop block (3.0 above the output face, r 19.5 to 28.5, about 36 deg wide)",
+    "protrusions": [
+     "the J6 stop block on the fixed ring",
+     "the gripper's XT30 (2+2) power and CAN connector (ARX X5 assembly manual)"
+    ],
+    "basis": "ARX publishes no drawing. ARX's STEP (ARXroboticsX/ARX_Model af6fe43, R5/r5\u672b\u7aef.STEP, byte-identical to X5/\u672b\u7aef.STEP at a45e8db): motor dia 2.5 holes 5.0 deep on r 13.50, dia 4 holes 4.0 deep on r 12.15 (unused by the adapter), output disc r 17.5, adapter dia 3.2 holes on r 13.50 with dia 6.2 x 4.0 counterbores. the same output face as DAMIAO's DM-J4310-2EC V1.1 manual, p. 4 ('6xM3 depth 5' on 'dia 27', '3-dia 4' on 'dia 24.30', 'dia 35'), the J6 motor YAM and ARX use too.",
+    "confidence": {
+     "holes": "medium",
+     "register": "medium",
+     "pin": "medium",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "no ARX drawing, fit or thread specification (M3 from the tap drill); the hole clocking (ARX's meshes against the arx5-sdk mesh, 30 deg apart); where the motor's 3 x dia 4 holes sit in link6 (30, 150, 270 or 90, 210, 330 deg)"
+   }
   },
   {
    "key": "unitree_z1",
@@ -4471,7 +5032,119 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "end of the dia 65 link06: a dia 56 boss 7 high, 8 x M3 6 deep on a 59.5 mm circle in the shoulder round it (8 R3 scallops in the boss for the heads), 44 mm out along link06 x",
+    "frame": {
+     "link": "link06",
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "x_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "origin_mm": [
+      44.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link06's x is the joint 6 axis; Unitree's z1_Link06.dae and the collision STL (unitree_ros de7f712) put the dia 56 to 65 shoulder at x 44 and the boss top at x 51 (the xacro's gripperStator at x 0.051): the face is 44 mm out of link06's origin. Drawing right = link06 +y, up = +z, seen from +x (no mirror assumed; the 8 holes map onto themselves under the possible mirror)."
+    },
+    "holes": [
+     {
+      "x": 29.75,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 21.036,
+      "y": 21.036,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 0.0,
+      "y": 29.75,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -21.036,
+      "y": 21.036,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -29.75,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -21.036,
+      "y": -21.036,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 0.0,
+      "y": -29.75,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 21.036,
+      "y": -21.036,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "boss",
+     "diameter_mm": 56.0,
+     "fit": null,
+     "depth_mm": 7.0
+    },
+    "pin": {
+     "kind": "none"
+    },
+    "face_diameter_mm": 65.0,
+    "face_note": "the shoulder ring dia 56 to 65 where the 8 M3 open; on the boss top a dia 12 centre hole, two keyhole slots and an electrical connector (drawing)",
+    "protrusions": [
+     "the dia 56 boss, 7 proud of the face, with the connector on its top",
+     "the 24 V power cable leaves at the end (manual)"
+    ],
+    "basis": "maker drawing: Unitree Z1 developer docs, 'Technical parameters', Flange, figure 'z1 Flange' (Wayback 20231201 of dev-z1.unitree.com; the same image in the docs' source repository and in the Z1 User Manual 2.5 'End flange size', PDF p. 7): '8-M3x6', 'dia 59.50', 'dia 56', '8-R3', 'dia 65', '7'; measured on the figure: holes at r 29.5-29.8, 0, 45, ... deg. Mesh (z1_Link06.dae, de7f712): ring dia 56 to 65 at x 44, boss top x 51, dia 12 bore.",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "medium",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "no fit for the boss; '8-M3x6' read as 6 deep threads; how Unitree's gripper fastens (no drawing, no STEP); the mesh's dia 34 step on the boss is not on the drawing"
+   }
   },
   {
    "key": "galaxea_a1",
@@ -4938,7 +5611,107 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "Lite 6 flange: 4 x M6 10 deep on 50 mm at 45 deg from a 6 mm pin hole (ISO 9409-1-50-4-M6 places), 2 x M6 10 deep on 63 mm square to the pin, 31.5 recess, flat 75 mm face",
+    "frame": {
+     "link": "link_eef",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link_eef is the maker's default TCP frame (as the xArm; 'Kinematic and Dynamic Parameters of UFACTORY Lite 6' (2022-06-30): X6 = X0, Z6 down); the pin side from UFACTORY's lite6.STEP (2023-02-04) and the URDF mesh: pin at -y, connector at +y."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": null,
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 0.0,
+     "y": -25.0,
+     "diameter_mm": 6.0,
+     "fit": "+0.1/0",
+     "depth_mm": 10.0
+    },
+    "face_diameter_mm": 75.0,
+    "face_note": "flat dia 75 face (75.5 with a 1 mm chamfer in the STEP and mesh)",
+    "protrusions": [
+     "M8 8-pin tool connector, radial toward +y (opposite the pin), about 9 to 10 mm behind the face"
+    ],
+    "basis": "maker drawing: Lite6 Hardware Manual v2.6.2, 4.1 End Flange, p. 31: '2xM6 depth 10mm PCD dia 63', '4xM6 depth 10mm PCD dia 50', '45.0 deg', 'dia 31.5 depth 6mm', 'dia 6 +0.1 depth 10mm', 'dia 75', '1x45 deg'; text 'The End-effector flange has 6 M6 threaded holes and one dia 6 positioning hole ... referenced ISO 9409-1-50-4-M6'. STEP lite6.STEP (2023-02-04): holes at 17.677 and 31.5, the pin 10 deep; its recess is 10 deep. URDF mesh: approximate (holes at r 24.75, 1 mm deep).",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "high",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "the recess depth (6 in the drawing and mesh, 10 in the STEP); the x, y axes against the pin rest on UFACTORY's STEP and mesh"
+   }
   },
   {
    "key": "mycobot_280",

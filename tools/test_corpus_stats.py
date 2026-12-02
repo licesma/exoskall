@@ -182,21 +182,22 @@ class TestCorpus(unittest.TestCase):
                      flange_pin_basis='not verified: a guess')
         self.assertTrue(any('without a document' in p for p in cs.check_entry(guess)))
 
-    def test_tool_interface_on_every_required_arm(self):
-        # EXO-917: the arms sourced so far (the seven focus arms first) carry the arm side of
-        # their tool interface
-        arms = {e['key']: e for e in cs.load_index()['arms']}
-        for k in cs.TOOL_INTERFACE_REQUIRED:
-            self.assertIsInstance(arms[k]['tool_interface'], dict, k)
-            self.assertIn(arms[k]['tool_interface']['kind'], cs.TOOL_KINDS, k)
+    def test_tool_interface_on_every_headline_arm(self):
+        # EXO-917: every headline arm and YAM carries the arm side of its tool interface
+        n = 0
+        for e in cs.load_index()['arms']:
+            if e['headline'] or e['set'] == 'development':
+                self.assertIsInstance(e['tool_interface'], dict, e['key'])
+                self.assertIn(e['tool_interface']['kind'], cs.TOOL_KINDS, e['key'])
+                n += 1
+        self.assertEqual(n, 21)
 
     def test_tool_interface_agrees_with_the_iso_fields(self):
         # the seven ISO 9409-1 flanges: tool_interface repeats the flange_* fields rule 2c reads
         arms = {e['key']: e for e in cs.load_index()['arms']}
         for k, e in arms.items():
-            if e['tool_interface'] is not None:
-                iso = e['tool_interface']['kind'] == 'iso9409_flange'
-                self.assertEqual(iso, e['flange_pattern'] is not None, k)
+            iso = e['tool_interface'] is not None and e['tool_interface']['kind'] == 'iso9409_flange'
+            self.assertEqual(iso, e['flange_pattern'] is not None, k)
         ur = arms['ur5e']['tool_interface']
         self.assertEqual(cs.tool_point(ur, ur['pin']['x'], ur['pin']['y']), (0.0, 0.0, -25.0))
         self.assertEqual(sorted(h['thread'] for h in arms['kuka_iiwa14']['tool_interface']
@@ -219,7 +220,7 @@ class TestCorpus(unittest.TestCase):
         self.assertEqual(probs(), [])
         ur = arms['ur5e']['tool_interface']
         # a headline arm without a record; an extended arm may have none
-        has('is null on an arm', probs(top={'tool_interface': None}))
+        has('null on a headline', probs(top={'tool_interface': None}))
         self.assertEqual(probs('abb_irb120', top={'tool_interface': None}), [])
         # the pin turned 90 deg off flange_pin_direction
         has('not along flange_pin_direction', probs(pin=dict(ur['pin'], x=25.0, y=0.0)))

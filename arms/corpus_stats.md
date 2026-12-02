@@ -103,7 +103,7 @@ tip_link stays at the last moving link; the flange is where a gripper bolts on. 
 | piper | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | kinova_jaco2 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | koch_v11 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
-| flexiv_rizon4 | flange | 0.0 0.0 81.0 | 81.0 | no | - | - |
+| flexiv_rizon4 | flange | 0.0 0.0 81.0 | 81.0 | no | ISO 9409-1-50-4-M6 (Flexiv Rizon datasheet) | null (not verified) |
 | ur10e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) | 0.000 0.000 -1.000 |
 | ur3e | flange | 0.0 0.0 0.0 | 0.0 | yes | EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model) | 0.000 0.000 -1.000 |
 | xarm6 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - | - |
@@ -142,6 +142,14 @@ In the flange link (the tip link where flange_link is null), on a face frame: x,
 | piper | maker_flange | 6 x M3 5 deep tapped blind on dia 27; 3 x dia 4 4 deep pin hole on dia 24.3 | none | none | 35 | 0 | h/m/m/h/h |
 | kinova_jaco2 | integral_gripper | unknown | unknown | unknown | - | 0 | -/-/-/-/m |
 | koch_v11 | integral_gripper | 4 x M2 3 deep other on dia 12 | none | none | 16 | 0 | h/h/h/h/h |
+| flexiv_rizon4 | iso9409_flange | 4 x M6 6 deep tapped blind on dia 50 | recess dia 31.5 6 deep | hole dia 6 at (-25, 0) | 63 | 0 | m/m/m/m/m |
+| ur10e | iso9409_flange | 4 x M6 8 deep tapped blind on dia 50 | recess dia 31.5 H7 6.2 deep | hole dia 6 H7 at (0, -25) | 63 | 0 | h/h/h/h/h |
+| ur3e | iso9409_flange | 4 x M6 8 deep tapped blind on dia 50 | recess dia 31.5 H7 6.2 deep | hole dia 6 H7 at (0, -25) | 63 | 0 | h/h/h/h/h |
+| xarm6 | maker_flange | 4 x M6 10 deep tapped blind on dia 50; 2 x M6 10 deep tapped blind on dia 63 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (0, -25) | 63 | 0 | h/h/h/h/m |
+| kuka_iiwa7 | iso9409_flange | 7 x M6 6 deep tapped blind on dia 50 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (-25, 0) | 63 | 0 | h/m/h/h/m |
+| arx_l5 | integral_gripper | 6 x M3 5 deep tapped blind on dia 27 | none | none | 35 | 0 | m/m/m/h/m |
+| unitree_z1 | maker_flange | 8 x M3 6 deep tapped blind on dia 59.5 | boss dia 56 7 high | none | 65 | 44 0 0 | h/m/m/h/m |
+| lite6 | maker_flange | 4 x M6 10 deep tapped blind on dia 50; 2 x M6 10 deep tapped blind on dia 63 | recess dia 31.5 6 deep | hole dia 6 +0.1/0 at (0, -25) | 75 | 0 | h/m/h/h/m |
 | yam | maker_flange | 6 x thread unknown other radial on dia 35.54 | boss hex, across flats 35.54 9.8 high | none | 37.9 | 0 | m/h/m/m/h |
 
 Per arm tables: `python3 tools/corpus_stats.py`.
