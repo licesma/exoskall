@@ -1365,36 +1365,68 @@ def stop_block_points(ang, half, pad_r, r_in=STOP_R_IN, step=0.5):
 # The threshold is the same one the refusal used, `b < JOINT_STOP_ARC - LINK_STOP_B_TOL`, so a
 # joint that only misses by measurement noise is NOT capped: G1's J1 is 330.00077 deg and
 # comes through untouched, exactly as EXO-208 left it.
-MAX_LIMITED_RANGE = TWO_PI - 2.0 * JOINT_STOP_ARC
+# EXO-672 (Esteban, 2026-12-01, EXO-530: "there is no reason to keep the 330 stop limit"):
+# the fixed 15 deg joint stop and `b >= a` give way to PER-JOINT stop arcs. A joint whose
+# range fits under the old cap (2*pi - 2 * JOINT_STOP_ARC = 330 deg) keeps today's two blocks
+# and is held at its limits exactly as before; a wider one gets a = b = (2*pi - range) / 2
+# (Fable's rule, EXO-550): the stator's block is narrowed for that joint (a copy cut per
+# joint, as EXO-208 cut the 15 deg one) and the link stop is as wide. No block goes under
+# STOP_ARC_FLOOR_DEG, so one turn reaches 360 - 2 * floor deg; a joint wider than that is
+# still capped (a joint of more than one turn, or a free one, is a later item). ONE number:
+# STOP_ARC_FLOOR_DEG = 15.0 gives back the 330 deg cap to the bit. Strength at narrow arcs
+# is not proven (EXO-550): `sweepgen.stop_strength` reports it, information only.
+STOP_ARC_FLOOR_DEG = 5.0
+
+
+def stop_arc_floor():
+    """The narrowest stop block either side may have (rad), from STOP_ARC_FLOOR_DEG."""
+    return math.radians(STOP_ARC_FLOOR_DEG)
+
+
+def max_limited_range():
+    """The widest single-turn range a joint can be stopped at (rad): both blocks at the
+    floor, never wider than the old cap's rule allows below it."""
+    return max(TWO_PI - 2.0 * stop_arc_floor(), 0.0)
+
+
+MAX_LIMITED_RANGE = max_limited_range()     # at import; the code reads max_limited_range()
+
+
+def stop_arcs(rng):
+    """EXO-672: (a, b) rad, the stator's joint stop arc and the link stop arc for a travel of
+    `rng` (already capped). Under the old cap: a = JOINT_STOP_ARC and b the rest, today's
+    blocks; over it: a = b = (2*pi - rng) / 2."""
+    if rng <= TWO_PI - 2.0 * JOINT_STOP_ARC + LINK_STOP_B_TOL:
+        return JOINT_STOP_ARC, TWO_PI - JOINT_STOP_ARC - rng
+    a = (TWO_PI - rng) / 2.0
+    return a, a
 
 
 def capped_joint(joint):
     """The limits this module can actually enforce for one URDF joint.
 
     Returns (joint, capped, why). `joint` is the same dict when the range fits; otherwise a
-    copy whose lower/upper are the URDF midpoint +/- `MAX_LIMITED_RANGE / 2`. Pure - no
-    Fusion, no side effects, and it never touches `JOINT_STOP_DEG`."""
+    copy whose lower/upper are the URDF midpoint +/- `max_limited_range() / 2`. Pure - no
+    Fusion, no side effects."""
     lower, upper = joint.get('lower'), joint.get('upper')
     if lower is None or upper is None:
         return joint, False, ''
     rng = upper - lower
-    if rng <= MAX_LIMITED_RANGE + LINK_STOP_B_TOL:
+    cap = max_limited_range()
+    if rng <= cap + LINK_STOP_B_TOL:
         return joint, False, ''
     mid = 0.5 * (lower + upper)
     out = dict(joint)
-    out['lower'] = mid - MAX_LIMITED_RANGE / 2.0
-    out['upper'] = mid + MAX_LIMITED_RANGE / 2.0
-    why = ('%s: the URDF asks for %.5f deg of range and this module can limit at most '
-           '%.5f deg (2*pi - 2 * JOINT_STOP_DEG %.1f), so the range is CAPPED to %.5f deg '
-           'symmetrically about the midpoint %+.5f deg: %+.5f .. %+.5f deg instead of '
-           '%+.5f .. %+.5f. %.5f deg of travel is given up at each end. JOINT_STOP_DEG is '
-           'untouched; this joint would need %.4f deg to keep its whole range (EXO-218).'
-           % (joint.get('name', '?'), math.degrees(rng), math.degrees(MAX_LIMITED_RANGE),
-              JOINT_STOP_DEG, math.degrees(MAX_LIMITED_RANGE), math.degrees(mid),
+    out['lower'] = mid - cap / 2.0
+    out['upper'] = mid + cap / 2.0
+    why = ('%s: the URDF asks for %.5f deg of range and one turn of this module can limit at '
+           'most %.5f deg (both stop blocks at STOP_ARC_FLOOR_DEG %.1f), so the range is '
+           'CAPPED to %.5f deg symmetrically about the midpoint %+.5f deg: %+.5f .. %+.5f deg '
+           'instead of %+.5f .. %+.5f (EXO-218, EXO-672; a placed window moves it).'
+           % (joint.get('name', '?'), math.degrees(rng), math.degrees(cap),
+              STOP_ARC_FLOOR_DEG, math.degrees(cap), math.degrees(mid),
               math.degrees(out['lower']), math.degrees(out['upper']),
-              math.degrees(lower), math.degrees(upper),
-              math.degrees(rng - MAX_LIMITED_RANGE) / 2.0,
-              (360.0 - math.degrees(rng)) / 2.0))
+              math.degrees(lower), math.degrees(upper)))
     return out, True, why
 
 
@@ -1426,10 +1458,11 @@ def limited_joint(joint, axis_sign=1, pad_r=ROTOR_PAD_R, stop_h=STOP_H):
     rng = upper - lower
     if rng <= 0.0:
         raise ValueError('%s has upper %.4f <= lower %.4f' % (name, upper, lower))
-    b = TWO_PI - JOINT_STOP_ARC - rng
+    # EXO-672: per-joint arcs (`stop_arcs`); today's blocks under the old cap
+    a_js, b = stop_arcs(rng)
     # EXO-208: the joint stop is the MINIMUM and the link stop takes the rest, so the one
     # thing that can go wrong is the link stop coming out NARROWER than the joint stop.
-    if b < JOINT_STOP_ARC - LINK_STOP_B_TOL:
+    if b < min(a_js, stop_arc_floor()) - LINK_STOP_B_TOL:
         raise ValueError(
             '%s: range %.4f rad (%.3f deg) leaves a link stop of only %.4f rad (%.4f deg) '
             'beside the module\'s %.4f rad (%.4f deg) joint stop (JOINT_STOP_DEG = %.1f), '
@@ -1440,7 +1473,7 @@ def limited_joint(joint, axis_sign=1, pad_r=ROTOR_PAD_R, stop_h=STOP_H):
                TWO_PI - 2.0 * JOINT_STOP_ARC,
                math.degrees(TWO_PI - 2.0 * JOINT_STOP_ARC),
                (360.0 - math.degrees(rng)) / 2.0))
-    half_sum = (JOINT_STOP_ARC + b) / 2.0
+    half_sum = (a_js + b) / 2.0
     # delta = (link stop centre) - (joint stop centre), CCW in the module frame. The blocks
     # touch at |delta| = half_sum; the free region is delta in [half_sum, 2pi - half_sum],
     # which is exactly `rng` wide. delta = (centre - JOINT_STOP_MID) + axis_sign * q, so it
@@ -1455,14 +1488,16 @@ def limited_joint(joint, axis_sign=1, pad_r=ROTOR_PAD_R, stop_h=STOP_H):
         # EXO-218: what the URDF asked for, and whether this module could give it.
         'urdf_lower': urdf_lower, 'urdf_upper': urdf_upper,
         'urdf_range': urdf_upper - urdf_lower, 'capped': capped, 'cap_why': cap_why,
-        'max_range': MAX_LIMITED_RANGE,
-        'joint_stop_arc': JOINT_STOP_ARC, 'joint_stop_mid': JOINT_STOP_MID,
-        'arc': b, 'half': b / 2.0, 'centre': centre, 'travel': TWO_PI - JOINT_STOP_ARC - b,
+        'max_range': max_limited_range(), 'stop_arc_floor_deg': STOP_ARC_FLOOR_DEG,
+        'joint_stop_arc': a_js, 'joint_stop_mid': JOINT_STOP_MID,
+        'joint_stop_lo_deg': math.degrees(JOINT_STOP_MID - a_js / 2.0),
+        'joint_stop_hi_deg': math.degrees(JOINT_STOP_MID + a_js / 2.0),
+        'arc': b, 'half': b / 2.0, 'centre': centre, 'travel': TWO_PI - a_js - b,
         # EXO-208: the floor IS the joint stop. b_margin < 0 means the link stop came out
         # narrower than the block it meets - inside B_TOL it is measurement noise (J1),
         # outside it the joint is refused above.
-        'b_min': JOINT_STOP_ARC, 'b_margin': b - JOINT_STOP_ARC,
-        'joint_stop_deg': JOINT_STOP_DEG,
+        'b_min': min(a_js, stop_arc_floor()), 'b_margin': b - min(a_js, stop_arc_floor()),
+        'joint_stop_deg': math.degrees(a_js),
         'stop_angle': math.degrees(centre), 'stop_half': math.degrees(b / 2.0),
         'stop_h': stop_h, 'r_in': STOP_R_IN, 'r_out': pad_r,
     }

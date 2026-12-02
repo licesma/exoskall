@@ -388,6 +388,35 @@ if not FAST:
        and len(quick['links']) == 5 and quick.get('end_link') is not None,
        '%.0f s CPU' % (time.process_time() - c0))
 
+# ---- EXO-672 (fast): per-joint stop arcs (owner, 2026-12-01, EXO-530) ----
+_fl = g.STOP_ARC_FLOOR_DEG
+_rows = []
+for rng_deg in (180.0, 330.0, 332.0, 340.0, 350.0):
+    a_, b_ = g.stop_arcs(math.radians(rng_deg))
+    _rows.append((rng_deg, math.degrees(a_), math.degrees(b_)))
+ok('EXO-672 cap: under 330 deg the stator keeps its 15 deg block and the link stop takes the '
+   'rest; above, both blocks are (360 - range) / 2 (%s); one turn reaches %.1f deg (floor %.1f)'
+   % (', '.join('%.0f: %.1f/%.1f' % r_ for r_ in _rows), math.degrees(g.max_limited_range()),
+      _fl), abs(_rows[0][1] - 15.0) < 1e-9 and abs(_rows[0][2] - 165.0) < 1e-9
+   and abs(_rows[2][1] - 14.0) < 1e-9 and abs(_rows[2][2] - 14.0) < 1e-9
+   and abs(math.degrees(g.max_limited_range()) - (360.0 - 2.0 * _fl)) < 1e-9)
+_pj = {'name': 'pj', 'lower': math.radians(-166.0031), 'upper': math.radians(166.0031)}
+_lp = g.limited_joint(_pj, 1)
+_gap = [g.stop_gap(_lp, _pj['lower']), g.stop_gap(_lp, _pj['upper']),
+        g.stop_gap(_lp, 0.0)]
+ok('EXO-672 cap: Panda\'s 332 deg joint is no longer capped: the stops touch exactly at '
+   '-166.0031 and +166.0031 deg (gaps %.1e, %.1e) and clear at 0' % tuple(_gap[:2]),
+   not _lp['capped'] and abs(_gap[0]) < 1e-9 and abs(_gap[1]) < 1e-9 and _gap[2] > 0.0)
+_old = g.STOP_ARC_FLOOR_DEG
+try:
+    g.STOP_ARC_FLOOR_DEG = 15.0
+    _l15 = g.limited_joint(_pj, 1)
+    ok('EXO-672 cap: STOP_ARC_FLOOR_DEG = 15 gives back the 330 deg cap (both blocks 15 deg)',
+       _l15['capped'] and abs(math.degrees(_l15['range']) - 330.0) < 1e-9
+       and abs(_l15['stop_half'] - 7.5) < 1e-9)
+finally:
+    g.STOP_ARC_FLOOR_DEG = _old
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,
@@ -434,9 +463,8 @@ ok('EXO-672 3: every inverse kinematics branch found holds the target flange pos
 win_u = dict((r['label'], RG._device_range(r)) for r in ps_u['joints'])
 k_same = RG.kinematic_coverage(ps_u, win_u, n=100, branches=False)
 k_br = RG.kinematic_coverage(ps_u, win_u, n=100)
-ok('EXO-672 3: the 330 deg stops alone hold UR5e at %.2f by the same joints, %.2f with the '
-   'other branches (the scorer\'s stop-only column: 0.98)' % (k_same, k_br),
-   k_same < 0.75 and k_br >= 0.93)
+ok('EXO-672 3: the stops alone hold UR5e at %.2f by the same joints, %.2f with the other '
+   'branches' % (k_same, k_br), k_same < k_br and k_br >= 0.95)
 sp_w, jj_w, bc_w, o_w, ps_w = _pseudo('wx250s')
 spw2, wrec_ = s.place_windows(sp_w, jj_w, bc_w, o_w)
 ok('EXO-672 2: WidowX\'s three capped joints get windows placed where the stop-only bound is '

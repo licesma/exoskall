@@ -438,7 +438,12 @@ def bodies(plan):
         # module k+1 (1-based k+1 = lab) stator side lives in body k; its rotor parts in k+1
         B[k].append(_module_cyl('%s.stator' % lab, F, STATOR))
         B[k].append(_box('%s.xl330' % lab, F, XL330))
-        B[k].append(_sector('%s.jointstop' % lab, F, *JOINT_STOP))
+        # EXO-672: the stator's joint stop arc is per joint (armgen.stop_arcs)
+        a_js = ((plan.get('stops') or {}).get(lab) or {}).get('joint_stop_arc')
+        js = JOINT_STOP if a_js is None else (
+            math.degrees(g.JOINT_STOP_MID - a_js / 2.0),
+            math.degrees(g.JOINT_STOP_MID + a_js / 2.0)) + JOINT_STOP[2:]
+        B[k].append(_sector('%s.jointstop' % lab, F, *js))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
         if L.get('route') is None:
