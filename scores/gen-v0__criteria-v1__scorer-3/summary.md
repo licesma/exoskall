@@ -20,13 +20,13 @@ PLAN LEVEL ONLY (nothing here is built). Per version: verdict under criteria v1;
 | vx300s (5) | FAILED | FAIL/FAIL/FAIL/pass | 0.918 [0.891, 0.939] (0.959) | 1800 s; 16 of 16 in full, finished | rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed | not run |  |  |  |  | FAILED | pass/pass/pass/pass | 0.923 [0.905, 0.938] (0.947) | 1800 s; 16 of 16 in full, 1667 s CPU, finished | rule 4: C_pose over collision-free device shapes reachable from home 0.923 (95 % interval 0.905 to 0.938) (pass mark 95 percent) |
 | kuka_iiwa14 (6) | FAILED | FAIL/FAIL/FAIL/pass | 1.000 [0.992, 1.000] (1.000) | 1800 s; 12 of 16 in full, 1758 s CPU, stopped by budget | rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed | not run |  |  |  |  | REPRODUCED | pass/pass/pass/pass | 1.000 [0.992, 1.000] (1.000) | 1800 s; 16 of 16 in full, 601 s CPU, finished | - |
 
-Flange frame: one definition for robot and device and for every generator version. Rule 2c checks the device's mount face against it; rule 4 samples the robot's flange pose and asks the device to carry the same frame, fixed on its last rotor. Source: corpus flange_link for 17 arms (abb_irb120 flange, fanuc_lrmate200id flange, flexiv_rizon4 flange, franka_fr3 fr3_link8, franka_panda panda_link8, kinova_gen3 end_effector_link, kuka_iiwa14 iiwa_link_ee_kuka, kuka_iiwa7 iiwa_link_ee, lite6 link_eef, sawyer right_hand, ur10e flange, ur3e flange, ur5e flange, vx300s vx300s/ee_arm_link, wx250s wx250s/ee_arm_link, xarm6 link_eef, xarm7 link_eef); corpus flange_link null: the tip link for 11 arms (arx_l5 link6, dobot_cr5 Link6, doosan_m1013 link_6, galaxea_a1 arm_seg6, kinova_jaco2 j2n6s300_link_6, koch_v11 follower_gripper_static_1, mycobot_280 joint6_flange, open_manipulator_x link5, so101 gripper_link, unitree_z1 link06, yam gripper).
+Flange frame: one definition for robot and device and for every generator version. Rule 2c checks the device's mount face against it; rule 4 samples the robot's flange pose and asks the device to carry the same frame, fixed on its last rotor. Source: corpus flange_link for 17 arms (abb_irb120 flange, fanuc_lrmate200id flange, flexiv_rizon4 flange, franka_fr3 fr3_link8, franka_panda panda_link8, kinova_gen3 end_effector_link, kuka_iiwa14 iiwa_link_ee_kuka, kuka_iiwa7 iiwa_link_ee, lite6 link_eef, sawyer right_hand, ur10e flange, ur3e flange, ur5e flange, vx300s vx300s/ee_arm_link, wx250s wx250s/ee_arm_link, xarm6 link_eef, xarm7 link_eef); corpus flange_link null: the tip link for 12 arms (arx_l5 link6, dobot_cr5 Link6, doosan_m1013 link_6, galaxea_a1 arm_seg6, kinova_jaco2 j2n6s300_link_6, koch_v11 follower_gripper_static_1, mycobot_280 joint6_flange, open_manipulator_x link5, piper link6, so101 gripper_link, unitree_z1 link06, yam gripper).
 
 ## At a glance: one row per arm (Fable's reading, EXO-592, re-scored)
 
 Columns: the unmodified generator runs (no crash, no seed rescue; its search status as information); links planned and valid under rule 1 (the end link is its own column); axes on the URDF axes (2a); every joint but the last held inside its URDF limits by an engaging stop (3a); rule 4 with its 95 % interval; rule 5; an end link (the end mount, a stop and an encoder zero on the last joint). Planner budget 1800 / 2700 s of process CPU time per arm.
 
-**Headline (20)**: generator runs 4; links planned and valid 15; axes 19; stops on the other joints 19; rule 4 >= 95 % 6; rule 5 12; end link 0 (of 19 scored).
+**Headline (20)**: generator runs 5; links planned and valid 16; axes 20; stops on the other joints 20; rule 4 >= 95 % 7; rule 5 13; end link 0 (of 20 scored).
 
 | rank | arm | generator | links | axes | stops on the other joints | rule 4 [95 % interval] | rule 5 | end link |
 |---:|---|---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Columns: the unmodified generator runs (no crash, no seed rescue; its search sta
 | 8 | xarm7 | crash, rescued by the adapter seed (1 of 16 solved in full, 934 s CPU, stopped by budget) | 6 of 6 planned, 4 valid | pass | pass | 0.982 [0.966, 0.991] | FAIL | no |
 | 9 | kinova_gen3 | crash, rescued by the adapter seed (2 of 2 solved in full) | 6 of 6 planned, 6 valid | pass | pass | 0.832 [0.797, 0.862] | pass | no |
 | 10 | franka_fr3 | crash, rescued by the adapter seed (1 of 32 solved in full, 1312 s CPU, stopped by budget) | 6 of 6 planned, 5 valid | pass | pass | 0.676 [0.634, 0.716] | pass | no |
-| 11 | piper | not scored | | | | | | |
+| 11 | piper | runs (8 of 16 solved in full, 1671 s CPU, stopped by budget) | 5 of 5 planned, 5 valid | pass | pass | 0.998 [0.989, 1.000] | pass | no |
 | 12 | kinova_jaco2 | crash, rescued by the adapter seed (1 of 4 solved in full, 1855 s CPU, stopped by budget) | 5 of 5 planned, 5 valid | pass | pass | 0.994 [0.983, 0.998] | pass | no |
 | 13 | koch_v11 | crash, rescued by the adapter seed (2 of 2 solved in full, 163 s CPU) | 4 of 4 planned, 4 valid | pass | pass | not scoreable (placeholder limits; 0.352 [0.311, 0.395]) | FAIL | no |
 | 14 | flexiv_rizon4 | crash, rescued by the adapter seed (2 of 2 solved in full, 354 s CPU) | 6 of 6 planned, 6 valid | pass | pass | 0.998 [0.989, 1.000] | FAIL | no |
@@ -74,18 +74,19 @@ Columns: the unmodified generator runs (no crash, no seed rescue; its search sta
 
 Reproduced under criteria v1, any set: none.
 
-Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget must be complete and valid: every link between joints present, each one connected body reaching its interfaces, none refused. A crash, a refusal, a missing or disconnected link, or no complete plan within the budget fails it. The end link is judged by rule 2 (the gripper mount): a version that plans none fails rule 2c and what follows from the missing stop (2b, 3a); an end link a version does plan must be valid (refused, disconnected or off its rotor fails rule 1). Whether the search finished or the budget stopped it is information (the "generator" column). A plan the adapter rescued with its first-joint seed fails rule 1 (the unmodified generator crashed); it is scored and shown so the other rules have numbers. Native candidates: 4 of 20 headline arms.
+Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget must be complete and valid: every link between joints present, each one connected body reaching its interfaces, none refused. A crash, a refusal, a missing or disconnected link, or no complete plan within the budget fails it. The end link is judged by rule 2 (the gripper mount): a version that plans none fails rule 2c and what follows from the missing stop (2b, 3a); an end link a version does plan must be valid (refused, disconnected or off its rotor fails rule 1). Whether the search finished or the budget stopped it is information (the "generator" column). A plan the adapter rescued with its first-joint seed fails rule 1 (the unmodified generator crashed); it is scored and shown so the other rules have numbers. Native candidates: 5 of 20 headline arms.
 
 By candidate (planner budget 1800 / 2700 s of process CPU time per arm):
 
 | candidate | arms | R1 | R2 | R2 without end mount | R3a | R4 >= 95 % | R5 | rule 4 mean |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | native, finished | 4 | 4 | 0 | 0 | 1 | 0 | 3 | 0.786 |
+| native, stopped by budget | 1 | 1 | 0 | 0 | 0 | 1 | 1 | 0.998 |
 | rescued, finished | 7 | 0 | 0 | 0 | 1 | 3 | 4 | 0.848 |
 | rescued, stopped by budget | 8 | 0 | 0 | 0 | 1 | 3 | 5 | 0.703 |
 
-- Rule 4 over all 19 scored headline candidates, any provenance (information): mean 0.774, worst 0.000 (unitree_z1).
-- Rule 4, C_pose over collision-free device shapes, native finished candidates: mean 0.786 over 4 arms, worst 0.728 (ur3e); C_pos the same way: mean 0.893.
+- Rule 4 over all 20 scored headline candidates, any provenance (information): mean 0.785, worst 0.000 (unitree_z1).
+- Rule 4, C_pose over collision-free device shapes, native finished candidates: mean 0.828 over 5 arms, worst 0.728 (ur3e); C_pos the same way: mean 0.914.
 - Arms passing rules 1, 2 without the end mount, 3a and 5 together: 0 of 20.
 
 ## Pass count per rule (headline 20)
@@ -94,32 +95,32 @@ Planner budget 1800 / 2700 s of process CPU time per arm; native finished candid
 
 | rule | pass |
 |---|---:|
-| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 4 |
+| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 5 |
 | 2 axes, encoder zero and end mount | 0 |
 | 2 without the end mount (axes and encoder zero) | 0 |
-| 2a axes on the URDF axes | 4 |
+| 2a axes on the URDF axes | 5 |
 | 2b encoder zero defined | 0 |
 | 2c end mount | 0 |
 | 3a no stop lets a joint pass a URDF limit (the rule 3 verdict) | 1 |
 | 3b robot self-collision (reported only): computed on | 0 arms |
-| 4 C_pose over collision-free device shapes >= 90 percent (information) | 1 |
-| 4 C_pose over collision-free device shapes >= 95 percent (the pass mark) | 0 |
-| 4 C_pose over collision-free device shapes >= 99 percent (information) | 0 |
-| 5 print and assembly | 3 |
+| 4 C_pose over collision-free device shapes >= 90 percent (information) | 2 |
+| 4 C_pose over collision-free device shapes >= 95 percent (the pass mark) | 1 |
+| 4 C_pose over collision-free device shapes >= 99 percent (information) | 1 |
+| 5 print and assembly | 4 |
 | all (REPRODUCED under v1) | 0 |
 
 ## Failure reasons under v1 (headline; arms with the reason)
 
 | reason | arms | which |
 |---|---:|---|
-| R2 encoder zero undefined (joint without a stop) | 4 | so101, ur10e, ur3e, ur5e |
-| R2 no end mount | 4 | so101, ur10e, ur3e, ur5e |
+| R2 encoder zero undefined (joint without a stop) | 5 | piper, so101, ur10e, ur3e, ur5e |
+| R2 no end mount | 5 | piper, so101, ur10e, ur3e, ur5e |
 | R4 C_pose (collision-free) under 95 percent | 4 | so101, ur10e, ur3e, ur5e |
 | R3a no stop: the device passes a URDF limit | 2 | ur10e, ur5e |
-| R3a no stop: the device passes a URDF limit (last joint) | 1 | so101 |
+| R3a no stop: the device passes a URDF limit (last joint) | 2 | piper, so101 |
 | R5 plate or wall on a screw head | 1 | so101 |
 
-Rule 3a failures by joint (headline): ur5e wrist_3_joint; so101 wrist_roll; ur10e wrist_3_joint.
+Rule 3a failures by joint (headline): ur5e wrist_3_joint; so101 wrist_roll; piper joint6; ur10e wrist_3_joint.
 
 ## Headline set (20)
 
@@ -137,7 +138,7 @@ Planner budget 1800 / 2700 s of process CPU time per arm.
 | 8 | xarm7 | 1800 s; rescued, stopped by budget: 1 of 16 in full, 934 s CPU | FAILED | FAIL | FAIL | FAIL | FAIL | 0.982 [0.966, 0.991] (0.004) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.990 | FAIL | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R1 link not one connected body; R2 encoder zero undefined (joint without a stop) |
 | 9 | kinova_gen3 | 1800 s; rescued, finished: 2 of 2 in full | FAILED | FAIL | FAIL | FAIL | pass | 0.832 [0.797, 0.862] (0.000) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.985 | pass | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R2 encoder zero undefined (joint without a stop); R2 no end mount |
 | 10 | franka_fr3 | 1800 s; rescued, stopped by budget: 1 of 32 in full, 1312 s CPU | FAILED | FAIL | FAIL | FAIL | FAIL | 0.676 [0.634, 0.716] (0.004) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.975 | pass | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R1 link not one connected body; R2 encoder zero undefined (joint without a stop) |
-| 11 | piper | | FAILED (scorer) | | | | | | | | | | | | scorer exit 1 (see logs/piper.score.log) |
+| 11 | piper | 1800 s; native, stopped by budget: 8 of 16 in full, 1671 s CPU | FAILED | pass | FAIL | FAIL | FAIL | 0.998 [0.989, 1.000] (0.000) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.998 | pass | not computed | no | R2 encoder zero undefined (joint without a stop); R2 no end mount; R3a no stop: the device passes a URDF limit (last joint) |
 | 12 | kinova_jaco2 | 1800 s; rescued, stopped by budget: 1 of 4 in full, 1855 s CPU | FAILED | FAIL | FAIL | FAIL | pass | 0.994 [0.983, 0.998] (0.000) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.998 | pass | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R2 encoder zero undefined (joint without a stop); R2 no end mount |
 | 13 | koch_v11 | 1800 s; rescued, finished: 2 of 2 in full, 163 s CPU | FAILED | FAIL | FAIL | FAIL | FAIL | not scoreable (placeholder limits; 0.352 [0.311, 0.395]) (0.226) | 0.910 [0.882, 0.932] | n/a (no end link) | 0.698 | FAIL | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R2 encoder zero undefined (joint without a stop); R2 no end mount |
 | 14 | flexiv_rizon4 | 1800 s; rescued, finished: 2 of 2 in full, 354 s CPU | FAILED | FAIL | FAIL | FAIL | FAIL | 0.998 [0.989, 1.000] (0.000) | 1.000 [0.992, 1.000] | n/a (no end link) | 0.998 | FAIL | not computed | no | R1 crash: first-joint seed (first_hint, EXO-524); R2 encoder zero undefined (joint without a stop); R2 no end mount |

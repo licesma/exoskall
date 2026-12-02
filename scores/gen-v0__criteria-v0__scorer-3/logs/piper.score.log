@@ -1,10 +1,2 @@
-Traceback (most recent call last):
-  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4390, in <module>
-    ap.add_argument('--timeout-s', type=float, default=None,
-  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4374, in main
-    
-  File "/Users/esteban/repos/exo/tools/score_arm.py", line 4217, in score
-    # ---------------- the scorecard ----------------
-  File "/Users/esteban/repos/exo/tools/score_arm.py", line 3597, in run
-    out.append((qd, T, ax))
-AttributeError: 'Workspace' object has no attribute 'entry'
+| 11 | piper | FAILED | pass | FAIL (p/F/F) | FAIL | 5/6 | FAIL | pass | 5/5 | 1.000 | 1.000 | 1.000 | 0.994 | 0.993 | 909 | R2 encoder zero undefined (joint without a stop) |
+v1: FAILED, rule 4 0.998, 1+2(no end)+3a+5 False
