@@ -718,8 +718,18 @@ class FableAudit(unittest.TestCase):
         self.assertEqual(v1['verdict'], 'FAILED')
 
     def test_placeholder_limits_are_not_scoreable(self):
-        d, e, u = corpus_dump('koch_v11')
+        # Koch v1.1 as it was while its limits were placeholders (+-180 deg): the frozen corpus
+        # entry, URDF and gen-v0 plan the checker's rule 3 tests keep (their README has the
+        # sha256 of each); the live corpus has real limits since fe11917
+        fx = os.path.join(REPO, 'checker', 'rule3_no_extra_reach', 'tests', 'fixtures',
+                          'placeholder_limits')
+        with open(os.path.join(fx, 'corpus.json')) as fh:
+            e = [a for a in json.load(fh)['arms'] if a['key'] == 'koch_v11'][0]
+        import gzip
+        with gzip.open(os.path.join(fx, 'koch_v11.plan.json.gz'), 'rt') as fh:
+            d = json.load(fh)
         card, v1 = S.score(d, os.path.join(REPO, e['urdf']), e, coverage=False)
+        self.assertNotIn('R1 plan made for another URDF', v1['rules']['1']['codes'])
         self.assertFalse(v1['rules']['4']['scoreable'])
         self.assertFalse(v1['rules']['4']['pass'])
         self.assertIn('R4 not scoreable: placeholder URDF limits', v1['reason_codes'])
