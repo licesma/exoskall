@@ -9,175 +9,208 @@ and encouraged)." (Esteban, criteria v1, EXO-528.) And (EXO-567): "Most importan
 exoskeleton should not have a position the robot cannot reach, because that can cause an error
 when moving from the exoskeleton to the robot." It comes before coverage.
 
-## Decisions taken
+## Decisions taken (owner)
 
 - Rule 3's verdict is the MECHANICAL half (3a). The software half (3b) is reported, never a
-  verdict: a device pose the robot cannot take because its own links collide is expected (the
-  recorder filters it), so 3b never fails an arm (owner, 2026-11-30 and 2026-12-01).
-- Limits come from the ORIGINAL URDF through the checker's own parser, never from the planner.
-- A joint with finite limits is limited whatever its range: a +-360 deg UR joint or Sawyer's
-  540 deg wrist needs a stop (Codex EXO-579: scorer-1 treated 360 deg or more as unlimited). A
-  continuous joint (no limits) has no limit to pass.
-- A capped joint (range over the module's 330 deg, `checker.common.module.CAP_DEG`) whose
-  stops lie inside its limits passes: it loses range (rule 4's business), it reaches nothing
-  the robot cannot.
+  verdict, and never a pass when it cannot be computed (2026-11-30, 2026-12-01).
+- Limits come from the robot's URDF through the checker's own parser, never from the planner.
+  A joint with finite limits is limited whatever its range (a +-360 deg UR joint, Sawyer's
+  540 deg wrist); only a joint whose URDF TYPE is continuous has no limit to pass.
+- A capped joint (range over the module's 330 deg cap) whose stops lie inside its limits passes.
+- 2026-12-01, after the checks of 7051a5b (Codex EXO-642, Fable EXO-643):
+  - any turn: a stop whose free arc fits inside the limits on some turn PASSES; the turn is
+    reported; a planner window never changes the verdict;
+  - a stop block cut by the pad chord is information only;
+  - a print margin inside each limit is the generator's matter; each joint's margin to its
+    limits is reported;
+  - arms whose URDF limits are placeholders (Koch v1.1, ARX L5) are NOT CHECKED, from the
+    corpus boolean `limits_placeholder`, never from the wording of the notes;
+  - YAM's gripper mesh: not now; without it the 3b share is optimistic (said on the result).
 
 ## The rule as code
 
-`check(arm)` in check.py. For every joint, in module order, `joint_fault` returns the first
-failure of these sub-checks, or None:
+`check(arm)` in check.py (3a only; 3b in software.py, the per joint report in joint_report.py):
 
-| sub-check | catches | reason |
+| step | catches | reason (constant) |
 |---|---|---|
-| `is_continuous` | a joint with no URDF limits: nothing to pass, it holds | |
-| `no_stop` | no stop block on the joint's rotor | `R3a no stop: the device passes a URDF limit` (the last joint with nothing on its rotor: `R3a no stop: the device passes a URDF limit (last joint)`) |
-| `stop_does_not_engage` | the blocks overlap less than STOP_ENGAGE_MIN_MM radially or axially | `R3a stop does not engage` |
-| `no_travel` | the blocks overlap at every reference: no contact angles | `R3a stop travel undefined` |
-| `past_a_limit` | a contact beyond a limit by more than OVERTRAVEL_TOL_DEG | `R3a overtravel past a URDF limit` |
+| the plan is for this URDF | `arm.urdf_identity` is not a match | NOT CHECKED `R3a not checked: the plan is not shown to be for this URDF` (NOT_THIS_URDF) |
+| a plan | no model of the plan | `R3a no plan` (NO_PLAN) |
+| every module a robot joint | a module beyond the corpus arm joints | `R3a module beyond the robot's joints` (EXTRA_MODULE) |
+| `joint_fault`, every corpus joint in order, the first of: | | |
+| a module | the corpus joint has no module | `R3a no module: the joint is not in the plan` (NO_MODULE) |
+| `not_judged` | the URDF joint does not turn, or is revolute without `<limit>` | NOT CHECKED `R3a not checked: not a turning joint` (NOT_TURNING), `R3a not checked: a revolute joint without URDF limits` (LIMITS_UNKNOWN) |
+| `is_continuous` | URDF type continuous: nothing to pass, it holds | |
+| `no_stop` | no stop block on its rotor | `R3a no stop: the device passes a URDF limit` (NO_STOP); the last joint with nothing on its rotor: `R3a no stop: the device passes a URDF limit (last joint)` (NO_STOP_LAST) |
+| `stop_not_solid` | the block is no solid of positive volume | `R3a stop is not a solid` (NOT_SOLID) |
+| `stop_detached` | the block does not sit on its link's pad | `R3a stop not attached to its link` (DETACHED) |
+| `stop_does_not_engage` | radial or axial overlap under 1.0 mm | `R3a stop does not engage` (NOT_ENGAGED) |
+| `stops_fill_the_circle` | the two blocks span 360 deg or more | `R3a stops fill the circle` (FILLS_CIRCLE) |
+| `past_a_limit` | on the turn that fits (none does), a contact beyond a limit by more than OVERTRAVEL_TOL_DEG | `R3a overtravel past a URDF limit` (OVERTRAVEL) |
+| placeholder limits | the corpus marks the limits as placeholders | NOT CHECKED `R3a not checked: placeholder URDF limits` (PLACEHOLDER) |
 
-Rule 3 PASSES when every joint holds. Then, reported only: `robot_also_reaches` (3b) and
-`joint_information` (per joint: class, range lost, dead wedge). A plan without a model fails
-first (`no_plan`).
+The verdict (`verdict_of`): FAIL when any joint or module fails; else NOT CHECKED when a joint
+could not be judged (the codes in NOT_CHECKED_CODES); else PASS. With placeholder limits the
+rule is NOT CHECKED and what 3a says against them is kept in the reason's numbers.
 
 ## Exact definition
 
-**3a (the verdict).** The stops are the shared measurement `arm.stops()`
-(checker.common.stops.joint_stops, one row per module): the link stop block on the module's
-rotor, found by measured geometry (`stop_of`: the planned link or end link whose pad sits on
-that rotor, else a refused link labelled for it); its engagement with the checker's own joint
-stop (15 deg sector, r 21.05 to 27, z -4 to -0.4, checker.common.module; the dump's module
-record is never read); and the two contact angles, in UNWRAPPED URDF degrees, where the link
-stop meets the joint stop going down and up from a reference angle: the planner's stated stop
-window midpoint when the window lies inside the URDF limits (gen-v3 places a capped joint's
-dead wedge off the midpoint; the window only picks the turn, the contacts are measured), else
-the URDF mid-range, else zero; the first reference at which the blocks do not overlap.
+**3a, the verdict.** Each corpus arm joint i (corpus order; module i stands for it) is judged
+from the shared stop row of module i (`arm.stops()`, checker.common.stops.joint_stops) and its
+`travel_state`, decided in the order of the table above. A joint with URDF limits [lower,
+upper] (deg) holds when its stop block is a solid attached to the pad of the part the model
+placed on that rotor, engages the checker's own joint stop by at least STOP_ENGAGE_MIN_MM
+radially and axially, leaves a free arc, and that arc, on the turn that fits the limits (the
+shared `held_travel_deg`: the turn holding the URDF mid-range when that angle is free, else the
+turn overlapping the range most; the arc fits on some turn exactly when it fits on that one),
+has `max(0, lower - down) <= OVERTRAVEL_TOL_DEG` and `max(0, up - upper) <= OVERTRAVEL_TOL_DEG`.
 
-A joint with URDF limits [lower, upper] (deg, `math.degrees` of the URDF values) holds when:
-it has a stop block; the block engages (radial and axial overlap both at least
-STOP_ENGAGE_MIN_MM = 1.0 mm, `checker.common.stops.engages`); the contacts [down, up] are
-defined; and `max(0, lower - down) <= OVERTRAVEL_TOL_DEG` and `max(0, up - upper) <=
-OVERTRAVEL_TOL_DEG`. A continuous joint holds whatever its stop.
-
-**3b (information).** R3B_SAMPLES device configurations drawn from the seeded stream R3B_SEED
-(checker.common.sampling), each joint uniformly in its URDF interval (-180 to 180 for a
-continuous joint) narrowed to its stop travel (the travel itself for a joint of 360 deg or
-more; the URDF interval when the joint has no stop). Of those free of the device's own
-collisions (checker.common.model.collides), the share the robot also takes without hitting
-itself (`arm.robot_collision()`: the robot's meshes when the arm is loaded with a mesh
-directory, else the URDF's primitive collision geometry, else "not computed, needs robot
-meshes", never a pass), with up to R3B_WITNESSES poses where it does not.
-
-YAM's meshes are vendored in `checker/common/robot_models/yam/` (I2RT, MIT; SOURCE.md):
-
-    python3 -I checker/run.py --dump D --robot-meshes yam=checker/common/robot_models/yam
+**3b, information (software.py).** The population (`population`, one state per joint):
+FREE_RANGE (no stop holds the joint: its URDF limits, one turn ONE_TURN_DEG for a continuous
+joint), BOUNDED (the held travel inside the URDF limits), EMPTY (no angle inside both: the
+share is undefined), UNRESOLVED (no module, not a turning joint, no URDF limits: not computed).
+R3B_SAMPLES draws from the seeded stream R3B_SEED, each joint uniform and independent; of those
+free of the device's own collisions, the share the robot model (COMPLETE, PARTIAL or
+UNAVAILABLE) finds free of its own collisions, with up to R3B_WITNESSES poses where it is not
+(WITNESS_DECIMALS). The result says what the share is conditioned on (`conditioned_on`, CONDITIONED_ON).
 
 ## Constants
 
 | Constant | Value | Why |
 |---|---|---|
-| OVERTRAVEL_TOL_DEG | 1e-6 deg | numerical only. The planner puts first contact exactly on the limit; the largest rounding on the stored dumps is 8.5e-14 deg (gen-v0 Gen3 joint_4). 1e-6 deg is 4e-7 mm of arc at the stop's radius (r about 24 mm): nothing physical, so any planned overtravel fails (Fable's 0.009 deg does, R3-03) |
-| STOP_ENGAGE_MIN_MM (common.stops) | 1.0 mm | shared with rule 2: a block ending at r 20.5 misses the joint stop at r 21.05 (Codex EXO-516); a 0.3 mm tall block rides over it (Fable C4) |
-| R3B_SAMPLES | 1000 | 3b, information: scorer-3's count, so the shares compare; tests pass fewer (`check(arm, r3b_samples=n)`) |
-| R3B_SEED | 5353 | 3b: scorer-3's seed (checker.common.sampling.SCORER3_SEEDS 'robot_self_collision') |
-| R3B_WITNESSES | 5 | 3b: poses kept where the robot hits itself (scorer-3's count) |
-| PAD_EDGE_TOL_MM | 1e-3 mm | information: a stop block corner this close to the pad outline is on it (scorer-3's inline value for "stop block cut by the pad chord") |
+| OVERTRAVEL_TOL_DEG (check.py) | 1e-6 deg | numerical only. The planner puts first contact exactly on the limit; the largest rounding on the stored dumps is 8.5e-14 deg (gen-v0 Gen3 joint_4). 1e-6 deg is 4e-7 mm of arc at the stop: nothing physical, so any planned overtravel fails (0.009 deg does, R3-03; 2e-6 does, R3-42) |
+| R3B_SAMPLES (software.py) | 1000 | scorer-3's count, so the shares compare; tests pass fewer |
+| R3B_SEED (software.py) | 5353 | scorer-3's seed (checker.common.sampling.SCORER3_SEEDS) |
+| R3B_WITNESSES (software.py) | 5 | witnesses kept (scorer-3's count) |
+| WITNESS_DECIMALS (software.py) | 2 | a witness in deg to 0.01 (scorer-3) |
+| ONE_TURN_DEG (software.py, joint_report.py) | -180 to 180; 360 | a continuous joint drawn over one turn; one turn in the dead wedge |
+| PAD_EDGE_TOL_MM (joint_report.py) | 1e-3 mm | information: a stop corner this close to the pad outline is on it (scorer-3's inline value) |
+| STOP_ENGAGE_MIN_MM, ENGAGE_TOL_MM (common.stops) | 1.0 mm, 1e-9 mm | shared with rule 2: a block ending at r 20.5 misses the joint stop at r 21.05 (Codex EXO-516), a 0.3 mm tall block rides over it (Fable C4); the tolerance is the rounding of the subtraction (z -1.4 overlaps 0.9999999999999999 mm) |
+| FLUSH_TOL_MM, CONTACT_MIN_MM2 (common.material) | 0.01 mm, 1 mm2 | a stop is attached when a face of it lies on its pad within 0.01 mm over at least 1 mm2 |
+| WINDOW_TOL_DEG (common.stops) | 0.01 deg | information: a planner window matches the travel within this |
+| CAP_DEG (common.module) | 330 deg | the module's single-turn cap, for the joint class |
 
-Not here: criteria v0's STOP_TOL_DEG (0.01 deg, "the stop is AT the limit") and
-HYPOTHETICAL_CAPS (340, 350 deg, "would a wider cap give the full range"). Both judge criteria
-v0's "full range with a stop at each limit", which v1 dropped; a capped joint passes 3a whatever
-the cap, and the range it loses is reported (`urdf_range_lost_deg`). The planner window
-tolerance (0.01 deg) is `checker.common.stops.WINDOW_TOL_DEG`.
+## Reasons
 
-## Failure reasons
-
-The keys of `REASONS` in check.py (scorer-3's v1 codes, unchanged), each with its constant:
-
-| constant | code | numbers |
-|---|---|---|
-| NO_PLAN | `R3a no plan` | (the sentence says why: no geometry, or a plan for another URDF) |
-| NO_STOP | `R3a no stop: the device passes a URDF limit` | urdf_lower_deg, urdf_upper_deg |
-| NO_STOP_LAST | `R3a no stop: the device passes a URDF limit (last joint)` | the same; the last joint with nothing on its rotor (no end link) |
-| NOT_ENGAGED | `R3a stop does not engage` | radial_mm, axial_mm, need_mm and the limits |
-| NO_TRAVEL | `R3a stop travel undefined` | measured_from_deg (the last reference tried) and the limits |
-| OVERTRAVEL | `R3a overtravel past a URDF limit` | contact_lower_deg, contact_upper_deg, past_lower_deg, past_upper_deg, tolerance_deg and the limits |
-
-One reason per failing joint; its sentence names the module and joint and says why (no stop:
-nothing on the rotor, a refused carrier, or a link without a stop block).
+FAIL: NO_PLAN, EXTRA_MODULE, NO_MODULE, NO_STOP, NO_STOP_LAST, NOT_SOLID, DETACHED,
+NOT_ENGAGED, FILLS_CIRCLE, OVERTRAVEL. NOT CHECKED (NOT_CHECKED_CODES): NOT_THIS_URDF,
+PLACEHOLDER, NOT_TURNING, LIMITS_UNKNOWN. The codes are in the table above and in `REASONS`;
+one reason per failing joint, its sentence naming the module and joint and why, its numbers
+the URDF limits plus: radial_mm, axial_mm, need_mm (NOT_ENGAGED); gap_mm, contact_mm2 and
+the two thresholds (DETACHED); joint_stop_half_deg, link_stop_half_deg (FILLS_CIRCLE);
+contact_lower_deg, contact_upper_deg, past_lower_deg, past_upper_deg, tolerance_deg,
+turn_index (OVERTRAVEL); corpus_index, corpus_joints (NO_MODULE); module_index (EXTRA_MODULE);
+verdict_against_placeholders, codes_against_placeholders (PLACEHOLDER).
 
 ## Numbers reported
 
-`joints_passing`, `joints_total`, `overtravel_deg` (per joint: 0.0 for a continuous joint,
-past lower plus past upper when an engaging stop leaves a travel, else None),
-`robot_also_reaches_share` (3b; None when not computed or no device pose is free).
+`joints_passing`, `joints_total` (corpus arm joints), `overtravel_deg` (per corpus joint: 0.0
+for a continuous joint, past lower plus past upper when its stops hold it, else None),
+`robot_also_reaches_share` (3b; None when not computed or undefined).
 
 ## Information only (never the verdict)
 
-`information['joints']`, per joint: the 3a outcome (`passes`, `code`, `overtravel_deg`), the
-URDF class (`class`, `class_name`: within the 330 deg cap; over the cap and under 360; 360 deg
-or more, or continuous: checker.common.joint_ranges.urdf_class), `urdf_limits_deg`,
-`urdf_range_deg`, the stop (`carrier`, `carrier_status`, `engagement_mm`, `engaged`,
-`contacts_deg`, `contacts_measured_from_deg`, `planner_window_deg`, `planner_window_matches`),
-the range lost (`travel_deg`, `urdf_angles_lost_deg`: the URDF angles outside the travel,
-`urdf_range_lost_deg`: their total; 0 for a joint that turns freely), the dead wedge (EXO-556:
-`dead_wedge_deg`, the arc the two blocks occupy from the upper contact round to the lower one,
-and `dead_wedge_centre_deg`, wrapped to [-180, 180)), and `stop_block_cut_by_pad_chord`.
-`information['3b']`: computed or why not, the model, samples, seed, the sampling box, device
-collision free, robot also free, the share, the witnesses.
+`information['joints']` (joint_report.py), per corpus joint: the 3a outcome (`passes`, `code`,
+`overtravel_deg`), `motion`, `class`, `class_name`, `urdf_limits_deg`, `urdf_range_deg`, the
+module and the joint it declares (`declared_joint`, `joint_matches_declared`), the stop
+(`travel_state`, `carrier`, `carrier_status`, `stop_problem`, `stop_volume_mm3`,
+`attachment_mm`, `engagement_mm`, `engaged`), the signs (`sign` measured, `declared_sign`,
+`sign_matches_declared`), the travel (`travel_deg`, `free_arc_deg`, `turn`, `turn_index`,
+`turns_in_range`, `turns_that_fit`: two or more and the assembly picks the turn),
+`margin_to_limits_deg`, the range lost (`urdf_angles_lost_deg`, `urdf_range_lost_deg`), the dead
+wedge (`dead_wedge_deg`, `dead_wedge_centre_deg`, EXO-556), the planner's window
+(`planner_window_deg`, `planner_window_matches`) and `stop_block_cut_by_pad_chord`.
+`information['3b']`: computed or why not, `conditioned_on`, `population`, `robot_model`, the
+model sentence, samples, seed, `sample_box_deg`, `device_collision_free`, `robot_also_free`,
+`share_robot_also_reaches`, `witnesses_robot_hits_itself_deg`, `note` (a partial model).
+`information['plan_problems']` (frames that are no rotation, signs that are not +1 or -1,
+malformed records: rules 1 and 2 judge them), `urdf_identity`.
 
 ## What a PASS does not cover
 
-`NOT_COVERED`, on every result's `not_checked`, plus one line for 3b:
-- the plan, not a print: the planner puts first contact exactly on the limit, so a printed
-  block 0.1 mm off at r 24 mm lets the joint pass it by about 0.24 deg (no margin is asked);
-- the turn the recorder reads: contacts are measured on the turn of the shared reference; that
-  the encoder is read on that turn is rule 2's encoder zero. A FAIL may over-call here: an arc
-  that fits inside the limits on another turn (a +-360 deg joint whose dead wedge sits on its
-  mid-range with no planner window; a planner window inside the limits that is not the stops'
-  own) fails as `R3a stop travel undefined` or as overtravel on the stated turn (R3-19 tests);
-- a stop block cut by the pad chord: the contacts are measured on the whole block (reported);
-- multi-turn stops or turn counting: a joint of 360 deg or more needs a single-turn stop;
-- 3b: a sample of device poses, the robot's self-collision only (no table, no environment), no
-  recorder run; or "not computed" without a robot collision model.
+`NOT_COVERED`, on every result's `not_checked`, plus one line for 3b (software.not_covered):
+the plan, not a print (no margin is asked; each joint's margin is reported); the turn the
+recorder reads (rule 2's encoder zero; where several turns fit, the assembly chooses one);
+multi-turn stops or turn counting; module frames, placement and the module record (rules 1 and
+2; reported here). 3b: a sample, robot self-collision only (no table, no environment), no
+recorder run; a partial robot model gives an optimistic share; not computed without a robot
+model.
+
+## Every implementation choice and its effect
+
+| # | where | choice | effect |
+|---|---|---|---|
+| 1 | check.check | a plan not shown to be for this URDF (hash missing, another file, no file) is NOT CHECKED before anything else | was FAIL "no plan" (hash mismatch) or a judgement (hash missing) |
+| 2 | check.check | no model of the plan is FAIL `R3a no plan` (scorer-3; rules 2 and 5 do the same) | rule 4 says NOT CHECKED for the same arm |
+| 3 | check.placeholder_limits | the corpus boolean `limits_placeholder` only; the rule is NOT CHECKED even when a joint has no stop | Koch v1.1 and ARX L5: NOT CHECKED (scorer-3: FAIL) |
+| 4 | check.corpus_joints | corpus joints in corpus order; module i is joint i (common.stops) | a missing module is FAIL NO_MODULE (it passed 5 of 5), an extra module FAIL EXTRA_MODULE; the dump's `joint` label never picks the limits |
+| 5 | check.joint_fault | the first failing sub-check of a joint is its one reason | a joint never reports two codes |
+| 6 | check.verdict_of | FAIL beats NOT CHECKED beats PASS | a prismatic joint beside a joint with no stop: FAIL |
+| 7 | check.is_continuous | continuous means the URDF type continuous; a bound left out of `<limit>` is the URDF default 0 (common.urdf) | a revolute joint missing its lower bound is limited to [0, upper] (it passed as continuous) |
+| 8 | check.not_judged | revolute without `<limit>`: NOT CHECKED; prismatic, fixed, absent: NOT CHECKED | metres never read as degrees |
+| 9 | common.stops.stop_carrier | the carrier by module index: the planned link whose pad the model placed on that rotor by its measured frame_a, else the placed end link, else a refused record labelled for the module (only when the label is unique) | a relabelled module borrows nothing (Gen3 passed 7 of 7) |
+| 10 | common.stops.stop_carrier | only the first planned part on a rotor is measured | a second block on one rotor can only narrow the travel, so this can only fail a joint that holds |
+| 11 | common.stops | a stop is a solid (finite numbers, 0 < half width <= 180, r_out > r_in >= 0, z1 > z0) attached to its carrier's pad (FLUSH_TOL_MM over CONTACT_MIN_MM2) | a zero-width or floating block fails (they passed) |
+| 12 | common.stops.engages | both overlaps at least 1.0 mm less 1e-9 against the checker's own joint stop (15 deg at 168.00225, r 21.05 to 27, z -4 to -0.4); the dump's module record is never read | 0.99 mm fails, 1.0 holds, radially and axially (R3-21); the number is the audits', the owner said "physically engage" |
+| 13 | common.stops, model | the axis sign measured (module z against the URDF axis); the dumped `axis_sign` is reported | a flipped declared sign changes nothing; rule 2 judges it |
+| 14 | common.stops.free_arc | the travel in closed form from the two blocks | no walk, no reference angle: equals scorer-3's walk within 1.2e-13 deg on every stored stop |
+| 15 | common.stops.place_turn | the turn holding the URDF mid-range when free, else the one overlapping the range most (ties: centre nearest the mid-range, then the lower turn) | UR5e's wedge on its mid-range holds (it failed "travel undefined"); a failing arc is reported on one of the turns that overlap most |
+| 16 | joint_report.turns_that_fit | several turns that fit: PASS, all listed | the assembly picks the turn (rule 2's encoder zero) |
+| 17 | check.past_a_limit | each end against OVERTRAVEL_TOL_DEG on its own; the number is their sum | Fable's C2 reads 10 deg |
+| 18 | check.stops_fill_the_circle | blocks spanning 360 deg or more: FAIL | named, not "travel undefined" |
+| 19 | check.no_stop | `(last joint)` only for the last corpus joint with nothing on its rotor; a refused end link or an end link without a block is the plain code | scorer-3 named it by range class (parity, below) |
+| 20 | common.stops.planner_window | the planner's stop window is a claim: compared within WINDOW_TOL_DEG, never used; malformed is ignored | a window never fails or passes an arm |
+| 21 | check.result | plan problems (frames, signs, malformed records) are reported, not judged | rules 1 and 2 fail them |
+| 22 | software.joint_population | a stop that does not hold (not solid, detached, not engaged) narrows nothing; a held travel is intersected with the URDF limits, also for joints of 360 deg or more | scorer-3 narrowed by any stop and used the travel unclipped at 360 deg or more; same boxes on every stored dump |
+| 23 | software.robot_also_reaches | EMPTY or UNRESOLVED population: not computed, share None | it reported a share of 3/4 for blocks filling the circle |
+| 24 | software.robot_also_reaches | computed on a failing arm too, over the population conditioned on the limits | the recorder's question is the same |
+| 25 | software.draw | device collisions filtered with the model's proxies (overlaps under COLLISION_TOL_MM 0.1 mm not counted, common.collision); joints drawn independently and uniformly | a sample, not a certificate |
+| 26 | common.robot_collision | robot self-collision only, chain bodies two or more apart; fixed geometry folded into its body (Sawyer's pedestal and controller box); mesh pieces by k-means (seed 7) as hulls of extreme points in 162 directions (an over-approximation); piece pairs overlapping at home skipped | Sawyer's share 0.936 to 0.772 (EXO-653 fix 6) |
+| 27 | common.robot_collision, software | a mesh set leaving bodies out is PARTIAL (said, share optimistic); a mesh that cannot be read makes the model UNAVAILABLE, never an exception | YAM's vendored meshes are partial (no gripper) |
+| 28 | software.draw | the first R3B_WITNESSES robot hits, rounded to WITNESS_DECIMALS | |
+| 29 | joint_report | the class from the 330 deg cap ('turns' holds continuous and finite 360 deg or more alike: `motion` tells them apart); a joint no stop holds (FREE_STATES) loses no range; blocks filling the circle lose it all; a joint 3a cannot judge (NOT_JUDGED) has none reported; the dead wedge runs from the upper contact round to the lower | information only |
+| 30 | joint_report.stop_block_cut_by_pad_chord | the block's sector corners against the pad outline within PAD_EDGE_TOL_MM | information only (the builder joins the block whole) |
 
 ## Inputs
 
-`arm.stops()`, `arm.urdf`, `arm.model` (3b device collisions, the pad outline),
-`arm.robot_collision()`, `arm.urdf_mismatch`. Shared code: checker.common.stops (rows,
-STOP_ENGAGE_MIN_MM, stop_of), joint_ranges (urdf_class, CLASS_NAMES), model (collides),
-sampling (rng, uniform_vector), proxies (sector_pieces), geometry2d (point_in_poly,
-poly_boundary_dist), transforms (wrap180), robot_models (the vendored meshes, tests).
+`arm.urdf_identity`, `arm.urdf_identity_why`, `arm.stops()`, `arm.urdf`, `arm.entry`,
+`arm.model` (3b, the pad outline), `arm.robot_collision()`, `arm.plan_problems()`. Shared code:
+checker.common.stops (rows, travel states, STOP_ENGAGE_MIN_MM, DOC_JOINT_STOP, stop_carrier),
+urdf (CONTINUOUS), joint_ranges (urdf_class, CLASS_NAMES), model (collides), material
+(FLUSH_TOL_MM, CONTACT_MIN_MM2), sampling (rng, uniform_vector), proxies (sector_pieces),
+geometry2d (point_in_poly, poly_boundary_dist), transforms (wrap180), robot_models (YAM's
+vendored meshes, `checker/common/robot_models/yam`, MIT, SOURCE.md).
 
 ## Parity with scorer-3
 
 `python3 -I checker/parity.py --rules 3 --details` on every stored scorer-3 card pair
-(2026-12-01): 31 arms compared (gen-v0 28, Piper's stored card is a scorer failure; gen-v2 3).
-Verdicts: 31 the same. Numbers: 31 the same (joints passing and total, overtravel per joint,
-and the 3b share where computed: Sawyer 0.93617 by URDF primitives, YAM gen-v0 0.95660 and
-gen-v2 0.95507 by meshes). Codes: 19 the same, 12 differ, all for one reason, a fix:
+(2026-12-01: 33 arms, gen-v0 28 with Piper's card a scorer failure, gen-v2 3, gen-v3 2; 30 the
+same, 3 differ, 307 s). Verdicts and numbers as scorer-3 except where listed (the 3b shares
+included: YAM gen-v0 0.95660, gen-v2 0.95507, gen-v3 0.95807 with the vendored meshes); codes compared through `scorer3.stored_codes`,
+which reads one relabel (the fix of choice 19): scorer-3 wrote `(last joint)` from a criteria
+v0 sentence it used only for joints under 360 deg, and did not see a refused end link. So a
+last joint of 360 deg or more with no end link (abb_irb120, dobot_cr5, doosan_m1013,
+fanuc_lrmate200id, lite6, sawyer, ur10e, ur5e, xarm6, xarm7 on gen-v0) is read as `(last
+joint)`, and gen-v3 Panda's refused end link as the plain code. Differences that remain, each a
+fix:
 
-- abb_irb120, arx_l5, dobot_cr5, doosan_m1013, fanuc_lrmate200id, koch_v11, lite6, sawyer,
-  ur10e, ur5e, xarm6, xarm7: the last joint has nothing on its rotor (gen-v0 plans no end
-  link) and a URDF range of 360 deg or more (+-360; Sawyer 540, ABB 800, ARX 1146, Koch 360 deg).
-  The checker says `R3a no stop: the device passes a URDF limit (last joint)`; scorer-3 said
-  the plain `R3a no stop: the device passes a URDF limit`, because its rule3a took "(last
-  joint)" from the criteria v0 problem text, which its class logic wrote only for joints under
-  360 deg. Same verdict, same joint; the checker names the last joint by what is on its rotor,
-  whatever its range.
+- gen-v0 koch_v11 and arx_l5: NOT CHECKED (scorer-3 FAIL): placeholder limits (choice 3).
+- gen-v0 sawyer: `robot_also_reaches_share` 0.772 (scorer-3 0.936): the robot model folds
+  the geometry fixed to each body (choice 26).
 
-3b with the vendored meshes (`checker/common/robot_models/yam`, byte for byte the files of the
-stored runs' /tmp/exo535_yam_meshes_dl) gives the stored shares and witnesses exactly
-(checked 2026-12-01; parity.py itself reads the mesh directory from the stored card).
-
-## Source in scorer-3
-
-tools/score_arm.py at df7949b: `rule3a` (3886) is `joint_fault` and its sub-checks; `rule3b`
-(4124) is `robot_also_reaches` and `sample_interval`; the information of `rule3` (2301: class,
-range lost, dead wedge, the pad chord) is `joint_information`; its measurement lines are
-checker.common.stops.joint_stops. Not ported: rule3's criteria v0 problems and
-`would_pass_at_cap` (see Constants), `drawn_pose_outside_range`.
 
 ## Tests
 
-`tests/test_check.py`: one test per CHECKLIST line (test_R3_NN_...), planted faults asserted by
-reason code and valid arms; 3b sampled small. `checker/common/robot_models/tests/`: the
-vendored files against SOURCE.md.
+`tests/test_check.py`: one test per CHECKLIST line (R3-01 to R3-46; R3-19 has two), planted
+faults asserted by reason code, valid arms that must pass, 3b counts, ratio and witnesses
+pinned on seeded draws. `checker/common/robot_models/tests/`: the vendored files against
+SOURCE.md. The reviewers' reproductions are kept in `tests/fixtures/audit_scripts/codex_exo642`
+and `fable_exo643` (data, not run).
+
+## Source in scorer-3
+
+tools/score_arm.py at df7949b: `rule3a` (3886) became `joint_fault` and its sub-checks, its
+measurement now the shared closed form; `rule3b` (4124) became software.py with an explicit
+population; the information of `rule3` (2301: class, range lost, dead wedge, the pad chord)
+became joint_report.py. Not ported: rule3's criteria v0 problems, `would_pass_at_cap` and its
+STOP_TOL_DEG and HYPOTHETICAL_CAPS (criteria v0's full range, which v1 dropped),
+`drawn_pose_outside_range`.

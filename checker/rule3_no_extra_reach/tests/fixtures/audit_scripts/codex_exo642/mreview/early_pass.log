@@ -1,0 +1,44 @@
+F
+======================================================================
+FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings.test_R3_20_finite_limits_whatever_the_range)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/codex_exo/scratch_rule3/mreview/checker/rule3_no_extra_reach/tests/test_check.py", line 287, in test_R3_20_finite_limits_whatever_the_range
+    self.assertEqual(held, ['kinova_gen3', 'kinova_jaco2', 'ur3e'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['arx_l5', 'flexiv_rizon4', 'franka_fr3', '[186 chars]rm7'] != ['kinova_gen3', 'kinova_jaco2', 'ur3e']
+
+First differing element 0:
+'arx_l5'
+'kinova_gen3'
+
+First list contains 17 additional elements.
+First extra element 3:
+'franka_panda'
+
++ ['kinova_gen3', 'kinova_jaco2', 'ur3e']
+- ['arx_l5',
+-  'flexiv_rizon4',
+-  'franka_fr3',
+-  'franka_panda',
+-  'kinova_gen3',
+-  'kinova_jaco2',
+-  'koch_v11',
+-  'kuka_iiwa14',
+-  'kuka_iiwa7',
+-  'piper',
+-  'sawyer',
+-  'so101',
+-  'unitree_z1',
+-  'ur10e',
+-  'ur3e',
+-  'ur5e',
+-  'vx300s',
+-  'wx250s',
+-  'xarm6',
+-  'xarm7']
+
+----------------------------------------------------------------------
+Ran 1 test in 0.549s
+
+FAILED (failures=1)

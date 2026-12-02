@@ -1,0 +1,14 @@
+.........F
+======================================================================
+FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults.test_R3_01_stop_turned_5_deg)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/codex_exo/scratch_rule3/mreview/checker/rule3_no_extra_reach/tests/test_check.py", line 93, in test_R3_01_stop_turned_5_deg
+    self.assertEqual(joint(r, 'A4')['code'], OVERTRAVEL)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'R3a overtravel past a URDF limit'
+
+----------------------------------------------------------------------
+Ran 10 tests in 1.296s
+
+FAILED (failures=1)

@@ -1,0 +1,65 @@
+[
+ {
+  "id": "N06",
+  "what": "numbers: overtravel_deg list empty",
+  "result": "survived",
+  "first": "",
+  "s": 23.4
+ },
+ {
+  "id": "N07",
+  "what": "numbers: joints_total off by one",
+  "result": "survived",
+  "first": "",
+  "s": 23.6
+ },
+ {
+  "id": "V28",
+  "what": "what a PASS does not cover: dropped",
+  "result": "survived",
+  "first": "",
+  "s": 23.5
+ },
+ {
+  "id": "V29",
+  "what": "no stop: the reason carries no numbers",
+  "result": "survived",
+  "first": "",
+  "s": 24.3
+ },
+ {
+  "id": "V30",
+  "what": "overtravel reason: lower and upper swapped",
+  "result": "killed",
+  "first": "FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)",
+  "s": 2.7
+ },
+ {
+  "id": "V31",
+  "what": "a continuous joint with a stop block is judged against limits it does not have",
+  "result": "survived",
+  "first": "",
+  "s": 24.4
+ },
+ {
+  "id": "C16",
+  "what": "the end link is never a stop carrier",
+  "result": "killed",
+  "first": "FAIL: test_R3_22_gen_v2_positive_control (checker.rule3_no_extra_reach.tests.test_check.Findings)",
+  "s": 1.5
+ },
+ {
+  "id": "C17",
+  "what": "a refused carrier is not found",
+  "result": "killed",
+  "first": "FAIL: test_R3_16_refused_carrier (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)",
+  "s": 3.2
+ },
+ {
+  "id": "C20",
+  "what": "the carrier found by its label, not by measured placement",
+  "result": "killed",
+  "first": "FAIL: test_R3_15_counterfeit_piper (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)",
+  "s": 3.1
+ }
+]

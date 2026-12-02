@@ -1,0 +1,14 @@
+.F
+======================================================================
+FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings.test_R3_21_engagement_is_measured)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/private/tmp/codex_exo/scratch_rule3/mreview/checker/rule3_no_extra_reach/tests/test_check.py", line 299, in test_R3_21_engagement_is_measured
+    self.assertEqual(a4['code'], None if engaged else NOT_ENGAGED)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 'R3a stop does not engage'
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.660s
+
+FAILED (failures=1)

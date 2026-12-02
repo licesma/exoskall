@@ -7,7 +7,9 @@ and the scorer-3 test that encodes it today (tools/test_score_arm.py). Write one
 
 Covered (EXO-638): every line has a test in `tests/test_check.py` named after its id
 (`test_R3_NN_...`; R3-19 has two). Where the test asserts more or other than the line says, the
-line ends with a "Test:" note.
+line ends with a "Test:" note. Lines R3-29 to R3-46 are the checks of 7051a5b (Codex EXO-642,
+Fable EXO-643 and EXO-684 to EXO-692); their reproductions are copied in
+`tests/fixtures/audit_scripts/codex_exo642/` and `fable_exo643/`: C642 and F643 below.
 
 Folders: C579 = /tmp/codex_exo/scratch_scorer, F580 = /tmp/exo580/work,
 C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
@@ -33,19 +35,19 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 - **R3-17** limits from the URDF, never the planner: YAM joint4 narrowed to +-90 in the URDF, plan unchanged: FAIL, overtravel 7.0 deg; joint1 widened to (-3.0, 3.2) rad: the capped stops lie inside, PASS; the last joint (no stop) FAILS. EXO-535. recipe: `checker.common.testing.urdf_with_limits`. PlantedFaults.test_limits_come_from_the_urdf, test_rule3a_overtravel_v1.
 
 - **R3-18** an index notch instead of a stop on the last joint (gen-v3): rule 2b passes on it, 3a still FAILS the limited joint. EndLink.test_index_notch_is_a_zero_reference.
-- **R3-19** gen-v3 places a capped joint's 330 deg window where coverage is highest (EXO-608 item 6), not on the URDF midpoint: the contacts are measured from the planner's window midpoint when it lies inside the limits (df7949b), so the right branch is found. Planted windows: `checker/common/tests/golden.py` planted_windows (UR5e and xArm6 A4: [-525, -195] from -359.5); a window reaching past a limit is ignored. Test: UR5e shoulder lift with its stop turned 180 deg (dead wedge on the mid-range): passes from a window [15, 345] or [-345, -15]; `R3a stop travel undefined` with no window or one past a limit; the planted A4 window [-360, -359] fails with contacts [-525, -195] on its turn; Panda gen-v2 joint7 window 1 deg off the midpoint passes, 2 deg off fails (the window past the limit is ignored).
+- **R3-19** gen-v3 places a capped joint's 330 deg window where coverage is highest (EXO-608 item 6), not on the URDF midpoint: the contacts are measured from the planner's window midpoint when it lies inside the limits (df7949b), so the right branch is found. Planted windows: `checker/common/tests/golden.py` planted_windows (UR5e and xArm6 A4: [-525, -195] from -359.5); a window reaching past a limit is ignored. SUPERSEDED (owner, 2026-12-01; EXO-653): the travel is the closed form on the turn that fits, the window is information. Test: UR5e shoulder lift with its stop turned 180 deg (dead wedge on the mid-range) PASSES with no window and with any window (matching, on the other turn, past a limit, malformed); two turns fit and both are listed; the planted A4 window [-360, -359] changes nothing; Panda gen-v2 joint7 turned 1.003 deg off the midpoint passes, 1.004 deg fails by 0.00094 deg, with or without a window.
 
 ## Findings the rule must hold to
 
 - **R3-20** Scorer-1 treated 360 deg or more as unlimited: an unstopped UR5e wrist passed although its URDF limit is +-360; only 3 of 20 gen-v0 arms hold (UR3e, Gen3, Jaco2) (Codex EXO-579 #2; Fable EXO-580 #1, EXO-591). C579/baseline_evidence.py.
-- **R3-21** Scorer-1 passed a stop that does not engage (Fable EXO-580 #1). Engagement is `row['engaged']` (common).
-- **R3-22** gen-v2 positive control (Codex EXO-601): the end link's stop engages 4.950 mm radially, 3.200 axially; YAM contacts +-120.00028; SO-101 -157.21102 / +162.78934 inside its limits; UR5e +-165 inside +-360; Panda +-165 inside +-166.003 (the 330 deg cap). C596/end_review.py, ur5e-end-caps.log, complete-ends.log. `checker/common/tests/fixtures/dumps_gen_v2/`.
+- **R3-21** Scorer-1 passed a stop that does not engage (Fable EXO-580 #1). Engagement is `row['engaged']` (common). Test: at the 1.0 mm boundary radially (r_out 22.05 holds, 22.04 fails) and axially (z -1.4 holds, -1.39 fails).
+- **R3-22** gen-v2 positive control (Codex EXO-601): the end link's stop engages 4.950 mm radially, 3.200 axially; YAM contacts +-120.00028; SO-101 -157.21102 / +162.78934 inside its limits; UR5e +-165 inside +-360; Panda +-165 inside +-166.003 (the 330 deg cap). C596/end_review.py, ur5e-end-caps.log, complete-ends.log. `checker/common/tests/fixtures/dumps_gen_v2/`. Test: the three stored gen-v2 plans; UR5e (no stored gen-v2 plan) with an end link stop planted on gen-v0: +-165 inside +-360.
 
 ## 3b, information
 
-- **R3-23** Sawyer: 214 of 2000 targets self-collide under its URDF primitives (Codex EXO-579 #6). C579/repro/witness.py, witness.log.
-- **R3-24** YAM: the device clears 23 poses where the robot hits itself (base x link4 at (-77.155, 136.863, 4.917, 13.400, -14.639, -6.728) deg) (Codex EXO-596). C596/robot_tri.py, robot_witness.py, robot_witness.log (planner-format input, not copied). Test: that pose on gen-v2 YAM with the vendored meshes: the robot hits itself, the device is free and inside its stops.
-- **R3-25** YAM with its meshes: 8.5 percent of sampled poses self-collide (Fable EXO-587). F580/yam_feasible.py. Test: 3b on gen-v2 YAM with the vendored meshes, 80 draws: computed, share under 1, the arm still PASSES; at the full count parity gives 0.95507 of device-free poses (gen-v0 0.95660), the stored values. Fable's 8.5 percent counts robot shapes over the URDF box, not device-free poses.
+- **R3-23** Sawyer: 214 of 2000 targets self-collide under its URDF primitives (Codex EXO-579 #6). C579/repro/witness.py, witness.log. Test: the same 2000 draws (seed 5354, rule 4's box) give 588 with the shared model since EXO-653 fix 6 (the pedestal and controller box fixed under the base are part of it); 3b on 40 draws pinned: 39 device free, 29 robot free, the first witness.
+- **R3-24** YAM: the device clears 23 poses where the robot hits itself (base x link4 at (-77.155, 136.863, 4.917, 13.400, -14.639, -6.728) deg) (Codex EXO-596). C596/robot_tri.py, robot_witness.py, robot_witness.log (planner-format input, not copied). Test: that pose on gen-v2 YAM with the vendored meshes: the robot hits itself, the device is free and inside its stops. The other 22 came from that input and cannot be rebuilt.
+- **R3-25** YAM with its meshes: 8.5 percent of sampled poses self-collide (Fable EXO-587). F580/yam_feasible.py. Test: 3b on gen-v2 YAM with the vendored meshes, 80 draws pinned (78 device free, 77 robot free, the one witness), the model PARTIAL (no gripper: optimistic), the arm still PASSES; at the full count parity gives the stored shares. Fable's 8.5 percent counts robot shapes over the URDF box, not device-free poses.
 - **R3-26** 3b needs robot meshes; YAM's stored cards used /tmp/exo535_yam_meshes_dl (six STL files, 3.8 MB, a TEMPORARY folder). OPEN: vendor the meshes or record how to fetch them (the corpus entry names the i2rt commit), or 3b and rule 4's targets for YAM cannot be reproduced. Done (EXO-638): vendored in `checker/common/robot_models/yam/` (I2RT, MIT, commit efd1e43, byte for byte the six files of the temporary folder; SOURCE.md lists every sha256).
 
 ## Information (criteria v0's full range)
@@ -59,3 +61,39 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
   Test: they fail without a stop (UR5e wrist 3, Sawyer right_j6) and pass with a single-turn
   stop inside their limits (UR5e shoulder lift, +-165 inside +-360); a multi-turn stop is a
   coverage question, not a rule 3 one.
+
+## C642: Codex's check of 7051a5b (EXO-642), must fix
+
+Reproductions: `codex_exo642/probe_mechanical.py`, `reporting_repros.py`, `review_edges.py`; full
+text `rule3_out.md`; mutation run `mreview/` (4 of 9 caught at 7051a5b).
+
+- **R3-29** the dumped axis sign decided the verdict: gen-v2 YAM `modules[0].axis_sign = -1` failed unchanged geometry by 30 deg; with the block mirrored to suit it, a contact at -180 against -150 passed (and Fable W3a: A2 turned 210 deg past a limit passed). Must: the measured sign. PASS unchanged; FAIL mirrored.
+- **R3-30** a label hid a missing stop: Gen3 `modules[1].joint = 'joint_1'` with joint_2's stop removed passed 7 of 7; A4 relabelled A2 borrowed link_23 (and Fable W3b: A5 relabelled joint6 was judged on joint6's limits). Must: joint and carrier by module index. FAIL `R3a no stop`; W3b still overtravel.
+- **R3-31** a stop with no volume passed (UR3e `half_deg = 0`; Fable: `half_deg = -7.4`). Must: FAIL `R3a stop is not a solid`.
+- **R3-32** a stop floating 1 mm below its pad passed (gen-v2 YAM end link `z = [-3.6, -1]`). Must: FAIL `R3a stop not attached to its link`.
+- **R3-33** two blocked references read as no travel: Panda gen-v2 A4 travel -160 / -140 inside -176 / -4 failed "travel undefined" (and Fable W5: UR5e shoulder lift placements 166 to 194, a +-200 deg joint). Must: PASS on the turn that fits.
+- **R3-34** (Fable W6) a planner window failed unchanged geometry (UR5e A4 windows [195, 360], [100, 300], [-360, -359]); malformed windows raised. Must: the window never decides, never raises.
+- **R3-35** a revolute joint missing one bound read as continuous and passed (YAM joint6). Must: the URDF default 0 for the missing bound; without `<limit>`, NOT CHECKED.
+- **R3-36** a prismatic joint was judged in degrees (Gen3 joint_2). Must: NOT CHECKED; a FAIL elsewhere still FAILS.
+- **R3-37** a robot mesh that cannot be read made check() raise. Must: 3b unavailable, 3a unchanged (PASS).
+- **R3-38** a wrong URDF hash gave FAIL no plan, a missing one was judged. Must: NOT CHECKED.
+
+## F643: Fable's check of 7051a5b (EXO-643, EXO-684 to EXO-692)
+
+Reproductions: `fable_exo643/scripts/` (break1 to break4, closed_form, proposed_tests), the
+mutation run `fable_exo643/work/` (50 of 72 caught at 7051a5b), the issue texts in `issues/`.
+
+- **R3-39** (W2) placeholder limits judged as the robot's (Koch v1.1, ARX L5 with an end link planted passed). Must: NOT CHECKED from the corpus boolean `limits_placeholder`.
+- **R3-40** (W4) a module dropped from the plan passed 5 of 5. Must: FAIL `R3a no module`, joints_total 6; a module beyond the robot's joints FAILS.
+- **R3-41** (Codex, should fix) 3b had no explicit population: blocks filling the circle gave a share of 3/4; a stop that does not engage narrowed the box; a travel off the limits gave a reversed box. Must: free, bounded, empty and unresolved told apart; empty is undefined.
+- **R3-42** (EXO-692 1) the tolerance was bounded from above only. Must: 5e-7 deg past a limit holds, 2e-6 fails, both directions.
+- **R3-43** (EXO-692 3) a middle joint with nothing on its rotor. Must: plain `R3a no stop` ("no link sits on its rotor"), the last joint `(last joint)`.
+- **R3-44** (EXO-692 6) a continuous joint carrying a stop. Must: PASS, overtravel 0, range lost 30.
+- **R3-45** (EXO-688) a refused end link was named "nothing on its rotor". Must: the refused end link is the carrier (gen-v3 Panda); gen-v3 YAM passes 6 of 6 with every window matching.
+- **R3-46** (owner, 2026-12-01) each joint's turn and margin to its limits reported.
+
+Fable's other proposed tests (EXO-692) are folded into lines above: every failing joint in
+`reasons` and both limits on a no stop reason (R3-08), the numbers (R3-09), NOT_COVERED on a
+PASS (R3-14), 3b pinned (R3-23, R3-25), the sampling box (R3-41), range lost (R3-27), the
+default count (Interface), W1 to W6 (R3-29 to R3-35).
+

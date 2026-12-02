@@ -1,0 +1,9 @@
+AND_to_OR 1 Ran 10 tests in 1.319s FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults.test_R3_01_stop_turned_5_deg)
+without_engagement 1 Ran 2 tests in 0.660s FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings.test_R3_21_engagement_is_measured)
+early_pass 1 Ran 1 test in 0.549s FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings.test_R3_20_finite_limits_whatever_the_range)
+without_overtravel 1 Ran 10 tests in 1.296s FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults.test_R3_01_stop_turned_5_deg)
+threshold_0.001 0 Ran 33 tests in 13.942s 
+constant_share_0.5 0 Ran 33 tests in 14.008s 
+zero_witnesses 0 Ran 33 tests in 13.892s 
+no_device_collision_filter 0 Ran 33 tests in 9.921s 
+one_default_draw 0 Ran 33 tests in 15.683s 

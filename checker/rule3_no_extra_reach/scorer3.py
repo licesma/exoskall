@@ -1,8 +1,23 @@
 """Where rule 3's verdict, numbers and reasons sit on a stored scorer-3 card pair (v0: criteria
-v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
-builder keeps it in step with the names check() reports."""
+v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; kept in step
+with the names check() reports.
 
-# checker reason code -> scorer-3 code, where the checker renames one (none yet)
+One relabel is taught here (`stored_codes`), the checker's fix (README "Parity with
+scorer-3"): the checker names the last joint by what is on its rotor. Scorer-3 took "(last
+joint)" from a criteria v0 sentence it wrote only for joints under 360 deg and only when no
+record named the joint, so:
+  * a last joint of 360 deg or more with nothing on its rotor (no end link planned) got the
+    plain code on its card: read as `... (last joint)`;
+  * a last joint whose end link the planner refused got `(last joint)` (scorer-3 did not look
+    for a refused end link): the checker names the refused end link as the carrier (EXO-653),
+    so it is read as the plain code.
+"""
+
+NO_STOP = 'R3a no stop: the device passes a URDF limit'
+NO_STOP_LAST = 'R3a no stop: the device passes a URDF limit (last joint)'
+NO_END_LINK = 'none planned'          # rule 1's end_link entry on a card without an end link
+
+# checker reason code -> scorer-3 code, where the checker renames one (none)
 CODE_MAP = {}
 
 
@@ -25,5 +40,16 @@ def stored_numbers(v0, v1):
 
 
 def stored_codes(v0, v1):
-    """Rule 3's reason codes on the stored card (sorted, with repeats)."""
-    return sorted((v1['rules']['3'].get('3a') or {}).get('codes', []))
+    """Rule 3's reason codes on the stored card (sorted, with repeats), the last joint's
+    relabelled as the checker names it (module docstring)."""
+    r3a = v1['rules']['3'].get('3a') or {}
+    codes = list(r3a.get('codes', []))
+    joints = r3a.get('joints') or []
+    if codes and joints and not joints[-1].get('passes'):
+        # rule3a appends one code per failing joint in joint order: the last is the last
+        end_link = str((v1['rules'].get('1') or {}).get('end_link') or '')
+        if codes[-1] == NO_STOP and end_link.startswith(NO_END_LINK):
+            codes[-1] = NO_STOP_LAST
+        elif codes[-1] == NO_STOP_LAST and not end_link.startswith(NO_END_LINK):
+            codes[-1] = NO_STOP
+    return sorted(codes)

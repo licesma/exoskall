@@ -1,0 +1,64 @@
+{"id": "V01", "what": "is_continuous always true (every joint passes)", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V02", "what": "sub-check stop_does_not_engage deleted", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "V03", "what": "sub-check past_a_limit deleted", "result": "killed", "first": "FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.5}
+{"id": "V04", "what": "sub-check no_travel deleted (no contacts passes)", "result": "killed", "first": "FAIL: test_R3_19_planner_window_picks_the_turn (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.5}
+{"id": "V05", "what": "sub-check no_stop deleted (no stop passes)", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V06", "what": "past_a_limit: and -> or", "result": "killed", "first": "FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.5}
+{"id": "V07", "what": "past_a_limit: lower limit not judged", "result": "killed", "first": "FAIL: test_R3_10_ur5e_elbow_stop_turned_20_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.9}
+{"id": "V08", "what": "past_a_limit: upper limit not judged", "result": "killed", "first": "FAIL: test_R3_01_stop_turned_5_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.5}
+{"id": "V09", "what": "past_a_limit: <= -> <", "result": "survived", "first": "", "s": 23.7}
+{"id": "V10", "what": "tolerance 1e-6 -> 0.01 deg (criteria v0)", "result": "killed", "first": "FAIL: test_R3_03_stop_0_009_deg_past_each_limit (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.8}
+{"id": "V11", "what": "tolerance 1e-6 -> 1e-3 deg", "result": "survived", "first": "", "s": 23.9}
+{"id": "V12", "what": "tolerance 1e-6 -> 0", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V13", "what": "tolerance 1e-6 -> 1e-12 deg", "result": "survived", "first": "", "s": 23.9}
+{"id": "V14", "what": "overtravel: lower comparison flipped", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V15", "what": "overtravel: upper comparison flipped", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.1}
+{"id": "V16", "what": "overtravel on absolute values (wrapped thinking)", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.1}
+{"id": "V17", "what": "last joint code whatever is on the rotor", "result": "killed", "first": "FAIL: test_R3_18_index_notch_is_not_a_stop (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.2}
+{"id": "V18", "what": "last joint code on any joint with nothing on its rotor", "result": "survived", "first": "", "s": 23.2}
+{"id": "V19", "what": "no joint is the last", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V20", "what": "check always passes", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.3}
+{"id": "V21", "what": "no plan check deleted (early return gone)", "result": "killed", "first": "FAIL: test_no_plan_fails (checker.rule3_no_extra_reach.tests.test_check.Interface)", "s": 1.9}
+{"id": "V22", "what": "no plan passes", "result": "killed", "first": "FAIL: test_no_plan_fails (checker.rule3_no_extra_reach.tests.test_check.Interface)", "s": 1.9}
+{"id": "V23", "what": "the last joint is never judged", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "V24", "what": "the first joint is never judged", "result": "killed", "first": "FAIL: test_R3_08_ur5e_with_no_stop_at_all (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.7}
+{"id": "V25", "what": "only the first failing joint is reported", "result": "survived", "first": "", "s": 24.1}
+{"id": "V26", "what": "engagement judged radially only", "result": "killed", "first": "FAIL: test_R3_05_stop_block_0_3_mm_tall (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.2}
+{"id": "V27", "what": "engagement judged axially only", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.7}
+{"id": "N01", "what": "joints_passing = joints_total", "result": "killed", "first": "FAIL: test_R3_08_ur5e_with_no_stop_at_all (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.4}
+{"id": "N02", "what": "overtravel_deg of a continuous joint None", "result": "killed", "first": "FAIL: test_R3_14_gen3_as_planned_passes (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.1}
+{"id": "N03", "what": "overtravel_deg max instead of sum", "result": "killed", "first": "FAIL: test_R3_02_stop_5_deg_narrower_each_side (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.5}
+{"id": "N04", "what": "overtravel_deg reported for a stop that does not engage", "result": "killed", "first": "FAIL: test_R3_04_stop_block_ends_at_r_20_5 (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.6}
+{"id": "N05", "what": "the 3b share never reported in numbers", "result": "killed", "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)", "s": 5.5}
+{"id": "B01", "what": "3b: device collisions not filtered", "result": "survived", "first": "", "s": 14.3}
+{"id": "B02", "what": "3b: robot collision inverted", "result": "killed", "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)", "s": 5.4}
+{"id": "B03", "what": "3b seed changed", "result": "survived", "first": "", "s": 23.7}
+{"id": "B04", "what": "3b default sample count 10", "result": "survived", "first": "", "s": 23.9}
+{"id": "B05", "what": "3b keeps no witness", "result": "survived", "first": "", "s": 23.7}
+{"id": "B06", "what": "3b box: the travel, never narrowed to the URDF interval", "result": "survived", "first": "", "s": 23.5}
+{"id": "B07", "what": "3b box: the URDF interval, never the stop travel", "result": "survived", "first": "", "s": 23.3}
+{"id": "B08", "what": "3b box of a continuous joint halved", "result": "survived", "first": "", "s": 23.2}
+{"id": "B09", "what": "3b share over all draws, not device-free ones", "result": "survived", "first": "", "s": 23.3}
+{"id": "B10", "what": "3b without a robot model reports a share of 1", "result": "killed", "first": "FAIL: test_R3_26_without_meshes_not_computed_never_a_pass (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)", "s": 23.3}
+{"id": "I01", "what": "dead wedge is the travel", "result": "killed", "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)", "s": 1.6}
+{"id": "I02", "what": "range lost above the travel not counted", "result": "killed", "first": "FAIL: test_R3_22_gen_v2_positive_control (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.5}
+{"id": "I03", "what": "pad chord cut never reported", "result": "killed", "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)", "s": 1.6}
+{"id": "I04", "what": "pad edge tolerance 5 mm", "result": "survived", "first": "", "s": 23.7}
+{"id": "I05", "what": "range lost counts a stop that does not engage as holding", "result": "survived", "first": "", "s": 23.4}
+{"id": "I06", "what": "no travel: range lost 0", "result": "survived", "first": "", "s": 23.5}
+{"id": "C01", "what": "engages: and -> or", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C02", "what": "engagement threshold 0.5 mm", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C03", "what": "engagement threshold 2.0 mm", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C04", "what": "planner window never used", "result": "killed", "first": "FAIL: test_R3_19_planner_window_picks_the_turn (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.6}
+{"id": "C05", "what": "planner window used even past the limits", "result": "killed", "first": "FAIL: test_R3_19_capped_window_off_the_midpoint (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.4}
+{"id": "C06", "what": "mid-range reference dropped", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.1}
+{"id": "C07", "what": "zero fallback reference dropped", "result": "survived", "first": "", "s": 23.7}
+{"id": "C08", "what": "stop turns the other way", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C09", "what": "axis sign ignored", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C10", "what": "axial overlap not measured", "result": "killed", "first": "FAIL: test_R3_22_gen_v2_positive_control (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C11", "what": "radial overlap not measured", "result": "killed", "first": "FAIL: test_R3_21_engagement_is_measured (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.4}
+{"id": "C12", "what": "joint stop width ignored in the contacts", "result": "killed", "first": "FAIL: test_R3_20_finite_limits_whatever_the_range (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.2}
+{"id": "C13", "what": "window tolerance 5 deg", "result": "killed", "first": "FAIL: test_R3_19_capped_window_off_the_midpoint (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 3.4}
+{"id": "C14", "what": "joint stop read from the dump (the claim)", "result": "killed", "first": "FAIL: test_R3_06_claimed_joint_stop_is_not_read (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)", "s": 2.7}
+{"id": "C15", "what": "limits read from the planner, not the URDF", "result": "killed", "first": "FAIL: test_R3_22_gen_v2_positive_control (checker.rule3_no_extra_reach.tests.test_check.Findings)", "s": 1.5}
+done
