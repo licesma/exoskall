@@ -1,0 +1,23 @@
+{
+ "j2n6s300_link_base": [
+  "base.STL"
+ ],
+ "j2n6s300_link_1": [
+  "shoulder.STL"
+ ],
+ "j2n6s300_link_2": [
+  "arm.STL"
+ ],
+ "j2n6s300_link_3": [
+  "forearm.STL"
+ ],
+ "j2n6s300_link_4": [
+  "wrist.STL"
+ ],
+ "j2n6s300_link_5": [
+  "wrist.STL"
+ ],
+ "j2n6s300_link_6": [
+  "hand_3finger.STL"
+ ]
+}
