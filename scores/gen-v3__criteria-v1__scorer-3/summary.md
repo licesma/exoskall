@@ -18,15 +18,15 @@ PLAN LEVEL ONLY (nothing here is built). Per version: verdict under criteria v1;
 | ur5e (3) | FAILED | pass/FAIL/FAIL/pass | 0.746 [0.706, 0.782] (0.980) | 1800 s; 8 of 8 in full, finished | rule 2 encoder: A6 (wrist_3_joint): no stop on this joint's rotor: the link goes on the rotor in any of four positions (EXO-370), so nothing physic... | not run |  |  |  |  | FAILED | pass/pass/FAIL/pass | 0.978 [0.961, 0.988] (0.980) | 1800 s; 8 of 8 in full, 4295 s CPU, finished | rule 3a: A3 (elbow_joint): stops at -120.000 / +210.000 deg, URDF -180.000 / +180.000 |
 | so101 (4) | FAILED | pass/FAIL/FAIL/FAIL | 0.927 [0.909, 0.942] (1.000) | 1800 s; 8 of 8 in full, finished | rule 2 encoder: A5 (wrist_roll): no stop on this joint's rotor: the link goes on the rotor in any of four positions (EXO-370), so nothing physical ... | FAILED | FAIL/FAIL/FAIL/FAIL | 0.949 [0.941, 0.955] (1.000) | 1800 s; 7 of 8 in full, 1398 s CPU, stopped by budget | rule 1: no link between module 4 and module 5 (a link was refused) | not run |  |  |  |  |
 | vx300s (5) | FAILED | FAIL/FAIL/FAIL/pass | 0.918 [0.891, 0.939] (0.959) | 1800 s; 16 of 16 in full, finished | rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed | not run |  |  |  |  | not run |  |  |  |  |
-| kuka_iiwa14 (6) | FAILED | FAIL/FAIL/FAIL/pass | 1.000 [0.992, 1.000] (1.000) | 1800 s; 12 of 16 in full, 1758 s CPU, stopped by budget | rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed | not run |  |  |  |  | not run |  |  |  |  |
+| kuka_iiwa14 (6) | FAILED | FAIL/FAIL/FAIL/pass | 1.000 [0.992, 1.000] (1.000) | 1800 s; 12 of 16 in full, 1758 s CPU, stopped by budget | rule 1: crash: the unmodified planner raises in first_hint on this arm (EXO-524); the plan scored was made with the adapter's seed | not run |  |  |  |  | REPRODUCED | pass/pass/pass/pass | 1.000 [0.992, 1.000] (1.000) | 1800 s; 16 of 16 in full, 601 s CPU, finished | - |
 
-Flange frame: one definition for robot and device and for every generator version. Rule 2c checks the device's mount face against it; rule 4 samples the robot's flange pose and asks the device to carry the same frame, fixed on its last rotor. Source: corpus flange_link for 2 arms (franka_panda panda_link8, ur5e flange); corpus flange_link null: the tip link for 1 arms (yam gripper).
+Flange frame: one definition for robot and device and for every generator version. Rule 2c checks the device's mount face against it; rule 4 samples the robot's flange pose and asks the device to carry the same frame, fixed on its last rotor. Source: corpus flange_link for 3 arms (franka_panda panda_link8, kuka_iiwa14 iiwa_link_ee_kuka, ur5e flange); corpus flange_link null: the tip link for 1 arms (yam gripper).
 
 ## At a glance: one row per arm (Fable's reading, EXO-592, re-scored)
 
 Columns: the unmodified generator runs (no crash, no seed rescue; its search status as information); links planned and valid under rule 1 (the end link is its own column); axes on the URDF axes (2a); every joint but the last held inside its URDF limits by an engaging stop (3a); rule 4 with its 95 % interval; rule 5; an end link (the end mount, a stop and an encoder zero on the last joint). Planner budget 1800 s of process CPU time per arm.
 
-**Headline (20)**: generator runs 2; links planned and valid 2; axes 2; stops on the other joints 1; rule 4 >= 95 % 1; rule 5 1; end link 1 (of 2 scored).
+**Headline (20)**: generator runs 3; links planned and valid 3; axes 3; stops on the other joints 2; rule 4 >= 95 % 2; rule 5 2; end link 2 (of 3 scored).
 
 | rank | arm | generator | links | axes | stops on the other joints | rule 4 [95 % interval] | rule 5 | end link |
 |---:|---|---|---|---|---|---|---|---|
@@ -35,7 +35,7 @@ Columns: the unmodified generator runs (no crash, no seed rescue; its search sta
 | 3 | ur5e | runs (8 of 8 solved in full, 4295 s CPU) | 5 of 5 planned, 5 valid | pass | FAIL (elbow_joint) | 0.978 [0.961, 0.988] | pass | yes |
 | 4 | so101 | not scored | | | | | | |
 | 5 | vx300s | not scored | | | | | | |
-| 6 | kuka_iiwa14 | not scored | | | | | | |
+| 6 | kuka_iiwa14 | runs (16 of 16 solved in full, 601 s CPU) | 6 of 6 planned, 6 valid | pass | pass | 1.000 [0.992, 1.000] | pass | yes |
 | 7 | sawyer | not scored | | | | | | |
 | 8 | xarm7 | not scored | | | | | | |
 | 9 | kinova_gen3 | not scored | | | | | | |
@@ -70,21 +70,21 @@ Columns: the unmodified generator runs (no crash, no seed rescue; its search sta
 |---:|---|---|---|---|---|---|---|---|
 | - | yam | runs (17 of 32 solved in full, 3946 s CPU, stopped by budget) | 5 of 5 planned, 5 valid | pass | pass | 1.000 [0.992, 1.000] | pass | yes |
 
-**0 of 20 reproduced under v1** (headline set, plan-level: the planner's geometry, no CAD, no print). Scorer scorer-3; planner budget 1800 s of process CPU time per arm.
+**1 of 20 reproduced under v1** (headline set, plan-level: the planner's geometry, no CAD, no print). Scorer scorer-3; planner budget 1800 s of process CPU time per arm.
 
-Reproduced under criteria v1, any set: yam (development; runs (17 of 32 solved in full, 3946 s CPU, stopped by budget)).
+Reproduced under criteria v1, any set: kuka_iiwa14 (headline; runs (16 of 16 solved in full, 601 s CPU)); yam (development; runs (17 of 32 solved in full, 3946 s CPU, stopped by budget)).
 
-Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget must be complete and valid: every link between joints present, each one connected body reaching its interfaces, none refused. A crash, a refusal, a missing or disconnected link, or no complete plan within the budget fails it. The end link is judged by rule 2 (the gripper mount): a version that plans none fails rule 2c and what follows from the missing stop (2b, 3a); an end link a version does plan must be valid (refused, disconnected or off its rotor fails rule 1). Whether the search finished or the budget stopped it is information (the "generator" column). A plan the adapter rescued with its first-joint seed fails rule 1 (the unmodified generator crashed); it is scored and shown so the other rules have numbers. Native candidates: 2 of 20 headline arms.
+Rule 1 (owner, 2026-12-01): the plan the generator returns within the common budget must be complete and valid: every link between joints present, each one connected body reaching its interfaces, none refused. A crash, a refusal, a missing or disconnected link, or no complete plan within the budget fails it. The end link is judged by rule 2 (the gripper mount): a version that plans none fails rule 2c and what follows from the missing stop (2b, 3a); an end link a version does plan must be valid (refused, disconnected or off its rotor fails rule 1). Whether the search finished or the budget stopped it is information (the "generator" column). A plan the adapter rescued with its first-joint seed fails rule 1 (the unmodified generator crashed); it is scored and shown so the other rules have numbers. Native candidates: 3 of 20 headline arms.
 
 By candidate (planner budget 1800 s of process CPU time per arm):
 
 | candidate | arms | R1 | R2 | R2 without end mount | R3a | R4 >= 95 % | R5 | rule 4 mean |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| native, finished | 2 | 1 | 1 | 1 | 0 | 1 | 1 | 0.489 |
+| native, finished | 3 | 2 | 2 | 2 | 1 | 2 | 2 | 0.659 |
 
-- Rule 4 over all 2 scored headline candidates, any provenance (information): mean 0.489, worst 0.000 (franka_panda).
-- Rule 4, C_pose over collision-free device shapes, native finished candidates: mean 0.489 over 2 arms, worst 0.000 (franka_panda); C_pos the same way: mean 0.498.
-- Arms passing rules 1, 2 without the end mount, 3a and 5 together: 0 of 20.
+- Rule 4 over all 3 scored headline candidates, any provenance (information): mean 0.659, worst 0.000 (franka_panda).
+- Rule 4, C_pose over collision-free device shapes, native finished candidates: mean 0.659 over 3 arms, worst 0.000 (franka_panda); C_pos the same way: mean 0.665.
+- Arms passing rules 1, 2 without the end mount, 3a and 5 together: 1 of 20.
 
 ## Pass count per rule (headline 20)
 
@@ -92,19 +92,19 @@ Planner budget 1800 s of process CPU time per arm; native finished candidates on
 
 | rule | pass |
 |---|---:|
-| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 1 |
-| 2 axes, encoder zero and end mount | 1 |
-| 2 without the end mount (axes and encoder zero) | 1 |
-| 2a axes on the URDF axes | 2 |
-| 2b encoder zero defined | 1 |
-| 2c end mount | 1 |
-| 3a no stop lets a joint pass a URDF limit (the rule 3 verdict) | 0 |
+| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 2 |
+| 2 axes, encoder zero and end mount | 2 |
+| 2 without the end mount (axes and encoder zero) | 2 |
+| 2a axes on the URDF axes | 3 |
+| 2b encoder zero defined | 2 |
+| 2c end mount | 2 |
+| 3a no stop lets a joint pass a URDF limit (the rule 3 verdict) | 1 |
 | 3b robot self-collision (reported only): computed on | 0 arms |
-| 4 C_pose over collision-free device shapes >= 90 percent (information) | 1 |
-| 4 C_pose over collision-free device shapes >= 95 percent (the pass mark) | 1 |
-| 4 C_pose over collision-free device shapes >= 99 percent (information) | 0 |
-| 5 print and assembly | 1 |
-| all (REPRODUCED under v1) | 0 |
+| 4 C_pose over collision-free device shapes >= 90 percent (information) | 2 |
+| 4 C_pose over collision-free device shapes >= 95 percent (the pass mark) | 2 |
+| 4 C_pose over collision-free device shapes >= 99 percent (information) | 1 |
+| 5 print and assembly | 2 |
+| all (REPRODUCED under v1) | 1 |
 
 ## Failure reasons under v1 (headline; arms with the reason)
 
@@ -131,7 +131,7 @@ Planner budget 1800 s of process CPU time per arm.
 | 3 | ur5e | 1800 s; native, finished: 8 of 8 in full, 4295 s CPU | FAILED | pass | pass | pass | FAIL | 0.978 [0.961, 0.988] (0.020) | 0.980 [0.964, 0.989] | 0.916 | 0.996 | pass | not computed | no | R3a overtravel past a URDF limit |
 | 4 | so101 | | NOT SCORED | | | | | | | | | | | | |
 | 5 | vx300s | | NOT SCORED | | | | | | | | | | | | |
-| 6 | kuka_iiwa14 | | NOT SCORED | | | | | | | | | | | | |
+| 6 | kuka_iiwa14 | 1800 s; native, finished: 16 of 16 in full, 601 s CPU | REPRODUCED | pass | pass | pass | pass | 1.000 [0.992, 1.000] (0.000) | 1.000 [0.992, 1.000] | 1.000 | 1.000 | pass | not computed | yes |  |
 | 7 | sawyer | | NOT SCORED | | | | | | | | | | | | |
 | 8 | xarm7 | | NOT SCORED | | | | | | | | | | | | |
 | 9 | kinova_gen3 | | NOT SCORED | | | | | | | | | | | | |

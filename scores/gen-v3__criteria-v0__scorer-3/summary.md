@@ -6,12 +6,12 @@ Criteria v0 (the five rules approved first, EXO-528) were replaced during the ba
 
 **0 of 20 reproduced** (headline set, plan-level: judged on the planner's geometry, no CAD, no print).
 
-- End effector workspace coverage, position (C_pos): mean 0.999 over 1 headline arms, worst 0.999 (ur5e).
-- End effector workspace coverage, full pose (C_pose): mean 0.980 over 1 headline arms, worst 0.980 (ur5e).
-- Configuration coverage, same arm shape (C_conf): mean 0.600 over 1 headline arms, worst 0.600 (ur5e).
-- Task coverage (C_task): mean 1.000 over 1 headline arms, worst 1.000 (ur5e).
-- Configuration coverage without device collisions (C_conf_cf, rule 4 proxies): mean 0.286 over 2 headline arms, worst 0.000 (franka_panda).
-- Full pose coverage without device collisions (C_pose_cf, lower bound): mean 0.489 over 2 headline arms, worst 0.000 (franka_panda).
+- End effector workspace coverage, position (C_pos): mean 1.000 over 2 headline arms, worst 0.999 (ur5e).
+- End effector workspace coverage, full pose (C_pose): mean 0.990 over 2 headline arms, worst 0.980 (ur5e).
+- Configuration coverage, same arm shape (C_conf): mean 0.728 over 2 headline arms, worst 0.600 (ur5e).
+- Task coverage (C_task): mean 1.000 over 2 headline arms, worst 1.000 (kuka_iiwa14).
+- Configuration coverage without device collisions (C_conf_cf, rule 4 proxies): mean 0.476 over 3 headline arms, worst 0.000 (franka_panda).
+- Full pose coverage without device collisions (C_pose_cf, lower bound): mean 0.659 over 3 headline arms, worst 0.000 (franka_panda).
 
 Headline arms that fail only on what gen-v0 builds for no arm (the end mount, and with it a stop and an encoder zero reference on the last joint): 0 of 20.
 
@@ -21,16 +21,16 @@ Scored with: planner tag `gen-v3` (export of the tag under /tmp/exo535/gen-v3), 
 
 | rule | pass |
 |---|---:|
-| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 1 |
-| 2 axes, encoder zero, end mount (all three) | 1 |
-| 2a module axis lines on the URDF axes | 2 |
-| 2b encoder angle to URDF angle map defined | 1 |
-| 2c end mount carrying the URDF tip frame | 1 |
+| 1 every link built (complete within the budget; no refusal, no crash; one connected body each; a planned end link valid) | 2 |
+| 2 axes, encoder zero, end mount (all three) | 2 |
+| 2a module axis lines on the URDF axes | 3 |
+| 2b encoder angle to URDF angle map defined | 2 |
+| 2c end mount carrying the URDF tip frame | 2 |
 | 3 full URDF range, a stop at each limit (today's 330 deg cap) | 0 |
 | 3, information: if the single-turn cap were 340 deg | 0 |
-| 3, information: if the single-turn cap were 350 deg | 0 |
-| 4 nothing touches through the ranges but the stops (no collision found) | 0 |
-| 5 print and assembly (web, rings, bends, screws) | 1 |
+| 3, information: if the single-turn cap were 350 deg | 1 |
+| 4 nothing touches through the ranges but the stops (no collision found) | 1 |
+| 5 print and assembly (web, rings, bends, screws) | 2 |
 | all five (REPRODUCED) | 0 |
 
 ## Graded scores (headline means)
@@ -38,45 +38,45 @@ Scored with: planner tag `gen-v3` (export of the tag under /tmp/exo535/gen-v3), 
 | score | mean | worst |
 |---|---:|---|
 | links planned / links needed | 1.000 | 1.000 (franka_panda) |
-| share of joints with full range and stops | 0.214 | 0.000 (ur5e) |
-| range coverage (URDF travel the stops leave) | 0.766 | 0.535 (ur5e) |
-| C_pos: tool point voxels reached | 0.999 | 0.999 (ur5e) |
-| C_pose: same tip pose reached | 0.980 | 0.980 (ur5e) |
-| C_conf: same arm shape | 0.600 | 0.600 (ur5e) |
-| C_task: C_pose in the task region, cells once | 1.000 | 1.000 (ur5e) |
-| C_pose without device collisions | 0.489 | 0.000 (franka_panda) |
-| C_conf without device collisions | 0.286 | 0.000 (franka_panda) |
-| C_task without device collisions | 0.500 | 0.000 (franka_panda) |
-| collision-free share of random whole-arm poses | 0.940 | 0.897 (franka_panda) |
-| free range of each joint alone from home | 0.846 | 0.711 (franka_panda) |
-| moving mass estimate, g | 1134 | 1171 (franka_panda) |
-| printed parts | 18 | 20 (franka_panda) |
-| longest link, mm (information), 2 of 2 arms with a link over 256 mm | 421 | 478 (ur5e) |
+| share of joints with full range and stops | 0.286 | 0.000 (ur5e) |
+| range coverage (URDF travel the stops leave) | 0.837 | 0.535 (ur5e) |
+| C_pos: tool point voxels reached | 1.000 | 0.999 (ur5e) |
+| C_pose: same tip pose reached | 0.990 | 0.980 (ur5e) |
+| C_conf: same arm shape | 0.728 | 0.600 (ur5e) |
+| C_task: C_pose in the task region, cells once | 1.000 | 1.000 (kuka_iiwa14) |
+| C_pose without device collisions | 0.659 | 0.000 (franka_panda) |
+| C_conf without device collisions | 0.476 | 0.000 (franka_panda) |
+| C_task without device collisions | 0.667 | 0.000 (franka_panda) |
+| collision-free share of random whole-arm poses | 0.960 | 0.897 (franka_panda) |
+| free range of each joint alone from home | 0.897 | 0.711 (franka_panda) |
+| moving mass estimate, g | 1180 | 1272 (kuka_iiwa14) |
+| printed parts | 19 | 20 (kuka_iiwa14) |
+| longest link, mm (information), 2 of 3 arms with a link over 256 mm | 363 | 478 (ur5e) |
 
 ## Failure reasons (headline; arms with the reason)
 
 | reason | arms | which |
 |---|---:|---|
+| R3 over the 330 deg cap, under 360 | 2 | franka_panda, kuka_iiwa14 |
 | R4 collision, one joint alone | 2 | franka_panda, ur5e |
 | R1 end link refused | 1 | franka_panda |
 | R2 encoder zero undefined (joint without a stop) | 1 | franka_panda |
 | R2 no end mount | 1 | franka_panda |
 | R3 last joint: no stop carrier | 1 | franka_panda |
 | R3 needs more than one turn or no stop | 1 | ur5e |
-| R3 over the 330 deg cap, under 360 | 1 | franka_panda |
 | R4 collision at the reference pose | 1 | franka_panda |
 | R4 collision, neighbouring joints | 1 | ur5e |
 | R4 collision, random whole-arm pose | 1 | ur5e |
 | R5 plate or wall on a screw head | 1 | franka_panda |
 
-Rule 3 joint classes over the headline arms (information): 3 within the 330 deg cap (3 of them pass), 4 over the cap and under 360 deg (6.0 deg lost in all), 6 of 360 deg or more or continuous (they fail as `needs more than one turn or no stop`). A single turn cap of 340 deg alone would recover 3 failing joints, 350 deg 3.
+Rule 3 joint classes over the headline arms (information): 6 within the 330 deg cap (6 of them pass), 8 over the cap and under 360 deg (56.0 deg lost in all), 6 of 360 deg or more or continuous (they fail as `needs more than one turn or no stop`). A single turn cap of 340 deg alone would recover 6 failing joints, 350 deg 7.
 
 ## Printer beds (information only)
 
 Each link's proxy extents in the tightest frame found, laid on its largest face; "straight" along the bed edges, "diagonal" at any angle in the bed plane. A link that fits neither can be split in two bolted pieces (owner, 2026-11-30).
 
-- headline set, H2S: every link fits lying straight on 0 of 2 arms, straight or on the diagonal on 1; links that fit neither: ur5e link_A23, ur5e link_A34.
-- headline set, P1S: every link fits lying straight on 0 of 2 arms, straight or on the diagonal on 0; links that fit neither: franka_panda link_A23, franka_panda link_A45, ur5e link_A23, ur5e link_A34.
+- headline set, H2S: every link fits lying straight on 1 of 3 arms, straight or on the diagonal on 2; links that fit neither: ur5e link_A23, ur5e link_A34.
+- headline set, P1S: every link fits lying straight on 1 of 3 arms, straight or on the diagonal on 1; links that fit neither: franka_panda link_A23, franka_panda link_A45, ur5e link_A23, ur5e link_A34.
 - extended set, H2S: every link fits lying straight on 0 of 0 arms, straight or on the diagonal on 0; links that fit neither: none.
 - extended set, P1S: every link fits lying straight on 0 of 0 arms, straight or on the diagonal on 0; links that fit neither: none.
 
@@ -84,11 +84,12 @@ Each link's proxy extents in the tightest frame found, laid on its largest face;
 |---|---|---|---|---|
 | franka_panda | link_A45 | 63 x 56 x 365 | no / yes | no / no |
 | ur5e | link_A23 | 38 x 54 x 478 | no / no | no / no |
+| kuka_iiwa14 | link_A34 | 54 x 58 x 246 | yes / yes | yes / yes |
 | yam | link_A23 | 12 x 59 x 320 | yes / yes | no / no |
 
 ## Where the planner put the dead wedge (capped joints, EXO-556)
 
-gen-v0 (`armgen.capped_joint`) centres the stop interval on the URDF midpoint, so the wedge sits opposite it (a joint of a full turn or more) or splits evenly between the two ends (over the cap and under 360). 9 joints: franka_panda panda_joint1: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); franka_panda panda_joint3: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); franka_panda panda_joint5: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); ur5e shoulder_pan_joint: lost +90.0..+120.0 deg (stop interval centred -75.0, URDF midpoint +0.0); ur5e shoulder_lift_joint: lost +120.0..+150.0 deg (stop interval centred -45.0, URDF midpoint +0.0); ur5e elbow_joint: lost +210.0..+240.0 deg (stop interval centred +45.0, URDF midpoint +0.0); ur5e wrist_1_joint: lost +210.0..+240.0 deg (stop interval centred +45.0, URDF midpoint +0.0); ur5e wrist_2_joint: lost +150.0..+180.0 deg (stop interval centred -15.0, URDF midpoint +0.0); ur5e wrist_3_joint: lost +180.0..+210.0 deg (stop interval centred +15.0, URDF midpoint +0.0).
+gen-v0 (`armgen.capped_joint`) centres the stop interval on the URDF midpoint, so the wedge sits opposite it (a joint of a full turn or more) or splits evenly between the two ends (over the cap and under 360). 13 joints: franka_panda panda_joint1: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); franka_panda panda_joint3: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); franka_panda panda_joint5: lost -166.0..-165.0 and +165.0..+166.0 deg (stop interval centred -0.0, URDF midpoint +0.0); ur5e shoulder_pan_joint: lost +90.0..+120.0 deg (stop interval centred -75.0, URDF midpoint +0.0); ur5e shoulder_lift_joint: lost +120.0..+150.0 deg (stop interval centred -45.0, URDF midpoint +0.0); ur5e elbow_joint: lost +210.0..+240.0 deg (stop interval centred +45.0, URDF midpoint +0.0); ur5e wrist_1_joint: lost +210.0..+240.0 deg (stop interval centred +45.0, URDF midpoint +0.0); ur5e wrist_2_joint: lost +150.0..+180.0 deg (stop interval centred -15.0, URDF midpoint +0.0); ur5e wrist_3_joint: lost +180.0..+210.0 deg (stop interval centred +15.0, URDF midpoint +0.0); kuka_iiwa14 iiwa_joint_1: lost -170.0..-160.9 and +169.1..+170.0 deg (stop interval centred +4.1, URDF midpoint +0.0); kuka_iiwa14 iiwa_joint_3: lost -170.0..-164.5 and +165.5..+170.0 deg (stop interval centred +0.5, URDF midpoint +0.0); kuka_iiwa14 iiwa_joint_5: lost -170.0..-167.3 and +162.7..+170.0 deg (stop interval centred -2.3, URDF midpoint +0.0); kuka_iiwa14 iiwa_joint_7: lost -175.0..-158.6 and +171.4..+175.0 deg (stop interval centred +6.4, URDF midpoint +0.0).
 
 ## Headline set (20)
 
@@ -99,7 +100,7 @@ gen-v0 (`armgen.capped_joint`) centres the stop interval on the URDF midpoint, s
 | 3 | ur5e | FAILED | pass | pass (p/p/p) | FAIL 0/6 | FAIL | pass | 5/5 | 0.999 | 0.980 | 0.600 | 1.000 | 0.983 | 1097 | needs more than one turn or no stop; collision, neighbouring joints; collision, one joint alone |
 | 4 | so101 | NOT SCORED | | | | | | | | | | | | | |
 | 5 | vx300s | NOT SCORED | | | | | | | | | | | | | |
-| 6 | kuka_iiwa14 | NOT SCORED | | | | | | | | | | | | | |
+| 6 | kuka_iiwa14 | FAILED | pass | pass (p/p/p) | FAIL 3/7 | pass | pass | 6/6 | 1.000 | 1.000 | 0.856 | 1.000 | 1.000 | 1272 | over the 330 deg cap, under 360 |
 | 7 | sawyer | NOT SCORED | | | | | | | | | | | | | |
 | 8 | xarm7 | NOT SCORED | | | | | | | | | | | | | |
 | 9 | kinova_gen3 | NOT SCORED | | | | | | | | | | | | | |
@@ -145,7 +146,7 @@ Extended set: 0 of 8 in scope reproduced.
 - Placeholder limits in the URDF (scored as given; every joint reads as over the cap): none.
 - Joints whose URDF range excludes zero (the planner draws them at q = 0; what it does there): franka_panda panda_joint4 (stop gap at the drawn pose -4.0 deg; stops at the URDF limits).
 - Module dimensions in the dumps vs .knuth/docs/exo-joint.md: all equal.
-- Robot self-collision is not subtracted from rule 4. Could tell (primitive collision geometry on every chain link) on 0 of 3 arms.
+- Robot self-collision is not subtracted from rule 4. Could tell (primitive collision geometry on every chain link) on 0 of 4 arms.
 
 ## Parameters
 

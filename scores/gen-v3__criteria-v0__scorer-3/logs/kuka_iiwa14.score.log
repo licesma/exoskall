@@ -1,0 +1,2 @@
+| 6 | kuka_iiwa14 | FAILED | pass | pass (p/p/p) | FAIL | 3/7 | pass | pass | 6/6 | 1.000 | 1.000 | 0.856 | 0.856 | 1.000 | 1272 | R3 over the 330 deg cap, under 360 |
+v1: REPRODUCED, rule 4 1.0, 1+2(no end)+3a+5 True

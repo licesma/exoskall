@@ -104,6 +104,32 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 16:16:05"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-01 16:25:38"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-01 16:40:40"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "vx300s"
+   ],
+   "started": "2026-12-01 16:40:46"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:40:57"
   }
  ]
 }
