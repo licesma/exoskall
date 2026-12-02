@@ -187,6 +187,18 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 17:31:19"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-01 17:33:18"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 17:35:00"
   }
  ]
 }
