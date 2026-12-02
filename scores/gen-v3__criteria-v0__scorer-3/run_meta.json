@@ -71,6 +71,39 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 14:03:53"
+  },
+  {
+   "phase": "score",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-01 16:05:53"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 16:11:48"
+  },
+  {
+   "phase": "stoponly",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-01 16:15:13"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-01 16:15:24"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 16:16:05"
   }
  ]
 }

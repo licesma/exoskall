@@ -1,0 +1,167 @@
+{
+ "arm": "so101",
+ "arm_joints": [
+  "shoulder_pan",
+  "shoulder_lift",
+  "elbow_flex",
+  "wrist_flex",
+  "wrist_roll"
+ ],
+ "failures": [],
+ "format": "exo-plan-dump/1",
+ "generated_by": "tools/plan_dump.py (EXO-535)",
+ "module": {
+  "actuator_box": {
+   "x": [
+    -10.0,
+    10.0
+   ],
+   "y": [
+    -9.5,
+    24.5
+   ],
+   "z": [
+    -36.5,
+    -10.5
+   ]
+  },
+  "fused_top": {
+   "disk_r": 18.0,
+   "disk_z": [
+    -5.001,
+    0.0
+   ],
+   "journal_r": 15.05,
+   "journal_z": [
+    -8.0,
+    -5.001
+   ]
+  },
+  "inserts": {
+   "angles_deg": [
+    0.0,
+    180.0,
+    270.0
+   ],
+   "hole_r": 1.6,
+   "radius": 19.25
+  },
+  "joint_stop": {
+   "hi_deg": 175.50225,
+   "lo_deg": 160.50225,
+   "r_in": 21.05,
+   "r_out": 27.0,
+   "z": [
+    -4.0,
+    -0.4
+   ]
+  },
+  "link_stop": {
+   "r_in": 20.0,
+   "z": [
+    -3.6,
+    0.0
+   ]
+  },
+  "module_profile": [
+   [
+    -35.0,
+    -24.501,
+    26.101
+   ],
+   [
+    -24.501,
+    -0.4,
+    27.001
+   ],
+   [
+    -0.4,
+    0.0,
+    18.0
+   ]
+  ],
+  "opening_margin": 0.1,
+  "pad_t": 8.0,
+  "planner_rules": {
+   "bend_r": 15.0,
+   "collar_r": 3.0,
+   "hole_flat_ring": 2.0,
+   "joint_stop_deg": 15.0,
+   "land_web": 3.0,
+   "max_limited_range_deg": 330.0,
+   "wall_r_min": 5.0
+  },
+  "plate_z": [
+   -32.5,
+   -24.5
+  ],
+  "rotor_holes": {
+   "angles_deg": [
+    0.0,
+    90.0,
+    180.0,
+    270.0
+   ],
+   "bolt_l": 18.0,
+   "cbore_r": 3.1,
+   "hole_r": 1.6,
+   "radius": 11.0,
+   "seat_z": 6.0
+  },
+  "rotor_pad_t": 8.0,
+  "stator_r": 27.0,
+  "stator_z": [
+   -24.5,
+   -4.0
+  ]
+ },
+ "planner": {
+  "adapter": "gen-v3",
+  "root": "/tmp/exo535/gen-v3",
+  "tag": "gen-v3"
+ },
+ "seed": {
+  "crash_without_seed": null,
+  "events": [],
+  "note": "gen-v2 seeds the first module itself (sweepgen.first_hint, EXO-578 item 2); the adapter seeds nothing"
+ },
+ "solve": {
+  "budget_clock": "process CPU time",
+  "budget_s": 1800.0,
+  "entry_point": "sweepgen.plan_arm(spec, budget_s, gate=True)"
+ },
+ "spec": {
+  "base_link": "base_link",
+  "builder": "sweepgen.spec_from_entry (as shipped)",
+  "labels": [
+   "A1",
+   "A2",
+   "A3",
+   "A4",
+   "A5"
+  ],
+  "limited": [
+   "A1",
+   "A2",
+   "A3",
+   "A4",
+   "A5"
+  ],
+  "links": [
+   "link_A12",
+   "link_A23",
+   "link_A34",
+   "link_A45"
+  ],
+  "mount_link": "gripper_link",
+  "mount_link_why": "the tip link gripper_link, which the corpus names as the flange",
+  "pad_r": 26.0,
+  "tip_link": "gripper_link",
+  "width": 52.0
+ },
+ "status": "running",
+ "units": "mm and deg unless a key says _rad, _m or _s",
+ "urdf": "arms/so101/so101_new_calib.urdf",
+ "urdf_sha256": "3a65d2d35e68a8d2f0c2cc176d19b884506543c93ba72980145b80abe276022c",
+ "world": "the URDF root frame at q = 0"
+}
