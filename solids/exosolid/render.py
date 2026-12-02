@@ -81,6 +81,21 @@ def caption_lines(rep, d, source, pose_text):
     out.append(('module: %s; %s; no fillets, no labels' % (
         'stand-in from the dump\'s module block (stator, joint stop, rotor face, actuator box)'
         if rep.get('module_is_stand_in') else rep.get('module_model'), rep.get('screw_heads') or 'screw heads'), None))
+    inter = (rep.get('interference') or {}).get('drawn_pose')
+    if inter and 'rows' in inter:
+        cl = [r for r in inter['rows'] if r['class'].startswith('CLASH')]
+        how = 'manifold3d on meshes, chord %g mm' % rep.get('meshes', {}).get('chord_mm', 0.0)
+        if cl:
+            out.append(('clashes at this pose (%s): %s%s' % (how, ', '.join(
+                '%s x %s %.1f mm3' % (r['a'], r['b'], r['outside_zone_mm3']) for r in cl[:6]),
+                '; %d more' % (len(cl) - 6) if len(cl) > 6 else ''), 'red'))
+        else:
+            out.append(('no clash of 1 mm3 or more at this pose (%s)' % how, None))
+    else:
+        out.append(('clashes at this pose: not checked', 'red'))
+    nc = rep.get('checks_not_performed') or []
+    if nc:
+        out.append(('checks not performed: %s' % '; '.join(nc), 'red'))
     off = rep.get('dump_normals_off_carried') or {}
     if off:
         out.append(('the dump\'s stored section normals differ from the carried frame (the ribbon is drawn with the '

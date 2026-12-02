@@ -9,7 +9,7 @@ import unittest
 import numpy as np
 
 import probe as T
-from exosolid import check as CK, parts as P, pose as K, urdf as U
+from exosolid import check as CK, parts as P, pose as K
 
 # a module frame turned 30 deg about z and moved, so a mirror or a swapped axis shows
 C30, S30 = math.cos(math.radians(30.0)), math.sin(math.radians(30.0))
@@ -122,12 +122,14 @@ class EndLinkBody(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             E = T.end_link(R=T.I3, t=[200.0, 0.0, 0.0])
             d = T.two_module_dump(tmp, end=E)
+            d['_path'] = os.path.join(tmp, 'd.json')
+            with open(d['_path'], 'w') as fh:
+                fh.write('{}')
             p = P.build_end_link(d, E)
-            u = U.Urdf(d['urdf'])
-            kin = K.Kinematics(u, d['modules'])
+            device = T.device(d, [p], [{'part': p.name, 'kind': 'end_link', 'state': 'BUILT'}])[0]
             self.assertEqual(p.body, 2)
             q = {'A1': 0.0, 'A2': 90.0}
-            M = kin.motions(q)
+            M = device.motions(q)
             pt = [200.0 + 30.0, 0.0, 14.0]            # on the end link at q = 0
             self.assertTrue(T.inside(p.shape, pt))
             got = K.apply(M[p.body], pt)

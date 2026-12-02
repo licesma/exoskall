@@ -1,16 +1,16 @@
-"""Closed triangle meshes of the solids, for overlap volumes that do not depend on the B-rep
-boolean.
+"""Closed triangle meshes of the solids, one per part, in its body's frame (EXO-633, EXO-816).
+They are the URDF package's meshes (export.py) and what the clash volumes (clash.py) and the
+stop brackets are measured on, by manifold3d.
 
-Why: OpenCascade's boolean common returned 0 mm3 for link_23 against link_45 of the gen-v0
-YAM at joint4 -25 deg, where a Monte Carlo point count gives 947 mm3 and Fusion measured
-941.8 mm3 (EXO-519): two faces that are coplanar at q = 0 become coplanar to ~1e-6 after the
-pose, and the B-rep boolean drops the overlap without an error. Manifold (manifold3d) is
-robust on coplanar input by construction, so every interference number is taken from it and
-the B-rep boolean is reported beside it as a cross-check.
+The mesh is the kernel's own tessellation (OpenCascade BRepMesh, chord TOL mm, angle ANG rad),
+welded by manifold3d (`Mesh64.merge` within MERGE mm); manifold3d's status says whether it is a
+closed two-manifold. A part is USABLE when that status is NoError and its mesh volume is within
+area x chord of its B-rep volume; otherwise its pairs are NOT CHECKED.
 
-The mesh is the kernel's own tessellation (BRepMesh, chord 0.01 mm, angle 0.05 rad),
-vertices merged within 1e-5 mm so it is closed; each part's mesh volume is reported against
-its B-rep volume.
+Own code kept: `tessellate`. It walks BRepMesh's triangulation face by face and, for a face
+BRepMesh leaves without triangles at the chord, meshes that face again at 2, 5, 20 times the
+chord. build123d's `Shape.tessellate` drops such a face, and the mesh opens (gen-v3 YAM
+link_A23, gen-v0 YAM link_23 at chord 0.01 mm: manifold3d status NotManifold).
 """
 import numpy as np
 
@@ -65,38 +65,24 @@ def tessellate(shape, tol=TOL, ang=ANG):
     return np.vstack(Vs), np.vstack(Ts), bad
 
 
-def merge(V, T, tol=MERGE):
-    """Weld vertices closer than tol (union-find over KD-tree pairs); drop degenerate triangles."""
-    from scipy.spatial import cKDTree
-    parent = np.arange(len(V))
-
-    def find(i):
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-    for i, j in cKDTree(V).query_pairs(tol):
-        ri, rj = find(i), find(j)
-        if ri != rj:
-            parent[max(ri, rj)] = min(ri, rj)
-    roots = np.array([find(i) for i in range(len(V))])
-    uniq, inv = np.unique(roots, return_inverse=True)
-    V2 = V[uniq]
-    T2 = inv[T]
-    keep = (T2[:, 0] != T2[:, 1]) & (T2[:, 1] != T2[:, 2]) & (T2[:, 0] != T2[:, 2])
-    return V2, T2[keep]
-
-
-def manifold_of(shape, tol=TOL, ang=ANG):
-    """(Manifold, status text, mesh volume) of a solid. Status 'NoError' is a closed
-    two-manifold (manifold3d's own check); anything else is named."""
+def manifold_of(shape, tol=TOL, ang=ANG, frame=None, raw=None):
+    """(Manifold, status text, mesh volume) of a solid, its vertices expressed in `frame`
+    (R, t mm: a body frame at q = 0; None: world). Status 'NoError' is manifold3d's own
+    closed two-manifold; anything else is named. `raw`, a list, receives the unwelded
+    (V, T) in that frame (what a viewer can still draw when the mesh is not closed)."""
     import manifold3d as mf
     try:
         V, T, bad = tessellate(shape, tol, ang)
+        if frame is not None:
+            R, t = np.asarray(frame[0], float), np.asarray(frame[1], float)
+            V = (V - t) @ R                       # R^T (v - t), row by row
+        if raw is not None:
+            raw.append((V, T))
         if not len(T):
             return mf.Manifold(), 'Empty (no triangles)', 0.0
-        V, T = merge(V, T)
-        m = mf.Manifold(mf.Mesh64(vert_properties=V, tri_verts=T.astype(np.uint64)))
+        mesh = mf.Mesh64(vert_properties=np.ascontiguousarray(V), tri_verts=T.astype(np.uint64), tolerance=MERGE)
+        mesh.merge()
+        m = mf.Manifold(mesh)
     except Exception as e:
         return mf.Manifold(), 'MeshError (%s: %s)' % (type(e).__name__, e), 0.0
     st = str(m.status()).split('.')[-1]
@@ -107,23 +93,24 @@ def manifold_of(shape, tol=TOL, ang=ANG):
 
 def affine(M):
     R, t = M
-    return [[R[0][0], R[0][1], R[0][2], t[0]], [R[1][0], R[1][1], R[1][2], t[1]],
-            [R[2][0], R[2][1], R[2][2], t[2]]]
+    return [[float(R[0][0]), float(R[0][1]), float(R[0][2]), float(t[0])],
+            [float(R[1][0]), float(R[1][1]), float(R[1][2]), float(t[1])],
+            [float(R[2][0]), float(R[2][1]), float(R[2][2]), float(t[2])]]
 
 
 class MeshSet(object):
-    """One closed mesh per part at q = 0, moved per pose. EXO-713: a mesh is USABLE only when
-    manifold3d reads it as a closed two-manifold with every face triangulated, and its volume
-    is within the bound of its B-rep volume: |mesh - B-rep| <= B-rep surface area x chord
-    (every mesh point lies within one chord of the true surface). A part whose mesh is not
-    usable makes its pairs NOT CHECKED."""
+    """One closed mesh per part, in its body's frame (`rest[body]`, the body frames at q = 0).
+    `posed(i, P)` places part i's mesh by its body's placement P at a pose."""
 
-    def __init__(self, parts, tol=TOL, ang=ANG):
+    def __init__(self, parts, rest, tol=TOL, ang=ANG):
         self.parts = parts
-        self.tol = tol
+        self.tol, self.ang = tol, ang
         self.m, self.status, self.vol, self.usable, self.bound, self.brep_vol = [], [], [], [], [], []
+        self.raw = []
         for p in parts:
-            m, st, v = manifold_of(p.shape, tol, ang)
+            raw = []
+            m, st, v = manifold_of(p.shape, tol, ang, rest[p.body], raw)
+            self.raw.append(raw[0] if raw else (np.zeros((0, 3)), np.zeros((0, 3), dtype=np.int64)))
             try:
                 bv, area = p.shape.volume, p.shape.area
             except Exception:
@@ -141,8 +128,16 @@ class MeshSet(object):
             self.bound.append(bound)
             self.brep_vol.append(bv)
 
-    def posed(self, i, M):
-        return self.m[i].transform(affine(M))
+    def posed(self, i, P):
+        return self.m[i].transform(affine(P))
+
+    def arrays(self, i):
+        """(V mm, T) of part i's mesh in its body frame: the welded manifold when usable, else
+        the kernel's triangles as they came (a viewer still draws them)."""
+        if not self.usable[i]:
+            return self.raw[i]
+        mesh = self.m[i].to_mesh64()
+        return np.asarray(mesh.vert_properties)[:, :3], np.asarray(mesh.tri_verts, dtype=np.int64)
 
     def report(self):
         out = []

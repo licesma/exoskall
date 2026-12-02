@@ -40,6 +40,19 @@ def tag(d):
     return (d.get('planner') or {}).get('tag') or '?'
 
 
+def prefix_guess(path):
+    """'<tag>__<arm>' of a file `load` refused, when it is still a JSON object that names both
+    (a wrong format, say); else None."""
+    try:
+        with open(path) as fh:
+            d = json.load(fh)
+        if isinstance(d, dict) and isinstance(d.get('arm'), str) and isinstance((d.get('planner') or {}).get('tag'), str):
+            return '%s__%s' % (d['planner']['tag'], d['arm'])
+    except Exception:
+        pass
+    return None
+
+
 def urdf_path(d):
     """The URDF the dump names (repo-relative), and whether its sha256 matches the dump's."""
     p = d.get('urdf')
@@ -137,11 +150,11 @@ MODULE_KEYS = ('pad_t', 'rotor_pad_t', 'fused_top', 'rotor_holes', 'inserts', 'a
                'opening_margin', 'stator_z', 'stator_r', 'joint_stop', 'plate_z', 'module_profile')
 
 
-def preflight(d, urdf=None):
+def preflight(d, robot=None):
     """Problems of the whole dump that stop the build (DumpError, one line, every problem
     named). Run after `load`. A dump whose status says the planner did not finish
-    (NOTHING_TO_BUILD) passes here; the caller reports it. `urdf`: the parsed URDF (urdf.Urdf)
-    to check the joint references against."""
+    (NOTHING_TO_BUILD) passes here; the caller reports it. `robot`: the robot URDF read by
+    pinocchio (pose.Chain) to check the joint references against."""
     st = d.get('status')
     if st is None:
         raise DumpError('the dump has no status')
@@ -173,12 +186,12 @@ def preflight(d, urdf=None):
         labels.append(lab)
         if not isinstance(m.get('joint'), str):
             probs.append('module %s has no joint name' % lab)
-        elif urdf is not None:
-            j = urdf.joints.get(m['joint'])
-            if j is None:
-                probs.append('module %s: joint %r is not in the URDF' % (lab, m['joint']))
-            elif j['type'] not in ('revolute', 'continuous'):
-                probs.append('module %s: joint %r is %s, not revolute' % (lab, m['joint'], j['type']))
+        elif robot is not None:
+            if not robot.has(m['joint']):
+                probs.append('module %s: joint %r is not a moving joint of the URDF' % (lab, m['joint']))
+            elif not robot.is_revolute(m['joint']):
+                probs.append('module %s: joint %r is %s, not revolute' % (lab, m['joint'],
+                                                                         robot.joint(m['joint']).shortname()))
         for p in (rotation_problem(m.get('R'), 'module %s R' % lab), vec3_problem(m.get('t'), 'module %s t' % lab)):
             if p:
                 probs.append(p)
@@ -309,14 +322,16 @@ def end_link_problems(d, E):
     return '; '.join(probs) if probs else None
 
 
-def module_order_problem(d, urdf):
+def module_order_problem(d, robot):
     """The modules must follow the URDF chain from the root (the pose model turns body k with
-    joints 1..k in module order). None, or why not."""
+    joints 1..k in module order). None, or why not. The chain is pinocchio's: the moving
+    joints that support the last module's joint."""
     labels = [m['label'] for m in modules(d)]
     names = [m['joint'] for m in modules(d)]
     if not names:
         return None
-    chain = [j['name'] for j in urdf.chain(names[-1])]
+    mdl = robot.model
+    chain = [mdl.names[j] for j in mdl.supports[mdl.getJointId(names[-1])]][1:]
     pos = []
     for lab, n in zip(labels, names):
         if n not in chain:

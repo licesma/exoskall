@@ -24,8 +24,6 @@ from . import dump as D
 from . import geom as G
 from . import meshes as MS
 from . import parts as P
-from . import pose as K
-from . import urdf as U
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Common, BRepAlgoAPI_Cut
 
 
@@ -40,6 +38,11 @@ def _op(cls, a, b):
     op = cls(a.wrapped, b.wrapped)
     op.Build()
     return op.Shape()
+
+
+def _volume(shape_wrapped):
+    from build123d import Shape
+    return Shape.cast(shape_wrapped).volume
 
 
 def load_fusion(step, arm_label=None):
@@ -96,9 +99,9 @@ def compare_solids(d, parts, links, wrappers):
         mf_f, st_f, v_f = MS.manifold_of(f1)
         mf_m, st_m, v_m = MS.manifold_of(p.shape)
         mesh_ok = st_f == 'NoError' and st_m == 'NoError'
-        bv_mf = CK._volume(_op(BRepAlgoAPI_Cut, p.shape, f1))
-        bv_fm = CK._volume(_op(BRepAlgoAPI_Cut, f1, p.shape))
-        bv_c = CK._volume(_op(BRepAlgoAPI_Common, p.shape, f1))
+        bv_mf = _volume(_op(BRepAlgoAPI_Cut, p.shape, f1))
+        bv_fm = _volume(_op(BRepAlgoAPI_Cut, f1, p.shape))
+        bv_c = _volume(_op(BRepAlgoAPI_Common, p.shape, f1))
         consistent = (abs(bv_mf + bv_c - p.shape.volume) < 1e-3 * p.shape.volume
                       and abs(bv_fm + bv_c - f1.volume) < 1e-3 * f1.volume)
         bf, bm = f1.bounding_box(), p.shape.bounding_box()
@@ -189,9 +192,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     d = D.load(a.dump)
-    parts = B.build_parts(d)[0]
-    urdf = U.Urdf(D.urdf_path(d)[0])
-    kin = K.Kinematics(urdf, d['modules'])
+    parts, _missing, _src, inv = B.build_parts(d)
+    device, ms, _pkg, _robot = B.device_of(d, parts, inv, a.out, prefix='fusionref')
     rep = {'dump': os.path.relpath(d['_path'], D.REPO)}
     if a.fusion_step:
         root, arm, links, wrappers, module = load_fusion(a.fusion_step)
@@ -208,7 +210,7 @@ def main(argv=None):
             rep['module_step_written'] = a.module_step_out
     if a.screenshots:
         from . import render as RD
-        M = kin.motions({})
+        M = device.motions({})
         posed = [G.motion(p.shape, M[p.body]) for p in parts]
         scene = RD.Scene(parts, posed, M, P.COLORS)
         pts = point_sets(d)
@@ -224,16 +226,16 @@ def main(argv=None):
                                          'headless build123d from the gen-v0 dump: %s' % nm))
         # the joint4 -70 shots: whole arm at the arm's box centre (450 mm), and the worst hit (120 mm)
         q = {'A4': -70.0}
-        M = kin.motions(q)
+        M = device.motions(q)
+        Pq = device.placements(q)
         posed = [G.motion(p.shape, M[p.body]) for p in parts]
         scene = RD.Scene(parts, posed, M, P.COLORS)
         bbs = [s.bounding_box() for s in posed]
         lo = [min(b.min.X for b in bbs), min(b.min.Y for b in bbs), min(b.min.Z for b in bbs)]
         hi = [max(b.max.X for b in bbs), max(b.max.Y for b in bbs), max(b.max.Z for b in bbs)]
-        ms = MS.MeshSet(parts)
         i23 = [i for i, p in enumerate(parts) if p.name == 'link_23'][0]
         i45 = [i for i, p in enumerate(parts) if p.name == 'link_45'][0]
-        hit = ms.posed(i23, M[parts[i23].body]) ^ ms.posed(i45, M[parts[i45].body])
+        hit = ms.posed(i23, Pq[parts[i23].body]) ^ ms.posed(i45, Pq[parts[i45].body])
         hb = hit.bounding_box()
         hc = [0.5 * (hb[i] + hb[i + 3]) for i in range(3)]
         mesh = hit.to_mesh()

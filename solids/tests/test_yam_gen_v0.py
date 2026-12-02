@@ -8,8 +8,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 
-from exosolid import build as B, check as CK, dump as D, geom as G, meshes as MS  # noqa: E402
-from exosolid import pose as K, urdf as U  # noqa: E402
+import probe as T  # noqa: E402
+from exosolid import build as B, check as CK, clash as CL, contacts as CT, dump as D, export as X  # noqa: E402
+from exosolid import pose as K  # noqa: E402
 
 DUMP = os.path.join(HERE, '..', '..', 'scores', 'gen-v0__criteria-v0', 'dumps', 'yam.plan.json')
 
@@ -19,10 +20,9 @@ class YamGenV0(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.d = D.load(DUMP)
-        cls.parts, cls.missing = B.build_parts(cls.d)[:2]
+        cls.parts, cls.missing, _src, inv = B.build_parts(cls.d)
         cls.by = dict((p.name, p) for p in cls.parts)
-        cls.urdf = U.Urdf(D.urdf_path(cls.d)[0])
-        cls.kin = K.Kinematics(cls.urdf, cls.d['modules'])
+        cls.device, cls.ms, cls.pkg, cls.robot = T.device(cls.d, cls.parts, inv)
 
     def test_every_part_is_one_valid_closed_solid(self):
         for p in self.parts:
@@ -40,7 +40,7 @@ class YamGenV0(unittest.TestCase):
 
     def test_axes_against_the_urdf(self):
         q = {'A1': 20, 'A2': 30, 'A3': 40, 'A4': -25, 'A5': 10, 'A6': 60}
-        rows = CK.module_axes(self.d, self.parts, self.kin, self.urdf, q, self.kin.motions(q))
+        rows = CK.module_axes(self.d, self.parts, self.robot, q, self.device.motions(q))
         self.assertEqual(len(rows), 6)
         for r in rows:
             self.assertLess(r['axis_vs_urdf_deg'], 1e-3, r)
@@ -62,22 +62,23 @@ class YamGenV0(unittest.TestCase):
         self.assertLess(sec['thickness_err_max_mm'], 1e-4)
         self.assertLess(sec['turn_from_carried_max_deg'], 1e-6)
 
+    def clashes(self, q):
+        res = CL.run(self.parts, self.ms, self.device.placements(q), CT.by_pair(self.pkg['contacts']),
+                     CL.Zones(X.body_frames(self.d)))
+        return dict(((r['a'], r['b']), r['volume_mm3']) for r in res['rows'])
+
     def test_home_fails_and_posed_clash_match_fusion(self):
-        ms = MS.MeshSet(self.parts)
-        res = CK.interference(self.d, self.parts, self.kin.motions({}), ms)
-        got = dict(((r['a'], r['b']), r['volume_mm3']) for r in res['rows'])
+        got = self.clashes({})
         # EXO-519: link_Y12 against two of Y1's M3 heads, 11.879 and 5.736 mm3
-        self.assertAlmostEqual(got[('link_12', 'A1 rotor M3 head 3 (link_12)')], 11.879, delta=0.01)
-        self.assertAlmostEqual(got[('link_12', 'A1 rotor M3 head 2 (link_12)')], 5.736, delta=0.01)
-        # EXO-519: joint4 -25 deg, link_Y23 x link_Y45 941.8 mm3 (the B-rep boolean says 0 here)
-        res = CK.interference(self.d, self.parts, self.kin.motions({'A4': -25.0}), ms, brep_check=False)
-        got = dict(((r['a'], r['b']), r['volume_mm3']) for r in res['rows'])
+        self.assertAlmostEqual(got[('link_12', 'A1 rotor M3 head 3 (link_12)')], 11.879, delta=0.02)
+        self.assertAlmostEqual(got[('link_12', 'A1 rotor M3 head 2 (link_12)')], 5.736, delta=0.02)
+        # EXO-519: joint4 -25 deg, link_Y23 x link_Y45 941.8 mm3 (the B-rep boolean said 0 here)
+        got = self.clashes({'A4': -25.0})
         self.assertAlmostEqual(got[('link_23', 'link_45')], 941.8, delta=0.01 * 941.8)
 
     def test_stop_contacts(self):
-        ms = MS.MeshSet([p for p in self.parts if p.kind in ('link', 'joint_stop')])
-        sub = ms.parts
-        rows = CK.stop_brackets(self.d, sub, self.kin, dict((m['label'], 0.0) for m in self.d['modules']), ms)
+        rows = CK.stop_brackets(self.d, self.parts, self.device, dict((m['label'], 0.0) for m in self.d['modules']),
+                                self.ms)
         self.assertEqual(len(rows), 5)
         for r in rows:
             self.assertTrue(r['pass'], r)

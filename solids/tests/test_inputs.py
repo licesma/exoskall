@@ -11,50 +11,41 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..'))
 
-from exosolid import check as CK, constants as C, parts as P, pose as K, urdf as U  # noqa: E402
+from exosolid import check as CK, constants as C, parts as P, pose as K  # noqa: E402
 
 URDF = """<robot name="t">
   <link name="base"/><link name="l1"/><link name="l2"/>
   <joint name="j1" type="revolute"><parent link="base"/><child link="l1"/>
-    <origin xyz="0 0 0.1" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-1" upper="1"/></joint>
+    <origin xyz="0 0 0.1" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-1" upper="1" effort="1" velocity="1"/></joint>
   <joint name="j2" type="revolute"><parent link="l1"/><child link="l2"/>
-    <origin xyz="0.2 0 0" rpy="1.5707963267948966 0 0"/><axis xyz="0 0 1"/><limit lower="-2" upper="2"/></joint>
+    <origin xyz="0.2 0 0" rpy="1.5707963267948966 0 0"/><axis xyz="0 0 1"/><limit lower="-2" upper="2" effort="1" velocity="1"/></joint>
 </robot>"""
 
 
 class Kinematics(unittest.TestCase):
+    """pinocchio on a two-joint URDF against hand-computed frames (mm, deg at our boundary)."""
+
     def setUp(self):
         fd, self.path = tempfile.mkstemp(suffix='.urdf')
         with os.fdopen(fd, 'w') as fh:
             fh.write(URDF)
-        self.u = U.Urdf(self.path)
+        self.c = K.Chain(self.path)
 
     def tearDown(self):
         os.remove(self.path)
 
     def test_fk_at_zero_and_posed(self):
-        _R, t, ax = self.u.joint_frame('j2')
-        self.assertEqual([round(v, 9) for v in t], [200.0, 0.0, 100.0])
-        self.assertEqual([round(v, 9) for v in ax], [0.0, -1.0, 0.0])    # z turned by roll +90
-        _R, t, ax = self.u.joint_frame('j2', {'j1': math.pi / 2})
-        self.assertEqual([round(v, 9) for v in t], [0.0, 200.0, 100.0])
-        self.assertEqual([round(v, 9) for v in ax], [1.0, 0.0, 0.0])
+        ax, o = self.c.axes({}, ['j2'])['j2']
+        self.assertEqual([round(v, 9) for v in o], [200.0, 0.0, 100.0])
+        self.assertEqual([round(v, 9) + 0.0 for v in ax], [0.0, -1.0, 0.0])    # z turned by roll +90
+        ax, o = self.c.axes({'j1': 90.0}, ['j2'])['j2']
+        self.assertEqual([round(v, 9) + 0.0 for v in o], [0.0, 200.0, 100.0])
+        self.assertEqual([round(v, 9) + 0.0 for v in ax], [1.0, 0.0, 0.0])
 
-    def test_product_of_exponentials_matches_the_chain(self):
-        mods = [{'label': 'A1', 'joint': 'j1'}, {'label': 'A2', 'joint': 'j2'}]
-        kin = K.Kinematics(self.u, mods)
-        q = {'A1': 37.0, 'A2': -55.0}
-        M = kin.motions(q)
-        # a point fixed in l2 at q = 0, moved by M_2, against the chain FK of the same point
-        p0 = [250.0, 10.0, 130.0]
-        R0, t0, _a = self.u.joint_frame('j2')
-        local = [sum(R0[k][i] * (p0[k] - t0[k]) for k in range(3)) for i in range(3)]
-        Rq, tq, ax = self.u.joint_frame('j2', {'j1': math.radians(37.0)})
-        Rj = U.mat_mul(Rq, U.axis_angle(self.u.joints['j2']['axis'], math.radians(-55.0)))
-        want = [tq[i] + sum(Rj[i][k] * local[k] for k in range(3)) for i in range(3)]
-        got = K.apply(M[2], p0)
-        for a, b in zip(got, want):
-            self.assertAlmostEqual(a, b, places=9)
+    def test_limits_and_out_of_range(self):
+        self.assertAlmostEqual(self.c.limits_deg('j1')[1], math.degrees(1.0), places=9)
+        bad = K.out_of_range(self.c, ['A1', 'A2'], {'A1': 'j1', 'A2': 'j2'}, {'A1': 60.0, 'A2': 10.0})
+        self.assertEqual([b[0] for b in bad], ['A1'])
 
     def test_pose_text(self):
         labels, names = ['A1', 'A2'], {'A1': 'j1', 'A2': 'j2'}

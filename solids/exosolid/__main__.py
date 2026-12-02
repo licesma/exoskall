@@ -1,12 +1,14 @@
 """python -m exosolid <dump.plan.json> --out <dir> [--pose ...] [--check-pose ...]
 
 Builds the arm a plan dump (exo-plan-dump/1) describes as B-rep solids, headless: a STEP
-assembly, PNG views and a JSON build report in <dir>.
+assembly, the device as a URDF package (one mesh per part), PNG views and a JSON build report
+in <dir>.
 
-Exit codes: 0 built (complete, or partial because the planner refused a part); 1 FAIL (a
-builder failure, an invalid solid, a failed own check, interference pairs not checked; what
-could be built is written, marked partial); 2 input the builder cannot read (one line says
-why); 3 nothing to build (the dump's status says the planner did not finish).
+Exit codes: 0 built (COMPLETE; or PARTIAL because the planner refused a part; or BUILT, NOT ALL
+CHECKS PERFORMED, the result naming them); 1 FAIL (a builder failure, an invalid solid, a
+failed check, a check that raised, pairs not checked; what could be built is written, marked
+partial); 2 input the builder cannot read (one line says why); 3 nothing to build (the dump's
+status says the planner did not finish).
 """
 import argparse
 import os
@@ -54,10 +56,6 @@ def main(argv=None):
                          'stator, which the rotor, whether the STEP carries the rotor screws)')
     ap.add_argument('--no-render', action='store_true')
     ap.add_argument('--no-interference', action='store_true')
-    ap.add_argument('--no-brep-check', action='store_true',
-                    help='no B-rep boolean beside the mesh (faster; contacts within the mesh band stay unresolved)')
-    ap.add_argument('--no-auto-poses', action='store_true',
-                    help='skip the three automatic poses (every joint at 25, 50 and 75 percent of its window)')
     ap.add_argument('--no-witnesses', action='store_true',
                     help='skip the collision witnesses the dump records (planner_range_gate) and '
                          'solids/witness_poses.json')
@@ -71,8 +69,7 @@ def main(argv=None):
     try:
         rep = B.build(a.dump, a.out, pose_text=a.pose, check_poses=a.check_pose, module_step=a.module_step,
                       module_map=a.module_map, render=not a.no_render, interference=not a.no_interference,
-                      prefix=a.prefix, brep_check=not a.no_brep_check, auto_poses=not a.no_auto_poses,
-                      witnesses=not a.no_witnesses)
+                      prefix=a.prefix, witnesses=not a.no_witnesses)
     except (D.DumpError, P.ModuleMapError) as e:
         print('ERROR: %s' % str(e).replace('\n', ' '), flush=True)
         return B.EXIT_INPUT

@@ -26,6 +26,23 @@ def fixture_path(name):
     return os.path.join(FIX, name)
 
 
+_TMP = []
+
+
+def device(d, parts, inv):
+    """The device URDF package of these parts in a temporary folder (removed at exit) and the
+    device posed by pinocchio on it: (device, meshes, package, robot chain)."""
+    import atexit
+    import shutil
+    import tempfile
+    from exosolid import build as B
+    if not _TMP:
+        _TMP.append(tempfile.mkdtemp(prefix='exosolid_test_'))
+        atexit.register(shutil.rmtree, _TMP[0], True)
+    out = tempfile.mkdtemp(dir=_TMP[0])
+    return B.device_of(d, parts, inv, out)
+
+
 def inside(shape, p):
     """Is the world point p inside the solid (OpenCascade's point classifier)?"""
     return bool(shape.is_inside(Vector(*p)))
@@ -84,9 +101,9 @@ MODULE = {'pad_t': 8.0, 'rotor_pad_t': 8.0,
 URDF2 = """<robot name="t">
   <link name="base"/><link name="l1"/><link name="l2"/>
   <joint name="j1" type="revolute"><parent link="base"/><child link="l1"/>
-    <origin xyz="0 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3" upper="3"/></joint>
+    <origin xyz="0 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3" upper="3" effort="1" velocity="1"/></joint>
   <joint name="j2" type="revolute"><parent link="l1"/><child link="l2"/>
-    <origin xyz="0.2 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3" upper="3"/></joint>
+    <origin xyz="0.2 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/><limit lower="-3" upper="3" effort="1" velocity="1"/></joint>
 </robot>"""
 
 

@@ -12,3 +12,6 @@ __pycache__/
 out/
 *.log
 views/fusion_compare_*/ours_*.png
+# EXO-816: the device URDF packages (URDF, one STL per part, manifest) are rebuilt with each build
+*_urdf/
+*.stl

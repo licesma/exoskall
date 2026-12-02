@@ -1,12 +1,13 @@
 """Which body each part rides, the stand-in module's shape, the assembly mark: judged on the
-gen-v3 YAM fixture by an independent URDF chain and by point membership (EXO-713 item 7)."""
+gen-v3 YAM fixture by the ROBOT's URDF chain (pinocchio on the robot's own file, independent of
+the device URDF the builder exports) and by point membership (EXO-713 item 7, EXO-816)."""
 import math
 import unittest
 
 import numpy as np
 
 import probe as T
-from exosolid import build as B, dump as D, geom as G, pose as K, urdf as U
+from exosolid import build as B, dump as D, geom as G, pose as K
 
 
 class Fixture(unittest.TestCase):
@@ -16,20 +17,18 @@ class Fixture(unittest.TestCase):
         cls.parts, _missing, _src, cls.inv = B.build_parts(cls.d)
         cls.by = dict((p.name, p) for p in cls.parts)
         cls.labels = [m['label'] for m in cls.d['modules']]
-        cls.urdf = U.Urdf(D.urdf_path(cls.d)[0])
-        cls.kin = K.Kinematics(cls.urdf, cls.d['modules'])
+        cls.device = T.device(cls.d, cls.parts, cls.inv)[0]
+        cls.robot = K.Chain(D.urdf_path(cls.d)[0])
+        cls.names = dict((m['label'], m['joint']) for m in cls.d['modules'])
 
     def chain_motion(self, k, q):
-        """An independent motion of URDF child link k (1-based) at q {label: deg}: the chain
-        frame at q times its inverse at 0 (urdf.joint_frame composes origins and rotations)."""
-        names = [self.kin.names[lab] for lab in self.labels]
-        qr = dict((self.kin.names[lab], math.radians(v)) for lab, v in q.items())
-        R0, t0, ax0 = self.urdf.joint_frame(names[k - 1])
-        Rq, tq, axq = self.urdf.joint_frame(names[k - 1], qr)
-        a = qr.get(names[k - 1], 0.0)
-        Rj = U.mat_mul(Rq, U.axis_angle(self.urdf.joints[names[k - 1]]['axis'], a))
-        R0 = np.array(R0)
-        return lambda p: np.array(tq) + np.array(Rj) @ (R0.T @ (np.asarray(p) - np.array(t0)))
+        """The ROBOT URDF's motion of joint k's child link (1-based) at q {label: deg}: its joint
+        frame at q after the inverse of its frame at 0 (pinocchio on the robot's file)."""
+        n = self.names[self.labels[k - 1]]
+        Pq = self.robot.placements(dict((self.names[lab], v) for lab, v in q.items()), [n])[n]
+        P0 = self.robot.placements({}, [n])[n]
+        M = K.compose(Pq, K.inverse(P0))
+        return lambda p: K.apply(M, p)
 
 
 class Bodies(Fixture):
@@ -44,7 +43,7 @@ class Bodies(Fixture):
         """Joint A3 alone turned 40 deg: A3's rotor face moves as URDF link 3, its stator does not."""
         q = dict((lab, 0.0) for lab in self.labels)
         q['A3'] = 40.0
-        M = self.kin.motions(q)
+        M = self.device.motions(q)
         f3 = self.chain_motion(3, q)
         for nm, moves in (('A3 rotor face', True), ('A3 stator', False)):
             p = self.by[nm]
