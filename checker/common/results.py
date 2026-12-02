@@ -91,8 +91,10 @@ class RuleResult(object):
 
 
 def arm_verdict(results):
-    """(verdict, rules not judged) from the five RuleResults: REPRODUCED only if all five
-    pass; FAILED if any fails; else NOT CHECKED, with the rules that were not judged."""
+    """(verdict, rules not judged) from the five RuleResults (any iterable: it is read once,
+    EXO-880: an iterator holding a FAIL gave REPRODUCED): REPRODUCED only if all five pass;
+    FAILED if any fails; else NOT CHECKED, with the rules that were not judged."""
+    results = list(results)
     by = dict((r.rule, r) for r in results)
     missing = [k for k in (1, 2, 3, 4, 5) if k not in by]
     if any(r.verdict == FAIL for r in results):

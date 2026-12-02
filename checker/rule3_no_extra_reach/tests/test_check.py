@@ -243,8 +243,9 @@ class PlantedFaults(unittest.TestCase):
         # single-turn stop at +-165) passes
         r = judge(stored_arm('ur5e'))
         wrist3, pan = joint(r, 'A6'), joint(r, 'A1')
-        self.assertEqual((wrist3['joint'], wrist3['class'], wrist3['code']),
-                         ('wrist_3_joint', 'turns', NO_STOP_LAST))
+        self.assertEqual((wrist3['joint'], wrist3['code']), ('wrist_3_joint', NO_STOP_LAST))
+        self.assertAlmostEqual(wrist3['urdf_range_deg'], 720.0, places=6)
+        self.assertNotIn('class', wrist3)              # the 330 deg class label is gone
         self.assertEqual(wrist3['urdf_limits_deg'], [-360.0, 360.0])
         self.assertTrue(pan['passes'])
         self.assertAlmostEqual(pan['travel_deg'][0], -165.0, places=6)
@@ -312,8 +313,8 @@ class PlantedFaults(unittest.TestCase):
         r = judge(against(stored_dump('yam'), 'yam', u))
         self.assertEqual(joint(r, 'A4')['code'], OVERTRAVEL)
         self.assertAlmostEqual(reason(r, 'A4').numbers['past_lower_deg'], 7.0, places=3)
-        self.assertEqual((joint(r, 'A1')['class'], joint(r, 'A1')['passes']),
-                         ('over_cap', True))
+        self.assertEqual((joint(r, 'A1')['urdf_range_deg'] > 330.0, joint(r, 'A1')['passes']),
+                         (True, True))
         self.assertEqual(failing(r), [('A4', OVERTRAVEL), ('A6', NO_STOP_LAST)])
 
     def test_R3_18_index_notch_is_not_a_stop(self):
@@ -385,7 +386,8 @@ class Findings(unittest.TestCase):
         self.assertEqual(sorted(k for k, v in verdicts.items() if v == NOT_CHECKED), [])
         for k in ('ur5e', 'ur10e', 'xarm6', 'xarm7'):          # +-360 wrists, no stop
             last = judge(stored_arm(k)).information['joints'][-1]
-            self.assertEqual((last['class'], last['code']), ('turns', NO_STOP_LAST), k)
+            self.assertEqual((last['urdf_range_deg'] >= 360.0, last['code']),
+                             (True, NO_STOP_LAST), k)
 
     def test_R3_21_engagement_is_measured(self):
         # the shared definition (checker.common.stops): both overlaps at least 1.0 mm, radial
@@ -416,7 +418,7 @@ class Findings(unittest.TestCase):
         panda = judge(stored_arm('franka_panda', 'gen-v2'))
         self.assertEqual(panda.verdict, PASS)
         a7 = joint(panda, 'A7')
-        self.assertEqual(a7['class'], 'over_cap')
+        self.assertTrue(330.0 < a7['urdf_range_deg'] < 360.0)
         self.assertAlmostEqual(a7['travel_deg'][1], 165.0, places=4)
         self.assertAlmostEqual(a7['urdf_range_lost_deg'], 2 * (166.0031 - 165.0), places=3)
         # UR5e with an end link stop (Codex's control, planted: no stored gen-v2 UR5e):
@@ -501,13 +503,13 @@ class Information(unittest.TestCase):
     def test_R3_27_class_range_lost_dead_wedge(self):
         ur = judge(stored_arm('ur5e'))
         pan = joint(ur, 'A1')                                   # +-360, stops +-165
-        self.assertEqual(pan['class'], 'turns')
+        self.assertAlmostEqual(pan['urdf_range_deg'], 720.0, places=6)
         self.assertAlmostEqual(pan['urdf_range_lost_deg'], 720.0 - 330.0, places=6)
         self.assertAlmostEqual(pan['dead_wedge_centre_deg'], -180.0, places=6)
         self.assertAlmostEqual(pan['margin_to_limits_deg'][0], 195.0, places=6)
         yam = judge(stored_arm('yam'))
         a1 = joint(yam, 'A1')                                   # -150 / 180: wedge at -165
-        self.assertEqual(a1['class'], 'stop')
+        self.assertAlmostEqual(a1['urdf_range_deg'], 330.0, places=3)   # 329.99963
         self.assertEqual(a1['urdf_angles_lost_deg'], [])
         self.assertAlmostEqual(a1['dead_wedge_centre_deg'], -165.0, places=3)
         self.assertAlmostEqual(joint(yam, 'A6')['urdf_range_lost_deg'], 0.0)   # turns freely
@@ -537,11 +539,11 @@ class Information(unittest.TestCase):
         # no version plans a multi-turn stop: a joint of 360 deg or more with finite limits
         # passes with a single-turn stop inside them and fails with none
         ur = judge(stored_arm('ur5e'))
-        self.assertEqual(joint(ur, 'A2')['class'], 'turns')
+        self.assertGreaterEqual(joint(ur, 'A2')['urdf_range_deg'], 360.0)
         self.assertTrue(joint(ur, 'A2')['passes'])
         sawyer = judge(stored_arm('sawyer'))
         a7 = joint(sawyer, 'A7')                                 # right_j6, 540 deg
-        self.assertEqual((a7['class'], a7['code']), ('turns', NO_STOP_LAST))
+        self.assertEqual(a7['code'], NO_STOP_LAST)
         self.assertAlmostEqual(a7['urdf_range_deg'], 540.0, places=2)
         # with a planted single-turn stop it holds on the turns that fit +-270, and fails on
         # the placements no turn holds (Fable EXO-686)
@@ -674,7 +676,7 @@ class CodexEXO642(unittest.TestCase):
         self.assertEqual(r.information['3b']['why'],
                          'not computed, joints that cannot be drawn: joint_2')
         a2 = joint(r, 'A2')
-        self.assertEqual((a2['class'], a2['urdf_limits_deg']), ('unsupported', None))
+        self.assertEqual((a2['urdf_range_deg'], a2['urdf_limits_deg']), (None, None))
         # a FAIL elsewhere is still a FAIL
         d = stored_dump('kinova_gen3')
         d['links'][3]['stop_block'] = None

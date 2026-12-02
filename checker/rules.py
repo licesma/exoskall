@@ -6,8 +6,3 @@ from . import (rule1_builds, rule2_matches_robot, rule3_no_extra_reach, rule4_co
 
 RULES = (rule1_builds, rule2_matches_robot, rule3_no_extra_reach, rule4_coverage,
          rule5_printable)
-
-
-def by_number(k):
-    """The rule package of rule k (1 to 5)."""
-    return RULES[k - 1]

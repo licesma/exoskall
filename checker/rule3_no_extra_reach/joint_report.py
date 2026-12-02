@@ -1,6 +1,6 @@
 """Rule 3, per joint report, information only (never the verdict): what the stops do to each
-corpus joint beside its 3a outcome. Its URDF motion and class (within the 330 deg cap; over
-the cap and under 360; 360 deg or more, or continuous: checker.common.joint_ranges), the
+corpus joint beside its 3a outcome. Its URDF motion and range (no class against the old 330
+deg cap: the owner removed the cap, EXO-530, and the label went with it, EXO-880), the
 stop as measured (checker.common.stops: state, carrier, solid, attachment, engagement, the
 measured and declared axis signs), the travel and the turn it is read on (every turn that
 fits the limits: more than one means the assembly picks it), the margin to each limit, the
@@ -9,12 +9,13 @@ whether it matches (a claim: compared, never used), and whether the stop block r
 outside its pad's outline (the pad cut by a chord; information only, owner 2026-12-01: the
 builder joins the stop block whole).
 """
+import math
+
 from ..common import stops
 from ..common.geometry2d import point_in_poly, poly_boundary_dist
-from ..common.joint_ranges import CLASS_NAMES, urdf_class
 from ..common.proxies import sector_pieces
 from ..common.transforms import wrap180
-from ..common.urdf import CONTINUOUS
+from ..common.urdf import CONTINUOUS, REVOLUTE, joint_motion
 
 PAD_EDGE_TOL_MM = 1e-3        # a stop block corner this close to the pad outline is on it
                               # (scorer-3's inline value for "stop block cut by the pad chord")
@@ -27,10 +28,10 @@ def joint_information(arm, k, name, row, fault, overtravel_deg, tol_deg):
     """The report of corpus joint k (`row` its checker.common.stops row, None without a
     module), with its 3a outcome (`fault` None when it holds) and overtravel number."""
     j = arm.urdf.joints.get(name)
-    cls, rng_deg = urdf_class(j) if j is not None else ('unsupported', None)
+    rng_deg = urdf_range_deg(j)
     info = {'index': k, 'joint': name, 'passes': fault is None,
             'code': None if fault is None else fault.code, 'overtravel_deg': overtravel_deg,
-            'class': cls, 'class_name': CLASS_NAMES[cls], 'urdf_range_deg': rng_deg}
+            'urdf_range_deg': rng_deg}
     if row is None:
         info.update(module=None, travel_state='no module')
         return info
@@ -55,6 +56,14 @@ def joint_information(arm, k, name, row, fault, overtravel_deg, tol_deg):
         'stop_block_cut_by_pad_chord': stop_block_cut_by_pad_chord(arm.model, row)})
     info.update(range_lost(row, rng_deg, tol_deg))
     return info
+
+
+def urdf_range_deg(j):
+    """The span of a revolute URDF joint's limits in deg (360 or more for a multi-turn one);
+    None for any other joint (continuous, without <limit>, not turning, absent)."""
+    if j is None or joint_motion(j) != REVOLUTE:
+        return None
+    return math.degrees(j['upper'] - j['lower'])
 
 
 def turns_that_fit(row, tol_deg):

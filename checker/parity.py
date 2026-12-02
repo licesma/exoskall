@@ -22,7 +22,9 @@ The table has one row per arm and one cell per rule: `same`, `n/i` (not implemen
 `VERDICT` (verdicts differ), `numbers` / `codes` (verdict same, the rest not), `ERR`. --details
 lists every difference. The goal for each rule builder: zero differences, or each one explained
 as a fix in the rule's README ("Parity with scorer-3"). Rule 4 is slow (minutes to hours per
-arm): select it alone and one arm at a time. --strict exits 1 on any difference or error.
+arm): select it alone and one arm at a time. --strict exits 1 on any difference or error, on a
+rule not implemented, and when nothing was compared (no card selected, every dump not the one
+scored: EXO-880, it exited 0 there).
 """
 import argparse
 import collections
@@ -150,6 +152,7 @@ def main(argv=None):
         sets = dict((g, sets[g]) for g in a.sets.split(',') if g in sets)
     rows, details = [], []
     tally = collections.Counter()
+    skipped = 0                                   # arms listed but not compared, with the why
     for gen, (d1, d0) in sorted(sets.items()):
         for f in sorted(os.listdir(d1)):
             if not f.endswith('.json') or (only and f[:-5] not in only):
@@ -160,6 +163,7 @@ def main(argv=None):
             head = '| %s | %s |' % (gen, key)
             if v1.get('scorer_failed'):
                 rows.append(head + ' stored card is a scorer failure |')
+                skipped += 1
                 continue
             if 'rules' not in v1:
                 continue                                   # not a scorecard (summary data)
@@ -168,6 +172,7 @@ def main(argv=None):
             dp = dump_path(gen, key)
             if dp is None:
                 rows.append(head + ' no stored dump |')
+                skipped += 1
                 continue
             if robot_meshes_of(v1) and not mesh_dir(key):
                 head += ' (stored card used robot meshes, none vendored)'
@@ -176,10 +181,12 @@ def main(argv=None):
             except Exception as e:
                 rows.append(head + ' cannot load: %s |' % e)
                 tally['ERR'] += 1
+                skipped += 1
                 continue
             why = dump_matches_card(arm.dump, v1)
             if why:
                 rows.append(head + ' dump is not the one scored (%s) |' % why)
+                skipped += 1
                 continue
             cells = []
             for pkg in rules:
@@ -206,8 +213,10 @@ def main(argv=None):
         print('\ndifferences:')
         for x in details:
             print('  ' + x)
-    bad = sum(v for k, v in tally.items() if k not in ('same', 'n/i'))
-    return 1 if (a.strict and bad) else 0
+    compared = sum(v for k, v in tally.items() if k != 'n/i')
+    print('compared: %d cells; arms not compared: %d' % (compared, skipped))
+    bad = sum(v for k, v in tally.items() if k != 'same')
+    return 1 if (a.strict and (bad or not compared)) else 0
 
 
 if __name__ == '__main__':

@@ -127,6 +127,19 @@ class Results(unittest.TestCase):
         stub = [R.RuleResult.not_implemented(k, 't', 'stub') for k in range(1, 6)]
         self.assertEqual(R.arm_verdict(stub), (R.NOT_JUDGED, [1, 2, 3, 4, 5]))
 
+    def test_arm_verdict_of_any_iterable(self):
+        # Codex EXO-877 item 9 (runner.py): an iterator holding a FAIL gave REPRODUCED (read
+        # twice, empty the second time)
+        ok = [R.RuleResult(k, 't', R.PASS) for k in range(1, 6)]
+        failed = [R.RuleResult(1, 't', R.FAIL, [R.Reason('R1 x', 'y')])] + ok[1:]
+        unsure = [R.RuleResult(1, 't', R.NOT_CHECKED, [R.Reason('R1 x', 'y')])] + ok[1:]
+        for rows, want in ((failed, (R.FAILED, [])), (unsure, (R.NOT_JUDGED, [1])),
+                           (ok, (R.REPRODUCED, []))):
+            self.assertEqual(R.arm_verdict(iter(rows)), want)
+            self.assertEqual(R.arm_verdict(r for r in rows), want)
+            self.assertEqual(R.arm_verdict(tuple(rows)), want)
+
+
 class Patches(unittest.TestCase):
 
     def test_apply_patch_operations(self):

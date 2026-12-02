@@ -57,6 +57,9 @@ class Layout(unittest.TestCase):
 
     def test_five_rule_directories_in_order(self):
         self.assertEqual([p.__name__.split('.')[-1] for p in RULES], list(RULE_DIRS))
+        from checker import rules            # the ordered tuple only (EXO-880: an uncalled
+        self.assertEqual([n for n in vars(rules) if not n.startswith('_')    # lookup removed)
+                          and callable(vars(rules)[n])], [])
         for k, (pkg, d) in enumerate(zip(RULES, RULE_DIRS), 1):
             self.assertEqual(pkg.RULE, k)
             self.assertTrue(callable(pkg.check))
@@ -213,8 +216,60 @@ class Parity(unittest.TestCase):
         self.assertTrue(run.table_row(card).endswith('| R3 x |'))
         card = run.check_arm(arm, rules=[rule(k, PASS, boom=(k == 2)) for k in range(1, 6)])
         self.assertEqual((card['verdict'], card['rules']['2']['verdict']), ('ERROR', 'error'))
+        # Codex EXO-877 item 9 (runner.py): a rule returning another rule's result, or none,
+        # is an error of that rule, inside the boundary (it was REPRODUCED, or AttributeError)
+        swapped = [rule(k, PASS) for k in range(1, 6)]
+        swapped[0].check, swapped[1].check = swapped[1].check, swapped[0].check
+        card = run.check_arm(arm, rules=swapped)
+        self.assertEqual((card['verdict'], card['rules']['1']['verdict']), ('ERROR', 'error'))
+        self.assertIn('rule 1 returned 2', card['rules']['1']['error'])
+        broken = [rule(k, PASS) for k in range(1, 6)]
+        broken[0].check = lambda a: None
+        self.assertEqual(run.check_arm(arm, rules=broken)['verdict'], 'ERROR')
+        with self.assertRaises(TypeError):
+            run.check_arm(arm, strict=True, rules=broken)
         with self.assertRaises(RuntimeError):
             run.check_arm(arm, strict=True, rules=[rule(k, boom=(k == 2)) for k in range(1, 6)])
+
+    def test_strict_parity_fails_when_nothing_is_compared(self):
+        # Codex EXO-877 item 9 (parity_gate.py): --strict exited 0 for an unimplemented rule, a
+        # dump that is not the one scored and a set that does not exist
+        import contextlib
+        import io
+        import shutil
+        import tempfile
+        from types import SimpleNamespace
+        from checker.common.testing import stored_dump
+        tmp = tempfile.mkdtemp(prefix='checker_parity_')
+        self.addCleanup(shutil.rmtree, tmp)
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        p0 = os.path.join(tmp, 'gen-v3__criteria-v0__scorer-3')
+        p1 = os.path.join(tmp, 'gen-v3__criteria-v1__scorer-3')
+        os.makedirs(os.path.join(p0, 'dumps'))
+        os.makedirs(p1)
+        with open(os.path.join(p0, 'dumps', 'kuka_iiwa14.plan.json'), 'w') as fh:
+            json.dump(d, fh)
+        card = {'rules': {}, 'planner': d['planner'], 'plan_status': d['status'],
+                'solve': dict(d['solve'])}
+        saved = parity.SCORES, parity.RULES
+        parity.SCORES = tmp
+
+        def strict(argv):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return parity.main(argv + ['--strict'])
+        try:
+            parity.RULES = [SimpleNamespace(RULE=1, check=lambda a: RuleResult.not_implemented(
+                1, 'stub', 'stand-in'))]
+            with open(os.path.join(p1, 'kuka_iiwa14.json'), 'w') as fh:
+                json.dump(card, fh)
+            self.assertEqual(strict(['--rules', '1']), 1)               # n/i: not compared
+            card['solve']['combos_tried'] = (card['solve'].get('combos_tried') or 0) + 1
+            with open(os.path.join(p1, 'kuka_iiwa14.json'), 'w') as fh:
+                json.dump(card, fh)
+            self.assertEqual(strict(['--rules', '1']), 1)               # not the one scored
+            self.assertEqual(strict(['--sets', 'no_such_set']), 1)      # nothing selected
+        finally:
+            parity.SCORES, parity.RULES = saved
 
     def test_run_card_of_the_real_rules(self):
         # whatever is implemented today: no rule raises on a stored plan, every verdict is one

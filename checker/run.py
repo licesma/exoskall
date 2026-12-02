@@ -12,7 +12,8 @@ For each arm it prints one card (every rule's verdict, named reasons, numbers an
 checked) and, at the end, one table row per arm. There is no rule logic here: each rule's
 `check(arm)` decides (checker/rules.py lists them in order), and
 checker.common.results.arm_verdict combines them (REPRODUCED only if all five pass). A rule
-that raises is shown as ERROR (the arm's verdict too) and the run goes on; --strict re-raises.
+that raises, or returns anything but its own RuleResult (another rule's number, None), is shown
+as ERROR (the arm's verdict too) and the run goes on; --strict re-raises.
 """
 import argparse
 import json
@@ -28,7 +29,7 @@ if REPO not in sys.path:
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
 from checker.common.dump import DumpError, generator_version  # noqa: E402
 from checker.common.results import (FAIL, NOT_CHECKED, NOT_IMPLEMENTED, PASS,  # noqa: E402
-                                    arm_verdict)
+                                    RuleResult, arm_verdict)
 from checker.rules import RULES  # noqa: E402
 
 FORMAT = 'exo-checker-card/1'
@@ -50,6 +51,9 @@ def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False, rules=RULES):
         t0 = time.time()
         try:
             r = pkg.check(arm)
+            if not isinstance(r, RuleResult) or r.rule != pkg.RULE:
+                raise TypeError('rule %d returned %r, not its own RuleResult' % (
+                    pkg.RULE, getattr(r, 'rule', r)))
         except Exception as e:
             if strict:
                 raise

@@ -52,7 +52,7 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 
 ## Information (criteria v0's full range)
 
-- **R3-27** per joint: class, contacts, degrees lost, the dead wedge (EXO-556), would pass at 340 or 350 deg; the stop block cut by the pad chord. Reported, never the verdict. Test: class, range lost, dead wedge and a planted pad chord cut; "would pass at 340 or 350 deg" is not ported (criteria v0's full range: under v1 a capped joint passes 3a whatever the cap; its range lost is reported).
+- **R3-27** per joint: the URDF span (the class against the 330 deg cap removed in EXO-880, the cap being gone), contacts, degrees lost, the dead wedge (EXO-556), would pass at 340 or 350 deg; the stop block cut by the pad chord. Reported, never the verdict. Test: class, range lost, dead wedge and a planted pad chord cut; "would pass at 340 or 350 deg" is not ported (criteria v0's full range: under v1 a capped joint passes 3a whatever the cap; its range lost is reported).
 
 ## Open (owner)
 

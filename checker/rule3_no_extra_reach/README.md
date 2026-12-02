@@ -102,7 +102,6 @@ two-number mesh scale turned YAM's 3a PASS into ERROR).
 | STOP_ENGAGE_MIN_MM, ENGAGE_TOL_MM (common.stops) | 1.0 mm, 1e-9 mm | shared with rule 2: a block ending at r 20.5 misses the joint stop at r 21.05 (Codex EXO-516), a 0.3 mm tall block rides over it (Fable C4); the tolerance is the rounding of the subtraction (z -1.4 overlaps 0.9999999999999999 mm) |
 | FLUSH_TOL_MM, CONTACT_MIN_MM2 (common.material) | 0.01 mm, 1 mm2 | a stop is attached when a face of it lies on its pad within 0.01 mm over at least 1 mm2 |
 | WINDOW_TOL_DEG (common.stops) | 0.01 deg | information: a planner window matches the travel within this |
-| CAP_DEG (common.module) | 330 deg | the module's single-turn cap, for the joint class |
 
 ## Reasons
 
@@ -125,7 +124,7 @@ for a continuous joint, past lower plus past upper when its stops hold it, else 
 ## Information only (never the verdict)
 
 `information['joints']` (joint_report.py), per corpus joint: the 3a outcome (`passes`, `code`,
-`overtravel_deg`), `motion`, `class`, `class_name`, `urdf_limits_deg`, `urdf_range_deg`, the
+`overtravel_deg`), `motion`, `urdf_limits_deg`, `urdf_range_deg` (a revolute joint's span), the
 module and the joint it declares (`declared_joint`, `joint_matches_declared`), the stop
 (`travel_state`, `carrier`, `carrier_status`, `stop_problem`, `stop_volume_mm3`,
 `attachment_mm`, `engagement_mm`, `engaged`), the signs (`sign` measured, `declared_sign`,
@@ -182,7 +181,7 @@ model.
 | 26 | common.robot_collision | robot self-collision only, chain bodies two or more apart; fixed geometry folded into its body (Sawyer's pedestal and controller box); mesh pieces by k-means (seed 7) as hulls of extreme points in 162 directions (an over-approximation); piece pairs overlapping at home skipped | Sawyer's share 0.936 to 0.772 (EXO-653 fix 6) |
 | 27 | common.robot_collision, software | a mesh set leaving bodies out is PARTIAL (said, share optimistic); a mesh that cannot be read makes the model UNAVAILABLE, never an exception | YAM's vendored meshes are partial (no gripper) |
 | 28 | software.draw | the first R3B_WITNESSES robot hits, rounded to WITNESS_DECIMALS | |
-| 29 | joint_report | the class from the 330 deg cap ('turns' holds continuous and finite 360 deg or more alike: `motion` tells them apart); a joint no stop holds (FREE_STATES) loses no range; blocks filling the circle lose it all; a joint 3a cannot judge (NOT_JUDGED) has none reported; the dead wedge runs from the upper contact round to the lower | information only |
+| 29 | joint_report | no class against the 330 deg cap (the owner removed the cap, EXO-530; the label went in EXO-880): the URDF span (`urdf_range_deg`, revolute joints) and `motion` say what the joint is; a joint no stop holds (FREE_STATES) loses no range; blocks filling the circle lose it all; a joint 3a cannot judge (NOT_JUDGED) has none reported; the dead wedge runs from the upper contact round to the lower | information only |
 | 30 | joint_report.stop_block_cut_by_pad_chord | the block's sector corners against the pad outline within PAD_EDGE_TOL_MM | information only (the builder joins the block whole) |
 
 ## Inputs
@@ -190,7 +189,7 @@ model.
 `arm.urdf_identity`, `arm.urdf_identity_why`, `arm.stops()`, `arm.urdf`, `arm.entry`,
 `arm.model` (3b, the pad outline), `arm.robot_collision()`, `arm.plan_problems()`. Shared code:
 checker.common.stops (rows, travel states, STOP_ENGAGE_MIN_MM, the row's joint_stop, stop_carrier),
-urdf (CONTINUOUS), joint_ranges (urdf_class, CLASS_NAMES), model (collides), material
+urdf (CONTINUOUS), model (collides), material
 (FLUSH_TOL_MM, CONTACT_MIN_MM2), sampling (rng, uniform_vector), proxies (sector_pieces),
 geometry2d (point_in_poly, poly_boundary_dist), transforms (wrap180), robot_models (the
 vendored meshes, `checker/common/robot_models/`: YAM since EXO-638; WidowX, ViperX, SO-101,

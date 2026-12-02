@@ -1,7 +1,10 @@
 """Joint ranges from the URDF: the class of each joint and the swept interval and reference.
 
-`urdf_class` sorts a joint by its URDF range against the module's single-turn cap (CAP_DEG,
+`urdf_class` sorts a joint by its URDF range against the module's old single-turn cap (CAP_DEG,
 330 deg): 'stop' (fits), 'over_cap' (330 < range < 360), 'turns' (360 or more, or continuous).
+The owner removed the cap (EXO-530): no rule reports the class (rule 3's report dropped it,
+EXO-880); `sweep_interval` reads it only for 'turns', 'limits_unknown' and 'unsupported', and
+scorer-3's golden outputs are compared through it.
 `sweep_interval` gives, for sampling a joint, the part of its URDF range the device can move
 through, less SWEEP_MARGIN_DEG at each end, and a reference angle: the URDF zero, or the
 nearest swept angle to it. Rules 2 (random poses where the axes are re-compared), 4 (the
