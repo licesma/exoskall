@@ -3371,7 +3371,7 @@ def spec_from_entry(entry, corpus_path, prefix='A'):
     # the gripper bolts on - the corpus `flange_link` (EXO-527, 771e2ca) - and the tip link's
     # own frame only where the corpus says the tip IS the flange (flange_link null)
     fl = entry.get('flange_link')
-    return spec_from_urdf(os.path.join(root, entry['urdf']), list(entry['arm_joints']),
+    spec = spec_from_urdf(os.path.join(root, entry['urdf']), list(entry['arm_joints']),
                           tip_link=entry.get('tip_link'), key=entry['key'], prefix=prefix,
                           base_link=entry.get('base_link'), mount_link=fl or entry.get('tip_link'),
                           mount_pattern=entry.get('flange_pattern'),
@@ -3379,6 +3379,17 @@ def spec_from_entry(entry, corpus_path, prefix='A'):
                                      % (fl, entry.get('flange_basis') or '')) if fl else
                           'the tip link %s, which the corpus names as the flange'
                           % entry.get('tip_link'))
+    # EXO-672 (EXO-822, EXO-842): the flange as the maker draws it, when the corpus has it: the
+    # locating pin's direction in the flange frame, the bolt circle, the bolt count, the thread
+    if entry.get('flange_pin_direction') and entry.get('flange_bolt_count'):
+        spec['end_mount_flange'] = {
+            'pin_direction': [float(v) for v in entry['flange_pin_direction']],
+            'bolt_circle_mm': float(entry.get('flange_bolt_circle_mm') or 50.0),
+            'bolt_count': int(entry['flange_bolt_count']),
+            'thread': entry.get('flange_thread') or 'M6',
+            'source': 'corpus flange_pin_direction, flange_bolt_circle_mm, flange_bolt_count, '
+                      'flange_thread'}
+    return spec
 
 
 def corpus_entry(key, corpus_path):
@@ -3411,8 +3422,10 @@ END_H_MIN = g.ROTOR_PAD_T + END_MOUNT_T                                # 16: fac
 TOOL_BOX = (60.0, 80.0, 100.0)   # EXO-608: the default tool on the mount (mm: along the flange's
                                  # reference axis, across it, out along the tool axis), a stand-in
                                  # for the gripper; spec 'tool_box' overrides, None for no tool
-END_CHANNEL_TURNS = tuple([0.0] + [sg * 2.5 * k for k in range(1, 25) for sg in (1.0, -1.0)])
-                            # deg tried per channel, smallest turn first (to +-60)
+END_CHANNEL_TURNS = tuple([0.0] + [sg * 2.5 * k for k in range(1, 49) for sg in (1.0, -1.0)])
+                            # deg tried per channel, smallest turn first (to +-120; EXO-672: the
+                            # corpus pin of a 4-hole flange sits over a rotor screw on Panda and
+                            # UR5e, and that screw's channel needs about 100 deg)
 # ISO 9409-1 flange sizes (pitch circle d1 -> holes, thread, dowel pin diameter d3), the rows
 # this corpus needs; thread holes sit 180/n deg off the pin, which is on the pitch circle at
 # the flange frame's +x (a stated default, to be checked against the standard's figure); each
@@ -3441,6 +3454,49 @@ def flange_pattern(text):
     pin = row[2] if row else 6.0
     return {'pcd': d1, 'n': n, 'thread': 'M%d' % th, 'hole_r': INSERT_BORE_R.get(th, th * 0.7),
             'pin_r': pin / 2.0, 'text': text}
+
+
+FLANGE_PIN_D = 6.0      # EXO-672: the locating pin hole, 6 mm (H7 on the robot's flange)
+
+
+def flange_from_corpus(fl):
+    """EXO-672: the corpus flange fields as a pattern (`flange_pattern`'s shape)."""
+    th = int(str(fl['thread']).upper().lstrip('M'))
+    return {'pcd': fl['bolt_circle_mm'], 'n': fl['bolt_count'], 'thread': 'M%d' % th,
+            'hole_r': INSERT_BORE_R.get(th, th * 0.7), 'pin_r': FLANGE_PIN_D / 2.0,
+            'text': '%s: %.0f mm circle, %d x M%d, 6 mm pin' % (fl['source'], fl['bolt_circle_mm'],
+                                                               fl['bolt_count'], th)}
+
+
+def flange_hole_angles(n, pin_deg):
+    """EXO-672 (EXO-842): where the n bolt holes sit, from the pin (deg). An even count is the
+    ISO 9409-1 layout, the pin halfway between two holes: pin + 180/n + 360 k/n (four holes at
+    +-45 and +-135 deg). An odd count takes n of n + 1 equal places, the pin the last: pin +
+    360 k/(n + 1), k = 1..n (seven holes every 45 deg, the pin in the eighth)."""
+    if n % 2 == 0:
+        return [pin_deg + 180.0 / n + 360.0 * k / n for k in range(n)]
+    return [pin_deg + 360.0 * k / (n + 1) for k in range(1, n + 1)]
+
+
+def _corpus_mount_layout(pat, pin_deg, centre):
+    """The mount block for a corpus flange (EXO-672): pin and holes FIXED by the robot (rule 2),
+    about the flange origin `centre` (x, y in module a); the channels to the rotor screws turn
+    (END_CHANNEL_TURNS, up to 120 deg) clear of every hole with HOLE_FLAT_RING round it, or the
+    layout raises ValueError. (R, ring, pieces, channels, holes, pin)."""
+    rp = pat['pcd'] / 2.0
+    off = math.hypot(centre[0], centre[1])
+    R = max(END_MOUNT_R, off + rp + max(pat['hole_r'], pat['pin_r']) + g.HOLE_FLAT_RING
+            + END_RING_MARGIN)
+    holes = [(centre[0] + rp * math.cos(math.radians(a)), centre[1] + rp * math.sin(math.radians(a)),
+              pat['hole_r']) for a in flange_hole_angles(pat['n'], pin_deg)]
+    pin = (centre[0] + rp * math.cos(math.radians(pin_deg)),
+           centre[1] + rp * math.sin(math.radians(pin_deg)), pat['pin_r'])
+    try:
+        ring, pieces, chans = end_mount_outline(features=holes + [pin], R=R)
+    except ValueError as e:
+        raise ValueError('the flange pattern (%s, pin at %.1f deg) leaves no channel to the rotor '
+                         'screws: %s' % (pat['text'], pin_deg, e))
+    return R, ring, pieces, chans, holes, (pin, 0.0)
 
 
 def _seg_dist(p, a, b):
@@ -3503,21 +3559,33 @@ def end_mount_outline(step_deg=5.0, features=(), R=None):
     END_CHANNEL_TURNS that does and crosses no other channel. Raises ValueError when none."""
     R = END_MOUNT_R if R is None else R
     need = g.HOLE_FLAT_RING + END_RING_MARGIN
-    chans = []
-    for sdeg in sorted(g.ROTOR_HOLE_ANGLES):
-        took = None
-        for tdeg in END_CHANNEL_TURNS:
-            ch = _channel(sdeg, tdeg, R=R)
-            if any(_channel_clear((x, y), r, ch) < need for x, y, r in features):
-                continue
-            if any(_channels_cross(ch, o) for o in chans):
-                continue
-            took = ch
+    order0 = sorted(g.ROTOR_HOLE_ANGLES)
+    why = None
+    # EXO-672: the screws take their channels in turn; each of the cyclic orders is tried (the
+    # first is the original), so a screw that needs a long turn can go before its neighbours
+    # take the room (UR5e's corpus pin at -90 deg failed with the screw at 270 deg last)
+    for st in range(len(order0)):
+        chans = []
+        for sdeg in order0[st:] + order0[:st]:
+            took = None
+            for tdeg in END_CHANNEL_TURNS:
+                ch = _channel(sdeg, tdeg, R=R)
+                if any(_channel_clear((x, y), r, ch) < need for x, y, r in features):
+                    continue
+                if any(_channels_cross(ch, o) for o in chans):
+                    continue
+                took = ch
+                break
+            if took is None:
+                why = ('the flange pattern leaves the rotor screw at %.0f deg no channel to the '
+                       'rim (turns %s tried)' % (sdeg, list(END_CHANNEL_TURNS)))
+                chans = None
+                break
+            chans.append(took)
+        if chans is not None:
             break
-        if took is None:
-            raise ValueError('the flange pattern leaves the rotor screw at %.0f deg no channel '
-                             'to the rim (turns %s tried)' % (sdeg, list(END_CHANNEL_TURNS)))
-        chans.append(took)
+    if chans is None:
+        raise ValueError(why)
     chans.sort(key=lambda ch: math.atan2(ch['rim_right'][1], ch['rim_right'][0]) % (2 * math.pi))
     ring = []
     for k, ch in enumerate(chans):
@@ -3759,13 +3827,35 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     d = [t_tip[i] * 1000.0 - tA_w[i] for i in range(3)]
     loc = [sum(RA[k][i] * d[k] for k in range(3)) for i in range(3)]   # mount origin, module A
     st = (stops or {}).get(lab)
-    pat = flange_pattern(spec.get('end_mount_pattern'))
+    fl = spec.get('end_mount_flange')
+    pat = flange_from_corpus(fl) if fl else flange_pattern(spec.get('end_mount_pattern'))
     phi = _flange_reference_deg(RA, R_tip)
     refused = None
     holes, pin, pin_iso, R = [], None, None, END_MOUNT_R
+    pin_dir_a = None
+    flange_refused = None
     try:
         if pat is None:
             ring, pieces, chans = end_mount_outline()
+        elif fl:
+            # EXO-672: the pin on the corpus direction (flange frame -> world -> module a)
+            pw = [sum(R_tip[i][k] * fl['pin_direction'][k] for k in range(3)) for i in range(3)]
+            pin_dir_a = [g.dot(pw, [RA[i][c] for i in range(3)]) for c in range(3)]
+            if abs(pin_dir_a[2]) > 1e-6:
+                raise ValueError('the corpus pin direction is %.3f out of the mount face'
+                                 % pin_dir_a[2])
+            pin_deg = math.degrees(math.atan2(pin_dir_a[1], pin_dir_a[0]))
+            try:
+                R, ring, pieces, chans, holes, pin = _corpus_mount_layout(pat, pin_deg,
+                                                                         (loc[0], loc[1]))
+                pin_iso = True
+            except ValueError as e_fl:
+                # no channel to a rotor screw passes the bolt circle (seven holes and the pin
+                # take every 45 deg place): the face stays BLANK rather than drilled wrong,
+                # and the end link is kept (it needs a two-level mount: channels below a
+                # solid plate that carries the pattern)
+                ring, pieces, chans = end_mount_outline()
+                flange_refused = str(e_fl)
         else:
             R, ring, pieces, chans, holes, pin, pin_iso = _mount_layout(pat, phi)
     except ValueError as e:
@@ -3799,6 +3889,8 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
            'mount_z': [g.ROTOR_PAD_T, loc[2]], 'mount_ring': ring, 'mount_pieces': pieces,
            'channels': [{'screw_deg': c['screw_deg'], 'turn_deg': c['turn_deg']} for c in chans],
            'pattern': pat, 'holes': holes, 'pin': pin, 'pin_iso': pin_iso,
+           'pin_direction_a': pin_dir_a, 'flange_source': fl and fl['source'],
+           'flange_refused': flange_refused,
            'clocking_deg': phi, 'outward': out_dir, 'outward_why': out_why,
            'tip_local': loc, 'face_h': loc[2],
            'end_mount': {'joint': lab, 'link': tip, 'R': [list(r) for r in R_tip],
@@ -3815,6 +3907,16 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
                                             'a rotor screw'))},
            'refused': refused}
     out['rings'] = end_link_rings(out)
+    if flange_refused:
+        out['end_mount']['pattern_why'] = ('BLANK, not drilled: %s (the corpus flange: %s)'
+                                           % (flange_refused, pat['text']))
+    elif fl:
+        out['end_mount']['pattern_why'] = (
+            '%d x %s on a %.1f mm circle about the flange origin and the %.0f mm pin hole on the '
+            'corpus flange_pin_direction %s, %.1f mm out; holes placed from the pin '
+            '(flange_hole_angles), drilled in the plan (holes, pin)'
+            % (pat['n'], pat['thread'], pat['pcd'], 2.0 * pat['pin_r'], fl['pin_direction'],
+               pat['pcd'] / 2.0))
     tb = spec.get('tool_box', TOOL_BOX)
     if tb:
         # the tool stand-in: a box on the face, out along +Z, turned to the flange's clocking
@@ -4554,6 +4656,8 @@ def plan_data(plan):
                       'clocking_deg': E.get('clocking_deg'),
                       'channels': E.get('channels')},
             'rings': E.get('rings'), 'index': E.get('index'),
+            'pin_direction_a': E.get('pin_direction_a'), 'flange_source': E.get('flange_source'),
+            'flange_refused': E.get('flange_refused'),
             'outward': E.get('outward'), 'outward_why': E.get('outward_why')}
         if not E['refused']:
             em = E['end_mount']

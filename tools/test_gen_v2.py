@@ -470,6 +470,55 @@ ok('EXO-672 robot: YAM\'s meshes (checker/common/robot_models/yam, read as data)
    _rm is not None and _rm.collides(_q661) and not _rm.collides([0.0] * 6)
    and _shr is not None and 0.0 < _shr < 0.3)
 
+# ---- EXO-672 (fast): the flange from the corpus (EXO-822, EXO-842) ----
+ok('EXO-672 flange: four holes sit at +-45 and +-135 deg from the pin, seven every 45 deg with '
+   'the pin in the eighth place', [a_ % 360 for a_ in s.flange_hole_angles(4, 0.0)]
+   == [45.0, 135.0, 225.0, 315.0]
+   and [a_ % 360 for a_ in s.flange_hole_angles(7, 0.0)] == [45.0 * k for k in range(1, 8)])
+_pat4 = {'pcd': 50.0, 'n': 4, 'thread': 'M6', 'hole_r': s.INSERT_BORE_R[6], 'pin_r': 3.0,
+         'text': 'test'}
+_miss4 = []
+for _ph in range(-180, 180, 5):
+    try:
+        s._corpus_mount_layout(_pat4, float(_ph), (0.0, 0.0))
+    except ValueError:
+        _miss4.append(_ph)
+ok('EXO-672 flange: a 4-hole flange with its pin FIXED (rule 2) gets channels to every rotor '
+   'screw at every clocking of the pin (full turn, 5 deg steps)', not _miss4, str(_miss4))
+_rec = json.load(open(os.path.join(HERE, 'test_gen_focus.json')))['search']
+for _key, _n in (('franka_panda', 4), ('ur5e', 4), ('kuka_iiwa14', 7), ('yam', 0)):
+    _a = _rec[_key]['answer']
+    import BuildArmGen as _BG
+    _sp = dict(_BG.YAM_SPEC) if _key == 'yam' else s.spec_from_entry(s.corpus_entry(_key, _cp1),
+                                                                      _cp1)
+    _sp['stop_windows'] = dict((k_, tuple(v_)) for k_, v_ in _a['stop_windows'].items())
+    _pl = s.plan_at(_sp, _a['combo'], _a['slides'])
+    _E = _pl['end_link']
+    _fl = _sp.get('end_mount_flange')
+    _jj, _bc = g.parse_urdf(_sp['urdf'])
+    _Rt, _tt = s.link_world_frame(_sp['mount_link'], _jj, _bc)
+    _RA, _tA = _pl['frames'][_E['a']]
+    if _fl and _E['holes']:
+        _want = [_tt[i] * 1000.0 + _fl['bolt_circle_mm'] / 2.0
+                 * sum(_Rt[i][k_] * _fl['pin_direction'][k_] for k_ in range(3)) for i in range(3)]
+        (_px, _py, _pr), _o = _E['pin']
+        _got = [(_tA[i] + _pl['shift'][i]) * 1000.0 + _RA[i][0] * _px + _RA[i][1] * _py
+                + _RA[i][2] * _E['mount_z'][1] for i in range(3)]
+        _err = math.sqrt(sum((a_ - b_) ** 2 for a_, b_ in zip(_want, _got)))
+        _ring = min(r_['ring'] for r_ in _E['rings'])
+        ok('EXO-672 flange: %s, the pin hole (6 mm) %.1e mm from flange origin + 25 mm x the '
+           'corpus pin direction, %d holes, rings >= %.3f mm, the face free at q = 0'
+           % (_key, _err, len(_E['holes']), _ring),
+           _err < 1e-6 and abs(2 * _pr - 6.0) < 1e-12 and len(_E['holes']) == _n
+           and _ring >= g.HOLE_FLAT_RING and not RG.face_blocked(_pl) and not _E['refused'])
+    elif _fl:
+        ok('EXO-672 flange: %s\'s %d-hole flange leaves no channel to the rotor screws: the face '
+           'stays BLANK (not drilled wrong) and the end link is kept' % (_key, _n),
+           not _E['holes'] and _E['pin'] is None and _E['flange_refused'] and not _E['refused'])
+    else:
+        ok('EXO-672 flange: %s has no corpus flange: nothing drilled' % _key,
+           not _E['holes'] and _E['pin'] is None and not _E['refused'])
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,
