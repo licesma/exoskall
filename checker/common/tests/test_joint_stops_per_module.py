@@ -259,6 +259,67 @@ class Malformed(unittest.TestCase):
         self.assertAlmostEqual(row['engagement_mm']['radial'], 26.0 - 21.05, places=9)
 
 
+class OnStatorMaterial(unittest.TestCase):
+    """EXO-880 (Codex EXO-877 item 3): a joint stop stands on the stator's material, the top
+    face's ring outside the bearing seat (module.DOC_SEAT_R, r 21.05); one wholly inside the seat
+    floats over the bearing and holds nothing."""
+
+    def judged(self, **js):
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop'].update(js)
+        arm = arm_of(d, 'kuka_iiwa14')
+        probs = [p for p in arm.plan_problems() if p.record == MODULE and p.field == 'joint_stop']
+        return arm.stops()[1], probs
+
+    def test_codex_block_in_the_bearing_seat(self):
+        # Codex's edit (st_stops.py): A2's joint stop at r 19.5 to 21.04, its link stop at r 20
+        # to 21.04: they engage 1.04 mm, and all five rules passed
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop'].update(r_in=19.5, r_out=21.04)
+        d['links'][1]['stop_block'].update(r_in=20.0, r_out=21.04)
+        arm = arm_of(d, 'kuka_iiwa14')
+        row = arm.stops()[1]
+        self.assertAlmostEqual(row['engagement_mm']['radial'], 1.04, places=9)
+        self.assertEqual(row['travel_state'], stops.NOT_SOLID)
+        self.assertIn('stands off the stator', row['stop_problem'])
+        self.assertIsNone(row['held_travel_deg'])
+        probs = [p for p in arm.plan_problems() if p.field == 'joint_stop']
+        self.assertEqual(len(probs), 1)
+        self.assertIn('outside the bearing seat', probs[0].what)
+
+    def test_the_foot_on_the_ring(self):
+        self.assertEqual(MOD.DOC_SEAT_R, 21.05)
+        for (r_in, r_out), ok in (((19.5, 21.05), False),       # in the seat: no foot
+                                  ((19.5, 21.1), False),        # 0.05 mm of ring: 0.27 mm2
+                                  ((19.5, 21.5), True),         # 0.45 mm of ring: 2.5 mm2
+                                  ((19.5, 23.0), True),         # straddles the seat edge
+                                  ((21.05, 27.0), True)):       # as planned
+            row, probs = self.judged(r_in=r_in, r_out=r_out, arc_deg=15.0,
+                                     lo_deg=MID - 7.5, hi_deg=MID + 7.5, centre_deg=MID)
+            self.assertEqual(probs == [], ok, (r_in, r_out, probs))
+            self.assertEqual(row['travel_state'] == stops.NOT_SOLID, not ok, (r_in, r_out))
+
+
+class TurnRound(unittest.TestCase):
+    """EXO-880 (Codex EXO-877 item 6): a joint stop's angles are compared modulo a turn: its
+    centre written a whole turn round is the same block (it failed rules 1 to 3)."""
+
+    def test_centre_a_turn_round(self):
+        base = arm_of(stored_dump('kuka_iiwa14', 'round-4'), 'kuka_iiwa14').stops()[1]
+        for turns in (-1, 1, 2):
+            d = stored_dump('kuka_iiwa14', 'round-4')
+            d['modules'][1]['joint_stop']['centre_deg'] += 360.0 * turns
+            arm = arm_of(d, 'kuka_iiwa14')
+            self.assertEqual(arm.plan_problems(), [], turns)
+            row = arm.stops()[1]
+            self.assertEqual(row['travel_state'], stops.HELD, turns)
+            self.assertEqual(row['held_travel_deg'], base['held_travel_deg'], turns)
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['centre_deg'] += 180.0          # half a turn: two blocks
+        probs = [p for p in arm_of(d, 'kuka_iiwa14').plan_problems() if p.field == 'joint_stop']
+        self.assertIn('two blocks', probs[0].what)
+
+
 class RoundFour(unittest.TestCase):
     """A real round 4 plan (fixtures/dumps_round4: iiwa 14 by the planner at 1da0e77 through
     tools/plan_dump.py carry_stops): blocks of 15 and 60 deg, equal on each joint."""

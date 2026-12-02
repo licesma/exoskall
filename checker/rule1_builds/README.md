@@ -53,7 +53,8 @@ what it is (NOT_CHECKED_CODES); else PASS. A FAIL lists those not-checked reason
    (`stopped_by_budget` present: the adapters write it only after the search, every stored
    final dump has it) (`R1 plan not returned`).
 5. `plan_records_valid`: every module frame, frame_a and plate frame a proper rotation, every
-   axis sign +1 or -1, every module's own joint stop a block standing on its stator
+   axis sign +1 or -1, every module's own joint stop a block standing on its stator's
+   material, outside the bearing seat, its angles compared modulo a turn
    (`checker.common.module.module_joint_stop`), every record readable
    (`LoadedArm.plan_problems()`), except problems another step owns (`owned_elsewhere`, by
    the problem's fields: a missing top-level field, or a missing frame_a, label, joint name or

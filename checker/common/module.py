@@ -52,6 +52,10 @@ DOC_MODULE = {
 DOC_BORE_R = 6.9
 DOC_RECESS_R = 8.0
 DOC_PAD_FACE_Z = 8.0
+# The stator's bearing seat (exo-joint.md part table: "bearing seat r 21.05"; the bearing r 15 to
+# 21, z -11 to -4): inside this radius the stator's top face (z -4) is the seat's bore, no
+# material, so a joint stop standing there stands on nothing.
+DOC_SEAT_R = 21.05
 
 # The M3 socket head (ISO 4762, O5.5 x 3.0): "the M3 head (O5.5 x 3.0) seats here".
 M3_HEAD_R = 2.75
@@ -117,6 +121,7 @@ def module_joint_stop(m):
         agreeing within JOINT_STOP_AGREE_DEG (two that disagree are drawn as the widest reading,
         so a collision is never missed, and named);
       * 0 < arc < 360 deg: a block, not nothing and not a ring (which would leave no travel);
+        angles are compared modulo a turn (a centre written a turn round is the same block);
       * finite radii with r_out > r_in >= the fused rotor top's disk (DOC_MODULE fused_top
         disk_r, 18 mm): the rotor's top turns inside the stator's block, and the model exempts
         that pair as the bearing seat, so a block reaching inside it would cut the rotor
@@ -124,8 +129,10 @@ def module_joint_stop(m):
       * a z range of two finite numbers, z0 < z1;
       * on the stator: its foot within checker.common.material.FLUSH_TOL_MM of the stator's
         top face (DOC_MODULE stator_z) or below it while the block rises above it, over a
-        footprint inside the stator's radius of at least material.CONTACT_MIN_MM2: a block that
-        floats, or stands outside the stator, holds nothing.
+        footprint on the stator's material of at least material.CONTACT_MIN_MM2: the top face's
+        ring between the bearing seat (DOC_SEAT_R) and the stator's radius. A block that
+        floats, stands outside the stator or stands in the bearing bore holds nothing (EXO-880:
+        a block at r 19.5 to 21.04 passed all five rules).
     `shape` ('plain', 'strong', ...) is the planner's word: kept, never judged."""
     rec = m.get('joint_stop') if isinstance(m, dict) else None
     if rec is None:
@@ -148,7 +155,7 @@ def module_joint_stop(m):
         lo, hi = v['centre_deg'] - v['arc_deg'] / 2.0, v['centre_deg'] + v['arc_deg'] / 2.0
     problems = []
     if by_ends and by_arc:
-        off_c = abs((lo + hi) / 2.0 - v['centre_deg'])
+        off_c = abs(_wrap180((lo + hi) / 2.0 - v['centre_deg']))     # modulo a turn
         off_a = abs((hi - lo) - v['arc_deg'])
         if max(off_c, off_a) > JOINT_STOP_AGREE_DEG:
             problems.append('centre_deg %.6g and arc_deg %.6g declare %.6g to %.6g deg, lo_deg '
@@ -186,17 +193,30 @@ def module_joint_stop(m):
 
 
 def _off_the_stator(lo, hi, r_in, r_out, z0, z1):
-    """None when the block stands on the stator (module_joint_stop), else why not."""
+    """None when the block stands on the stator's material (module_joint_stop), else why not:
+    its foot on the top face's ring from the bearing seat (DOC_SEAT_R) to the stator's radius,
+    at least CONTACT_MIN_MM2."""
     from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM    # material imports this module
     top, r_st = DOC_MODULE['stator_z'][1], DOC_MODULE['stator_r']
     if not (z0 <= top + FLUSH_TOL_MM and z1 > top):
         return ('its foot at z %.6g mm is off the stator\'s top face z %.6g (the block floats '
                 'or sinks into the stator)' % (z0, top))
-    foot = math.pi * (min(r_out, r_st) ** 2 - min(r_in, r_st) ** 2) * (hi - lo) / 360.0
+    foot = math.pi * (_on_ring(r_out) ** 2 - _on_ring(r_in) ** 2) * (hi - lo) / 360.0
     if foot < CONTACT_MIN_MM2:
-        return ('its foot on the stator (inside r %.6g) is %.3g mm2, under %.3g: the block '
-                'stands off the stator' % (r_st, foot, CONTACT_MIN_MM2))
+        return ('its foot on the stator\'s material (r %.6g to %.6g, outside the bearing seat) '
+                'is %.3g mm2, under %.3g: the block stands off the stator' % (
+                    DOC_SEAT_R, r_st, foot, CONTACT_MIN_MM2))
     return None
+
+
+def _on_ring(r):
+    """r clamped to the stator top face's material ring [DOC_SEAT_R, stator_r]."""
+    return min(max(r, DOC_SEAT_R), DOC_MODULE['stator_r'])
+
+
+def _wrap180(a):
+    """An angle (deg) wrapped into [-180, 180)."""
+    return (a + 180.0) % 360.0 - 180.0
 
 
 def joint_stop_volume_mm3(block):

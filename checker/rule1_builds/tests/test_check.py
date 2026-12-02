@@ -718,6 +718,18 @@ class SharedRequests(RuleOneTest):
         d['modules'][2]['joint_stop']['arc_deg'] = 20.0
         self.assertPasses(judge(d))
 
+    def test_R1_66_a_joint_stop_off_the_stator_material_or_a_turn_round(self):
+        # Codex EXO-877 items 3 and 6: the round 4 iiwa's A2 joint stop inside the bearing
+        # seat (r 19.5 to 21.04) stands on nothing; its centre written 360 deg round is the same
+        # block (it was `R1 plan record invalid`)
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        self.assertPasses(judge(d))
+        d['modules'][1]['joint_stop'].update(r_in=19.5, r_out=21.04)
+        self.assertFailsWith(judge(d), INVALID, 'module 2 (A2) joint_stop', 'bearing seat')
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['centre_deg'] -= 360.0
+        self.assertPasses(judge(d))
+
     def test_owned_elsewhere_by_fields(self):
         d = stored_dump('yam')
         del d['links'][0]['frame_a']                    # step 9's, not step 5's

@@ -902,6 +902,20 @@ class PerJointStops(unittest.TestCase):
         self.assertEqual(sorted(m for m, c in failing(r)), ['A2', 'A4', 'A6'])
         self.assertEqual(set(c for _m, c in failing(r)), set([OVERTRAVEL]))
 
+    def test_R3_51_a_joint_stop_in_the_bearing_seat_holds_nothing(self):
+        # Codex EXO-877 item 3 (st_stops.py): A2's joint stop at r 19.5 to 21.04 stands in the
+        # bearing seat (r 21.05), on no stator material; it passed 3a
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop'].update(r_in=19.5, r_out=21.04)
+        d['links'][1]['stop_block'].update(r_in=20.0, r_out=21.04)
+        r = judge(arm_of(d, 'kuka_iiwa14'))
+        self.assertEqual(failing(r), [('A2', NOT_SOLID)])
+        self.assertIn('stands off the stator', reason(r, 'A2').text)
+        # its centre written 360 deg round is the same block (Codex item 6: it failed 3a)
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['centre_deg'] -= 360.0
+        self.assertEqual(judge(arm_of(d, 'kuka_iiwa14')).verdict, PASS)
+
 
 if __name__ == '__main__':
     unittest.main()

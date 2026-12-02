@@ -56,13 +56,18 @@ STEP 1, THE PLAN. In this order: the dump's urdf_sha256 must match the URDF (els
 value 0); no malformed frame, sign or record (`arm.plan_problems()`, else NOT CHECKED
 `R4 not checked: the plan has malformed fields`); no module beyond the robot joints (else NOT
 CHECKED `R4 not checked: a module is not a robot joint`); no joint whose stops overlap all the
-way round (else FAIL `R4 a joint cannot move`, value 0); every joint a revolute or continuous
+way round, engaged or with their solids overlapping under the engagement minimum (common.stops
+`solids_overlap_all_round`; else FAIL `R4 a joint cannot move`, value 0); every joint a
+revolute or continuous
 URDF joint with limits (else NOT CHECKED `R4 not checked: a joint the rule cannot turn`).
 
 THE DEVICE (`device.py`). Joint j moves in the interval S_j its shared stop row gives
-(checker.common.stops, `travel_state`): HELD, the measured travel `held_travel_deg`; FREE, NOT
-SOLID, DETACHED or NOT ENGAGED, every angle (nothing holds it; a stop solid stays in the
-collision model). The axis sign is the measured one, the same for the stop travel and the
+(checker.common.stops, `travel_state`): HELD, the measured travel `held_travel_deg`; NOT
+ENGAGED with the two blocks' solids overlapping by more than the collision tolerance radially
+and axially (`solids_meet`), only their free arc (`contacts_deg`; the stop pair is exempt from
+the collision model, so the solids are measured here; EXO-880); FREE, NOT SOLID, DETACHED or
+NOT ENGAGED otherwise, every angle (nothing holds it; a stop solid stays in the collision
+model). The axis sign is the measured one, the same for the stop travel and the
 kinematics. The device's flange is F(theta) = B_n(theta) F_0: B_n the last body by the plan's
 own product of exponentials, F_0 = T(0) the robot flange's home frame (the corpus `flange_link`,
 null: the tip link; `flange_from_tip` is the same fixed transform, tested on all 30 arms). The
@@ -240,6 +245,9 @@ proxies, overlaps under 0.1 mm and contacts shorter than RESOLUTION_MM of travel
 - Home: the nearest free shape is the first on seeded rings, nearest to HOME_STEP_DEG.
 - Moves: straight from the ROADMAP_TRIES nearest reached witnesses, then home.
 - A partial robot model (YAM without its gripper mesh) counts as a model; its gap is reported.
+- A stop under the engagement minimum whose solids still overlap limits the joint to its free
+  arc, and jams it when they overlap all the way round (EXO-880: 0.99 mm engagement at every
+  angle passed 24 of 24).
 - The verdict reads the value, not the interval.
 
 ## Cost

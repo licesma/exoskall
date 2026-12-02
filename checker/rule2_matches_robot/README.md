@@ -96,7 +96,10 @@ module), `R2b stop is not a solid`, `R2b stop not attached`, `R2b stop does not 
 `R2b stop has no contact angle`. A revolute joint without URDF limits is judged by its stop
 like any other (the row's `stop_state`, EXO-733): a stop contact is a zero whatever the limits.
 The joint stop each link stop meets is the module's own (its `joint_stop` record, any arc and
-radii, EXO-736), the documented 15 deg block when it has none.
+radii, EXO-736), the documented 15 deg block when it has none; a record that is no block, or
+stands on no stator material (its foot on the top face's ring outside the bearing seat, r 21.05
+to 27, at least 1 mm2: `checker.common.module.module_joint_stop`), is no stop (`R2b stop is not a
+solid`); its angles are compared modulo a turn.
 
 **2c, gripper mount** (gripper_mount.py). With F the robot's flange at home from the URDF
 (`checker.common.flange.flange_frame`; the corpus `flange_from_tip` gives the same frame on all

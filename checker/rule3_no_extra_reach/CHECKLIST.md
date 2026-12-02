@@ -95,6 +95,7 @@ mutation run `fable_exo643/work/` (50 of 72 caught at 7051a5b), the issue texts 
 - **R3-48** (EXO-736) gen-v2 YAM, joint1's limits edited to +-175 with two 5 deg blocks and A5 (180 deg) with two 90 deg blocks: PASS, travel -175 to 175 and -90 to 90; a 4 deg stator block beside the 5 deg link block: FAIL `R3a overtravel past a URDF limit`.
 - **R3-49** (EXO-736) blocks of 200 and 170 deg: FAIL `R3a stops fill the circle`, named with the module's own arc.
 - **R3-50** (EXO-736) a real round 4 plan (iiwa 14 by the planner at 1da0e77, blocks of 15 and 60 deg, `checker/common/tests/fixtures/dumps_round4`): PASS; read as the fixed 15 deg block (its records removed), A2, A4 and A6 travel 285 deg against 240: FAIL `R3a overtravel past a URDF limit`.
+- **R3-51** (Codex EXO-877 items 3 and 6) the round 4 iiwa's A2 joint stop inside the bearing seat (r 19.5 to 21.04, its link stop r 20 to 21.04): it stands on no stator material (common.module, the ring from r 21.05 to 27), so nothing stops the joint: FAIL `R3a stop is not a solid` (was PASS); its centre written 360 deg round: the same block, PASS (was `R3a stop is not a solid`). PerJointStops.test_R3_51_a_joint_stop_in_the_bearing_seat_holds_nothing.
 
 Fable's other proposed tests (EXO-692) are folded into lines above: every failing joint in
 `reasons` and both limits on a no stop reason (R3-08), the numbers (R3-09), NOT_COVERED on a

@@ -38,6 +38,13 @@ What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 an
     window (gen-v3 `planner_stop_windows_deg`) is reported and compared (`planner_window_deg`,
     `planner_window_matches`), never used.
 
+Apart from the engagement (a load-bearing minimum), `solids_meet` says whether the two blocks
+overlap at all, radially and axially, by more than the collision tolerance
+(checker.common.collision.COLLISION_TOL_MM): the model exempts the pair (they are meant to touch),
+so where their solids meet the joint turns only within the free arc, and where they also fill
+the circle (`solids_overlap_all_round`) it cannot turn at all, engaged or not (EXO-880: blocks
+engaging 0.99 mm and overlapping at every angle counted as a free joint in rule 4).
+
 Each row's `travel_state` names what the stop does to a joint judged against its limits
 (TRAVEL_STATES: a revolute joint without <limit> is LIMITS_UNKNOWN before anything else), and
 `stop_state` what the stop alone does, measured on every turning joint whatever its limits
@@ -55,6 +62,7 @@ engagement tolerance, one gating (`travel_state`, `held_travel_deg`).
 """
 import math
 
+from .collision import COLLISION_TOL_MM
 from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM, stacked_contact
 from .module import DOC_MODULE
 from .transforms import wrap180
@@ -70,6 +78,9 @@ STOP_ENGAGE_MIN_MM = 1.0      # a stop ENGAGES when the two blocks overlap by at
                               # a block ending at r 20.5 misses the joint stop at r 21.05)
 ENGAGE_TOL_MM = 1e-9          # ... less this, the rounding of the subtraction (Fable EXO-688:
                               # z [-1.4, 0] overlapped 0.9999999999999999 mm and failed)
+SOLIDS_MEET_MM = COLLISION_TOL_MM   # the two blocks' solids meet when they overlap by more than
+                              # this radially and axially, whatever the engagement: the
+                              # overlap every collision of the checker counts (0.1 mm)
 
 # What a joint's stop does, one state per row (`travel_state`), in the order they are decided:
 NOT_A_CORPUS_JOINT = 'not a corpus joint'   # module beyond the corpus arm joints, or a corpus
@@ -366,6 +377,8 @@ def joint_stops(model, urdf):
       stop_volume_mm3, attachment_mm {'gap', 'contact_mm2'} or None, attached,
       engagement_mm {'radial', 'axial'} or None,
       engaged (solid, attached, both overlaps at least STOP_ENGAGE_MIN_MM),
+      solids_meet (both blocks solids whose overlaps both exceed SOLIDS_MEET_MM, engaged or
+      not), solids_overlap_all_round (they meet and leave no free arc: the joint cannot turn),
       free_arc_deg [start, end] or None (the turn it was placed on: `turn`), turns_in_range
       (every turn of the free arc overlapping the URDF range: more than one is ambiguous),
       contacts_deg [down, up] or None (no free arc), contacts_measured_from_deg,
@@ -404,7 +417,8 @@ def stop_row(model, urdf, i):
            'carrier_placement': how if sb else None, 'rotor_turn_deg': turn,
            'stop_block': sb, 'stop_problem': None, 'stop_volume_mm3': None,
            'attachment_mm': None, 'attached': False,
-           'engagement_mm': None, 'engaged': False, 'free_arc_deg': None, 'turn': None,
+           'engagement_mm': None, 'engaged': False, 'solids_meet': False,
+           'solids_overlap_all_round': False, 'free_arc_deg': None, 'turn': None,
            'turns_in_range': None, 'contacts_deg': None, 'contacts_measured_from_deg': None,
            'sign': sign, 'sign_source': model.axis_sign_source[i], 'declared_sign': declared,
            'sign_matches_declared': _finite(declared) == float(sign)}
@@ -452,6 +466,9 @@ def measure_block(row, model, L, sb, lo, hi):
     row['engagement_mm'] = {'radial': rad, 'axial': axl}
     row['engaged'] = (row['stop_problem'] is None and row['attached'] and engages(rad, axl))
     row.update(travel(sb_m, row['sign'], js, lo, hi))
+    row['solids_meet'] = (stop_block_problem(sb) is None and rad > SOLIDS_MEET_MM and
+                          axl > SOLIDS_MEET_MM)
+    row['solids_overlap_all_round'] = row['solids_meet'] and row['free_arc_deg'] is None
     win = row.get('planner_window_deg')
     if win is not None and row['contacts_deg'] is not None:
         dn, up = row['contacts_deg']

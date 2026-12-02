@@ -6,6 +6,10 @@ planned, signed by measurement against the URDF, URDF angles). Each joint's inte
 its shared stop row (`arm.stops()`, checker.common.stops; one gating, `travel_state`, and the one
 measured axis sign used by both the stop travel and the kinematics):
   HELD                                   the stop holds it: the measured travel (held_travel_deg)
+  NOT ENGAGED, the solids meeting        under the engagement minimum, yet the two blocks' solids
+                                         overlap (the row's `solids_meet`): the joint turns only
+                                         within their free arc (contacts_deg), and not at all when
+                                         they overlap all the way round (`jammed`; EXO-880)
   FREE, NOT SOLID, DETACHED, NOT ENGAGED nothing holds it: it turns without end (the stop's
                                          solid, if any, stays in the collision model)
   BLOCKED                                the stops overlap all the way round: no travel (`jammed`)
@@ -30,12 +34,25 @@ HELD_STATES = (S.HELD,)
 UNHELD_STATES = (S.FREE, S.NOT_SOLID, S.DETACHED, S.NOT_ENGAGED)   # the joint turns freely
 
 
+def jammed(row):
+    """Can the joint not turn at all: its stops overlap all the way round (BLOCKED), or their
+    solids do, engaged or not (the stop pair is exempt from collisions, so nothing else would
+    see it)?"""
+    return row['travel_state'] == S.BLOCKED or (row['travel_state'] == S.NOT_ENGAGED and
+                                                row['solids_overlap_all_round'])
+
+
 def interval_of(row):
     """A joint's interval from its stop row (module docstring): an Interval, or None for a
-    joint whose stops overlap all the way round (BLOCKED). Other states never reach here
-    (check.py's step 1 names them)."""
+    joint that cannot turn (`jammed`). Other states never reach here (check.py's step 1 names
+    them)."""
+    if jammed(row):
+        return None
     if row['travel_state'] in HELD_STATES:
         a, b = row['held_travel_deg']
+        return Interval.of(a, b)
+    if row['travel_state'] == S.NOT_ENGAGED and row['solids_meet']:
+        a, b = row['contacts_deg']
         return Interval.of(a, b)
     if row['travel_state'] in UNHELD_STATES:
         return Interval.turn()

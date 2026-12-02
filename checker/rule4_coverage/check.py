@@ -29,7 +29,7 @@ from ..common.arm import URDF_MATCHES
 from ..common.results import FAIL, NOT_CHECKED, PASS, Reason, RuleResult
 from .contacts import Contacts
 from .covered import COLLIDING, COVERED, PROVEN, UNRESOLVED, Covered
-from .device import Device
+from .device import Device, jammed
 from .estimate import PASS_SLACK, estimate
 from .information import report
 from .reach import Roadmap, find_home, travel_from_home, witness_box
@@ -142,7 +142,8 @@ PLACEHOLDER = 'R4 not checked: placeholder URDF limits'
 
 REASONS = {
     NO_MODULE: 'FAIL, 0: a corpus arm joint has no module (fewer modules than robot joints)',
-    JAMMED: 'FAIL, 0: a joint whose stops overlap all the way round has no travel',
+    JAMMED: 'FAIL, 0: a joint whose stops overlap all the way round has no travel (engaged, '
+        'or their solids overlapping under the engagement minimum)',
     OUTSIDE_LIMITS: 'FAIL, 0: a joint\'s stop interval never meets its URDF limits, so no '
         'device shape is one the robot can take',
     NO_FREE_HOME: 'FAIL, 0: the device collides at the URDF zero and at every shape tried '
@@ -228,10 +229,16 @@ def validate_plan(arm):
         return _stop(NOT_CHECKED, EXTRA_MODULE, 'the plan has %d modules for %d robot joints'
                      % (n, len(names)))
     rows = arm.stops()
-    jammed = [r['joint'] for r in rows if r['travel_state'] == S.BLOCKED]
-    if jammed:
-        return _stop(FAIL, JAMMED, 'the stops of %s overlap all the way round: no travel'
-                     % ', '.join(jammed), {'joints_without_travel': len(jammed)}, zero=True)
+    stuck = [r for r in rows if jammed(r)]
+    if stuck:
+        return _stop(FAIL, JAMMED, 'the stops of %s overlap all the way round: no travel%s'
+                     % (', '.join(r['joint'] for r in stuck), ''.join(
+                         ' (%s: their solids overlap %.3f mm radially and %.3f mm axially at '
+                         'every angle, under the %.1f mm engagement)'
+                         % (r['joint'], r['engagement_mm']['radial'],
+                            r['engagement_mm']['axial'], S.STOP_ENGAGE_MIN_MM)
+                         for r in stuck if r['travel_state'] != S.BLOCKED)),
+                     {'joints_without_travel': len(stuck)}, zero=True)
     odd = ['%s (%s)' % (r['joint'] or r['module'], r['travel_state']) for r in rows
            if r['travel_state'] in (S.NOT_A_CORPUS_JOINT, S.UNSUPPORTED_MOTION,
                                     S.LIMITS_UNKNOWN)]

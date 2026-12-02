@@ -98,3 +98,4 @@ mutate.py, child*.md). One line per distinct fault; both reviewers' versions are
 
 - **R1-64** gen-v0 YAM judged with a run record whose planner process exited -9 (LoadedArm.returncode, read from `<arm>.run.json`): FAIL `R1 plan not returned` (a dead run was seen only through the interim test before). Exit 0 or no record: PASS.
 - **R1-65** gen-v2 YAM, module 3's own joint stop declared 30 deg and drawn 20 (EXO-736): FAIL `R1 plan record invalid`, selected on the problem's fields (checker.common.validate.Problem) where a regex read the sentence; the same record at 20 deg passes.
+- **R1-66** (Codex EXO-877 items 3 and 6) the round 4 iiwa's A2 joint stop inside the bearing seat (r 19.5 to 21.04): FAIL `R1 plan record invalid` (it stands on no stator material, common.module); its centre written 360 deg round: PASS (angles compared modulo a turn; was `R1 plan record invalid`). SharedRequests.test_R1_66_a_joint_stop_off_the_stator_material_or_a_turn_round.

@@ -61,6 +61,7 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out
 - **R4-31** The stop-only bound (Fable EXO-603): information beside the verdict (UR5e 0.937, UR10e 0.933, xArm6 0.940, ARX L5 0.947, UR3e 0.960, WX250s 0.963, VX300s 0.967, FR3 and Rizon4 0.997, Koch 0.807, the rest 1.000; Fable's own branch search may miss a branch). F597/stoponly.py, out/stoponly.log. scorer-3 `stops_only_bound`.
 - **R4-32** When coverage is not evaluated, scorer-2's reason said "under 95 percent" (Codex EXO-581). Use `R4 not evaluated`.
 - **R4-33** All six gen-v0 rule 4 passes came from runs that failed rule 1 (Codex EXO-579). Provenance is rule 1's information; rule 4 stays independent of it.
+- **R4-34** (Codex EXO-877 item 4, st_jam_both.py) the round 4 iiwa's A2 link stop widened to 350 deg at r 22.04: it engages 0.99 mm (rules 2 and 3 fail it) and its solid overlaps the joint stop at every angle (59.6 mm3 at the least); the stop pair is exempt from collisions, so rule 4 counted a free joint and PASSED 24 of 24. Must: FAIL `R4 a joint cannot move`, value 0 (common.stops `solids_overlap_all_round`, measured apart from the engagement); solids overlapping by 0.45 mm with a free arc turn only within it; 0.05 mm (under the collision tolerance) is no overlap. Findings.test_R4_34_stop_solids_overlapping_at_every_angle_jam.
 
 ## Open (owner)
 

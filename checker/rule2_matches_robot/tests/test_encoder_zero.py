@@ -163,6 +163,29 @@ class StopMeasured(unittest.TestCase):
         self.assertTrue(starts(r, NO_REFERENCE, 'A1 '), codes(r))
         self.assertNotIn('relabelled', str(joint_row(r, 'A1')['zero_reference']))
 
+    def test_R2_51_a_joint_stop_in_the_bearing_seat_is_no_stop(self):
+        # Codex EXO-877 item 3 (st_stops.py): the round 4 iiwa's A2 joint stop at r 19.5 to
+        # 21.04, inside the bearing seat (r 21.05), its link stop at r 20 to 21.04: it engages
+        # 1.04 mm and stands on nothing; rule 2 passed it
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        self.assertEqual(checked(d).numbers['joints_with_zero_reference'], 7)
+        d['modules'][1]['joint_stop'].update(r_in=19.5, r_out=21.04)
+        d['links'][1]['stop_block'].update(r_in=20.0, r_out=21.04)
+        r = checked(d)
+        self.assertTrue(starts(r, NOT_SOLID, 'A2 '))
+        self.assertIn('stands off the stator', texts(r, NOT_SOLID)[0])
+        self.assertEqual(r.numbers['joints_with_zero_reference'], 6)
+        self.assertEqual(r.verdict, 'fail')
+
+    def test_R2_52_a_joint_stop_centre_a_turn_round(self):
+        # Codex EXO-877 item 6 (states.py wrapped): the same block, its centre written 360 deg
+        # round, failed 2b; angles are compared modulo a turn
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['centre_deg'] -= 360.0
+        r = checked(d)
+        self.assertEqual(r.numbers['joints_with_zero_reference'], 7)
+        self.assertNotIn(NOT_SOLID, codes(r))
+
     def test_engagement_either_side_of_one_millimetre(self):
         for r_out, ok in ((22.05, True), (22.04, False)):         # joint stop from r 21.05
             d = stored_dump('yam')

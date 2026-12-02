@@ -494,6 +494,33 @@ class Findings(unittest.TestCase):
         self.assertEqual(r.numbers['covered_share'], 0.0)
         self.assertNotIn('95', r.reasons[0].text)
 
+    def test_R4_34_stop_solids_overlapping_at_every_angle_jam(self):
+        # Codex EXO-877 item 4 (st_jam_both.py): the round 4 iiwa's A2 link stop widened to 350
+        # deg and r 22.04: it engages 0.99 mm (rules 2 and 3 fail it) and its solid overlaps
+        # the joint stop at every angle; rule 4 counted a free joint and passed 24 of 24
+        def edited(**sb):
+            d = stored_dump('kuka_iiwa14', 'round-4')
+            d['links'][1]['stop_block'].update(sb)
+            return arm_of(d, 'kuka_iiwa14', robot_meshes=mesh_dir('kuka_iiwa14'))
+        arm = edited(half_deg=175.0, r_out=22.04)
+        row = arm.stops()[1]
+        self.assertEqual(row['travel_state'], 'not engaged')
+        self.assertTrue(row['solids_overlap_all_round'])
+        r = check(arm, CHEAP)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [JAMMED]))
+        self.assertEqual(r.numbers['covered_share'], 0.0)
+        self.assertIn('0.990 mm radially', r.reasons[0].text)
+        # overlapping under the engagement, with a free arc: the joint turns only within it
+        arm = edited(r_out=21.5)                                   # 0.45 mm radially
+        row = arm.stops()[1]
+        self.assertEqual((row['travel_state'], row['solids_meet']), ('not engaged', True))
+        iv = Device(arm).stops[1]
+        self.assertFalse(iv.free)
+        self.assertEqual([iv.lo, iv.hi], row['contacts_deg'])
+        arm = edited(r_out=21.1)                                   # 0.05 mm: under the 0.1 mm
+        self.assertFalse(arm.stops()[1]['solids_meet'])            # collision tolerance
+        self.assertTrue(Device(arm).stops[1].free)
+
     def test_R4_33_planner_claims_and_rule_1_are_not_read(self):
         a = cheap_check('piper')
         d = stored_dump('piper')
