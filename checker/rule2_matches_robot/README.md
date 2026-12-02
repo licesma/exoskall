@@ -15,17 +15,19 @@ the URDF.")
   declared) or an index notch on the planned part for a joint with no stop. A stop record that
   does not engage does not count. The four rotor positions 90 deg apart are information.
 - 2c: a real body on the last joint's rotor (not a declared frame) whose mount face is at the
-  robot's tool flange (corpus `flange_link`, the tip link where it is null; one definition for
-  robot and device and every generator version): position, orientation, out of the arm, the
-  tool side free.
-- A blank mount face where the corpus names a `flange_pattern` FAILS (`R2c flange pattern not
-  drilled`): the mount exists so the robot's real gripper bolts on. Where the corpus names no
-  pattern a blank face passes, stated under "not checked".
-- The locating pin is judged where the corpus gives its direction (`flange_pin_direction`, read
-  from the maker drawings on all seven patterned arms since e3496e2, EXO-822, EXO-842): a pin
-  hole at the flange origin plus 25 mm along it, 6.0 to 6.2 mm across, in material; the bolt
-  holes are counted from `flange_bolt_count` and placed from the pin. Where the corpus direction
-  is null, the pin is stated under "not checked".
+  robot's tool face: position, orientation, out of the arm, the tool side free. Since EXO-965
+  (owner's ask via the coordinator, 2026-12-02) the face is the corpus `tool_interface` face
+  frame (EXO-917), where the real gripper bolts on (43, 42.8 and 44 mm from the flange link on
+  WidowX, ViperX and Z1); the flange (`flange_link`) only where the corpus records no interface.
+  Coverage (rule 4) stays measured at `flange_link`.
+- The interface is reproduced part by part: every recorded hole at its place, sized for its
+  thread, the register, the pin, the face diameter, radial holes on a hub. A part of low or
+  null confidence, or an interface the corpus cannot give (Jaco2), is NOT CHECKED for that part,
+  never a silent pass. A blank mount face where the corpus records holes FAILS (`R2c flange
+  pattern not drilled`). The ISO 9409-1 fields (`flange_pattern`, `flange_pin_direction`, the
+  bolt circle, count and thread, EXO-822, EXO-842) are kept and must agree with the interface.
+  Before EXO-965 the pin and holes were placed from `flange_pin_direction` and the corpus ISO
+  numbers (iso9409.py, removed).
 - OpenMANIPULATOR-X (its outward sense cannot be read): 2c orientation is NOT CHECKED, and no
   independent failure is hidden by it.
 - A version that plans no end link fails 2c (and 2b on the last joint). A planned end link that
@@ -403,6 +405,17 @@ the module record and URDF hash judged here, a notch on any planned part.
 
 Since e3496e2 the corpus carries `flange_pin_direction` on all seven patterned arms (UR3e,
 UR5e, UR10e: flange -z, tool0 -y, at the tool connector; Panda, FR3: link8 +x; iiwa 7, 14:
-flange -x) and `flange_bolt_count` (Franka 4, iiwa 7). Rule 2 reads them (2c pattern and pin
-rows above). Parity after the change: every stored plan that drills a pattern now FAILS 2c on
+flange -x) and `flange_bolt_count` (Franka 4, iiwa 7). Rule 2 read them until EXO-965; it now
+reads the pin and holes from `tool_interface` and keeps these fields only to check that they
+agree with it. Parity after that change: every stored plan that drills a pattern FAILS 2c on
 the pin (gen-v3 UR5e and iiwa 14 were PASS); the generator is to drill it at the corpus place.
+
+## The tool interface (EXO-917, EXO-965): parity
+
+`checker/parity.py --rules 1,2,3,5` before and after EXO-965 (all 39 stored card pairs): every
+gen-v0 cell the same (no end link). 2c PASS to FAIL on blank faces where the corpus records an
+interface: gen-v2 and gen-v3 YAM (radial screws, hex hub), gen-v3 SO-101 (horn screws, horn
+boss), gen-v3 ViperX and WidowX (also their face, 42.8 and 43 mm behind ee_arm_link where
+gen-v3 built it); still FAIL with parts added: gen-v2 Panda, gen-v3 UR5e and iiwa 14 (no 31.5 mm
+recess, a 52 mm face against 63), gen-v2 SO-101. Rule 5 (EXO-965): gen-v3 UR5e and iiwa 14
+fail their M6 insert walls (2.1 mm, the insert maker's 3.3).

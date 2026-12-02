@@ -257,6 +257,11 @@ classifier over the parity log, nothing else):
 `scorer3.py` maps the renamed codes back (CODE_MAP) and reads a stored "no plan" FAIL as not
 checked (rules 2 to 5 cannot judge a missing plan; rule 1 fails it).
 
+EXO-965 (`parity.py --rules 1,2,3,5`, before and after): rule 5 moves on two stored plans only,
+gen-v3 UR5e and iiwa 14, PASS to FAIL `R5 insert wall too thin`: their M6 insert bores (8.1 mm)
+are walled 2.1 mm, over the 2 mm rule and under the insert maker's 3.3 mm (CNC Kitchen); the
+round 4 iiwa fixture likewise. Every other rule 5 cell is unchanged.
+
 ## Tests
 
 `tests/test_check.py`: one test per CHECKLIST line (R5-01 to R5-46) plus the interface, each
