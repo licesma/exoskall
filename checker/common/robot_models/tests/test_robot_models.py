@@ -32,6 +32,7 @@ LEFT_OUT = {
     'xarm7': ([], []),
     'kinova_gen3': ([], []),
     'franka_fr3': ([], []),
+    'piper': ([], ['gripper_base.STL']),
 }
 # Panda at a pose where only panda_link5 x panda_link7 meet (EXO-818 sample 3 of 2,000, seed 1)
 PANDA_LINK5_X_LINK7_DEG = [-18.1318, 44.7515, -90.0526, -13.4128, 133.2764, 5.6049, -157.5549]
@@ -76,7 +77,7 @@ class VendoredFiles(unittest.TestCase):
     def test_mesh_dir(self):
         self.assertEqual(mesh_dir('yam'), os.path.join(HERE, 'yam'))
         self.assertEqual(sorted(k for k in os.listdir(HERE) if mesh_dir(k)), sorted(VENDORED))
-        self.assertIsNone(mesh_dir('piper'))                    # an arm without a model
+        self.assertIsNone(mesh_dir('sawyer'))       # its model is its URDF's primitives
         self.assertIsNone(mesh_dir('tests'))
 
 
