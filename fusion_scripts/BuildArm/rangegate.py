@@ -962,7 +962,11 @@ def range_repair(make, slides, rep=None, step=5.0, slide_max=None):
 COV_SAMPLES = 600          # joint configurations for a plan's reported coverage
 COV_SCREEN = 200           # the same stream's first configurations, to screen alternatives
 COV_SEED = 578
-COV_SLIDES = (-60.0, -30.0, 30.0, 60.0)   # mm, one module at a time
+COV_SLIDES = (-120.0, -90.0, -60.0, -30.0, 30.0, 60.0, 90.0, 120.0)   # mm, one module (or
+                           # its parallel run) at a time; EXO-672: up to 120 so a module can
+                           # cross to the other side of its neighbours (SO-101's A2 from +42 to
+                           # -60 mm: the planner's device coverage 0.855 -> 0.910, the middle
+                           # slides refuse link_A12)
 COV_MODULES = 3            # the modules most often named in contacts are tried
 COV_ROUNDS = 3
 COV_GAIN_MIN = 0.005       # a move must raise the screened coverage by this much
