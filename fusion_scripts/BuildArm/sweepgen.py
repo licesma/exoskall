@@ -3716,7 +3716,8 @@ ISO9409 = {31.5: (4, 5, 5.0), 40.0: (4, 6, 6.0), 50.0: (4, 6, 6.0), 63.0: (4, 6,
 # EXO-916 4: thread -> (bore, hole depth, least wall), mm, of a standard heat-set insert
 # (CNC Kitchen's insert sheet, standard lengths 3.0, 5.7, 8.1, 9.5, 12.7 mm; the M6 bore 8.1 and
 # its 13.7 x 3.3 the checker's and Codex EXO-912's; the walls scaled from M6's 3.3 / 8.1).
-# Provisional until a printed test piece; a thread not here is not drilled, and said.
+# Provisional until a printed test piece; a thread not here is not drilled, and said. A wall is
+# never under HOLE_FLAT_RING (the project's 2.0 mm seating ring: Z1's M3 at 1.67 failed rule 5).
 INSERTS = {2: (3.2, 4.0, 1.3), 3: (4.0, 6.7, 1.6), 4: (5.6, 9.1, 2.3), 5: (6.4, 10.5, 2.6),
            6: (8.1, 13.7, 3.3)}
 INSERT_BORE_R = dict((d_, v_[0] / 2.0) for d_, v_ in INSERTS.items())
@@ -4210,6 +4211,7 @@ def interface_in_a(spec, iface, RA, R_face, loc):
             holes.append((hx, hy, plain_d / 2.0, None, g.HOLE_FLAT_RING, plain_depth))
         else:
             bore, depth, wall = INSERTS[th]
+            wall = max(wall, g.HOLE_FLAT_RING)      # never under the seating ring rule
             holes.append((hx, hy, bore / 2.0, th, wall, depth))
     pin = None
     if iface['pin']:
@@ -4334,24 +4336,28 @@ def two_piece_layout(holes, pin, reg, face_z, face_r=None):
     pocket_r = cb + HEAD_POCKET_CLEAR
     ins_bore, ins_depth, ins_wall = INSERTS[CUP_INSERT_D]
     screws = None
-    for rs in CUP_SCREW_RADII:
-        if rs + cb + g.HOLE_FLAT_RING > R + 1e-9:
-            continue
-        for k in range(int(round(90.0 / CUP_SCREW_STEP_DEG))):
-            a0 = 45.0 + CUP_SCREW_STEP_DEG * ((k + 1) // 2) * (1 if k % 2 else -1)
-            cand = [(rs * math.cos(math.radians(a0 + 90.0 * m)),
-                     rs * math.sin(math.radians(a0 + 90.0 * m))) for m in range(4)]
-            if all(math.hypot(sx - fx, sy - fy) >= cb + fr - 1e-9
-                   for sx, sy in cand for fx, fy, fr in keep) and all(
-                    math.hypot(sx - rx, sy - ry) >= max(cb, ins_bore / 2.0 + ins_wall)
-                    + pocket_r - 1e-9 for sx, sy in cand for rx, ry in rot):
-                screws = cand
+    for count in (4, 3):              # three at 120 deg where four at 90 cannot (a 60 deg pattern)
+        for rs in CUP_SCREW_RADII:
+            if rs + cb + g.HOLE_FLAT_RING > R + 1e-9:
+                continue
+            sp_ = 360.0 / count
+            for k in range(int(round(sp_ / CUP_SCREW_STEP_DEG))):
+                a0 = sp_ / 2.0 + CUP_SCREW_STEP_DEG * ((k + 1) // 2) * (1 if k % 2 else -1)
+                cand = [(rs * math.cos(math.radians(a0 + sp_ * m)),
+                         rs * math.sin(math.radians(a0 + sp_ * m))) for m in range(count)]
+                if all(math.hypot(sx - fx, sy - fy) >= cb + fr - 1e-9
+                       for sx, sy in cand for fx, fy, fr in keep) and all(
+                        math.hypot(sx - rx, sy - ry) >= max(cb, ins_bore / 2.0 + ins_wall)
+                        + pocket_r - 1e-9 for sx, sy in cand for rx, ry in rot):
+                    screws = cand
+                    break
+            if screws:
                 break
         if screws:
             break
     if screws is None:
-        raise ValueError('no place for the cup\'s four M3 screws clear of the interface and '
-                         'the rotor heads')
+        raise ValueError('no place for the cup\'s four (or three) M3 screws clear of the '
+                         'interface and the rotor heads')
     top = face_z
     if reg and reg['kind'] == 'recess' and reg.get('depth'):
         if all(math.hypot(sx - reg['x'], sy - reg['y']) + cb <= reg['r'] + 1e-9
@@ -4393,8 +4399,8 @@ def two_piece_layout(holes, pin, reg, face_z, face_r=None):
             'dowel': {'x': dowel[0], 'y': dowel[1], 'd': DOWEL_D, 'depth_each': DOWEL_DEPTH},
             'assembly': ['the end link\'s pad on the last rotor, its four rotor M3 x 18',
                          'the cup on the pad, clocked by the %.0f mm dowel' % DOWEL_D,
-                         'the cup\'s four M3 x %s through its floor into the pad\'s inserts'
-                         % ('%.0f' % std[-1] if std else '?'),
+                         'the cup\'s %d M3 x %s through its floor into the pad\'s inserts'
+                         % (len(screws), '%.0f' % std[-1] if std else '?'),
                          'the tool on the face: its register, its pin, its screws into the '
                          'cup\'s inserts']}
 
@@ -4409,6 +4415,7 @@ def _features_at(iface, deg):
                           g.HOLE_FLAT_RING, plain_depth))
         else:
             bore, depth, wall = INSERTS[th]
+            wall = max(wall, g.HOLE_FLAT_RING)
             holes.append((x * c - y * sn, x * sn + y * c, bore / 2.0, th, wall, depth))
     pin = None
     if iface['pin']:
