@@ -1,0 +1,2 @@
+| 5 | vx300s | FAILED | pass | pass (p/p/p) | FAIL | 3/6 | FAIL | pass | 5/5 | 1.000 | 0.943 | 0.774 | 0.746 | 0.970 | 983 | R3 over the 330 deg cap, under 360 |
+v1: FAILED, rule 4 0.923, 1+2(no end)+3a+5 True
