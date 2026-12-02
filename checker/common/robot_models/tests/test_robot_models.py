@@ -34,6 +34,7 @@ LEFT_OUT = {
     'franka_fr3': ([], []),
     'piper': ([], ['gripper_base.STL']),
     'kinova_jaco2': (['j2n6s300_link_6'], ['hand_3finger.STL']),
+    'flexiv_rizon4': ([], []),
 }
 # Panda at a pose where only panda_link5 x panda_link7 meet (EXO-818 sample 3 of 2,000, seed 1)
 PANDA_LINK5_X_LINK7_DEG = [-18.1318, 44.7515, -90.0526, -13.4128, 133.2764, 5.6049, -157.5549]
