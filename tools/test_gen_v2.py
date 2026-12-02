@@ -417,6 +417,19 @@ try:
 finally:
     g.STOP_ARC_FLOOR_DEG = _old
 
+# a plan is sized end to end with the per-joint stop fields (10a835c passed them to
+# sweep_route, which refused the keyword: every plan crashed and no fast test planned)
+_cp1 = os.path.join(REPO, 'arms', 'corpus.json')
+_sp1 = s.spec_from_entry(s.corpus_entry('kuka_iiwa14', _cp1), _cp1)
+try:
+    _p1 = s.plan_at(_sp1, {}, {})
+    _e1 = None
+except Exception as e_:
+    _p1, _e1 = None, '%s: %s' % (type(e_).__name__, e_)
+ok('EXO-672 cap: an arm with capped and narrowed stops is sized end to end by plan_at '
+   '(iiwa 14, joints of 340 and 350 deg)', _p1 is not None and _p1['stops']
+   and all('joint_stop_arc' in v for v in _p1['stops'].values()), _e1)
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,

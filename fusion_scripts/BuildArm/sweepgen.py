@@ -535,10 +535,13 @@ ROUTE_MEMO_MAX = 4096           # square routes kept per process (EXO-526: the s
 
 def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
-                landings=LANDINGS, plate_check=True, share=None, window=None):
+                landings=LANDINGS, plate_check=True, share=None, window=None,
+                joint_stop_arc=None, stop_r_out=None, joint_stop_r_out=None, stop_shape=None):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
     shallow copy of the same answer, or raises the same refusal (EXO-526). `window` (the
-    joint's travel the stop was sized for, EXO-608) does not change the route."""
+    joint's travel the stop was sized for, EXO-608), `joint_stop_arc` (the stator's block,
+    EXO-672) and the strong stop's outer radii and shape (EXO-672: the lug outside the pad,
+    which the range gate's proxies carry) do not change the route."""
     key = (tuple(tuple(round(v, 12) for v in r) for r in R_ab),
            tuple(round(v, 9) for v in t_ab), pad_r, width, thickness, web,
            stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
