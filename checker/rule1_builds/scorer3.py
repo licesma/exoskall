@@ -2,9 +2,21 @@
 v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
 builder keeps it in step with the names check() reports."""
 
-# checker reason code -> scorer-3 code, where the checker renames one (none: rule 1 reports
-# scorer-3's own codes)
-CODE_MAP = {}
+ONE_BODY_S3 = 'R1 link not one connected body'
+
+# checker reason code -> scorer-3 code. scorer-3 gave one code to every problem of a link's
+# body; the checker names each sub-check (README "Failure reasons").
+CODE_MAP = {
+    'R1 rescued by the adapter seed': 'R1 crash: first-joint seed (first_hint, EXO-524)',
+    'R1 plan not returned': 'R1 timeout',
+    'R1 URDF not verified': 'R1 plan made for another URDF',
+    'R1 centre line broken': ONE_BODY_S3,
+    'R1 sharp corner': ONE_BODY_S3,
+    'R1 section not the one swept': ONE_BODY_S3,
+    'R1 plate not seated': ONE_BODY_S3,
+    'R1 link runs into its own module': ONE_BODY_S3,
+    'R1 part dimensions differ from the doc': ONE_BODY_S3,
+}
 
 
 def stored_verdict(v0, v1):

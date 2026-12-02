@@ -1,0 +1,92 @@
+00 SURVIVED check.py     CONNECT_TOL_MM 1e-3 -> 1e-2
+01 killed   check.py     CONNECT_TOL_MM 1e-3 -> 0.4   [FAIL: test_arc_point_off_its_radius]
+02 SURVIVED check.py     TANGENT_TOL_DEG 0.5 -> 5
+03 SURVIVED check.py     TANGENT_TOL_DEG 0.5 -> 89
+04 SURVIVED check.py     SECTION_TOL_DEG 0.1 -> 1
+05 SURVIVED check.py     SECTION_TOL_DEG 0.1 -> 29
+06 SURVIVED check.py     CONNECT_OVERLAP_MM 0.5 -> 0.05
+07 killed   check.py     CONNECT_OVERLAP_MM 0.5 -> 3   [FAIL: test_R1_35_claims_are_not_read]
+08 killed   check.py     CONNECT_OVERLAP_MM 0.5 -> 6   [FAIL: test_R1_35_claims_are_not_read]
+09 SURVIVED check.py     FRAME_TOL 1e-6 -> 0.1
+10 SURVIVED check.py     FRAME_TOL 1e-6 -> 1.9
+11 SURVIVED check.py     PLATE_SEAT_TOL_MM 0.1 -> 0.9
+12 killed   check.py     PLATE_SEAT_TOL_MM 0.1 -> 2   [FAIL: test_plate_1_mm_below_the_stator]
+13 killed   check.py     step 1: status not read   [FAIL: test_still_running_is_no_plan]
+14 SURVIVED check.py     step 1: modules not read
+15 killed   check.py     step 1: link list not read   [FAIL: test_modules_without_a_link_list_is_no_plan]
+16 killed   check.py     step 1: URDF mismatch not reported   [FAIL: test_R1_28_plan_made_for_another_urdf]
+17 killed   check.py     step 2: rescue not reported   [FAIL: test_R1_42_seed_crash_counted_once]
+18 killed   check.py     step 2: crash not reported   [FAIL: test_crash_without_a_plan]
+19 killed   check.py     step 2: timeout not reported   [FAIL: test_timeout]
+20 SURVIVED provenance.py rescued: events not read
+21 SURVIVED provenance.py rescued: crash_without_seed not read
+22 killed   provenance.py crash: the seed record counted as a crash   [FAIL: test_R1_42_seed_crash_counted_once]
+23 SURVIVED provenance.py crash: status crash not read
+24 killed   provenance.py crash: solve.crashes not read   [FAIL: test_crashed_sign_combination_without_its_record]
+25 SURVIVED provenance.py crash: failure list records not read
+26 SURVIVED provenance.py search_stopped: tried < total flipped
+27 SURVIVED provenance.py search_stopped: status partial not read
+28 killed   provenance.py search_stopped: stopped_by_budget not read   [FAIL: test_R1_41_provenance_is_information]
+29 SURVIVED provenance.py provenance: never "no plan"
+30 SURVIVED provenance.py provenance: a crash counts in the headline
+31 SURVIVED provenance.py provenance: no plan counts in the headline
+32 SURVIVED check.py     step 3: a dump without a module record passes
+33 killed   check.py     step 3: module differences not reported   [FAIL: test_R1_24_dump_claims_another_joint_stop_radius]
+34 SURVIVED check.py     step 3: judged without modules too
+35 killed   check.py     step 4: more modules than joints pass   [FAIL: test_link_onto_a_module_beyond_the_arm_joints]
+36 killed   check.py     step 4: fewer modules than joints pass   [FAIL: test_a_module_short]
+37 SURVIVED check.py     consecutive: ib >= ia + 1
+38 killed   check.py     consecutive: a module beyond the arm joints accepted   [ERROR: test_link_onto_a_module_beyond_the_arm_joints]
+39 SURVIVED check.py     consecutive: any two modules
+40 killed   check.py     step 5: returns early   [FAIL: test_link_onto_a_module_beyond_the_arm_joints]
+41 killed   check.py     step 6: an empty pair not reported   [FAIL: test_R1_37_refused_link_fails_whatever_the_status]
+42 killed   check.py     step 6: two links on a pair pass   [FAIL: test_R1_36_exactly_one_link_per_pair]
+43 killed   check.py     step 6: refused and missing swapped   [FAIL: test_R1_37_refused_link_fails_whatever_the_status]
+44 killed   check.py     step 6: refusals not read   [FAIL: test_R1_37_refused_link_fails_whatever_the_status]
+45 killed   check.py     step 7: problems not reported   [FAIL: test_R1_39_section_normal_jumps_60_deg_on_a_riser]
+46 killed   check.py     step 7: a deleted   [FAIL: test_R1_04_gap_in_the_centre_line]
+47 killed   check.py     step 7: b deleted   [FAIL: test_R1_44_E8_fails_on_its_planted_corners_not_on_the_slab]
+48 killed   check.py     step 7: c deleted   [FAIL: test_R1_39_section_normal_jumps_60_deg_on_a_riser]
+49 killed   check.py     step 7: d deleted   [FAIL: test_R1_01_link_ends_10_mm_short_of_its_plate]
+50 killed   check.py     step 7: e deleted   [FAIL: test_R1_40_reflected_plate_and_80_deg_roll_jump]
+51 killed   check.py     step 7: f deleted   [FAIL: test_plate_1_mm_below_the_stator]
+52 killed   check.py     step 7: g deleted   [FAIL: test_link_pad_lifted_off_the_rotor_face]
+53 killed   check.py     step 7: h deleted   [FAIL: test_R1_17_section_rolled_30_deg]
+54 killed   check.py     a: gaps never reported (arcs still)   [FAIL: test_R1_04_gap_in_the_centre_line]
+55 killed   check.py     a: arc radius never reported (gaps still)   [FAIL: test_arc_point_off_its_radius]
+56 SURVIVED link_body.py a: arc p0 and p1 not measured
+57 killed   link_body.py a: arc pm not measured   [FAIL: test_arc_point_off_its_radius]
+58 killed   check.py     c: "turns with no recorded roll" branch off   [FAIL: test_R1_15_twist_exported_flat]
+59 killed   check.py     c: "stands off the planned one" branch off   [FAIL: test_R1_39_section_normal_jumps_60_deg_on_a_riser]
+60 SURVIVED check.py     c: only the start of a segment compared
+61 SURVIVED link_body.py c: a normal and its opposite no longer one section
+62 killed   check.py     d: never reported   [FAIL: test_R1_01_link_ends_10_mm_short_of_its_plate]
+63 killed   link_body.py d: one ribbon join is enough   [FAIL: test_R1_01_link_ends_10_mm_short_of_its_plate]
+64 SURVIVED link_body.py d: pad to plate directly not accepted
+65 killed   link_body.py d: the pad to ribbon join not needed   [FAIL: test_R1_03_link_starts_off_its_pad]
+66 killed   check.py     e: determinant not read   [FAIL: test_R1_40_reflected_plate_and_80_deg_roll_jump]
+67 SURVIVED check.py     e: orthonormality not read
+68 killed   check.py     f: never reported   [FAIL: test_plate_1_mm_below_the_stator]
+69 SURVIVED link_body.py f: one insert only
+70 SURVIVED check.py     g: a pad below the rotor face passes
+71 killed   check.py     g: a pad above the rotor face passes   [FAIL: test_end_link_pad_off_the_rotor_face]
+72 killed   check.py     h: never reported   [FAIL: test_R1_17_section_rolled_30_deg]
+73 SURVIVED link_body.py h: joint stop not tested
+74 killed   link_body.py h: stator not tested   [FAIL: test_R1_17_section_rolled_30_deg]
+75 killed   link_body.py h: actuator below the plate not tested   [FAIL: test_R1_20_link_on_the_actuator_opening]
+76 killed   link_body.py h: actuator box up to the stator underside (plate slab included)   [FAIL: test_R1_35_claims_are_not_read]
+77 killed   check.py     step 8: refusal not reported   [FAIL: test_R1_38_end_link_refused_under_a_full_planner_coverage]
+78 killed   check.py     step 8: any rotor accepted   [FAIL: test_end_link_on_another_rotor]
+79 SURVIVED check.py     step 8: last module, not last corpus joint (scorer-3)
+80 killed   check.py     step 8: end link pad not tested   [FAIL: test_end_link_pad_off_the_rotor_face]
+81 killed   check.py     step 8: mount not tested   [FAIL: test_R1_33_end_link_mount_1_mm_above_its_pad]
+82 SURVIVED check.py     step 8: an end link without a mount block passes
+83 SURVIVED check.py     step 8: overhang not read
+84 killed   check.py     step 8: gap not read   [FAIL: test_R1_33_end_link_mount_1_mm_above_its_pad]
+85 killed   check.py     numbers: a pair with two links counted   [FAIL: test_R1_36_exactly_one_link_per_pair]
+86 SURVIVED check.py     numbers: end link valid without a model
+87 SURVIVED check.py     information: connected always True
+88 SURVIVED check.py     information: refusal reason dropped
+89 killed   check.py     verdict: always PASS   [FAIL: test_R1_37_refused_link_fails_whatever_the_status]
+90 killed   check.py     check: geometry skipped once steps 1 to 3 fail   [FAIL: test_R1_30_refusal_and_seed_crash_with_failures_emptied]
+survived: [0, 2, 3, 4, 5, 6, 9, 10, 11, 14, 20, 21, 23, 25, 26, 27, 29, 30, 31, 32, 34, 37, 39, 56, 60, 61, 64, 67, 69, 70, 73, 79, 82, 83, 86, 87, 88] of 91 run

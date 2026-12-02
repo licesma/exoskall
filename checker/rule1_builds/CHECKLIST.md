@@ -8,6 +8,8 @@ it today (tools/test_score_arm.py). Each fixture also records what scorer-3 says
 (`scorer3_today`, Fable's) or the edited file it reproduces (Codex's). Each line has one test in
 `tests/test_check.py` named after its id (`test_R1_NN_...`); `Checklist.test_every_line_has_a_test`
 keeps them in step. "Rule 1 finds" notes where the reason measured differs from the audit's note.
+Codes are rule 1's own since the EXO-636 fix round (one per sub-check, README "Failure
+reasons"; `scorer3.CODE_MAP` maps them onto scorer-3's).
 
 Folders: C579 = /tmp/codex_exo/scratch_scorer, F580 = /tmp/exo580/work,
 C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
@@ -20,7 +22,7 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 - **R1-04** link_45's bend deleted, a gap in the centre line. FAIL "centre line breaks". EXO-590 (repo test). recipe: delete `centre_line[1]` of link_45 on gen-v0 YAM. PlantedFaults.test_link_with_a_gap.
 - **R1-05** link_23 cut 60 mm short at an edge entry. FAIL. EXO-535. recipe in the test. PlantedFaults.test_link_cut_short_edge_entry.
 - **R1-06** module A2 slid 30 mm along its own axis, links untouched (Fable A5). FAIL: plate off its stator (rule 2a passes: a slide is legal). EXO-590. F580/fp_run1.py. `fable_A5.patch.json`. none.
-- **R1-07** module A4 spun 20 deg about its axis, links untouched (Fable A6). FAIL: the plate no longer sits on the module. EXO-590. F580/fp_run1.py. `fable_A6.patch.json`. none.
+- **R1-07** module A4 spun 20 deg about its axis, links untouched (Fable A6). FAIL: the plate no longer sits on the module. EXO-590. F580/fp_run1.py. `fable_A6.patch.json`. none. Rule 1 finds: link_45's frame_a no longer matches A4's frame, so its pad sits on no rotor (`R1 link not between consecutive modules`); link_34's plate still sits under A4 (origin and axis unchanged).
 - **R1-08** link_34 absent from the dump, no failure recorded (Fable G1). FAIL `R1 link missing` (the scorer at 59fabb6 passed at 4 of 5). EXO-590. F580/fp_run7.py. `fable_G1.patch.json`. CodexAudit.test_missing_and_extra_links.
 - **R1-09** links[1] deleted (Codex). FAIL `R1 link missing`. EXO-581. C579/geom/probes.py. `codex_missing_link.patch.json`. CodexAudit.test_missing_and_extra_links.
 - **R1-10** every link removed (Codex). FAIL, links_planned 0. EXO-581. C579/geom/probes.py. `codex_no_links.patch.json`. CodexAudit.test_missing_and_extra_links.
@@ -40,29 +42,54 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch.
 - **R1-24** the dump claims a joint stop r_in 26.5 (Fable C5). FAIL `R1 module dimensions differ from the doc`. EXO-590. F580/fp_run2.py. `fable_C5.patch.json`. none.
 - **R1-25** the dump claims a 25 deg joint stop, the link stop 10 deg narrower (Fable C6). FAIL `R1 module dimensions differ from the doc` (and rule 3a fails on true dimensions). EXO-590. F580/fp_run2.py. `fable_C6.patch.json`. FableAudit.test_module_dimensions_that_lie_fail_rule1.
 - **R1-26** thin web while the dump claims a smaller actuator opening (Fable E2). FAIL `R1 module dimensions differ from the doc` (and rule 5 by the checker's own opening). EXO-590. F580/fp_run3.py. `fable_E2.patch.json`. FableAudit.test_module_dimensions_that_lie_fail_rule1.
-- **R1-27** plate 1 mm thick (Fable E4). scorer-3 FAILS rule 1 (mating face off the stator underside); rule 5 has no thickness threshold. EXO-590. F580/fp_run3.py. `fable_E4.patch.json`. none. Rule 1 finds: the mating face stays on the stator (the plate was thinned from below); with a 1 mm plate link_23's ribbon crosses A3's actuator opening BELOW the plate, where the builder's opening cut severs it (`link_23.ribbon runs into A3.actuator below the plate`).
-- **R1-28** the dump's urdf_sha256 is not the URDF's. FAIL `R1 plan made for another URDF`, the plan judged as no plan (`arm.urdf_mismatch`). EXO-588, EXO-592. recipe: urdf_sha256 = 64 zeros. FableAudit.test_urdf_hash_mismatch_is_no_plan.
+- **R1-27** plate 1 mm thick (Fable E4). scorer-3 FAILS rule 1 (mating face off the stator underside); rule 5 has no thickness threshold. EXO-590. F580/fp_run3.py. `fable_E4.patch.json`. none. Rule 1 finds: the mating face stays on the stator (the plate was thinned from below). Owner (2026-12-01): plate and pad thickness are rule 1's documented dimensions: `R1 part dimensions differ from the doc`; also the ribbon crosses A3's actuator opening BELOW the thin plate, where the builder's opening cut severs it (`R1 link runs into its own module`).
+- **R1-28** the dump's urdf_sha256 is not the URDF's. NOT CHECKED `R1 URDF not verified` (owner, 2026-12-01: a missing or mismatched hash is not "no plan"; scorer-3 failed it `R1 plan made for another URDF`). EXO-588, EXO-592. recipe: urdf_sha256 = 64 zeros. FableAudit.test_urdf_hash_mismatch_is_no_plan.
 - **R1-29** Panda with its failure records removed and status set to complete (Fable G2b). Still FAILS on the seed record: the failure list is a claim. EXO-590. F580/fp_run7.py. `fable_G2b.patch.json`. OwnerRule1.test_rescued_plan_still_fails.
-- **R1-30** link_34 refused, failures emptied, a seed crash planted. FAIL `R1 link refused` and `R1 crash: first-joint seed (first_hint, EXO-524)`. EXO-581. recipe in the test. PlantedFaults.test_refusal_and_crash_fail_rule1.
-- **R1-31** a complete plan whose search was stopped by the budget (4 of 32). PASS (owner, 2026-12-01); provenance 'native, stopped by budget', counts in the headline. OwnerRule1.test_stopped_by_budget_passes_with_a_complete_plan.
+- **R1-30** link_34 refused, failures emptied, a seed crash planted. FAIL `R1 link refused` (per refused record), `R1 link missing` (its pair) and `R1 rescued by the adapter seed`. EXO-581. recipe in the test. PlantedFaults.test_refusal_and_crash_fail_rule1.
+- **R1-31** a complete plan whose search was stopped by the budget (4 of 32). PASS (owner, 2026-12-01); provenance 'native, stopped by budget'. OwnerRule1.test_stopped_by_budget_passes_with_a_complete_plan.
 - **R1-32** an end link refused. FAIL `R1 end link refused`. OwnerRule1.test_end_link_refused_or_off_its_pad_fails.
 - **R1-33** an end link's mount block 1 mm above its pad. FAIL `R1 link not one connected body`. same test.
-- **R1-34** a plan rescued by the adapter seed, otherwise valid. FAIL, not in the headline. OwnerRule1.test_rescued_plan_still_fails.
+- **R1-34** a plan rescued by the adapter seed, otherwise valid. FAIL `R1 rescued by the adapter seed`, provenance 'rescued'. OwnerRule1.test_rescued_plan_still_fails.
 
 ## Findings the rule must hold to
 
-- **R1-35** The scorer trusted the dump's failure list, module record and link list (Codex EXO-579 #1, #4, #7; Fable EXO-588 "Independence", EXO-592 fix 3). Rule 1 reads status, seed, solve and geometry; the failure list only to quote a crash message.
+- **R1-35** The scorer trusted the dump's failure list, module record and link list (Codex EXO-579 #1, #4, #7; Fable EXO-588 "Independence", EXO-592 fix 3). Rule 1 reads status, seed, solve and geometry; the failure list only for its messages (owner, 2026-12-01: crashes from `status` and `solve.crashes`).
 - **R1-36** No link count was enforced: YAM passed with 0 of 5 links (Codex EXO-579 #4, EXO-581 table). Exactly one link per consecutive module pair, placed by measured geometry.
 - **R1-37** Refused links called complete at small budgets (Fable EXO-597 caveat 1, EXO-599, EXO-605; Codex EXO-601 budget table). A refused link fails rule 1 whatever `status` says. Real case: gen-v2 SO-101, link_A45 refused (`checker/common/tests/fixtures/dumps_gen_v2/so101.plan.json.gz`; its stored v1 card fails rule 1). C596/bench_runner.py and its logs.
 - **R1-38** An end link refused while the planner's own coverage reads 100 percent (Codex EXO-596 #4). FAIL `R1 end link refused`; the planner's coverage is never read. C596/no_complete.py, no_complete.log.
 - **R1-39** A section normal jumps 60 deg on a vertical riser (Codex EXO-596 #6). Must be caught as a swept section off the planned one when a dump carries it. C596/sections.py, inspect_normal.py, actual-section.log (planner input only: no dump reproduces it yet). Planted on gen-v2 Panda link_A23's riser (segment 3).
-- **R1-40** The planner's own checker caught 3 of 7 route mutations (Codex EXO-596): a reflected plate (R_t x column negated) and an 80 deg roll jump belong here; pad r 5 and width 0.2 are rule 5's. C596/previous/mutations.py, mut.log (route dicts, not dumps). Rule 1 finds: scorer-3 passed a reflected plate frame on every YAM link (the material still joins and the face still seats); sub-check e (plate frame a rotation, FRAME_TOL) now fails it. The 80 deg jump is caught as a section off the swept one.
+- **R1-40** The planner's own checker caught 3 of 7 route mutations (Codex EXO-596): a reflected plate (R_t x column negated) and an 80 deg roll jump belong here; pad r 5 and width 0.2 are rule 5's. C596/previous/mutations.py, mut.log (route dicts, not dumps). Rule 1 finds: scorer-3 passed a reflected plate frame on every YAM link (the material still joins and the face still seats); it now fails `R1 plan record invalid` (checker.common.validate: a frame must be a proper rotation). The 80 deg jump is caught as a section off the swept one.
 - **R1-41** Provenance (native or rescued, finished or stopped by budget) shown, never a verdict (Codex EXO-581 table; Fable EXO-592 "split generator runs from links valid").
-- **R1-42** Rule 1's crash test must not count the first-module seed record twice: a rescue is `R1 crash: first-joint seed (first_hint, EXO-524)` only (scorer-3 `provenance`).
+- **R1-42** Rule 1's crash test must not count the first-module seed record twice: a rescue is `R1 rescued by the adapter seed` only, never also `R1 crash`.
 
 - **R1-43** gen-v3 dumps (df7949b): `status` keeps the adapter's meaning (complete = the search finished, every sign combination solved in full); the planner's own plan status, refusals and joints without a stop are recorded as `planner_plan_status`, `planner_refused`, `planner_joints_without_stop`: claims. Rule 1 finds refusals and missing links from the links themselves.
 
-## Open (owner or builder decision)
+## Open points, settled by the owner (2026-12-01)
 
 - **R1-44** Fable E8 (a slab 2 mm above link_34's rotor screw heads): scorer-3 fails it under rule 1 (not one connected body); as a rule 5 question it is driver access, which is not a rule. Confirm the rule 1 reason is a real disconnection, not a side effect. EXO-590. F580/fp_run5.py. `fable_E8.patch.json` (copied from rule 5's fixtures). Rule 1 finds: the planted route is straights joined at right angles (sharp corners, 90 deg), its planner section turned 90 deg against the swept one, and that ribbon runs into A4: real rule 1 faults of how the fault was built; the slab's height over the screws is not judged by rule 1.
-- **R1-45** A dump without `frame_a` (old) is placed by its label, with a model note (checker.common.model): keep, or fail? Kept (no stored dump lacks it); the note is in `information.model_notes`. Owner to decide.
+- **R1-45** A dump without `frame_a` (old) was placed by its label (scorer-3). Owner: FAIL; nothing is placed by a label (checker.common.model NO_FRAME_A): `R1 link not between consecutive modules`, its pair `R1 link missing`.
+
+## The checks of this rule (Codex EXO-645, Fable EXO-646, EXO-675, EXO-676)
+
+Reproductions on stored dumps, copied in `tests/fixtures/audit_scripts/codex_exo645/`
+(rule1_review_probes.py, geometry_cases.py, mutation logs) and `fable_exo646/` (c1.py to c11.py,
+mutate.py, child*.md). One line per distinct fault; both reviewers' versions are in its test.
+
+- **R1-46** link_23's plate outline a 2 x 2 mm square: the actuator opening cuts it all away (Codex 1). FAIL `R1 link not one connected body` (no plate material).
+- **R1-47** link_12's straight moved 1,000 mm up (Codex 1) or 500 mm along x (Fable 1): pad and plate still touch directly. FAIL: the ribbon is a second body.
+- **R1-48** link_34's stop block 500 mm off (Codex 1) or z -3.6 to -1.0, out of touch with its pad (Fable 5). FAIL: the stop is a second body.
+- **R1-49** link_56's straight split into 100 collinear records (Codex 2). PASS (scorer-3's per-box erosion erased it).
+- **R1-50** gen-v2 YAM end link: mount z -30 to -20 or -50 to -40, or a 2 or 8 mm square over the bore (Codex 3, Fable 4): FAIL, not one body; the mount scaled 1.02 or 1.05 beyond its pad: PASS (an overhang is not rule 1's).
+- **R1-51** Fable B4's corner with a zero-length straight inserted at it (Codex 4, Fable 2). FAIL `R1 sharp corner`.
+- **R1-52** link_45's arc end moved out of its entry's plane, a 17 deg kink (Codex 4); its middle point on its end. FAIL `R1 centre line broken` (the arc through its three points).
+- **R1-53** a refused record beside YAM's five planned links (Codex 5). FAIL `R1 link refused`.
+- **R1-54** the YAM plan judged as PiPER's (same joint names) with no urdf_sha256 (Codex 6). NOT CHECKED `R1 URDF not verified`.
+- **R1-55** unitree_z1 with its seed record deleted (Codex 6); YAM with solve, seed and failures None (Fable 6). NOT CHECKED `R1 run record missing`, never "native".
+- **R1-56** 61 s of CPU against a budget of 60 (Codex 7): PASS (owner: no clock is judged); gen-v2 YAM with a hard-limit kill recorded: FAIL `R1 plan not returned` (owner: a killed run's plan is not the generator's result; Codex expected PASS).
+- **R1-57** an interim 'partial' candidate whose solve record never says how the search ended (Fable 6). FAIL `R1 plan not returned`.
+- **R1-58** module 3 given module 2's display label (Codex 8). PASS: parts are found by module index.
+- **R1-59** link_12's frame_a scaled by two (Codex 8); a plate frame scaled by 1 percent. FAIL `R1 plan record invalid`.
+- **R1-60** the module record's stator_r the string "NaN" (Codex 8). FAIL `R1 module dimensions differ from the doc`.
+- **R1-61** link_56 moved 51.3 mm across its width: held to its pad by a 0.69 mm sliver (Fable 3). FAIL `R1 link not one connected body` (CONNECT_OVERLAP_MM 1.0).
+- **R1-62** link_12's plate 1 mm thick (Fable 5; R1-27 on a link without ribbon). FAIL `R1 part dimensions differ from the doc`.
+- **R1-63** a crash record without message; a planned link with plate None (Fable "Raises"). Named reasons, never an exception.
