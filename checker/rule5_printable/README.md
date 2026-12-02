@@ -31,10 +31,12 @@ check(arm)            no model: NOT CHECKED (R5 no plan); no planned part: NOT C
     outlines(part)    an outline the dump gives twice is one solid      (else NOT CHECKED)
     section(part)     neither side of the ribbon's section under 3 mm
     bends(part)       every bend: centre line radius, inside wall
+    stop_root(part)   the stop block's root chord at least 3 mm (the owner's wall)
     -- the part placed on its modules, its outlines agreeing (else NOT CHECKED) --
     web(part)         3 mm round the actuator opening, both plate faces
     screw_rings(part) 2 mm round every screw hole; 1 mm round every counterbore
     screw_heads(part) no solid on a screw head that cannot be moved off it
+  every module's printed stator (stop_roots.printed_stators): stop_root on its joint stop
   information: bed fit, mass, part count, head clearances, driver paths (information.py)
 ```
 
@@ -87,6 +89,17 @@ placement and poses in `parts.py`.
    narrower than the two margins is its own middle, never the URDF range: EXO-880), the others
    at the reference pose.
 
+7. **Stop block roots** (`stop_roots.py`, EXO-880). Both blocks of every joint stop are
+   printed: the link stop on its pad (the link's or end link's `stop_block`) and the joint stop
+   on the module's stator (its own `joint_stop` record, else the documented 15 deg block: every
+   module's stator is a printed part, named `<module>.stator`). Each block's root, where it
+   meets that material, is at least STOP_ROOT_CHORD_MIN_MM across: the chord 2 r_in sin(h) at
+   its inner radius r_in, h its half width (at most 90 deg), from the drawn numbers. A module
+   whose joint stop cannot be drawn has no root to judge (rules 1 to 3 fail it). 3 mm is the
+   owner's wall (EXO-845, EXO-889: a 0.5 deg stator blade, 0.18 mm across, passed every rule);
+   it costs about 8.6 deg of travel at r 20 (8.2 at r 21.05). The alternative considered was
+   the planner's 1.8 mm floor (Codex EXO-879), kept for the last point of coverage.
+
 Module dimensions are checker.common.module's (exo-joint.md); the dump's module record is
 never read.
 
@@ -100,6 +113,7 @@ never read.
 | SECTION_SIDE_MIN_MM | 3.0 mm | the owner's 3 mm wall, for the ribbon's thinner side; he set no section |
 | BEND_R_MIN_MM | 15.0 mm | the bend radius rule, centre line (the planner's BEND_R) |
 | BEND_WALL_MIN_MM | 5.0 mm | the bend radius rule, inside wall (the planner's WALL_R_MIN) |
+| STOP_ROOT_CHORD_MIN_MM | 3.0 mm | a stop block's root chord, both blocks (link stop on its pad, joint stop on its stator): the owner's 3 mm wall (EXO-845, EXO-889; at r 20 two 3 mm roots leave 342.80 deg of travel); considered instead: 1.8 mm, the planner's floor and Codex's proposal (EXO-879: 349.68 deg, 12.42 mm2 of root under a 15.84 mm2 contact face) |
 | MEAS_TOL_MM | 1e-3 mm | lengths only: Lite 6, xArm 6, xArm 7 webs are 0.00012 mm short |
 | FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane |
 | OUTLINE_AGREE_TOL_MM | 0.05 mm | the proxies simplify outlines to 0.05 mm; stored plates deviate 0.0005 mm at most |
@@ -148,13 +162,16 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | Deviation measured by common.boundary's `Nearest` (exact, EXO-762) | about 0.2 s per outline where every edge cost 2 to 6 s (128 stored outlines: the same numbers, 736 s to 28 s); the per-record memo removed | cost |
 | Stop blocks as drawn | the link's block and the module's own joint stop (any arc, radii, height: `common.module.module_joint_stop`) are measured and collided as their records draw them; stator volume per module in the mass | EXO-736 |
 | Pad frame is the record's (`common.model.Model.record_frame`) | a link or end link drawn in another of the rotor's four positions is measured in its own frame | EXO-733 |
+| The stators are printed parts (`stop_roots.printed_stators`), judged on their joint stop's root only | stored stators carry the documented or their own blocks (chords 5.5 to 21.05 mm) | EXO-880 |
+| Stop root chord at the inner radius, 3.0 mm, both blocks | a block under about 8.6 deg at r 20 fails: no gen-v0 to gen-v3 plan; gen-v4 UR5e (A3, A5, A6), ViperX and WidowX (A1), whose 5 deg blocks are 1.80 mm (link) and 1.84 mm (stator) | EXO-845, EXO-889, owner via EXO-880 |
 
 ## Reasons
 
 The keys of `REASONS` in `check.py`; one reason per part for its web, its rings (the worst,
 with the count under), its counterbore walls, its section; one per bad bend and per stuck head:
 `R5 web under 3.0`, `R5 screw ring under 2.0`, `R5 counterbore wall under 1.0`,
-`R5 section side under 3.0`, `R5 bend radius`, `R5 plate or wall on a screw head` (failures);
+`R5 section side under 3.0`, `R5 bend radius`, `R5 plate or wall on a screw head`,
+`R5 stop root chord under 3.0` (failures; one per part or stator whose block's root is under);
 `R5 no plan`, `R5 no printed part`, `R5 URDF not verified`, `R5 part not on its modules`,
 `R5 outlines disagree` (NOT CHECKED). The codes keep scorer-3's threshold values in their
 names (parity; rename at the switch-over, Fable EXO-694).
@@ -163,7 +180,8 @@ names (parity; rename at the switch-over, Fable EXO-694).
 
 By part name: `web_min_mm` (links), `ring_min_mm`, `counterbore_wall_min_mm`,
 `section_min_side_mm` (parts with a ribbon), `bend_r_min_mm`, `bend_wall_min_mm` (parts with an
-arc), `screws_covered` (heads that fail).
+arc), `screws_covered` (heads that fail), `stop_root_chord_min_mm` (parts with a stop block and
+every stator, by `<module>.stator`).
 
 ## Information only (never the verdict)
 
@@ -180,10 +198,10 @@ NOT_COVERED: plan level (convex proxies, not solids; no slicing, no print; fille
 the counterbores themselves are not modelled); no support, overhang or orientation rule; plate
 and pad thickness (rule 1's); no assembly order (a cover by another body is sampled one joint
 at a time); no stiffness or strength; screwdriver access, bed fit and the bend cap
-(information); the module's own printed parts: the stator's joint stop block is sized per joint
-since the 330 deg cap went (EXO-736) and is a solid of the model (it can cover a head, its
-volume is in the mass), but no print rule judges it (a minimum printed chord, the planner's
-1.8 mm, awaits the owner).
+(information); the module's printed stator is judged on its joint stop's root chord only (its
+other dimensions are the documented module's), the rotor bottom not at all; a stop block's
+strength (its root is held to the 3 mm wall, not to its load under impact), and a stop face's
+engagement is rules 2 and 3's.
 
 ## Inputs
 

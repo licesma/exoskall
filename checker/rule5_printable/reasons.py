@@ -74,6 +74,14 @@ def bend_radius(part, b, need_r, need_wall):
                    'need_wall_mm': need_wall})
 
 
+def stop_root_under(name, root, need):
+    return Reason('R5 stop root chord under 3.0', '%s: its %s\'s root is %.3f mm across at r '
+                  '%.2f (%.3f deg wide; need %.1f)' % (
+                      name, root.block, root.chord_mm, root.r_mm, 2.0 * root.half_deg, need),
+                  {'part': name, 'block': root.block, 'chord_mm': root.chord_mm,
+                   'root_r_mm': root.r_mm, 'need_mm': need})
+
+
 def head_covered(part, cover):
     stuck = cover['own_body'] + [n for n, freed in sorted(cover['freed'].items())
                                  if freed is None]

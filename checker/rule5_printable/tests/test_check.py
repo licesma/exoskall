@@ -28,6 +28,7 @@ from checker.rule5_printable.check import (MEAS_TOL_MM, NOT_COVERED, OUTLINE_AGR
 from checker.rule5_printable.parts import printed_parts
 
 RULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STOP_ROOT = 'R5 stop root chord under 3.0'
 WEB, RING, HEAD = 'R5 web under 3.0', 'R5 screw ring under 2.0', 'R5 plate or wall on a screw head'
 WALL, SECTION, BEND = ('R5 counterbore wall under 1.0', 'R5 section side under 3.0',
                        'R5 bend radius')
@@ -875,6 +876,66 @@ class FixRoundExo880(unittest.TestCase):
         self.assertEqual(r.verdict, FAIL)
         self.assertEqual([x.text.split(':')[0] for x in found(r, HEAD)], ['link_45'])
         self.assertIn('link_23.ribbon', found(r, HEAD, 'link_45')[0].text)
+
+
+    def test_R5_51_a_blade_is_no_stop(self):
+        # EXO-845 W1 (make_blade_dump.py): stored gen-v3 YAM with every stator block cut to a
+        # 0.5 deg blade (0.18 mm at r 21.05) and each link stop widened by what it lost, the
+        # same travel: REPRODUCED, rule 4 at 1.000; rule 5 now fails every blade
+        import gzip
+        from checker.rule2_matches_robot.tests.planted import gen_v3_dump
+        d = gen_v3_dump('yam')
+        carriers = dict((L['a'], L) for L in d['links'] + [d['end_link']]
+                        if L and L.get('status') == 'planned' and L.get('stop_block'))
+        blades = []
+        for m in d['modules']:
+            if m['label'] in carriers:
+                c = 168.00225
+                m['joint_stop'] = {'centre_deg': c, 'arc_deg': 0.5, 'lo_deg': c - 0.25,
+                                   'hi_deg': c + 0.25, 'r_in': 21.05, 'r_out': 27.0,
+                                   'z': [-4.0, -0.4], 'shape': 'plain'}
+                carriers[m['label']]['stop_block']['half_deg'] += 7.25
+                blades.append('%s.stator' % m['label'])
+        r = dump_result(d, 'yam')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertEqual(sorted(f.numbers['part'] for f in found(r, STOP_ROOT)), sorted(blades))
+        self.assertAlmostEqual(found(r, STOP_ROOT)[0].numbers['chord_mm'],
+                               2 * 21.05 * math.sin(math.radians(0.25)), places=9)
+
+    def test_R5_50_stators_are_parts_and_stop_roots_have_a_floor(self):
+        # Codex EXO-877, EXO-879; EXO-845 W1 (a 0.5 deg stator blade passed every rule): the
+        # printed stators are parts (each with its own stop block), and both blocks' roots are
+        # at least STOP_ROOT_CHORD_MIN_MM, the owner's 3 mm wall
+        from checker.rule5_printable.check import STOP_ROOT_CHORD_MIN_MM
+        self.assertEqual(STOP_ROOT_CHORD_MIN_MM, 3.0)
+        base = dump_result(stored_dump('kuka_iiwa14', 'round-4'), 'kuka_iiwa14')
+        self.assertEqual(base.verdict, PASS)
+        chords = base.numbers['stop_root_chord_min_mm']
+        self.assertAlmostEqual(chords['A2.stator'], 2 * 21.05 * math.sin(math.radians(30.0)),
+                               places=6)                           # its own 60 deg block
+        self.assertAlmostEqual(chords['A1.stator'], 2 * 21.05 * math.sin(math.radians(7.5)),
+                               places=6)
+        self.assertAlmostEqual(chords['link_A12'], 2 * 20.0 * math.sin(math.radians(7.5)),
+                               places=6)
+        self.assertEqual(base.information['stators']['A2.stator']['joint_stop_source'],
+                         'module record')
+        for half, ok in ((4.25, False), (4.35, True)):             # link stop at r 20:
+            d = stored_dump('kuka_iiwa14', 'round-4')              # 2.964 mm, 3.034 mm
+            d['links'][0]['stop_block']['half_deg'] = half
+            r = dump_result(d, 'kuka_iiwa14')
+            self.assertEqual(bool(found(r, STOP_ROOT)), not ok, half)
+            if not ok:
+                self.assertEqual(r.verdict, FAIL)
+                self.assertIn('link_A12: its link stop', found(r, STOP_ROOT)[0].text)
+        for arc, ok in ((8.1, False), (8.2, True)):                # joint stop at r 21.05:
+            d = stored_dump('kuka_iiwa14', 'round-4')              # 2.973 mm, 3.010 mm
+            js = d['modules'][0]['joint_stop']
+            js.update(arc_deg=arc, lo_deg=js['centre_deg'] - arc / 2.0,
+                      hi_deg=js['centre_deg'] + arc / 2.0)
+            r = dump_result(d, 'kuka_iiwa14')
+            self.assertEqual(bool(found(r, STOP_ROOT)), not ok, arc)
+            if not ok:
+                self.assertIn('A1.stator: its joint stop', found(r, STOP_ROOT)[0].text)
 
 
 class OneSolid(unittest.TestCase):

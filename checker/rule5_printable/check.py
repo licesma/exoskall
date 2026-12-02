@@ -2,16 +2,18 @@
 least 3 mm, 2 mm of material round screws, bend radius, nothing on a screw head).
 
 `check(arm)` puts every printed part the plan emits (each planned link and the end link,
-placed by measured geometry: parts.py) through six named checks:
+placed by measured geometry: parts.py) through seven named checks, and each module's printed
+stator through the last of them (EXO-880: the stators are parts, each with its own stop block):
 
     outlines      an outline the dump gives twice is ONE solid      (input: else NOT CHECKED)
     section       neither side of the ribbon's section under 3 mm   (the owner's wall)
     bends         every bend's centre line radius and inside wall   (the owner's bend radius)
+    stop_root     the stop block's root chord at least 3 mm         (the owner's wall)
     web           3 mm round the actuator opening, both plate faces (the owner's web)
     screw_rings   2 mm round every screw hole; counterbore walls    (the owner's 2 mm)
     screw_heads   no solid on a screw head                          (the owner's rule)
 
-The first three read the part's own record and always run; the last three need the part
+The first four read the part's own record and always run; the last three need the part
 placed on its modules and its outlines agreeing, else the part is NOT CHECKED (never a pass).
 Each check returns a `Finding` (numbers, failure reasons, not-checked reasons, details): the
 thresholds and the comparisons are here, the measurements in the sibling modules (web, rings,
@@ -26,6 +28,7 @@ from .information import report
 from .parts import Poses, printed_parts
 from .rings import counterbore_walls, insert_rings, mount_face_rings, rotor_pad_rings
 from .screw_heads import covered_heads
+from .stop_roots import joint_stop_root, link_stop_root, printed_stators
 from .web import plate_webs
 
 RULE = 5
@@ -42,6 +45,10 @@ SECTION_SIDE_MIN_MM = 3.0     # the owner's 3 mm wall, for the ribbon's thinner 
                               # section; scorer-3's 25 x 7.8 is not his)
 BEND_R_MIN_MM = 15.0          # the bend radius rule, centre line (the planner's BEND_R)
 BEND_WALL_MIN_MM = 5.0        # the bend radius rule, inside wall (the planner's WALL_R_MIN)
+STOP_ROOT_CHORD_MIN_MM = 3.0  # a stop block's root at least this wide, the owner's 3 mm wall
+                              # (EXO-845, EXO-889): the chord 2 r_in sin(arc / 2) of both blocks,
+                              # the link stop on its pad and the joint stop on its stator; the
+                              # planner's 1.8 mm floor was the alternative considered (EXO-879)
 # ---- tolerances: lengths only, never angles ----
 MEAS_TOL_MM = 1e-3            # a length this close under its threshold passes (Lite 6, xArm 6 and
                               # 7: webs 0.00012 mm short, the planner's own rounding)
@@ -89,11 +96,13 @@ REASONS = {
         'under BEND_WALL_MIN_MM',
     'R5 plate or wall on a screw head': 'a solid in a screw head\'s volume that cannot be '
         'moved off it: of its own rigid body, or of another at every sampled angle',
+    'R5 stop root chord under 3.0': 'a stop block\'s root (the link stop on its pad, the '
+        'joint stop on its stator) is narrower than STOP_ROOT_CHORD_MIN_MM',
 }
 
 # ---- numbers this rule reports, each by part name (README "Numbers") ----
 NUMBERS = ('web_min_mm', 'ring_min_mm', 'counterbore_wall_min_mm', 'section_min_side_mm',
-           'bend_r_min_mm', 'bend_wall_min_mm', 'screws_covered')
+           'bend_r_min_mm', 'bend_wall_min_mm', 'screws_covered', 'stop_root_chord_min_mm')
 
 # ---- what a PASS does not cover (README "What a PASS does not cover") ----
 NOT_COVERED = (
@@ -105,9 +114,10 @@ NOT_COVERED = (
     'body only at sampled single joint angles',
     'no stiffness or strength',
     'screwdriver access, bed fit and the planner\'s 135 deg bend cap: information only',
-    'the module\'s own printed parts (stator, rotor bottom) are not judged here: the stator\'s '
-    'joint stop block, now sized per joint (EXO-736), is a solid of the model (it can cover a '
-    'head) but its print (a minimum chord) is no rule until the owner sets one',
+    'the module\'s printed stator is judged on its own stop block\'s root chord only (its '
+    'other dimensions are the documented module\'s); the rotor bottom is not judged',
+    'a stop block\'s strength: its root chord is held to the 3 mm wall, not its load under '
+    'impact (printed test pieces); a stop face\'s engagement is rules 2 and 3\'s',
 )
 
 
@@ -124,18 +134,23 @@ def check(arm):
                           not_checked=NOT_COVERED)
     poses = Poses(model, arm.stops())
     found = [(part, judge(part, poses)) for part in parts]
-    failures = [r for _p, fs in found for f in fs for r in f.reasons]
+    stators = [(st, [stop_root(st.name, joint_stop_root(st.block))])
+               for st in printed_stators(model)]
+    failures = [r for _p, fs in found + stators for f in fs for r in f.reasons]
     unchecked = [r for _p, fs in found for f in fs for r in f.unchecked]
     if not arm.urdf_verified:
         unchecked.append(why.urdf_not_verified(arm.urdf_identity_why))
     numbers = dict((n, {}) for n in NUMBERS)
-    for part, fs in found:
+    for part, fs in found + stators:
         for f in fs:
             for name, value in f.numbers.items():
                 numbers[name][part.name] = value
     information = report(found, poses, BEDS, BED_FOOTPRINT_STEP_DEG, BED_TURN_STEP_DEG,
                          PLA_G_CM3, DRIVER_PATH_R_MM, DRIVER_PATH_L_MM, INSERT_HEAD_CLEAR_MM,
                          FLUSH_TOL_MM)
+    information['stators'] = dict((st.name, dict(fs[0].detail, module=st.index + 1,
+                                                 joint_stop_source=st.source))
+                                  for st, fs in stators)
     information['not_checked'] = [r.to_dict() for r in unchecked]
     verdict = FAIL if failures else NOT_CHECKED if unchecked else PASS
     return RuleResult(RULE, TITLE, verdict, failures or unchecked, numbers,
@@ -147,7 +162,8 @@ def judge(part, poses):
     needs it placed and its outlines agreeing only then (else NOT CHECKED)."""
     if part.unreadable:
         return [Finding(unchecked=[why.not_on_modules(part)])]
-    found = [outlines(part), section(part), bends(part)]
+    found = [outlines(part), section(part), bends(part),
+             stop_root(part.name, link_stop_root(part.record))]
     if part.not_placed:
         return found + [Finding(unchecked=[why.not_on_modules(part)])]
     if any(f.unchecked for f in found):
@@ -208,6 +224,18 @@ def bends(part):
                    [why.bend_radius(part, b, BEND_R_MIN_MM, BEND_WALL_MIN_MM) for b in bad],
                    detail={'bends': arcs, 'over_bend_cap': [
                        b['segment'] for b in arcs if b['turn_deg'] > BEND_CAP_DEG]})
+
+
+def stop_root(name, root):
+    """A stop block's root chord (stop_roots: the link stop on its pad, the joint stop on its
+    stator) at least STOP_ROOT_CHORD_MIN_MM; nothing to judge without a block."""
+    if root is None:
+        return Finding()
+    return Finding({'stop_root_chord_min_mm': root.chord_mm},
+                   [why.stop_root_under(name, root, STOP_ROOT_CHORD_MIN_MM)]
+                   if under(root.chord_mm, STOP_ROOT_CHORD_MIN_MM) else [],
+                   detail={'stop_root': {'block': root.block, 'chord_mm': root.chord_mm,
+                                         'root_r_mm': root.r_mm, 'half_deg': root.half_deg}})
 
 
 def web(part, faces):
