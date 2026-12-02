@@ -165,8 +165,9 @@ REASONS = {
 
 # ---- numbers this rule reports (README "Numbers reported") ----
 NUMBERS = ('covered_share', 'ci95_low', 'ci95_high', 'targets', 'home_in_collision',
-           'unresolved_share', 'targets_covered', 'targets_lost_to_a_cause',
-           'targets_proven_not_covered', 'targets_search_gave_up', 'undecided_value')
+           'home_moved_deg', 'home_moved_max_deg', 'unresolved_share', 'targets_covered',
+           'targets_lost_to_a_cause', 'targets_proven_not_covered', 'targets_search_gave_up',
+           'undecided_value')
 
 PASS_DOES_NOT_COVER = (
     'a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the '
@@ -200,7 +201,7 @@ def check(arm, settings=STORED):
     roadmap = Roadmap(contacts, home, search.box, s.roadmap_tries)
     covered = Covered(device, search, contacts, roadmap, travel, s)
     tally = estimate(robot, covered, s, PASS_MARK)
-    result = decide(arm, robot, tally, s)                        # 4. decide
+    result = decide(arm, robot, tally, s, home)                  # 4. decide
     add_information(result, arm, device, robot, home, Measure(tally, travel, search), s)
     return result                                                # 5. information added
 
@@ -243,6 +244,7 @@ def _no_home(device, home):
     code = NO_FREE_HOME if home.met_at_zero else OUTSIDE_LIMITS
     return _stop(FAIL, code, home.why, zero=True, home=home.met_at_zero is not None,
                  information={'met_at_urdf_zero': home.met_at_zero,
+                              'touching_at_urdf_zero': home.touching_at_zero,
                               'flange_link': device.flange})
 
 
@@ -259,12 +261,15 @@ def _stop(verdict, code, text, numbers=None, zero=False, home=False, information
 
 # ------------------------------------------------------------------------------ 4. decide
 
-def numbers(tally, robot, s):
-    """The rule's numbers from the tally."""
+def numbers(tally, robot, s, home=None):
+    """The rule's numbers from the tally (and how far home moved from the URDF zero)."""
     lo, hi = tally.interval(s.z)
     n = float(tally.n or 1)
     return {'covered_share': tally.share, 'ci95_low': lo, 'ci95_high': hi, 'targets': tally.n,
-            'home_in_collision': False, 'unresolved_share': tally.counts[UNRESOLVED] / n,
+            'home_in_collision': False,
+            'home_moved_deg': None if home is None else home.moved_deg,
+            'home_moved_max_deg': None if home is None else home.moved_max_deg,
+            'unresolved_share': tally.counts[UNRESOLVED] / n,
             'targets_covered': tally.counts[COVERED],
             'targets_lost_to_a_cause': tally.lost_to_a_cause,
             'targets_proven_not_covered': tally.counts[PROVEN],
@@ -272,9 +277,9 @@ def numbers(tally, robot, s):
             'undecided_value': tally.undecided_value(not robot.has_model)}
 
 
-def decide(arm, robot, tally, s):
+def decide(arm, robot, tally, s, home=None):
     """Step 4 (module docstring): PASS, FAIL or NOT CHECKED from the tally."""
-    nums = numbers(tally, robot, s)
+    nums = numbers(tally, robot, s, home)
     if tally.n == 0:
         return _decided(NOT_CHECKED, [Reason(NO_TARGET, 'no target in %d draws: the robot '
                                              'model rejected %d' % (tally.drawn, tally.rejected),

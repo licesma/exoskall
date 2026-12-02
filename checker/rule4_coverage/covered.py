@@ -10,8 +10,9 @@ OUTCOMES of one target (`Covered.__call__`):
               home (reach.beyond_a_cut);
   colliding   confirmed witnesses, every one in contact;
   unresolved  no witness found: the search gave up (not a proof);
-  proven      farther from module 1's axis point than the device can carry its flange: proven
-              not covered.
+  proven      outside the flange's certified reach over the witness box (reach.FlangeReach):
+              no shape reachable from home inside the URDF limits reaches it, cause "not
+              reachable from home".
 Blocked, colliding and proven are losses with a named cause; unresolved is a give-up (step 4
 decides with that difference). Each lost target names the pair of parts that stopped it
 (information: the share of targets lost to each pair).
@@ -21,7 +22,7 @@ Ported from scorer-3 (tools/score_arm.py at df7949b, Workspace.pose_test).
 import collections
 
 from ..common.sampling import rng as stream
-from .reach import beyond_a_cut
+from .reach import FlangeReach, beyond_a_cut
 
 COVERED, BLOCKED, COLLIDING, UNRESOLVED, PROVEN = (
     'covered', 'blocked', 'colliding', 'unresolved', 'proven')
@@ -38,12 +39,14 @@ class Covered(object):
     def __init__(self, device, search, contacts, roadmap, travel, s):
         self.device, self.search, self.contacts = device, search, contacts
         self.roadmap, self.travel, self.s = roadmap, travel, s
+        self.reach = FlangeReach(device, search.box)
         self.rng = stream(s.seed_ik)
 
     def __call__(self, target):
         device, s = self.device, self.s
-        if device.beyond_reach(target.T, s.pose_tol_mm):
-            return Outcome(PROVEN, None, None)
+        cause = self.reach.excludes(target.T, s.pose_tol_mm, s.pose_tol_deg)
+        if cause:
+            return Outcome(PROVEN, None, cause)
         reached, collided_with, path_met = False, None, None
         for q in self.search.witnesses(target, self.rng):   # confirmed, inside the limits
             reached = True

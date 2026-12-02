@@ -117,8 +117,18 @@ STEP 3, MEASURE.
   pair) and a certified move joins it to home or to one of the ROADMAP_TRIES nearest reached
   witnesses (reached witnesses join the roadmap); blocked (a free witness, no certified move;
   or q fits the stops and confirms but lies beyond a cut of R); colliding (every witness in
-  contact); unresolved (no witness: a give-up); proven (|p(T) - o_1| > sum_k |o_k+1 - o_k| +
-  |p(F_0) - o_n| + POSE_TOL_MM: no shape reaches it).
+  contact); unresolved (no witness: the search stopped on its budget, a give-up); proven, cause
+  `not reachable from home`: the target lies outside the flange's certified reach over the
+  witness box (`reach.FlangeReach`). The flange is R_0(t_0) ... R_n-1(t_n-1) applied to F_0, each
+  R_k a turn about module k's axis at t = 0; from the last joint to the first, the positions
+  reached so far stay inside a ball (c, r): turning it by t in [lo, hi] keeps it inside the ball
+  round c turned by the mid angle, radius r + 2 rho sin(h / 2) (rho: c's distance from the
+  axis, h: half the range, at most 180 deg), and inside the ball round c's foot on the axis,
+  radius rho + r (the smaller is kept); orientations inside a ball of angle growing by h; also
+  the sphere |p - o_1| <= sum_k |o_k+1 - o_k| + |p(F_0) - o_n|. A target beyond either ball (by
+  more than the tolerances) is reached by no shape from home inside the limits: a proof, so it
+  is a loss with a named cause (coordinator, 2026-12-01: a chain that cannot move its tip must
+  fail; Codex's chain with every axis on one line keeps its flange on one circle).
 - The estimate (`estimate.py`): batches of BATCH_TARGETS until the Wilson interval at
   INTERVAL_Z lies wholly above or below PASS_MARK, or MAX_TARGETS, or an empty batch. The value
   `covered_share` = covered / N. The interval is nominal (the stopping is adaptive and witnesses
@@ -187,7 +197,7 @@ The keys of `REASONS` in `check.py`. FAIL, value 0: `R4 a robot joint has no mod
 ## Numbers reported
 
 `covered_share` (EXO-549's C_pose_cf), `ci95_low`, `ci95_high`, `targets`, `home_in_collision`,
-`unresolved_share`, `targets_covered`, `targets_lost_to_a_cause` (proven, blocked, colliding),
+`home_moved_deg` and `home_moved_max_deg` (0 when home is the URDF zero), `unresolved_share`, `targets_covered`, `targets_lost_to_a_cause` (proven, blocked, colliding),
 `targets_proven_not_covered`, `targets_search_gave_up`, `undecided_value` (step 4).
 
 ## Information only (never the verdict)
@@ -201,8 +211,10 @@ each pair of parts: a colliding target's first contact, a blocked one's move fro
 `C_conf` and `C_conf_closed_form` (the stops alone; a zero-width URDF range is one angle),
 `C_pos` (flange position voxels in the witness box, no collisions), `C_task`, `C_task_targets`,
 `C_task_cells` (EXO-549's task region over the drawn targets, cell averaged), `outcomes`,
-`joints_cut_off_from_home`, `joint_states`, `home_deg`, `home_source`, `home_moved_deg`,
-`home_moved_max_deg`, `home_moved`, `met_at_urdf_zero`, `target_distribution`,
+`joints_cut_off_from_home`, `joint_states`, `home_note` (one sentence: HOME MOVED, by how much,
+and every pair of parts touching at the URDF zero), `home_deg`, `home_source`, `home_moved_deg`,
+`home_moved_max_deg`, `home_moved`, `met_at_urdf_zero`, `touching_at_urdf_zero`,
+`target_distribution`,
 `robot_collision_model`, `robot_model`, `robot_model_partial`, `targets_drawn`,
 `targets_rejected_robot_self_collision`, `flange_link`, `flange_note`, `reach_bound_mm`,
 `device_samples`, `stop_intervals_deg`, `witness_box_deg`, `at_marks`.
@@ -242,12 +254,19 @@ they replace). CHEAP: the rule's tests run in about 160 s.
 - R4-29: SO-101 with A5 slid by the planner; the slid plan is not stored and cannot be rebuilt
   from a dump without the planner; contacts at rest are tested by R4-01, R4-02, R4-27, R4-28.
 
+## Owner answers (coordinator, 2026-12-01, defaults the owner may override)
+
+- Decision 7 reads "losses with a named cause" (beyond reach, blocked, colliding); a give-up is a
+  target the search stopped on its budget; a target outside the certified reach is a proven
+  loss, `not reachable from home`: Codex's chain that cannot move its tip FAILS near 0 (R4-08).
+- No robot model: NOT CHECKED with the measured number when only colliding targets would make
+  the FAIL (no assumed self-collision share).
+- YAM's mesh set without the gripper counts as a model, its gap reported.
+- Home moved off a contact is intended (device collisions only lower rule 4); the card says so
+  first (`home_note`, `home_moved_deg`).
+
 ## Open (owner)
 
-- Decision 7 read as "losses with a named cause": blocked and colliding are not proofs. Read
-  literally ("proven" only), rule 4 could almost never fail. Read as applied, Codex's chain that
-  cannot move its tip (R4-08) is NOT CHECKED, not FAIL: every target is a give-up and no proof of
-  unreachability exists for it.
 - The task region as a co-headline (Fable EXO-592).
 
 ## Changes from scorer-3 (fixes)

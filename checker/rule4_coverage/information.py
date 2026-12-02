@@ -38,7 +38,7 @@ from ..common.transforms import add, col, dot, frame_along, mtv, mul, mv, norm, 
 from .contacts import NO_CONTACTS
 from .covered import BLOCKED, COLLIDING, COVERED, PROVEN, REACHED, UNRESOLVED, Covered
 from .intervals import fits
-from .reach import Travel
+from .reach import Travel, home_note
 from .search import WitnessSearch, solve_ik
 from .targets import DISTRIBUTION
 
@@ -215,9 +215,11 @@ def report(arm, device, robot, home, measure, s, mark):
         'flange_link': device.flange,
         'flange_note': 'the robot\'s flange carried on the last module; the planned mount is '
                        'rule 2\'s and is not read',
+        'home_note': home_note(home),
         'home_deg': [round(v, 6) for v in home.q], 'home_source': home.source,
         'home_moved_deg': home.moved_deg, 'home_moved_max_deg': home.moved_max_deg,
         'home_moved': home.moved, 'met_at_urdf_zero': home.met_at_zero,
+        'touching_at_urdf_zero': home.touching_at_zero,
         'joints_cut_off_from_home': measure.travel.cuts,
         'joint_states': dict(zip(device.names, device.states)),
         'outcomes': dict(t.counts),

@@ -14,7 +14,8 @@ R4-30 is planted (Codex's fold was on an older plan); R4-16 checks that rule 4's
 equal the shared collision test (the solids are not in the repository). Changed by the fix
 round's decisions: R4-02, R4-04 and R4-22 (a contact at the URDF zero moves home to the nearest
 free shape, decision 9; R4-02 now passes: the strut sits at the end of joint 2's range), R4-08
-(every target a give-up: NOT CHECKED by decision 7, README "Open"), R4-32 (its own code, value 0).
+(the certified reach proves its targets not reachable from home: FAIL near 0), R4-32 (its own
+code, value 0).
 
 Folders: C579 = /tmp/codex_exo/scratch_scorer, F580 = /tmp/exo580/work,
 C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out.
@@ -68,4 +69,4 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out
   targets with them (load_arm uses them by default; parity reads the stored
   card's directory).
 - A joint with no travel: FAIL with value 0, `R4 a joint cannot move` (decided in the fix round).
-- Decision 7's reading (README "Open").
+- Decision 7's reading: accepted, with proven losses from the certified reach (README).

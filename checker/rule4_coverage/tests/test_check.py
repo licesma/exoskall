@@ -39,8 +39,8 @@ from checker.rule4_coverage.device import Device, pose_error
 from checker.rule4_coverage.estimate import Tally, estimate
 from checker.rule4_coverage.information import tool_box
 from checker.rule4_coverage.intervals import Interval
-from checker.rule4_coverage.reach import (NEAREST_FREE, URDF_ZERO, Roadmap, find_home,
-                                          travel_from_home, witness_box)
+from checker.rule4_coverage.reach import (NEAREST_FREE, URDF_ZERO, FlangeReach, Roadmap,
+                                          find_home, travel_from_home, witness_box)
 from checker.rule4_coverage.search import WitnessSearch
 from checker.rule4_coverage.targets import DISTRIBUTION, Batch, Robot, Target
 
@@ -217,17 +217,18 @@ class PlantedFaults(unittest.TestCase):
         arm = fixture_arm('codex_empty_vertical_chain.patch.json')
         device, robot, home, _c = steps(arm)
         s = CHEAP._replace(device_samples=500)
-        search = WitnessSearch(device, [iv.within(lim, h) for iv, lim, h in zip(
-            device.stops, robot.limits, home.q)], robot.in_limits, s)
+        box = [iv.within(lim, h) for iv, lim, h in zip(device.stops, robot.limits, home.q)]
+        search = WitnessSearch(device, box, robot.in_limits, s)
         b = robot.draw(random.Random(STORED.seed_targets), 12)
         found = sum(next(search.witnesses(t, random.Random(1)), None) is not None
                     for t in b.targets)
         self.assertLessEqual(found, 1)                      # scorer-2: 2000 of 2000
-        # no target is covered; with no proof of unreachability for this chain the search's
-        # give-ups decide it, so decision 7 makes it NOT CHECKED, never a PASS (README "Open")
+        # every axis on one line: the flange stays on one circle, so the certified reach
+        # proves nearly every target not reachable from home: a FAIL with a value near 0
         r = check(arm, CHEAP)
-        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [GAVE_UP]))
-        self.assertEqual(r.numbers['targets_covered'], 0)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
+        self.assertLessEqual(r.numbers['covered_share'], 0.05)
+        self.assertGreaterEqual(r.numbers['targets_proven_not_covered'], r.numbers['targets'] - 1)
 
     def test_R4_09_same_angles_confirmed_by_forward_kinematics(self):
         arm = fixture_arm('codex_piper_axis_1000mm.patch.json')
@@ -390,11 +391,16 @@ class Findings(unittest.TestCase):
 
     def test_R4_22_a_home_in_collision_moves_to_the_nearest_free_shape(self):
         r = cheap_check('unitree_z1')                       # Z1: clashes at URDF zero
-        i = r.information
+        i, n = r.information, r.numbers
         self.assertEqual(i['home_source'], NEAREST_FREE)
-        self.assertIsNotNone(i['met_at_urdf_zero'])
-        self.assertTrue(0.0 < i['home_moved_deg'] <= CHEAP.home_max_deg)
-        self.assertGreater(r.numbers['covered_share'], 0.5)      # Fable: 0.875 from there
+        self.assertIn(i['met_at_urdf_zero'], i['touching_at_urdf_zero'])
+        self.assertTrue(0.0 < n['home_moved_deg'] <= CHEAP.home_max_deg)
+        self.assertTrue(0.0 < n['home_moved_max_deg'] <= n['home_moved_deg'])
+        self.assertTrue(i['home_note'].startswith('HOME MOVED'), i['home_note'])
+        for pair in i['touching_at_urdf_zero']:
+            self.assertIn(pair, i['home_note'])
+        self.assertGreater(n['covered_share'], 0.5)              # Fable: 0.875 from there
+        self.assertEqual(cheap_check('piper').numbers['home_moved_deg'], 0.0)
 
     def test_R4_23_the_target_population_is_stated(self):
         robot = Robot(stored_arm('sawyer'))
@@ -719,6 +725,26 @@ class FixRound(unittest.TestCase):
         self.assertLessEqual(i['C_task_targets'], r.numbers['targets'])
         self.assertTrue(i['C_task'] is None or 0.0 <= i['C_task'] <= 1.0)
         self.assertNotIn('C_task', r.numbers)
+
+    def test_FR_17_the_certified_reach_never_excludes_a_reachable_pose(self):
+        # coordinator, 2026-12-01: a target outside the flange's certified reach is a proven
+        # loss; the bound must hold for every shape of the box (random shapes, three arms)
+        for key, gen in (('piper', 'gen-v0'), ('ur5e', 'gen-v0'), ('franka_panda', 'gen-v2')):
+            device, robot, home, contacts = steps(stored_arm(key, gen))
+            box = witness_box(travel_from_home(device, contacts, home), robot, home)
+            reach = FlangeReach(device, box)
+            rnd = random.Random(17)
+            for _ in range(300):
+                q = [rnd.uniform(iv.lo, iv.hi) for iv in box]
+                self.assertIsNone(reach.excludes(device.flange_pose(q)[1], 0.0, 0.0), (key, q))
+        # and it is tight where the chain is degenerate: one circle for the stuck chain
+        arm = fixture_arm('codex_empty_vertical_chain.patch.json')
+        device, robot, home, contacts = steps(arm)
+        reach = FlangeReach(device, witness_box(travel_from_home(device, contacts, home), robot,
+                                                home))
+        T0 = device.T_flange_home
+        rho = math.hypot(T0[1][0], T0[1][1])
+        self.assertAlmostEqual(reach.radius_mm, rho, places=6)
 
     def test_FR_16_attribution_names_the_cut_the_shape_lies_beyond(self):
         # Codex EXO-673: a shape below a cut got the upper pair when both ends were blocked

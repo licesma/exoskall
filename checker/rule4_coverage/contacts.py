@@ -4,7 +4,8 @@ straight joint-space move, certified by swept volume.
 All on the plan's convex proxies (checker.common.model: pairs meant to touch exempt,
 `model.is_exempt`; overlaps under checker.common.collision.COLLISION_TOL_MM not counted).
 
-  at(q)                which two parts meet at shape q (None: free). Exact at that shape.
+  at(q)                which two parts meet at shape q (None: free). Exact at that shape;
+                       all_at(q) every pair that meets there.
   first_contact(a, d, pairs)  the first contact on the move from shape a by d (deg), shape(s) =
                        a + s d for s from 0 to 1, between the given body pairs: (last free s,
                        first s in contact, the pair) or None. EXACT to `resolution_mm` of point
@@ -101,6 +102,13 @@ class Contacts(object):
             self._cache[key] = self._pair_at(Ts, self._ordered(
                 [(i, j) for i in range(m.n + 1) for j in range(i + 1, m.n + 1)]))
         return self._cache[key]
+
+    def all_at(self, q):
+        """Every pair of parts that meet at shape q (names, sorted)."""
+        m = self.model
+        Ts = m.body_T([math.radians(v) for v in q])
+        return sorted(set(pair_name(a, b) for i in range(m.n + 1) for j in range(i + 1, m.n + 1)
+                          for a, b, _h in m.pair_hits(i, j, Ts)))
 
     def _ordered(self, pairs):
         if self._hint and self._hint[0] in pairs:

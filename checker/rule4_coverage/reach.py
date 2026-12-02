@@ -17,6 +17,11 @@ joint 2 at 14 deg scored 0.962 shape by shape; the real share was 0.077).
   witness_box       per joint, the cut travel narrowed to the URDF limits around home: where a
                     witness is searched (fix round, decision 2: a shape the robot itself can take;
                     search.py refuses any witness outside the limits).
+  FlangeReach       a certified bound on where the flange can be over the witness box (every
+                    shape reachable from home inside the URDF limits): a ball of positions and a
+                    ball of orientations, built joint by joint from the last (module docstring of
+                    the class). A target outside it is a PROVEN loss, cause "not reachable from
+                    home" (coordinator, 2026-12-01: a chain that cannot move its tip must fail).
   Roadmap           a collision-free witness is reached from home when a straight joint-space
                     move joins it to home, or to one of the `tries` nearest witnesses already
                     reached, and the move is CERTIFIED free (contacts.on_path: swept volumes,
@@ -31,10 +36,12 @@ import collections
 import math
 
 from ..common.sampling import rng as stream
-from ..common.transforms import wrap180
+from ..common.transforms import (add, dot, mm, mt, mul, norm, rod, rot_about_line, rot_log, sub,
+                                 wrap180, xf)
 from .intervals import ANGLE_EPS_DEG, CLAMP_TURNS, TURN_DEG, Interval, delta, nearest
 
-Home = collections.namedtuple('Home', 'q source moved_deg moved_max_deg moved met_at_zero why')
+Home = collections.namedtuple('Home', 'q source moved_deg moved_max_deg moved met_at_zero '
+                                       'touching_at_zero why')
 Travel = collections.namedtuple('Travel', 'intervals cuts')
 URDF_ZERO = 'URDF zero'
 NEAREST_FREE = 'nearest collision-free shape'
@@ -76,17 +83,19 @@ def shared_box(device, robot):
 def find_home(device, robot, contacts, s):
     """Home (module docstring): Home(q or None, source, moved_deg (Euclidean, from the URDF
     zero), moved_max_deg (largest joint move), moved (per joint, the reason it is not 0),
-    met_at_zero (the pair met there, or None), why (when q is None))."""
+    met_at_zero (the first pair met there, or None), touching_at_zero (every pair met there),
+    why (when q is None))."""
     box = shared_box(device, robot)
     missing = [n for n, (iv, _z) in zip(device.names, box) if iv is None]
     if missing:
-        return Home(None, None, None, None, [], None,
+        return Home(None, None, None, None, [], None, [],
                     'the stops of %s never meet their URDF limits' % ', '.join(missing))
     ivs = [iv for iv, _z in box]
     zero = [z for _iv, z in box]
     met = contacts.at(zero)
     if met is None:
-        return _home(zero, URDF_ZERO, zero, device, robot, None)
+        return _home(zero, URDF_ZERO, zero, device, robot, None, [])
+    touching = contacts.all_at(zero)
     rnd = stream(s.seed_home)
     for ring in range(1, int(math.ceil(s.home_max_deg / s.home_step_deg)) + 1):
         for _k in range(s.home_directions):
@@ -94,13 +103,13 @@ def find_home(device, robot, contacts, s):
             n = math.sqrt(sum(x * x for x in u)) or 1.0
             q = nearest([z + ring * s.home_step_deg * x / n for z, x in zip(zero, u)], ivs)
             if contacts.at(q) is None:
-                return _home(q, NEAREST_FREE, zero, device, robot, met)
-    return Home(None, None, None, None, [], met,
+                return _home(q, NEAREST_FREE, zero, device, robot, met, touching)
+    return Home(None, None, None, None, [], met, touching,
                 'the device collides at the URDF zero (%s) and at every shape tried within %g '
                 'deg of it' % (met, s.home_max_deg))
 
 
-def _home(q, source, zero, device, robot, met):
+def _home(q, source, zero, device, robot, met, touching):
     moved = []
     for name, v, lim in zip(device.names, q, robot.limits):
         if abs(v) > ANGLE_EPS_DEG:
@@ -113,7 +122,7 @@ def _home(q, source, zero, device, robot, met):
                           'why': '; '.join(why) or 'outside the stop interval'})
     d = [v - z for v, z in zip(q, zero)]
     return Home(list(q), source, math.sqrt(sum(x * x for x in d)),
-                max([abs(x) for x in d] + [0.0]), moved, met, None)
+                max([abs(x) for x in d] + [0.0]), moved, met, touching, None)
 
 
 def travel_from_home(device, contacts, home):
@@ -165,6 +174,67 @@ def beyond_a_cut(device, travel, box, target, tol_mm, tol_deg):
             return (c['blocked_above'] if above else c['blocked_below']) or \
                 c['blocked_above'] or c['blocked_below']
     return None
+
+
+NOT_REACHABLE = 'not reachable from home'
+
+
+def home_note(home):
+    """One sentence for the card: where home is and, when it moved, how far and why."""
+    if home.source == URDF_ZERO:
+        return 'home is the URDF zero%s' % ('' if not home.moved else ' moved into the stops and '
+                                             'URDF limits (%s)' % ', '.join(
+                                                 m['joint'] for m in home.moved))
+    return ('HOME MOVED %.2f deg (largest joint %.2f deg) from the URDF zero to the nearest '
+            'collision-free shape; at the URDF zero these parts touch: %s'
+            % (home.moved_deg, home.moved_max_deg, '; '.join(home.touching_at_zero)))
+
+
+class FlangeReach(object):
+    """Certified: no shape of `box` (one Interval per joint) carries the flange outside the ball
+    of positions (centre, radius_mm) or the ball of orientations (frame, angle_rad).
+
+    The device's flange is R_0(t_0) ... R_n-1(t_n-1) applied to its frame at t = 0, each R_k a
+    turn about module k's axis at t = 0 (the product of exponentials). From the last joint to
+    the first, the set reached so far is kept inside a ball: turning a ball (c, r) about an axis
+    by t in [lo, hi] keeps it inside the ball round c turned by the mid angle, radius
+    r + 2 rho sin(h / 2) (rho: c's distance from the axis, h: half the range, at most 180 deg),
+    and inside the ball round c's foot on the axis, radius rho + r; the smaller is kept.
+    Orientations: inside the ball round the frame turned by the mid angle, radius plus h. Also
+    the reach sphere about module 1's axis point (Device.reach_bound_mm). A chain whose axes all
+    lie on one line keeps its flange on a circle: every target off it is proven unreachable."""
+
+    def __init__(self, device, box):
+        m = device.model
+        c, r = device.T_flange_home[1], 0.0
+        R, a = device.T_flange_home[0], 0.0
+        for k in reversed(range(device.n)):
+            iv = box[k]
+            mid = 0.0 if iv.free else math.radians((iv.lo + iv.hi) / 2.0)
+            half = math.pi if iv.free else min(math.pi, math.radians((iv.hi - iv.lo) / 2.0))
+            u, o = m.axis[k], m.points[k]
+            foot = add(o, mul(u, dot(sub(c, o), u)))
+            rho = norm(sub(c, foot))
+            turned = r + 2.0 * rho * math.sin(half / 2.0)
+            if turned <= rho + r:
+                c, r = xf(rot_about_line(u, o, mid), c), turned
+            else:
+                c, r = foot, rho + r
+            R, a = mm(rod(u, mid), R), a + half
+        self.device = device
+        self.centre, self.radius_mm = c, r
+        self.frame, self.angle_rad = R, a
+
+    def excludes(self, T, tol_mm, tol_deg):
+        """The cause when no shape of the box reaches the frame T within the tolerances, else
+        None."""
+        if self.device.beyond_reach(T, tol_mm) or \
+                norm(sub(T[1], self.centre)) > self.radius_mm + tol_mm:
+            return NOT_REACHABLE
+        if self.angle_rad < math.pi and \
+                norm(rot_log(mm(T[0], mt(self.frame)))) > self.angle_rad + math.radians(tol_deg):
+            return NOT_REACHABLE
+        return None
 
 
 class Roadmap(object):
