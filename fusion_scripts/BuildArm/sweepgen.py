@@ -4058,6 +4058,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     # EXO-672: the capped joints' windows are placed first, on the stop-only bound (other
     # inverse kinematics branches included), and every combination is solved with them
     _DEADLINE[0] = search_deadline
+    spec0 = spec
     try:
         spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
     except BudgetExceeded:
@@ -4156,6 +4157,11 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             done.add(k)
     search['phase_work']['full'] = WORK[0] - w2
     search['phase_cpu_s']['full'] = time.process_time() - c2
+    # EXO-672 (Codex, EXO-734): the windows were placed before any link existed; the best
+    # answer is judged again with the symmetric windows, and the better of the two is kept
+    if spec is not spec0 and best[0] is not None:
+        _key, bplan, brows, bk, _src = best[0]
+        consider(plan_at(spec0, bplan['combo'], bplan['slides']), brows, bk, 'symmetric_windows')
     search['finished'] = len(done) == n and not search['stopped_by_budget']
     key, plan, rows, k, source = best[0]
     search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)

@@ -562,7 +562,13 @@ def reference_pose(plan):
     out = {}
     for j in plan['joints']:
         w = _device_range(j, plan) if j.get('lower') is not None else None
-        out[j['label']] = 0.0 if w is None else min(max(0.0, w[0]), w[1])
+        if w is None:
+            out[j['label']] = 0.0
+            continue
+        # EXO-672 (Codex, EXO-734): a whole turn of the URDF zero inside the window IS the
+        # zero shape (the scorer's home); only when no turn of it fits, the nearest edge
+        z = _wrap_into(0.0, w)
+        out[j['label']] = z if z is not None else min(max(0.0, w[0]), w[1])
     return out
 
 
@@ -1441,8 +1447,10 @@ def better(a, b):
 
 
 def perfect(qd):
-    return (not qd['home'] and not qd['tool'] and qd['cov_device'] >= 1.0
-            and qd['cov_tool'] >= 1.0)
+    """Nothing left to repair: nothing touching at home, the tool box free at rest, every
+    screening configuration covered by the device (EXO-672: the coverage WITH the tool box is
+    not asked to be 1.0, Codex EXO-734: it never was and the repair ran on for nothing)."""
+    return not qd['home'] and not qd['tool'] and qd['cov_device'] >= 1.0
 
 
 def _modules_of(plan, name):
