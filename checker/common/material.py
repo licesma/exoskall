@@ -8,7 +8,11 @@ body only where they share material. Two kinds of join are measured here:
     still overlaps: checker.common.collision.share_material), as a ribbon swept into its pad;
   * stacked: two groups of prisms in ONE frame (a link stop under its pad, a mount block on
     its pad, both in the module frame) whose z ranges meet within FLUSH_TOL_MM over a shared
-    footprint of at least CONTACT_MIN_MM2 (the builder joins bodies that share a face).
+    footprint of at least CONTACT_MIN_MM2 (the builder joins bodies that share a face). The
+    pad's face is measured after its screw holes (the rotor M3 counterbores on its top face,
+    the through holes on its rotor face: `pad_holes`), and the footprint two groups of pieces
+    share is summed over every pair of their pieces (EXO-880: a mount over an empty
+    counterbore passed, one 1.44 mm2 face split in two 0.72 mm2 pieces failed).
 
 `one_connected_body(model, record, overlap_mm, interfaces)` is the one shared answer to "is
 this printed part one connected body containing these interfaces?" for rules 1 (a link), 2
@@ -22,16 +26,19 @@ into records.
 
 What is trusted: the proxies (checker.common.model, checker.common.proxies), which are the
 dumped geometry measured with the checker's own constants. Nothing here reads a label. Not
-modelled (as everywhere in the proxies): holes, counterbores, fillets, and the actuator
-opening cut through a ribbon (only the plate is cut).
+modelled (as everywhere in the proxies): fillets and the actuator opening cut through a ribbon
+(only the plate is cut); holes and counterbores only where a face join is measured on the pad.
 
 New in the checker (EXO-653); scorer-3 had only the volumetric join (`_share_material`), per
 convex piece, on the material before the cuts.
 """
 from collections import namedtuple
 
+import math
+
 from .collision import Placed, Prim, erode_dims, gjk, offset_convex
-from .geometry2d import convex_intersection_area, ensure_ccw, poly_area
+from .geometry2d import convex_intersection, convex_intersection_area, ensure_ccw, poly_area
+from .module import DOC_MODULE
 from .ribbon import bore_skip, ribbon_core
 from .transforms import IDENTITY, norm, sub
 
@@ -40,6 +47,9 @@ CONTACT_MIN_MM2 = 1.0         # a stacked join needs at least this much shared f
                               # contact of a sliver or a point is not a join (stored stops and
                               # mounts share hundreds of mm2 with their pads)
 SAME_FRAME_TOL = 1e-9         # two prisms are in one frame when R and t agree within this
+HOLE_SIDES = 32               # a screw hole is cut from a face as the regular polygon of this
+                              # many sides drawn round its circle (a little more than the hole,
+                              # so the face left is never overstated)
 
 
 def same_frame(a, b):
@@ -156,22 +166,63 @@ def ribbon_skip(model, record):
     return bore_skip(record, FA) if FA is not None else 0.0
 
 
+def pad_holes(pad, other):
+    """The screw holes cut through the pad's face that `other` is stacked on, [(x, y, r)] in the
+    pad's own frame (`pad`, `other`: prism dims): the four rotor M3 counterbores (DOC_MODULE
+    rotor_holes cbore_r, from the pad's top face down to the head seat) when `other` lies
+    above the pad, their through holes (hole_r) when it lies below. A link sits on its rotor in
+    one of the four positions the holes repeat at, so the holes are the same in any of them."""
+    rh = DOC_MODULE['rotor_holes']
+    _poly, z0, z1 = pad
+    _q, o0, o1 = other
+    r = rh['cbore_r'] if o0 + o1 > z0 + z1 else rh['hole_r']
+    return [(rh['radius'] * math.cos(math.radians(a)), rh['radius'] * math.sin(math.radians(a)),
+             r) for a in rh['angles_deg']]
+
+
+def _hole_polygon(x, y, r):
+    """The regular HOLE_SIDES-gon drawn round the circle (x, y, r)."""
+    R = r / math.cos(math.pi / HOLE_SIDES)
+    return [(x + R * math.cos(2.0 * math.pi * k / HOLE_SIDES),
+             y + R * math.sin(2.0 * math.pi * k / HOLE_SIDES)) for k in range(HOLE_SIDES)]
+
+
+def face_contact_mm2(a, b, flush_mm=FLUSH_TOL_MM):
+    """The face two printed pieces of two roles share stacked in one frame (their z ranges
+    meeting within flush_mm; material.stacked_contact), mm2, less the pad's screw holes where
+    one of them is the pad (`pad_holes`): a block over an empty counterbore stands on nothing.
+    0 for any other pair."""
+    if a.role == b.role or a.prim.kind != 'prism' or b.prim.kind != 'prism':
+        return 0.0
+    gap, area = stacked_contact([a.prim], [b.prim], flush_mm)
+    if gap is None or area <= 0.0:
+        return 0.0
+    for pad, other in ((a, b), (b, a)):
+        if pad.role == 'pad':
+            shared = convex_intersection(pad.prim.dims[0], other.prim.dims[0])
+            if shared:
+                area -= sum(convex_intersection_area(shared, _hole_polygon(*h))
+                            for h in pad_holes(pad.prim.dims, other.prim.dims))
+    return max(0.0, area)
+
+
 def pieces_join(a, b, min_mm2=CONTACT_MIN_MM2):
-    """Are two printed pieces one solid? Pieces of one role: they touch (grown by half
-    TOUCH_TOL_MM each). Pieces of two roles: they share material (their cores overlap: the
-    join overlap of the rule) or are stacked face to face in one frame over at least
-    min_mm2 (material.stacked_contact)."""
+    """Are two printed pieces one solid by themselves? Pieces of one role: they touch (grown by
+    half TOUCH_TOL_MM each). Pieces of two roles: they share material (their cores overlap: the
+    join overlap of the rule) or are stacked face to face in one frame over at least min_mm2
+    (`face_contact_mm2`, the pad's holes cut). Faces under min_mm2 each still join two groups
+    of pieces whose faces add up to it (`components`)."""
     if a.role == b.role:
         return _overlap(a.grown, b.grown)
     if _overlap(a.core, b.core):
         return True
-    if a.prim.kind == 'prism' and b.prim.kind == 'prism':
-        return stacked_contact([a.prim], [b.prim])[1] >= min_mm2
-    return False
+    return face_contact_mm2(a, b) >= min_mm2
 
 
-def components(pieces):
-    """The connected components of the pieces under `pieces_join`, each a list of indices."""
+def components(pieces, min_mm2=CONTACT_MIN_MM2):
+    """The connected components of the pieces, each a list of indices: pieces joined by
+    `pieces_join`, then groups joined while the faces their pieces share (`face_contact_mm2`)
+    add up to min_mm2 (one face split across proxy pieces is one face: EXO-880)."""
     parent = list(range(len(pieces)))
 
     def find(i):
@@ -179,10 +230,27 @@ def components(pieces):
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
+    faces = {}
     for i in range(len(pieces)):
         for j in range(i + 1, len(pieces)):
-            if find(i) != find(j) and pieces_join(pieces[i], pieces[j]):
+            f = face_contact_mm2(pieces[i], pieces[j])
+            if f > 0.0:
+                faces[(i, j)] = f
+            if find(i) != find(j) and pieces_join(pieces[i], pieces[j], min_mm2):
                 parent[find(i)] = find(j)
+    joined = True
+    while joined:
+        joined = False
+        total = {}
+        for (i, j), f in faces.items():
+            gi, gj = find(i), find(j)
+            if gi != gj:
+                key = (min(gi, gj), max(gi, gj))
+                total[key] = total.get(key, 0.0) + f
+        for (gi, gj), f in sorted(total.items()):
+            if f >= min_mm2 and find(gi) != find(gj):
+                parent[find(gi)] = find(gj)
+                joined = True
     groups = {}
     for i in range(len(pieces)):
         groups.setdefault(find(i), []).append(i)

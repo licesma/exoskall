@@ -730,6 +730,21 @@ class SharedRequests(RuleOneTest):
         d['modules'][1]['joint_stop']['centre_deg'] -= 360.0
         self.assertPasses(judge(d))
 
+    def test_R1_67_the_mount_face_after_the_holes_and_split_faces(self):
+        # Codex EXO-877 item 9 (mat_body.py): gen-v2 YAM's end mount as one 1.9 mm square over
+        # the empty r 3.1 rotor counterbore at r 11 passed; a 1.2 mm square on the pad split in
+        # two 0.72 mm2 rectangles failed (one solid in both builds)
+        from checker.common.tests.test_one_body import square_at
+
+        def judged(*square):
+            d = stored_dump('yam', 'gen-v2')
+            outline, pieces = square_at(*square)
+            d['end_link']['mount'].update(outline_xy=outline, pieces_xy=pieces)
+            return judge(d)
+        self.assertFailsWith(judged(11.0, 0.0, 1.9), ONE_BODY, 'end_A6')
+        for square in ((18.0, 0.0, 1.2), (18.0, 7.5, 1.2), (18.0, 7.5, 1.2, True)):
+            self.assertPasses(judged(*square))
+
     def test_owned_elsewhere_by_fields(self):
         d = stored_dump('yam')
         del d['links'][0]['frame_a']                    # step 9's, not step 5's

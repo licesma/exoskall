@@ -128,6 +128,46 @@ class EndMount(unittest.TestCase):
         self.assertTrue(body(d, end=True).one_body)
 
 
+def square_at(r, deg, side, split=False):
+    """A square mount of this side centred r mm out at deg (the end link's own frame), whole or
+    split in two rectangles: (outline_xy, pieces_xy)."""
+    import math
+    cx, cy = r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
+    h = side / 2.0
+
+    def rect(lo, hi):
+        return [[cx + lo, cy - h], [cx + hi, cy - h], [cx + hi, cy + h], [cx + lo, cy + h]]
+    return rect(-h, h), ([rect(-h, 0.0), rect(0.0, h)] if split else [rect(-h, h)])
+
+
+class FacesAfterTheHoles(unittest.TestCase):
+    """EXO-880 (Codex EXO-877 item 9, mat_body.py on gen-v2 YAM's end mount): the face a mount
+    shares with its pad is measured after the pad's screw holes, and one face split across
+    proxy pieces is one face (the 1 mm2 join near its threshold misjudged mounts 1.2 to 1.9
+    mm across)."""
+
+    def mount(self, *square):
+        d = stored_dump('yam', 'gen-v2')
+        outline, pieces = square_at(*square)
+        d['end_link']['mount'].update(outline_xy=outline, pieces_xy=pieces)
+        return body(d, end=True)
+
+    def test_a_mount_over_an_empty_counterbore_stands_on_nothing(self):
+        # 1.9 mm square at the rotor screw r 11, 0 deg: inside its r 3.1 counterbore (OpenCascade
+        # built two solids); the pad's proxy face counted 3.61 mm2
+        self.assertFalse(self.mount(11.0, 0.0, 1.9).one_body)
+        self.assertTrue(self.mount(11.0, 45.0, 1.9).one_body)       # between two screws
+        self.assertEqual(MT.pad_holes(([], 0.0, 8.0), ([], 8.0, 20.0))[0], (11.0, 0.0, 3.1))
+        self.assertEqual(MT.pad_holes(([], 0.0, 8.0), ([], -3.6, 0.0))[1][2], 1.6)
+
+    def test_one_face_split_across_pieces_is_one_face(self):
+        # 1.2 mm square (1.44 mm2) at r 18: across the pad's proxy seam at 0 deg, and split in
+        # two rectangles at 7.5 deg; each piece pair shares 0.72 mm2 (both built one solid)
+        for square in ((18.0, 0.0, 1.2), (18.0, 7.5, 1.2), (18.0, 7.5, 1.2, True)):
+            self.assertTrue(self.mount(*square).one_body, square)
+        self.assertFalse(self.mount(18.0, 7.5, 0.9, True).one_body)   # 0.81 mm2 in all
+
+
 class Arcs(unittest.TestCase):
 
     def test_stored_arcs_agree_with_themselves(self):
