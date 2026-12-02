@@ -497,13 +497,15 @@ class Information(unittest.TestCase):
         link(d, 'link_45')['stop_block']['half_deg'] = 172.5
         a4 = joint(judge(arm_of(d, 'yam')), 'A4')
         self.assertAlmostEqual(a4['urdf_range_lost_deg'], a4['urdf_range_deg'], places=9)
-        # a pad outline that leaves the stop block outside it (information, never the verdict)
-        d = stored_dump('yam')
-        sq = [[-20.0, -20.0], [20.0, -20.0], [20.0, 20.0], [-20.0, 20.0]]
-        link(d, 'link_45')['pad']['outline_xy'] = sq
-        r = judge(arm_of(d, 'yam'))
-        self.assertTrue(joint(r, 'A4')['stop_block_cut_by_pad_chord'])
-        self.assertTrue(joint(r, 'A4')['passes'])
+        # a pad outline that leaves the stop block (r 20 to 25.95) outside it by under 1 mm:
+        # information, never the verdict; an outline round the whole block cuts nothing
+        for half, cut in ((25.0, True), (26.0, False)):
+            d = stored_dump('yam')
+            link(d, 'link_45')['pad']['outline_xy'] = [[-half, -half], [half, -half],
+                                                       [half, half], [-half, half]]
+            r = judge(arm_of(d, 'yam'))
+            self.assertEqual(joint(r, 'A4')['stop_block_cut_by_pad_chord'], cut, half)
+            self.assertTrue(joint(r, 'A4')['passes'])
 
     def test_R3_28_single_turn_stop_on_a_joint_of_360_or_more(self):
         # no version plans a multi-turn stop: a joint of 360 deg or more with finite limits
@@ -643,6 +645,8 @@ class CodexEXO642(unittest.TestCase):
             'type', 'prismatic'), 'gen3_prismatic.urdf')
         r = judge(against(stored_dump('kinova_gen3'), 'kinova_gen3', u))
         self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NOT_TURNING]))
+        self.assertEqual(r.information['3b']['why'],
+                         'not computed, joints that cannot be drawn: joint_2')
         a2 = joint(r, 'A2')
         self.assertEqual((a2['class'], a2['urdf_limits_deg']), ('unsupported', None))
         # a FAIL elsewhere is still a FAIL
@@ -660,6 +664,17 @@ class CodexEXO642(unittest.TestCase):
         b = r.information['3b']
         self.assertEqual((b['computed'], b['robot_model']), (False, software.UNAVAILABLE))
         self.assertTrue(b['why'].startswith('robot model unavailable'))
+        # Codex's partial mesh set (base and link4 only): PARTIAL, the two bodies still not
+        # neighbours (the known base x link4 collision is found), the share said optimistic
+        folder = tempfile.mkdtemp(prefix='r3_mesh_')
+        for name in ('base.stl', 'link4.stl'):
+            os.symlink(os.path.join(mesh_dir('yam'), name), os.path.join(folder, name))
+        a = stored_arm('yam', 'gen-v2', robot_meshes=folder)
+        robot, _src = a.robot_collision()
+        self.assertTrue(robot.collides(YAM_ROBOT_ONLY_POSE_DEG))
+        b = judge(a, 2).information['3b']
+        self.assertEqual(b['robot_model'], software.PARTIAL)
+        self.assertIn('optimistic', b['note'])
 
     def test_R3_38_a_plan_not_shown_to_be_for_this_urdf(self):
         d = stored_dump('yam', 'gen-v2')

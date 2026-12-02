@@ -183,8 +183,8 @@ vendored meshes, `checker/common/robot_models/yam`, MIT, SOURCE.md).
 ## Parity with scorer-3
 
 `python3 -I checker/parity.py --rules 3 --details` on every stored scorer-3 card pair
-(2026-12-01: 33 arms, gen-v0 28 with Piper's card a scorer failure, gen-v2 3, gen-v3 2; 30 the
-same, 3 differ, 307 s). Verdicts and numbers as scorer-3 except where listed (the 3b shares
+(2026-12-01: 34 arms, gen-v0 28 with Piper's card a scorer failure, gen-v2 3, gen-v3 3; 31 the
+same, 3 differ; about 5 minutes). Verdicts and numbers as scorer-3 except where listed (the 3b shares
 included: YAM gen-v0 0.95660, gen-v2 0.95507, gen-v3 0.95807 with the vendored meshes); codes compared through `scorer3.stored_codes`,
 which reads one relabel (the fix of choice 19): scorer-3 wrote `(last joint)` from a criteria
 v0 sentence it used only for joints under 360 deg, and did not see a refused end link. So a
@@ -205,6 +205,14 @@ faults asserted by reason code, valid arms that must pass, 3b counts, ratio and 
 pinned on seeded draws. `checker/common/robot_models/tests/`: the vendored files against
 SOURCE.md. The reviewers' reproductions are kept in `tests/fixtures/audit_scripts/codex_exo642`
 and `fable_exo643` (data, not run).
+
+Mutation run (`tests/fixtures/audit_scripts/exo638_mutations/`: mutate.py, results.json; one
+change at a time in a scratch copy, the rule's tests after each): 59 of 61 caught; every 3b
+mutation (16 of 16) and every one the reviewers saw survive. The two survivors are equivalent:
+`<=` to `<` in `past_a_limit` (differs only at an overtravel of exactly 1e-6 deg) and
+"continuous means no lower bound" (the shared parser now fills a missing bound with the URDF
+default, and `not_judged` runs first). At 7051a5b the reviewers caught 4 of 9 (Codex) and 50 of
+72 (Fable; 3b 2 of 10).
 
 ## Source in scorer-3
 

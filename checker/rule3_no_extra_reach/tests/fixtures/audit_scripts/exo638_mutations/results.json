@@ -1,0 +1,372 @@
+{
+ "commit_base": "0fa8ad2 plus the R3-27, R3-36 and R3-37 test additions",
+ "runs": [
+  "V01 to N06 (first run, cut at N07)",
+  "N07 to I09",
+  "B13, I04, V07, V15 again after the two tests were added"
+ ],
+ "results": [
+  {
+   "id": "B01",
+   "what": "device collisions not filtered",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 12.1
+  },
+  {
+   "id": "B02",
+   "what": "robot collision inverted",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 15.1
+  },
+  {
+   "id": "B03",
+   "what": "seed changed",
+   "result": "killed",
+   "first": "FAIL: test_default_draws (checker.rule3_no_extra_reach.tests.test_check.Interface)",
+   "s": 8.4
+  },
+  {
+   "id": "B04",
+   "what": "default count 10",
+   "result": "killed",
+   "first": "FAIL: test_default_draws (checker.rule3_no_extra_reach.tests.test_check.Interface)",
+   "s": 8.6
+  },
+  {
+   "id": "B05",
+   "what": "no witness kept",
+   "result": "killed",
+   "first": "FAIL: test_default_draws (checker.rule3_no_extra_reach.tests.test_check.Interface)",
+   "s": 8.3
+  },
+  {
+   "id": "B06",
+   "what": "share over all draws",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 15.4
+  },
+  {
+   "id": "B07",
+   "what": "share hardcoded 0.5",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 15.4
+  },
+  {
+   "id": "B08",
+   "what": "box not narrowed to the URDF",
+   "result": "killed",
+   "first": "FAIL: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.6
+  },
+  {
+   "id": "B09",
+   "what": "box never the stop travel",
+   "result": "killed",
+   "first": "FAIL: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.4
+  },
+  {
+   "id": "B10",
+   "what": "continuous box halved",
+   "result": "killed",
+   "first": "FAIL: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.4
+  },
+  {
+   "id": "B11",
+   "what": "a stop that does not hold narrows the box",
+   "result": "killed",
+   "first": "FAIL: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.4
+  },
+  {
+   "id": "B12",
+   "what": "empty population computed",
+   "result": "killed",
+   "first": "ERROR: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.0
+  },
+  {
+   "id": "B13",
+   "what": "unresolved joints drawn",
+   "result": "killed",
+   "first": "FAIL: test_R3_36_a_prismatic_joint_is_not_judged (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)",
+   "s": 1.9
+  },
+  {
+   "id": "B14",
+   "what": "partial model said complete",
+   "result": "killed",
+   "first": "FAIL: test_R3_37_a_bad_robot_mesh_leaves_3a_alone (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)",
+   "s": 3.7
+  },
+  {
+   "id": "B15",
+   "what": "witness rounding",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 14.4
+  },
+  {
+   "id": "B16",
+   "what": "blocked joint drawn",
+   "result": "killed",
+   "first": "FAIL: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 4.4
+  },
+  {
+   "id": "I01",
+   "what": "dead wedge is the travel",
+   "result": "killed",
+   "first": "FAIL: test_R3_44_a_continuous_joint_with_a_stop (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 5.1
+  },
+  {
+   "id": "I02",
+   "what": "range lost above the travel not counted",
+   "result": "killed",
+   "first": "FAIL: test_R3_22_gen_v2_positive_control (checker.rule3_no_extra_reach.tests.test_check.Findings)",
+   "s": 7.1
+  },
+  {
+   "id": "I03",
+   "what": "pad chord never reported",
+   "result": "killed",
+   "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)",
+   "s": 7.6
+  },
+  {
+   "id": "I04",
+   "what": "pad edge tolerance 5 mm",
+   "result": "killed",
+   "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)",
+   "s": 9.0
+  },
+  {
+   "id": "I05",
+   "what": "a free joint loses its range",
+   "result": "killed",
+   "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)",
+   "s": 7.1
+  },
+  {
+   "id": "I06",
+   "what": "blocked loses nothing",
+   "result": "killed",
+   "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)",
+   "s": 7.3
+  },
+  {
+   "id": "I07",
+   "what": "margin sign flipped",
+   "result": "killed",
+   "first": "FAIL: test_R3_27_class_range_lost_dead_wedge (checker.rule3_no_extra_reach.tests.test_check.Information)",
+   "s": 7.1
+  },
+  {
+   "id": "I08",
+   "what": "turns_that_fit lists every turn in range",
+   "result": "killed",
+   "first": "FAIL: test_R3_10_ur5e_elbow_stop_turned_20_deg (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)",
+   "s": 9.4
+  },
+  {
+   "id": "I09",
+   "what": "turn index not reported",
+   "result": "killed",
+   "first": "FAIL: test_R3_46_every_joint_reports_its_turn_and_margin (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)",
+   "s": 5.0
+  },
+  {
+   "id": "N01",
+   "result": "killed",
+   "first": "ERROR: test_R3_38_a_plan_not_shown_to_be_for_this_urdf (checker.rule3_no_extra_reach.tests.test_check.CodexEXO"
+  },
+  {
+   "id": "N02",
+   "result": "killed",
+   "first": "FAIL: test_R3_02_stop_5_deg_narrower_each_side (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)"
+  },
+  {
+   "id": "N03",
+   "result": "killed",
+   "first": "FAIL: test_R3_44_a_continuous_joint_with_a_stop (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "N04",
+   "result": "killed",
+   "first": "FAIL: test_R3_08_ur5e_with_no_stop_at_all (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)"
+  },
+  {
+   "id": "N05",
+   "result": "killed",
+   "first": "FAIL: test_R3_14_gen3_as_planned_passes (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)"
+  },
+  {
+   "id": "N06",
+   "result": "killed",
+   "first": "FAIL: test_R3_08_ur5e_with_no_stop_at_all (checker.rule3_no_extra_reach.tests.test_check.PlantedFaults)"
+  },
+  {
+   "id": "N07",
+   "what": "3b share never in numbers",
+   "result": "killed",
+   "first": "FAIL: test_R3_23_sawyer_urdf_primitives (checker.rule3_no_extra_reach.tests.test_check.SoftwareHalf)",
+   "s": 15.2
+  },
+  {
+   "id": "V01",
+   "result": "killed",
+   "first": "FAIL: test_R3_42_tolerance_from_both_sides (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V02",
+   "result": "killed",
+   "first": "FAIL: test_R3_42_tolerance_from_both_sides (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V03",
+   "result": "killed",
+   "first": "FAIL: test_R3_42_tolerance_from_both_sides (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V04",
+   "result": "killed",
+   "first": "FAIL: test_R3_29_the_axis_sign_is_measured (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V05",
+   "result": "killed",
+   "first": "FAIL: test_R3_29_the_axis_sign_is_measured (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V06",
+   "result": "killed",
+   "first": "FAIL: test_R3_29_the_axis_sign_is_measured (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V07",
+   "what": "<= -> < (equivalent in practice)",
+   "result": "survived",
+   "first": "",
+   "s": 35.5
+  },
+  {
+   "id": "V08",
+   "result": "killed",
+   "first": "ERROR: test_R3_30_carrier_and_joint_by_module_index (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642"
+  },
+  {
+   "id": "V09",
+   "result": "killed",
+   "first": "ERROR: test_R3_31_a_stop_with_no_volume (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V10",
+   "result": "killed",
+   "first": "ERROR: test_R3_32_a_stop_off_its_pad (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V11",
+   "result": "killed",
+   "first": "ERROR: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V12",
+   "result": "killed",
+   "first": "ERROR: test_R3_41_3b_population (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V13",
+   "result": "killed",
+   "first": "FAIL: test_R3_29_the_axis_sign_is_measured (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V14",
+   "result": "killed",
+   "first": "FAIL: test_R3_29_the_axis_sign_is_measured (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V15",
+   "what": "continuous = no lower bound (7051a5b)",
+   "result": "survived",
+   "first": "",
+   "s": 37.0
+  },
+  {
+   "id": "V16",
+   "result": "killed",
+   "first": "ERROR: test_R3_35_a_revolute_joint_missing_a_bound_is_limited (checker.rule3_no_extra_reach.tests.test_check.C"
+  },
+  {
+   "id": "V17",
+   "result": "killed",
+   "first": "FAIL: test_R3_43_a_middle_joint_with_nothing_on_its_rotor (checker.rule3_no_extra_reach.tests.test_check.Fable"
+  },
+  {
+   "id": "V18",
+   "result": "killed",
+   "first": "FAIL: test_R3_34_a_planner_window_never_decides (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V19",
+   "result": "killed",
+   "first": "FAIL: test_R3_36_a_prismatic_joint_is_not_judged (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V20",
+   "result": "killed",
+   "first": "FAIL: test_R3_36_a_prismatic_joint_is_not_judged (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V21",
+   "result": "killed",
+   "first": "FAIL: test_R3_39_placeholder_limits (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V22",
+   "result": "killed",
+   "first": "FAIL: test_R3_38_a_plan_not_shown_to_be_for_this_urdf (checker.rule3_no_extra_reach.tests.test_check.CodexEXO6"
+  },
+  {
+   "id": "V23",
+   "result": "killed",
+   "first": "FAIL: test_R3_40_modules_missing_or_beyond_the_robot (checker.rule3_no_extra_reach.tests.test_check.FableEXO64"
+  },
+  {
+   "id": "V24",
+   "result": "killed",
+   "first": "FAIL: test_R3_40_modules_missing_or_beyond_the_robot (checker.rule3_no_extra_reach.tests.test_check.FableEXO64"
+  },
+  {
+   "id": "V25",
+   "result": "killed",
+   "first": "FAIL: test_no_plan_fails (checker.rule3_no_extra_reach.tests.test_check.Interface)"
+  },
+  {
+   "id": "V26",
+   "result": "killed",
+   "first": "FAIL: test_R3_39_placeholder_limits (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  },
+  {
+   "id": "V27",
+   "result": "killed",
+   "first": "ERROR: test_R3_35_a_revolute_joint_missing_a_bound_is_limited (checker.rule3_no_extra_reach.tests.test_check.C"
+  },
+  {
+   "id": "V28",
+   "result": "killed",
+   "first": "ERROR: test_R3_36_a_prismatic_joint_is_not_judged (checker.rule3_no_extra_reach.tests.test_check.CodexEXO642)"
+  },
+  {
+   "id": "V29",
+   "result": "killed",
+   "first": "FAIL: test_R3_39_placeholder_limits (checker.rule3_no_extra_reach.tests.test_check.FableEXO643)"
+  }
+ ],
+ "caught": "59 of 61"
+}
