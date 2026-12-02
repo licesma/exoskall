@@ -1,4 +1,5 @@
-"""Code more than one rule needs, one small module each (standard library only).
+"""Code more than one rule needs, one small module each (the standard library and the libraries
+pinned in checker/requirements.txt, EXO-885; this file and results.py stay standard library only).
 
     transforms       vectors, rotations, rigid transforms
     urdf             the robot's URDF, parsed

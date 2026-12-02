@@ -1,7 +1,7 @@
 """The five rules against the stored scorer-3 cards: per rule, per arm, what differs.
 
     python3 -I checker/parity.py [--sets gen-v0,gen-v2] [--arms yam,piper] [--rules 1,2,3,5]
-                                 [--details] [--strict]
+                                 [--details] [--strict] [--out DIR]
 
 For every stored scorer-3 card pair under scores/ (scores/<gen>__criteria-v1__scorer-3/<arm>.json
 with its criteria v0 twin scores/<gen>__criteria-v0__scorer-3/<arm>.json), it loads the plan
@@ -24,7 +24,10 @@ lists every difference. The goal for each rule builder: zero differences, or eac
 as a fix in the rule's README ("Parity with scorer-3"). Rule 4 is slow (minutes to hours per
 arm): select it alone and one arm at a time. --strict exits 1 on any difference or error, and
 when nothing was compared (no card selected, every dump not the one
-scored: EXO-880, it exited 0 there).
+scored: EXO-880, it exited 0 there). --out DIR writes, per compared arm, the checker's own
+results as a card (`<set>__<arm>.json`: each rule's result, its time, the provenance run.py
+records), so two runs compare number by number (EXO-885). Started by any Python, it re-executes
+itself with the checker's environment, or exits 2 naming its setup (checker/environment.py).
 """
 import argparse
 import collections
@@ -38,6 +41,11 @@ REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
+from checker import environment  # noqa: E402  (standard library only)
+if __name__ == '__main__':
+    environment.enter(__file__)       # the pinned environment, or exit 2 naming its setup
+
+from checker import run  # noqa: E402
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
 from checker.common.robot_models import mesh_dir  # noqa: E402
 from checker.rules import RULES  # noqa: E402
@@ -141,7 +149,11 @@ def main(argv=None):
     ap.add_argument('--corpus', default=DEFAULT_CORPUS)
     ap.add_argument('--details', action='store_true', help='list every difference')
     ap.add_argument('--strict', action='store_true', help='exit 1 on a difference or error')
+    ap.add_argument('--out', help='write the checker\'s results per compared arm as a card '
+                    '(<set>__<arm>.json) into this directory')
     a = ap.parse_args(argv)
+    if a.out:
+        os.makedirs(a.out, exist_ok=True)
     rules = [p for p in RULES if p.RULE in [int(x) for x in a.rules.split(',') if x.strip()]]
     only = [k for k in a.arms.split(',') if k]
     sets = card_sets()
@@ -186,13 +198,18 @@ def main(argv=None):
                 skipped += 1
                 continue
             cells = []
+            own, times = {}, {}
             for pkg in rules:
                 t0 = time.time()
                 try:
                     res = pkg.check(arm)
+                    own[str(pkg.RULE)] = res.to_dict()
                     cell, diffs = compare(pkg, res, v0, v1)
                 except Exception as e:
                     cell, diffs = 'ERR', ['error: %s: %s' % (type(e).__name__, e)]
+                    own[str(pkg.RULE)] = {'rule': pkg.RULE, 'verdict': 'error',
+                                          'error': '%s: %s' % (type(e).__name__, e)}
+                times[str(pkg.RULE)] = round(time.time() - t0, 2)
                 tally[cell] += 1
                 cells.append(cell)
                 for x in diffs:
@@ -201,6 +218,14 @@ def main(argv=None):
                     print('  (%s %s rule %d took %.0f s)' % (gen, key, pkg.RULE,
                                                            time.time() - t0), flush=True)
             rows.append(head + ' ' + ' | '.join(cells) + ' |')
+            if a.out:
+                with open(os.path.join(a.out, '%s__%s.json' % (gen, key)), 'w') as fh:
+                    json.dump({'format': 'exo-parity-card/1', 'set': gen, 'arm': key,
+                               'dump': dp, 'cells': dict(zip((str(p.RULE) for p in rules),
+                                                             cells)),
+                               'rules': own, 'time_s': times,
+                               'provenance': run.provenance(arm, rules)},
+                              fh, indent=1, sort_keys=True, default=str)
     print('| set | arm | ' + ' | '.join('R%d' % p.RULE for p in rules) + ' |')
     print('|---|---|' + '---|' * len(rules))
     for r in rows:

@@ -34,8 +34,12 @@ numbers)`); `numbers`; `not_checked`; `information`.
 - Information is reported in `information`, never in the verdict.
 - No rule reads another rule's internals or result. What two rules need is in
   `checker/common/` (the stops, the flange, the proxy model, device collisions).
-- Standard library only; nothing from tools/ or fusion_scripts/ is imported. The checker is
-  independent of the generator.
+- The standard library and the libraries pinned in checker/requirements.txt (EXO-885: pinocchio,
+  coal, numpy, scipy, shapely, manifold3d, trimesh), in the environment of
+  checker/environment.py; where one of them does the job, it is used, not rebuilt. environment.py,
+  the package `__init__` files and common/results.py stay standard library only (they run before
+  the environment, or under tools/run_corpus.py). Nothing from tools/ or fusion_scripts/ is
+  imported. The checker is independent of the generator.
 - Tests are planted faults that must be caught (asserted by reason code) plus valid arms that
   must pass, built on stored dumps (`checker.common.testing`): one test per CHECKLIST line,
   named after its id. A rule that samples takes its sample counts as parameters so a test can
@@ -56,6 +60,6 @@ fusion_scripts/ (scoring runs and the planner use them).
 ## Done for a rule
 
 Its README states the exact definition; every CHECKLIST line has a test or a written reason why
-not; `python3 -I -m unittest discover -s checker -t .` passes; `python3 -I checker/parity.py
+not; `python3 -I checker/environment.py test` passes; `python3 -I checker/parity.py
 --rules N --details` shows no difference, or each difference is explained in the README
 ("Parity with scorer-3") as a fix.

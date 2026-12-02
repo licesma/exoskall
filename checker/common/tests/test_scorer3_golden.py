@@ -13,6 +13,12 @@ and the contacts, now solved in closed form, are held to scorer-3's within 1e-12
 Since EXO-653 the robot's primitive model folds in the geometry of links fixed to a chain link;
 for an arm where that adds geometry (Sawyer) every pose scorer-3 found colliding must still
 collide, for the others the outputs are compared as before.
+
+EXO-885 (the checker on Python 3.13 and standard libraries): a digest that no longer matches
+scorer-3's bit for bit is re-pinned in REPINNED, the reason beside it; every other digest is
+still scorer-3's. From the repository root, the environment's
+`python -m checker.common.tests.test_scorer3_golden --repin` prints the digests that differ
+from what is pinned.
 """
 import copy
 import json
@@ -32,6 +38,74 @@ with open(os.path.join(HERE, 'fixtures', 'scorer3_golden.json')) as fh:
 
 
 STOP_CONTACT_TOL_DEG = 1e-12  # closed-form contacts against scorer-3's walk (worst 1.2e-13)
+
+# Why a digest was re-pinned (EXO-885), one reason per step that moved it:
+PY313 = ('S0, Python 3.13: from 3.12 the float sum() is compensated (Neumaier), so sums of '
+         'more than two terms differ in their last bits (at most 1.3e-12 mm); on gen-v0 Sawyer '
+         'a Douglas-Peucker split of a plate outline flips on such a tie (a vertex moves '
+         '0.25 mm)')
+# (arm or 'prims', digest key): (digest, reason)
+REPINNED = {
+    ('gen-v0/yam', 'model'):
+        ('d0240eadf5b37a9a7c33fe7497f9b9169c647fd15771662f55655368b9e231e8', PY313),
+    ('gen-v0/yam', 'posed'):
+        ('612a3795f972c9f739a2643d24d4e48b77b9cd374b9d2de3cd5b5cded1d21026', PY313),
+    ('gen-v0/piper', 'model'):
+        ('6815ffea68ecb9ad4e40fd9962fa0f3adeb0160e5765e4671605fe661759f385', PY313),
+    ('gen-v0/piper', 'posed'):
+        ('79d1e65465701d903d42264d7a3baaaa962208429e5b74d931b4d3e0c9d7c5d8', PY313),
+    ('gen-v0/franka_panda', 'model'):
+        ('a5280e1e32175c4360546fe161f50aa6a7414f49efe228bcd055283b58d09ce7', PY313),
+    ('gen-v0/franka_panda', 'posed'):
+        ('02a806f611e7dfd6696a84d1deb971c22c17c615caa4ba94bd78a514963a33e3', PY313),
+    ('gen-v0/ur5e', 'model'):
+        ('2be2b0cecbafec8ad40e59ed081b5eea337514d92a47b0cce76b514019bbcff9', PY313),
+    ('gen-v0/ur5e', 'posed'):
+        ('e30b78fa440292839589069815bfdf5295a3caadd1e9f8d7c6a8dc427ab28893', PY313),
+    ('gen-v0/ur5e', 'urdf'):
+        ('a19a226bf2e009ea53c9fa24c184851803176b9cff3c591244455881aba5f4ed', PY313),
+    ('gen-v0/kinova_gen3', 'model'):
+        ('9414a4f7d572cc89c9dedc8e0dc9b554a4f975f8d1b0eaa8afeb800cf7d04e00', PY313),
+    ('gen-v0/kinova_gen3', 'posed'):
+        ('22efc9403f7c0e2fbbb33093cc0fa1039929533fc2ece068da9d874848363099', PY313),
+    ('gen-v0/kinova_gen3', 'urdf'):
+        ('70addc00430b6e378b182ab5a0f5bd71a332e4f2d5ec924dfac90e7555ebe2a8', PY313),
+    ('gen-v0/sawyer', 'model'):
+        ('f898224cf5b307427806c96cffba1bf210e2723be285f1cd16a8479fa4968a2c', PY313),
+    ('gen-v0/sawyer', 'posed'):
+        ('a7d79ab676297b618359cd889f5d0945c624f1568303c02a2e33c87f90d7b231', PY313),
+    ('gen-v0/sawyer', 'ribbon_and_outlines'):
+        ('6b7b63824b70d08680429ffd124faaef80ac9399d46ead5f29141e28189ed391', PY313),
+    ('gen-v0/sawyer', 'urdf'):
+        ('e54b8ea71883af214aab2a153063d0e2fee0bfd36937965b9822d844a7c03215', PY313),
+    ('gen-v0/xarm6', 'model'):
+        ('536cfe7248fb2781a2f49a9e2ae07ff196f0e9f00739c96feb664b7b57120dc4', PY313),
+    ('gen-v0/xarm6', 'posed'):
+        ('59cb589ce9e1b30f790a20427ff4cda4823351ea1bf35cfb066c04b6a6eb1c6e', PY313),
+    ('gen-v2/yam', 'model'):
+        ('12e2abe38c6026b2180ce05d811542605a4e523539969fc49a62767818d12265', PY313),
+    ('gen-v2/yam', 'posed'):
+        ('0f4e512668782ba59cbec3bf3ad14b21f3cabb7472877469a5a3024b1cf9fb43', PY313),
+    ('gen-v2/so101', 'model'):
+        ('3bb58b8e1325b6d3d7a68facac6f493fbc3feb267712bc6bebf755e4096df82a', PY313),
+    ('gen-v2/so101', 'posed'):
+        ('45b4388b1dcf446e31ff81e6aaa1ffd3ccf63e95c64bd4f95d105410f69fb32a', PY313),
+    ('gen-v2/so101', 'urdf'):
+        ('5c4e330ee055c9a7e4e15021a1f230427d4c97fe82d214bc50da22d2c28e2c44', PY313),
+    ('gen-v2/franka_panda', 'model'):
+        ('7bda20b8db00909aed80128a23c2e18b03ebe61548943ffd2e2fc94e06cd4daf', PY313),
+    ('gen-v2/franka_panda', 'posed'):
+        ('6137fe17e8a26813a291e4145d0ef4437633fa20768d748f206dff9a4393804d', PY313),
+    ('prims', 'digest'):
+        ('78c3952920a223aa12b06e62bc3704b8ed245b3c6f951cd7718dedc4888b2706', PY313),
+}
+
+
+def wanted(label, key):
+    """The digest a form must have: the re-pinned one (REPINNED), else scorer-3's."""
+    if (label, key) in REPINNED:
+        return REPINNED[(label, key)][0]
+    return (GOLD['prims'] if label == 'prims' else GOLD['arms'][label])[key]
 
 
 def scorer3_class(j):
@@ -75,26 +149,96 @@ def folds_fixed_geometry(urdf, entry):
     return False
 
 
+def digests(arm, label):
+    """{key: digest} of every form test_every_golden_arm compares by digest, for one stored arm
+    (its stop rows with scorer-3's own intervals put back: the contacts are compared within
+    STOP_CONTACT_TOL_DEG instead)."""
+    u, e, m, d = arm.urdf, arm.entry, arm.model, arm.dump
+    put_back = [dict(r, device_interval_deg=w)
+                for r, w in zip(arm.stops(), GOLD['arms'][label]['stop_intervals'])]
+    rib = []
+    for L in d['links']:
+        if L['status'] != 'planned':
+            continue
+        ia = m.link_module(L)[0]
+        FA = m.frames[ia] if ia is not None else m.frames[0]
+        rib.append((ribbon.transported(L),
+                    ribbon.ribbon_pieces(L, skip_start=ribbon.bore_skip(L, FA)),
+                    ribbon.section_walk(L, 5.0), ribbon.centre_samples(L, 1.0)))
+        poly = g2.ensure_ccw(g2.simplify_ring(
+            [tuple(p) for p in L['plate']['outline_xy']], 0.05))
+        rib.append((poly, g2.convex_pieces(poly)))
+    return {'urdf': G.digest(G.urdf_form(u, e)), 'model': G.digest(G.model_form(m, d)),
+            'posed': G.digest(G.posed_form(m)), 'stops': G.digest(G.stops_form(put_back)),
+            'tool_direction': G.digest(flange.tool_direction(u, e, m)),
+            'ranges': G.digest([(scorer3_class(u.joints[j]), joint_ranges.sweep_interval(
+                u.joints[j])) for j in e['arm_joints']]),
+            'ribbon_and_outlines': G.digest(rib)}
+
+
+def primitive_pairs():
+    """The 400 random primitive pairs through GJK and the overlap depth, as scorer-3 ran them."""
+    rnd = random.Random(G.POSE_SEED)
+    res = []
+    for _ in range(GOLD['prims']['pairs']):
+        def rp():
+            k = rnd.choice(['box', 'cyl', 'prism', 'sphere'])
+            R = tf.rod(tf.unit((rnd.uniform(-1, 1), rnd.uniform(-1, 1),
+                                rnd.uniform(-1, 1) + 1e-3)), rnd.uniform(0, 3))
+            t = (rnd.uniform(-6, 6), rnd.uniform(-6, 6), rnd.uniform(-6, 6))
+            if k == 'box':
+                dd = (rnd.uniform(0.2, 5), rnd.uniform(0.2, 5), rnd.uniform(0.2, 5))
+            elif k == 'cyl':
+                dd = (rnd.uniform(0.2, 4), -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
+            elif k == 'prism':
+                ang = sorted(rnd.uniform(0, 2 * math.pi) for _ in range(rnd.randint(3, 7)))
+                rr = rnd.uniform(0.5, 4)
+                dd = ([(rr * math.cos(a), rr * math.sin(a)) for a in ang],
+                      -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
+            else:
+                dd = (rnd.uniform(0.2, 4),)
+            return (k, dd, R, t)
+        a, b = rp(), rp()
+        pa, pb = C.Prim(*a), C.Prim(*b)
+        T = tf.IDENTITY
+        res.append((C.prims_overlap(pa, T, pb, T), C.prims_overlap(pa, T, pb, T, eroded=False),
+                    C.overlap_depth(pa, T, pb, T)))
+    return res
+
+
+def differing():
+    """[(label, key, digest now)] of every digest that is not the one `wanted` names."""
+    out = []
+    for gen, key in G.GOLDEN_ARMS:
+        label = '%s/%s' % (gen, key)
+        for k, v in sorted(digests(stored_arm(key, gen), label).items()):
+            if v != wanted(label, k):
+                out.append((label, k, v))
+    v = G.digest(primitive_pairs())
+    if v != wanted('prims', 'digest'):
+        out.append(('prims', 'digest', v))
+    return out
+
+
 class Scorer3Golden(unittest.TestCase):
 
     def test_every_golden_arm(self):
         for gen, key in G.GOLDEN_ARMS:
             with self.subTest(arm='%s/%s' % (gen, key)):
-                want = GOLD['arms']['%s/%s' % (gen, key)]
+                label = '%s/%s' % (gen, key)
+                want = GOLD['arms'][label]
                 arm = stored_arm(key, gen)
                 u, e, m, d = arm.urdf, arm.entry, arm.model, arm.dump
-                self.assertEqual(G.digest(G.urdf_form(u, e)), want['urdf'])
-                self.assertEqual(G.digest(G.model_form(m, d)), want['model'])
-                self.assertEqual(G.digest(G.posed_form(m)), want['posed'])
+                dg = digests(arm, label)
+                for k in ('urdf', 'model', 'posed'):
+                    self.assertEqual(dg[k], wanted(label, k), k)
                 # EXO-653: the stop contacts are solved in closed form; they equal scorer-3's
                 # walk within STOP_CONTACT_TOL_DEG, and with scorer-3's own intervals put back
                 # every other part of the stop rows is bit for bit scorer-3's
                 rows = arm.stops()
                 self.assertTrue(intervals_close(
                     [r['device_interval_deg'] for r in rows], want['stop_intervals']))
-                put_back = [dict(r, device_interval_deg=w)
-                            for r, w in zip(rows, want['stop_intervals'])]
-                self.assertEqual(G.digest(G.stops_form(put_back)), want['stops'])
+                self.assertEqual(dg['stops'], wanted(label, 'stops'))
                 # EXO-653: a planner window no longer picks the branch the contacts are measured
                 # from (scorer-3's `stops_with_windows` digest is retired); planting windows
                 # changes no interval, and each window is only reported and compared
@@ -108,29 +252,15 @@ class Scorer3Golden(unittest.TestCase):
                         self.assertIn('planner_window_matches', r)
                 self.assertEqual([flange.flange_link(u, e), flange.flange_source(u, e)],
                                  want['flange'])
-                self.assertEqual(G.digest(flange.tool_direction(u, e, m)),
-                                 want['tool_direction'])
-                self.assertEqual(G.digest([(scorer3_class(u.joints[j]),
-                                            joint_ranges.sweep_interval(u.joints[j]))
-                                           for j in e['arm_joints']]), want['ranges'])
+                self.assertEqual(dg['tool_direction'], wanted(label, 'tool_direction'))
+                self.assertEqual(dg['ranges'], wanted(label, 'ranges'))
                 m2 = copy.deepcopy(d['module'])
                 m2['joint_stop']['lo_deg'] -= 5.0
                 m2['actuator_box']['x'] = [-9.0, 9.0]
                 self.assertEqual([module.module_differences(d['module']),
                                   module.module_differences(m2)], want['module_differences'])
-                rib = []
-                for L in d['links']:
-                    if L['status'] != 'planned':
-                        continue
-                    ia = m.link_module(L)[0]
-                    FA = m.frames[ia] if ia is not None else m.frames[0]
-                    rib.append((ribbon.transported(L),
-                                ribbon.ribbon_pieces(L, skip_start=ribbon.bore_skip(L, FA)),
-                                ribbon.section_walk(L, 5.0), ribbon.centre_samples(L, 1.0)))
-                    poly = g2.ensure_ccw(g2.simplify_ring(
-                        [tuple(p) for p in L['plate']['outline_xy']], 0.05))
-                    rib.append((poly, g2.convex_pieces(poly)))
-                self.assertEqual(G.digest(rib), want['ribbon_and_outlines'])
+                self.assertEqual(dg['ribbon_and_outlines'],
+                                 wanted(label, 'ribbon_and_outlines'))
                 rm = robot_collision.RobotModel(u, e)
                 self.assertEqual([rm.usable, rm.why], want['robot_primitives'])
                 if rm.usable:
@@ -147,33 +277,9 @@ class Scorer3Golden(unittest.TestCase):
                                  want['device_collides'])
 
     def test_primitive_pairs(self):
-        rnd = random.Random(G.POSE_SEED)
-        res = []
-        for _ in range(GOLD['prims']['pairs']):
-            def rp():
-                k = rnd.choice(['box', 'cyl', 'prism', 'sphere'])
-                R = tf.rod(tf.unit((rnd.uniform(-1, 1), rnd.uniform(-1, 1),
-                                    rnd.uniform(-1, 1) + 1e-3)), rnd.uniform(0, 3))
-                t = (rnd.uniform(-6, 6), rnd.uniform(-6, 6), rnd.uniform(-6, 6))
-                if k == 'box':
-                    dd = (rnd.uniform(0.2, 5), rnd.uniform(0.2, 5), rnd.uniform(0.2, 5))
-                elif k == 'cyl':
-                    dd = (rnd.uniform(0.2, 4), -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
-                elif k == 'prism':
-                    ang = sorted(rnd.uniform(0, 2 * math.pi) for _ in range(rnd.randint(3, 7)))
-                    rr = rnd.uniform(0.5, 4)
-                    dd = ([(rr * math.cos(a), rr * math.sin(a)) for a in ang],
-                          -rnd.uniform(0.1, 3), rnd.uniform(0.1, 3))
-                else:
-                    dd = (rnd.uniform(0.2, 4),)
-                return (k, dd, R, t)
-            a, b = rp(), rp()
-            pa, pb = C.Prim(*a), C.Prim(*b)
-            T = tf.IDENTITY
-            res.append((C.prims_overlap(pa, T, pb, T), C.prims_overlap(pa, T, pb, T, eroded=False),
-                        C.overlap_depth(pa, T, pb, T)))
+        res = primitive_pairs()
         self.assertEqual(sum(1 for r in res if r[0]), GOLD['prims']['overlapping'])
-        self.assertEqual(G.digest(res), GOLD['prims']['digest'])
+        self.assertEqual(G.digest(res), wanted('prims', 'digest'))
 
     def test_engaged_is_scorer3_engagement(self):
         # scorer-3: rad >= STOP_ENGAGE_MIN_MM and axl >= STOP_ENGAGE_MIN_MM (rule3, rule3a)
@@ -186,4 +292,9 @@ class Scorer3Golden(unittest.TestCase):
 
 
 if __name__ == '__main__':
-    unittest.main()
+    import sys
+    if '--repin' in sys.argv:
+        for label, key, v in differing():
+            print('    (%r, %r): (%r, REASON),' % (label, key, v))
+    else:
+        unittest.main()

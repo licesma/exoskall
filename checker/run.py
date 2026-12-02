@@ -10,15 +10,20 @@ default: the arm's vendored meshes in checker/common/robot_models, if any),
 
 For each arm it prints one card (every rule's verdict, named reasons, numbers and what was not
 checked, where home moved for rule 4, and the card's provenance: the checker's commit and the
-content hash of its files, the dump's, URDF's and corpus's sha256, each rule's settings) and, at
-the end, one table row per arm. Dumps are `<arm>.plan.json` or `<arm>.plan.json.gz`. Exit status:
-0 when every arm was judged (FAILED and NOT CHECKED included: a judgement), 1 when one could not
-be: a rule raised (ERROR) or a dump could not be loaded (NOT LOADED). There is no rule logic here:
-each rule's
-`check(arm)` decides (checker/rules.py lists them in order), and
-checker.common.results.arm_verdict combines them (REPRODUCED only if all five pass). A rule
-that raises, or returns anything but its own RuleResult (another rule's number, None), is shown
-as ERROR (the arm's verdict too) and the run goes on; --strict re-raises.
+content hash of its files, the interpreter and every pinned library's version, the dump's,
+URDF's and corpus's sha256, each rule's settings) and, at the end, one table row per arm. Dumps
+are `<arm>.plan.json` or `<arm>.plan.json.gz`.
+
+Exit status: 0 when every arm was judged (FAILED and NOT CHECKED included: a judgement); 1 when
+one could not be: a rule raised (ERROR) or a dump could not be loaded (NOT LOADED); 2 when the
+checker's environment is missing or does not hold its pins. Started by any Python (tools/
+run_corpus.py uses the system 3.9), run.py re-executes itself with the environment's
+(checker/environment.py, EXO-885).
+
+There is no rule logic here: each rule's `check(arm)` decides (checker/rules.py lists them in
+order), and checker.common.results.arm_verdict combines them (REPRODUCED only if all five pass).
+A rule that raises, or returns anything but its own RuleResult (another rule's number, None), is
+shown as ERROR (the arm's verdict too) and the run goes on; --strict re-raises.
 """
 import argparse
 import hashlib
@@ -33,6 +38,10 @@ import traceback
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
+
+from checker import environment  # noqa: E402  (standard library only)
+if __name__ == '__main__':
+    environment.enter(__file__)       # the pinned environment, or exit 2 naming its setup
 
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
 from checker.common.dump import DumpError, generator_version  # noqa: E402
@@ -50,6 +59,15 @@ TABLE_HEAD = ('| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | fir
 
 CHECKER = os.path.join(REPO, 'checker')
 _CHECKER_ID = {}
+_ENVIRONMENT = {}
+
+
+def environment_of_run():
+    """The interpreter and every pinned library version this process runs with
+    (checker.environment.describe), computed once per process."""
+    if not _ENVIRONMENT:
+        _ENVIRONMENT.update(environment.describe())
+    return dict(_ENVIRONMENT)
 
 
 def checker_identity():
@@ -106,11 +124,13 @@ def rule_settings(pkg):
 
 def provenance(arm, rules):
     """What a card was made from and by (EXO-845: a card could not be traced): the checker
-    (`checker_identity`), the dump (its path and the sha256 of its file; of its canonical JSON
-    when it has no file), the URDF and the corpus files' sha256, each rule's settings."""
+    (`checker_identity`), its environment (`environment_of_run`: the interpreter and each pinned
+    library's version, EXO-885), the dump (its path and the sha256 of its file; of its
+    canonical JSON when it has no file), the URDF and the corpus files' sha256, each rule's
+    settings."""
     dump_file = file_sha256(arm.dump_path)
     corpus = getattr(arm, 'corpus_path', None)
-    return {'checker': checker_identity(),
+    return {'checker': checker_identity(), 'environment': environment_of_run(),
             'dump_sha256': dump_file or hashlib.sha256(json.dumps(
                 arm.dump, sort_keys=True, default=str).encode()).hexdigest(),
             'dump_sha256_of': 'file' if dump_file else 'canonical JSON',

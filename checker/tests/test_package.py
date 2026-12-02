@@ -1,6 +1,7 @@
 """The package as agreed (EXO-614): its layout, the rule interface, the documents in step with
-the code, standard library only, independent of tools/ and fusion_scripts/, fixtures intact,
-and the parity harness's comparison."""
+the code, the standard library and the pinned libraries only (EXO-885: checker/requirements.txt,
+the environment of checker/environment.py), independent of tools/ and fusion_scripts/,
+fixtures intact, and the parity harness's comparison."""
 import ast
 import hashlib
 import importlib.util
@@ -11,7 +12,7 @@ import sys
 import sysconfig
 import unittest
 
-from checker import parity, run
+from checker import environment, parity, run
 from checker.common.arm import REPO
 from checker.common.results import FAIL, PASS, Reason, RuleResult
 from checker.common.testing import patched_dump
@@ -22,6 +23,11 @@ RULE_DIRS = ('rule1_builds', 'rule2_matches_robot', 'rule3_no_extra_reach', 'rul
              'rule5_printable')
 NOT_CONSTANTS = ('RULE', 'TITLE', 'REASONS', 'NUMBERS')
 EM_DASH = chr(0x2014)
+# The files that run before the environment is entered or under another interpreter
+# (tools/run_corpus.py imports checker.common.results with the system Python 3.9): standard
+# library only, whatever the rest imports
+STDLIB_ONLY = ('environment.py', '__init__.py', os.path.join('common', '__init__.py'),
+               os.path.join('common', 'results.py'))
 STDLIB_DIR = os.path.realpath(sysconfig.get_paths()['stdlib'])
 
 
@@ -102,7 +108,9 @@ class Layout(unittest.TestCase):
 
 class Independence(unittest.TestCase):
 
-    def test_standard_library_only_and_nothing_from_tools_or_the_generator(self):
+    def test_standard_and_pinned_libraries_only_and_nothing_from_tools_or_the_generator(self):
+        pinned = set(environment.IMPORTS.values())
+        bootstrap = set(os.path.join(CHECKER, f) for f in STDLIB_ONLY)
         for p in py_files():
             tree = ast.parse(read(p))
             for node in ast.walk(tree):
@@ -116,8 +124,9 @@ class Independence(unittest.TestCase):
                     continue
                 for n in names:
                     top = n.split('.')[0]
-                    self.assertTrue(top == 'checker' or is_stdlib(top),
-                                    '%s imports %s' % (p, n))
+                    ok = top == 'checker' or is_stdlib(top) or (
+                        top in pinned and p not in bootstrap)
+                    self.assertTrue(ok, '%s imports %s' % (p, n))
             src = read(p)
             for line in src.splitlines():
                 line = line.strip()
@@ -125,6 +134,44 @@ class Independence(unittest.TestCase):
                         bad in line for bad in ('score_arm', 'fusion_scripts', 'sweepgen',
                                                 'armgen', 'pairgen', 'BuildArm')):
                     self.fail('%s: %s' % (p, line))
+
+    def test_the_pinned_environment(self):
+        # EXO-885: exact pins, every direct library among them, and the suite runs in them
+        pins = environment.pins()
+        self.assertTrue(pins)
+        for name in environment.IMPORTS:
+            self.assertIn(name, pins)
+        self.assertEqual(environment.pin_problems(), [])
+        self.assertTrue(environment.in_environment())
+
+    def test_a_missing_environment_names_its_setup(self):
+        # EXO-885: run.py and parity.py never run outside the pinned environment: with none
+        # they exit 2 naming the one command that makes it
+        import subprocess
+        env = dict(os.environ, **{environment.VENV_VAR: os.path.join(REPO, 'no_such_venv')})
+        env.pop(environment.REEXEC_VAR, None)
+        for script in ('run.py', 'parity.py'):
+            p = subprocess.run([sys.executable, '-I', os.path.join(CHECKER, script), '--help'],
+                               env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            self.assertEqual(p.returncode, environment.EXIT_NO_ENVIRONMENT, script)
+            self.assertIn(environment.SETUP, p.stderr.decode(), script)
+
+    def test_another_interpreter_enters_the_environment(self):
+        # tools/run_corpus.py starts run.py with the system Python (3.9): it re-executes itself
+        # in the environment, from a checkout or an export
+        import subprocess
+        outside = '/usr/bin/python3'
+        if not os.path.isfile(outside):
+            self.skipTest('no system Python here')
+        env = dict(os.environ)
+        env.pop(environment.REEXEC_VAR, None)
+        p = subprocess.run([outside, '-I', os.path.join(CHECKER, 'run.py'), '--help'], env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        p = subprocess.run([outside, '-I', os.path.join(CHECKER, 'environment.py'), 'check'],
+                           env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr.decode())
+        self.assertIn('pins held', p.stdout.decode())
 
     def test_no_em_dash(self):
         for root, dirs, files in os.walk(CHECKER):
@@ -290,6 +337,10 @@ class Parity(unittest.TestCase):
         self.assertEqual(len(pv['corpus_sha256']), 64)
         self.assertEqual(pv['settings']['rule 4']['settings']['pose_tol_mm'], 1.0)
         self.assertEqual(pv['settings']['rule 3'], {'r3b_samples': 1000})
+        envr = pv['environment']                  # EXO-885: the interpreter and every pin
+        self.assertEqual(envr['packages'], environment.pins())
+        self.assertEqual(envr['python'], __import__('platform').python_version())
+        self.assertEqual(envr['requirements_sha256'], environment.requirements_sha256())
         self.assertIsNone(card['home_moved'])
         self.assertEqual(run.home_moved({'4': {'numbers': {'home_moved_deg': 20.5,
                                                            'home_moved_max_deg': 12.0},

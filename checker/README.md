@@ -76,10 +76,15 @@ checker/
 
 ## Running
 
-Standard library Python 3 only (the laptop's python3 is 3.9). From the repository root:
+Python 3.13 with the libraries pinned in `checker/requirements.txt` (EXO-885), in an environment
+outside any checkout: by default `~/.local/share/exo-checker/venv-<first 12 hex digits of the
+requirements' sha256>`, or where `EXO_CHECKER_VENV` says. One command makes it, from the
+repository root or a `git archive` export of any commit (any python3 runs it; it builds from
+Homebrew's python3.13, or `--python P`):
 
 ```
-python3 -I -m unittest discover -s checker -t .                    # every test (about 8 min)
+python3 -I checker/environment.py setup                            # once per pin set
+python3 -I checker/environment.py test                             # every test (about 8 min)
 python3 -I checker/run.py --dump scores/gen-v0__criteria-v0/dumps/yam.plan.json
 python3 -I checker/run.py --dumps scores/gen-v0__criteria-v0/dumps --rules 1,2,3,5
 python3 -I checker/run.py --dump D --out /tmp/cards                  # vendored meshes by default
@@ -87,13 +92,20 @@ python3 -I checker/parity.py --details                             # rules 1, 2,
 python3 -I checker/parity.py --rules 4 --arms yam                  # rule 4: slow, one arm
 ```
 
+run.py and parity.py may be started by any Python (tools/run_corpus.py uses the system 3.9):
+they re-execute themselves with the environment's interpreter and check every pin there; with
+no environment, or one whose versions differ, they exit 2 naming the setup command (never a
+fallback). `checker/environment.py check` says whether it is there. Every card records the
+interpreter and each pinned library's version (`provenance.environment`).
+
 A dump is written by `python3 -I tools/plan_dump.py --planner-root <export of a tag>
 --planner-tag gen-v3 --arm <key> --out <arm>.plan.json` (tools/plan_dump.py docstring; the dump
 reader supports gen-v0 to gen-v3 and the round 4 records gen-v4 writes, `checker/common/dump.py`).
 run.py reads `<arm>.plan.json` and `<arm>.plan.json.gz`; it exits 0 when every arm was judged
-(FAILED and NOT CHECKED are judgements) and 1 when one could not be (ERROR: a rule raised; NOT
-LOADED). Each card carries its provenance: the checker's git commit (None in an export) and the
-sha256 over its files, the sha256 of the dump, URDF and corpus files, each rule's settings; and,
+(FAILED and NOT CHECKED are judgements), 1 when one could not be (ERROR: a rule raised; NOT
+LOADED) and 2 without its environment. Each card carries its provenance: the checker's git
+commit (None in an export) and the sha256 over its files, the environment, the sha256 of the
+dump, URDF and corpus files, each rule's settings; and,
 on its front, where rule 4 moved home off the URDF zero. The stored dumps:
 scores/gen-v0__criteria-v0/dumps/ (all 29 corpus arms, committed) and
 scores/gen-v2__criteria-v0__scorer-3/dumps/ (YAM, SO-101, Panda); gen-v3 is being planned. Rule 4 runs minutes to hours
