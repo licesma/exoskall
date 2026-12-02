@@ -165,7 +165,9 @@ class TestCorpus(unittest.TestCase):
         bad = dict(arms['koch_v11'], limits_placeholder=False,
                    limits_basis='URDF only: test')
         self.assertTrue(any('placeholder' in p for p in cs.check_entry(bad)))
-        guess = dict(arms['ur5e'], flange_pin_direction=[1.0, 0.0, 0.0])
+        # a pin whose basis names no document is refused (the corpus pins are sourced, EXO-822)
+        guess = dict(arms['ur5e'], flange_pin_direction=[1.0, 0.0, 0.0],
+                     flange_pin_basis='not verified: a guess')
         self.assertTrue(any('without a document' in p for p in cs.check_entry(guess)))
 
     def test_headline_is_top_20_in_scope(self):

@@ -190,12 +190,16 @@
    "flange_pattern": "DIN ISO 9409-1-A50 (Franka datasheet)",
    "limits_placeholder": false,
    "limits_basis": "maker page checked: all seven equal the FER column of Franka's robot specifications page",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "flange_pin_basis": "maker drawing: Franka Emika User Handbook Panda (October 2018), p. 45 'End effector flange': 'dia 6 H7' on 'TK dia 50', '45 deg' from the nearest of '4x M 6' ('90 deg' between holes); seen on the flange face the connector is 135 deg clockwise of the pin, exactly as on the FR3 drawing (Hardware Manual R02210/1.3/EN, Fig. 5.14), where the Pilot grip is opposite the connector. Frame: Datasheet Franka Research 3 R02212 2.6 (July 2026), p. 4 'Alignment axis 7 without end effector' (Z into the page, X right, Y down) draws the Pilot grip between +X and +Y; Franka's franka_description 7aeeddc puts the grip at +45 deg and the connector at -135 deg for the fer too, so the pin is on +X. The handbook's Hand drawing (p. 45: 'dia 6 H7 depth 6,5', 45 deg from its '2 x dia 6,50' screw holes, away from its cable) and its flange to Hand matrix (p. 46, -45 deg about z) put the Hand's pin on the same +x. Contrary: the fer link7.dae visual mesh of franka_description has a 6 mm hole on +y; it is the mirror image of the fr3 mesh and contradicts the handbook drawing, so it is taken as mirrored. Confidence high for the drawing, medium-high for the frame. Handbook read from a third-party mirror.",
    "flange_bolt_circle_mm": 50.0,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "maker drawing: Franka Emika User Handbook Panda (October 2018), p. 45 'End effector flange': '4x M 6' on 'TK dia 50' (pitch circle 50 mm, 4 holes, M6); the datasheet's designation DIN ISO 9409-1-A50 gives the size 50 only"
   },
   {
    "key": "wx250s",
@@ -514,8 +518,12 @@
    "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "flange_pin_basis": "maker drawing: UR5e User Manual PolyScope 5 (710-965-00, copyright 2009-2025, SW 5.25.1 download), 9.2 Securing Tool, printed p. 98, figure 'Dimensions and hole pattern of the tool flange': the 'dia 6 H7, depth 6,20 +-0,20' hole lies on the 'dia 50 +-0,1' circle under the 'Lumberg RKMW 8-354 connector', '45 deg' from the nearest of the '4 x dia 5 depth 8, M6 - 6H depth 8' holes ('4 x 90 deg'); the same in the UR5e Technical Specification (updated December 2024), 'Tool flange for UR5e'. Frame: e-Series Service Handbook SW 5.23, 5.2.11 Zeroing of Joints, printed p. 50: 'Wrist 3 zero position is aligned so the tool connector is pointing upward' at joints 0, -90, 0, -90, 0, 0; in that pose tool0 -y points up (UR's DH frame 6, equal to this URDF's tool0), and tool0 -y is flange -z. Cross-check: UR's own wrist3 visual mesh (Universal_Robots_ROS2_Description 0eb1a86) has the connector and a 6 mm hole 25 mm out on wrist_3_link -y, the M6 holes at +-45 and +-135 deg. Confidence high.",
    "flange_bolt_circle_mm": 50.0,
    "flange_bolt_count": 4,
    "flange_thread": "M6",
@@ -979,12 +987,16 @@
    "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "flange_pin_basis": "maker drawing: KUKA 'Media Flange, For Product Family LBR iiwa, Assembly and Operating Instructions', Option Media Flange V7 (issued 29.02.2016), Fig. 4-1 'Dimensions, basic flange', p. 26: 'dia 6 H7' locating hole on the 'dia 50' circle, '7x M6 x6' at '45 deg' steps ('6x 45 deg = 270 deg') from it, so the pin takes the eighth place; 'The media flange is depicted with axis 7 in the zero position. The symbol Xm indicates the position of the locating element in the zero position', and Xm is drawn on the side of the base's connector housing (the same in Fig. 4-11 and 4-41 for the electrical and Touch flanges); the figure is drawn on an LBR iiwa 7 and is given for the product family. Variant: basic flange, 126 mm above axis 6 (Fig. 4-9: 1306 mm, this URDF's flange height). Frame: no maker statement of the flange frame's X and Y axes was found; in this URDF at zero the flange +x points away from the connector housing (link_0 reaches 136 mm on -x), so the pin is on -x. Cross-check: the URDF source's link_7 mesh has a 6 mm hole 7 deep at -x and seven 5 mm holes 6 deep at 45 deg steps. Confidence medium-high: the last step rests on the third-party URDF's zero pose. Read from an archived copy.",
    "flange_bolt_circle_mm": 50.0,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
+   "flange_bolt_count": 7,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "maker drawing: KUKA Media Flange instructions, Option Media Flange V7 (29.02.2016), p. 11 'The basic flange has a hole pattern conforming to DIN ISO 9409-1-50-7-M6' and Fig. 4-1, p. 26: '7x M6 x6' on 'dia 50' at 45 deg steps from the 'dia 6 H7' pin (pitch circle 50 mm, 7 holes, M6, 6 deep; not the 4 holes of 9409-1-50-4-M6)"
   },
   {
    "key": "sawyer",
@@ -1663,12 +1675,16 @@
    "flange_pattern": "DIN ISO 9409-1-A50 (Franka Research 3 datasheet)",
    "limits_placeholder": false,
    "limits_basis": "maker page checked: all seven equal the FR3 column of Franka's robot specifications page",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "flange_pin_basis": "maker drawing: Hardware Manual Franka Research 3 (Arm v2.1), R02210/1.3/EN (June 2026), Figure 5.14 'End effector flange', p. 42 (the same in the Arm v1 manual, Fig. 5.11, p. 39): 'dia 6 H7 x 8' on 'TK dia 50', '45 deg' from the nearest of '4 x M6 x 8.5'; seen on the flange face the Pilot grip is 45 deg counter-clockwise of the pin and the X6 connector is opposite the grip. Frame: Datasheet Franka Research 3 R02212 2.6 (July 2026), p. 4 'Alignment axis 7 without end effector' (Z into the page, X right, Y down) draws the Pilot grip between +X and +Y, so the pin is on +X. Cross-check: franka_description 7aeeddc fr3 link7.dae has the grip at +45 deg, the connector at -135 deg and a 6 mm hole 8 deep 25 mm out on link7 +x; the Franka Hand mesh has its pin hole at +45 deg, which its -45 deg mount puts on link8 +x. Confidence high.",
    "flange_bolt_circle_mm": 50.0,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "maker drawing: Hardware Manual Franka Research 3 R02210/1.3/EN, Figure 5.14, p. 42: '4 x M6 x 8.5' on 'TK dia 50' (pitch circle 50 mm, 4 holes, M6, 8.5 deep); the datasheet's designation DIN ISO 9409-1-A50 gives the size 50 only"
   },
   {
    "key": "piper",
@@ -2468,8 +2484,12 @@
    "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "flange_pin_basis": "maker drawing: UR10e User Manual PolyScope 5 (711-039-00, copyright 2009-2025, SW 5.25.1 download), 9.2 Securing Tool, printed p. 99, figure 'Dimensions and hole pattern of the tool flange': the 'dia 6 H7, depth 6,20 +-0,20' hole lies on the 'dia 50 +-0,1' circle under the 'Lumberg RKMW 8-354 connector', '45 deg' from the nearest of the '4 x dia 5 depth 8, M6 - 6H depth 8' holes ('4 x 90 deg') (flange body 'dia 90 +-0,1'). Frame: e-Series Service Handbook SW 5.23, 5.2.11 Zeroing of Joints, printed p. 50: 'Wrist 3 zero position is aligned so the tool connector is pointing upward' at joints 0, -90, 0, -90, 0, 0; in that pose tool0 -y points up (UR's DH frame 6, equal to this URDF's tool0), and tool0 -y is flange -z. Cross-check: UR's own wrist3 visual mesh (Universal_Robots_ROS2_Description 0eb1a86) has the connector and a 6 mm hole 25 mm out on wrist_3_link -y, the M6 holes at +-45 and +-135 deg. Confidence high.",
    "flange_bolt_circle_mm": 50.0,
    "flange_bolt_count": 4,
    "flange_thread": "M6",
@@ -2633,8 +2653,12 @@
    "flange_pattern": "EN ISO 9409-1-50-4-M6 (UR e-Series datasheet; confirmed for the UR5e, assumed the same for this e-Series model)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "flange_pin_basis": "maker drawing: UR3e User Manual PolyScope 5 (710-943-00, copyright 2009-2025, SW 5.25.1 download), 9.2 Securing Tool, printed p. 98, figure 'Dimensions and hole pattern of the tool flange': the 'dia 6 H7, depth 6,20 +-0,20' hole lies on the 'dia 50 +-0,1' circle under the 'Lumberg RKMW 8-354 connector', '45 deg' from the nearest of the '4 x dia 5 depth 8, M6 - 6H depth 8' holes ('4 x 90 deg'). Frame: e-Series Service Handbook SW 5.23, 5.2.11 Zeroing of Joints, printed p. 50: 'Wrist 3 zero position is aligned so the tool connector is pointing upward' at joints 0, -90, 0, -90, 0, 0; in that pose tool0 -y points up (UR's DH frame 6, equal to this URDF's tool0), and tool0 -y is flange -z. Cross-check: UR's own wrist3 visual mesh (Universal_Robots_ROS2_Description 0eb1a86) has the connector and a 6 mm hole 25 mm out on wrist_3_link -y, the M6 holes at +-45 and +-135 deg. Confidence high.",
    "flange_bolt_circle_mm": 50.0,
    "flange_bolt_count": 4,
    "flange_thread": "M6",
@@ -2954,12 +2978,16 @@
    "flange_pattern": "DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": "not verified: the locating pin position is only on the maker's flange drawing (an image in the datasheet / manual PDF), which could not be read here, and secondary sources disagree; deliberately not guessed",
+   "flange_pin_direction": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "flange_pin_basis": "maker drawing: KUKA 'Media Flange, For Product Family LBR iiwa, Assembly and Operating Instructions', Option Media Flange V7 (issued 29.02.2016), Fig. 4-1 'Dimensions, basic flange', p. 26: 'dia 6 H7' locating hole on the 'dia 50' circle, '7x M6 x6' at '45 deg' steps ('6x 45 deg = 270 deg') from it, so the pin takes the eighth place; 'The media flange is depicted with axis 7 in the zero position. The symbol Xm indicates the position of the locating element in the zero position', and Xm is drawn on the side of the base's connector housing (the same in Fig. 4-11 and 4-41 for the electrical and Touch flanges). Variant: basic flange, 126 mm above axis 6 (Fig. 4-7: 1266 mm, this URDF's flange height). Frame: no maker statement of the flange frame's X and Y axes was found; in this URDF at zero the flange +x points away from the connector housing (link_0 reaches 113 mm on -x), so the pin is on -x. Cross-check: the URDF source's link_7 mesh has a 6 mm hole 7 deep at -x and seven 5 mm holes 6 deep at 45 deg steps. Confidence medium-high: the last step rests on the third-party URDF's zero pose. Read from an archived copy.",
    "flange_bolt_circle_mm": 50.0,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": "from the designation DIN ISO 9409-1-A50 in the maker datasheet: nominal size 50 (pitch circle diameter); hole count and thread are not stated there"
+   "flange_bolt_count": 7,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "maker drawing: KUKA Media Flange instructions, Option Media Flange V7 (29.02.2016), p. 11 'The basic flange has a hole pattern conforming to DIN ISO 9409-1-50-7-M6' and Fig. 4-1, p. 26: '7x M6 x6' on 'dia 50' at 45 deg steps from the 'dia 6 H7' pin (pitch circle 50 mm, 7 holes, M6, 6 deep; not the 4 holes of 9409-1-50-4-M6)"
   },
   {
    "key": "arx_l5",
