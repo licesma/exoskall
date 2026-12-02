@@ -16,7 +16,7 @@ from checker.common.testing import (arm_of, judged_against, load_fixture, patche
                                     stored_arm, stored_dump)
 from checker.common.transforms import I3, add, col, frame_of, mm, mul
 from checker.common.urdf import Urdf
-from checker.rule2_matches_robot import check
+from checker.rule2_matches_robot import check, gripper_mount
 
 RULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN_V3 = os.path.join(RULE_DIR, 'tests', 'fixtures', 'dumps_gen_v3')
@@ -114,6 +114,23 @@ def texts(result, code):
 def checked(dump, key=None):
     """Rule 2 on an edited dump."""
     return check(arm_of(dump, key))
+
+
+def as_iso(dump, key=None):
+    """An arm of `dump` whose corpus tool interface is planted as an ISO 9409-1 flange: 2c's
+    full check of the interface on any arm (EXO-988: the real non-ISO arms get a manual
+    adapter, their parts reported, not judged)."""
+    base = arm_of(dump, key)
+    ti = base.entry.get('tool_interface')
+    if not isinstance(ti, dict):
+        return base
+    return LoadedArm(dump, base.urdf, dict(base.entry, tool_interface=dict(
+        ti, kind=gripper_mount.ISO_KIND)))
+
+
+def checked_iso(dump, key=None):
+    """Rule 2 on an edited dump, its interface planted as an ISO 9409-1 flange (`as_iso`)."""
+    return check(as_iso(dump, key))
 
 
 def with_entry(dump, key, **fields):

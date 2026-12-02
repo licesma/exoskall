@@ -28,6 +28,25 @@ the URDF.")
   bolt circle, count and thread, EXO-822, EXO-842) are kept and must agree with the interface.
   Before EXO-965 the pin and holes were placed from `flange_pin_direction` and the corpus ISO
   numbers (iso9409.py, removed).
+- **Owner decision, 2026-12-02 (EXO-988): the mount is generated only on an ISO 9409-1
+  flange.** Attaching the gripper is generated automatically only where a standard exists: the
+  corpus `tool_interface.kind` ISO_KIND (`iso9409_flange`). There the interface is judged part
+  by part as above (`mount: generated (ISO 9409-1)` on the card). Everywhere else (a maker's
+  own flange, a servo horn, a hex hub, an integral gripper, no published interface) the
+  device offers a face at the tool face's place and orientation, joined to the end link, flat,
+  with the tool side free (the probe), and the adapter is made by hand, case by case
+  (`mount: manual adapter`): the holes, register, pin and face diameter are measured the same
+  way and reported under `manual_adapter` (the maker's interface, what the plan draws, where
+  it would not match, what the corpus does not know), never FAIL or NOT CHECKED, whatever
+  the corpus confidence. His criterion reads "the end mount matches the URDF"; the part by part
+  check against maker data (EXO-965) went further than he asked. What a plan draws is still
+  printed material: rules 1 and 5 judge it as before. Proposed, not judged (owner to
+  confirm): a manual adapter's face at least MANUAL_FACE_MIN_MM2 (a 40 mm disc), reported as
+  `face_meets_proposal`. The branch is read from the corpus, not from a list in the code: at
+  this commit the ISO flanges are Panda, FR3, UR3e, UR5e, UR10e, iiwa 7, iiwa 14, Sawyer and
+  Rizon 4; manual adapters are xArm 6 and 7, Lite 6, Gen3, PiPER, Z1, YAM (maker flanges),
+  WidowX, ViperX (servo horns), SO-101, Jaco2, Koch v1.1, ARX L5 (integral grippers) and the
+  arms without a recorded interface.
 - OpenMANIPULATOR-X (its outward sense cannot be read): 2c orientation is NOT CHECKED, and no
   independent failure is hidden by it.
 - A version that plans no end link fails 2c (and 2b on the last joint). A planned end link that
@@ -208,6 +227,9 @@ most nearly along the last joint axis, turned from the previous joint out to the
 | FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); the makers hold 0.04 to 0.1 mm (EXO-842); 0.1 mm is the face tolerance, under an M6 clearance |
 | THREAD_HOLE_TOL_MM | gripper_mount | 0.2 mm (common.fasteners INSERT_BORE_TOL_MM) | a threaded hole's bore within this of its thread's insert bore, either side; provisional with the bore (EXO-880: 0.02 mm bores passed all five rules) |
 | REGISTER_CUT_ARC_MAX_DEG | gripper_mount | 120 deg | the widest arc a register boss's cut-outs may take from its rim: a circle is centred in every direction while rim is left on three arcs at most 120 deg apart (three-point location); a gap of 180 deg or more lets the tool slide into it. Owner to confirm (EXO-983) |
+| ISO_KIND | gripper_mount | `iso9409_flange` | the corpus interface kind whose mount is generated and judged in full (owner, 2026-12-02, EXO-988); any other kind is a manual adapter |
+| GENERATED, MANUAL | gripper_mount | `generated (ISO 9409-1)`, `manual adapter` | what the card says of the mount (`mount`) |
+| MANUAL_FACE_MIN_MM2 | gripper_mount | 1257 mm2 | PROPOSED, not judged: a manual adapter's face at least a 40 mm disc (four M3 screws on the smallest ISO 9409-1 pitch circle, 31.5 mm, with 2 mm rings); owner to confirm |
 | DEPTH_TOL_MM | gripper_mount | 1e-3 mm | a drilled depth this close under the robot's (holes, pin, recess, boss) is as deep |
 | CONFIDENT | tool_interface | high, medium | a corpus part is judged at these confidences, the ones the generator builds at; low or null: NOT CHECKED (owner, EXO-965) |
 | PRINT_ALLOWANCE_MM | tool_interface | 0.2 mm | a printed hole may be drawn this much over its fit, a boss this much under (a print closes holes and swells bosses about this much); the pin hole's 6.0 to 6.2 mm of before (EXO-842) |

@@ -1,6 +1,11 @@
 """Rule 2c, gripper mount: a real body on the last joint's rotor reproduces the robot's tool
 interface, where the robot's real gripper bolts on.
 
+Owner, 2026-12-02 (EXO-988): the mount is generated, and its interface judged part by part,
+only on an ISO 9409-1 flange (the corpus kind ISO_KIND: GENERATED); on any other interface the
+face at the tool face's place and orientation, joined and free, is what is judged, and the
+interface's parts are reported for a manual adapter (MANUAL, `manual_adapter`).
+
     gripper_mount(arm)
         robot_flange               the robot's flange, from the URDF alone: its origin, the
                                    flange axis and its outward sense (checker.common.flange)
@@ -67,6 +72,15 @@ FLANGE_PATTERN_TOL_MM = 0.1    # each drilled hole, the pin hole and the registe
 THREAD_HOLE_TOL_MM = INSERT_BORE_TOL_MM   # a threaded hole's bore within this of its thread's
                                # insert bore (common.fasteners.INSERTS), either side (provisional)
 DEPTH_TOL_MM = 1e-3            # a drilled depth this close under the robot's is as deep
+ISO_KIND = 'iso9409_flange'    # the corpus tool_interface kind of an ISO 9409-1 flange: the one
+                               # interface whose mount the plan generates and 2c judges in full
+                               # (owner, 2026-12-02, EXO-988)
+GENERATED = 'generated (ISO 9409-1)'   # the mount, on an ISO 9409-1 flange
+MANUAL = 'manual adapter'      # the mount anywhere else: a face at the tool face's place and
+                               # orientation, the adapter made by hand, case by case
+MANUAL_FACE_MIN_MM2 = 1257.0   # PROPOSED, not judged (owner to confirm): a manual adapter's face
+                               # at least a 40 mm disc's area, room for four M3 screws on the
+                               # smallest ISO 9409-1 pitch circle (31.5 mm) with 2 mm rings
 REGISTER_CUT_ARC_MAX_DEG = 120.0   # a register boss cut back round the holes it would cover
                                # (EXO-983) still centres the tool while no arc cut from its rim is
                                # wider than this: a circle is located in every direction by rim
@@ -84,6 +98,7 @@ def gripper_mount(arm):
     found = Finding()
     flange = robot_flange(arm, found)
     iface = ti.interface(arm.entry, arm.urdf)
+    found.information['mount'] = mount_of(iface)
     target = tool_face(arm, iface, flange, found)
     face = mount_face(arm, found)
     if face is None:
@@ -403,11 +418,20 @@ class Drilled(object):
         return not self.holes and not self.radial and self.pin is None and not self.unreadable
 
 
+def mount_of(iface):
+    """GENERATED where the corpus tool interface is an ISO 9409-1 flange, else MANUAL."""
+    return GENERATED if iface is not None and iface.kind == ISO_KIND else MANUAL
+
+
 def interface_parts(arm, face, target, iface, found):
-    """Where the corpus records the robot's tool interface: each part judged at the tool face
-    (module docstring). Where it records none, the holes the plan drills are stated, not
+    """On an ISO 9409-1 flange (GENERATED): each part of the robot's tool interface judged at
+    the tool face (module docstring). Anywhere else (MANUAL, owner 2026-12-02): the parts are
+    reported, what the maker's interface is and what the plan drew (`manual_adapter`), never
     judged."""
     drilled = Drilled(face.mount)
+    if mount_of(iface) == MANUAL:
+        manual_adapter(arm, face, target, iface, drilled, found)
+        return
     if iface is None:
         found.not_covered.append('the tool interface: the corpus records none for this robot%s'
                                  % ('' if drilled.blank() else ' (the plan drills %d holes%s, '
@@ -421,8 +445,43 @@ def interface_parts(arm, face, target, iface, found):
         found.cannot_judge('R2c corpus records disagree', 'the corpus flange_* fields disagree '
                            'with its tool_interface: %s' % '; '.join(disagree))
         return
-    x0, y0, _z0 = face.local(target.origin)
     found.information['tool_interface_kind'] = iface.kind
+    interface_parts_full(face, target, iface, drilled, found)
+
+
+def manual_adapter(arm, face, target, iface, drilled, found):
+    """The tool interface where the adapter is made by hand: the same parts measured as on an
+    ISO flange, into found.information['manual_adapter'] (the maker's interface, what the plan
+    drew, where it would not match, what the corpus does not know, the face's area against the
+    PROPOSED MANUAL_FACE_MIN_MM2), never a failure or NOT CHECKED (owner, EXO-988)."""
+    probe = Finding()
+    if iface is not None and iface.face is not None and target is iface.face:
+        interface_parts_full(face, target, iface, drilled, probe)
+    reg = face.mount.get('register') if isinstance(face.mount.get('register'), dict) else None
+    area = face.solid.area
+    found.information['manual_adapter'] = {
+        'maker_interface': None if iface is None else {
+            'kind': iface.kind, 'summary': iface.record.get('summary'),
+            'face_diameter_mm': iface.record.get('face_diameter_mm')},
+        'plan_draws': {'holes': len(drilled.holes), 'radial_holes': len(drilled.radial),
+                       'pin_hole': bool(drilled.pin),
+                       'register': None if reg is None else dict(
+                           (k, reg.get(k)) for k in ('kind', 'shape', 'd', 'r', 'depth')),
+                       'face_area_mm2': area},
+        'would_not_match': [r.text for r in probe.failures],
+        'not_known': [r.text for r in probe.unjudged],
+        'proposed_face_min_mm2': MANUAL_FACE_MIN_MM2,
+        'face_meets_proposal': area >= MANUAL_FACE_MIN_MM2}
+    found.numbers.update(probe.numbers)
+    found.not_covered.append('the tool interface: a manual adapter (owner, 2026-12-02): %s, so '
+                             'its holes, register, pin and face size are reported, not judged'
+                             % ('the corpus records none for this robot' if iface is None else
+                                'the robot\'s %s is not an ISO 9409-1 flange' % iface.kind))
+
+
+def interface_parts_full(face, target, iface, drilled, found):
+    """Each part of the tool interface judged at the tool face (no corpus disagreement)."""
+    x0, y0, _z0 = face.local(target.origin)
 
     def at(x, y, z=0.0):
         return face.local(target.point(x, y, z))

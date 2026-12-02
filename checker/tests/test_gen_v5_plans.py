@@ -15,18 +15,15 @@ from checker.rule5_printable.check import check as rule5
 EXPECTED = {
     'ur5e': (('pass', []), ('pass', []), ('pass', []), ('pass', [])),
     'kuka_iiwa14': (('pass', []), ('pass', []), ('pass', []), ('pass', [])),
-    'kinova_gen3': (('pass', []), ('fail', ["R2c face smaller than the robot's"]),
-                    ('pass', []), ('pass', [])),
-    'so101': (('pass', []), ('fail', ['R2c mount not attached to its pad',
-                                      'R2c register not reproduced']),
-              ('pass', []), ('fail', ['R5 screw does not hold'] * 4)),
-    'vx300s': (('pass', []), ('not checked', ['R2c tool interface part not known']),
+    'kinova_gen3': (('pass', []), ('pass', []),       # 2c: maker flanges, servo horns and
+                    ('pass', []), ('pass', [])),        # integral grippers take a manual
+    'so101': (('pass', []), ('fail', ['R2c mount not attached to its pad']),   # adapter: their
+              ('pass', []), ('fail', ['R5 screw does not hold'] * 4)),    # interface is
+    'vx300s': (('pass', []), ('pass', []),            # reported, not judged (EXO-988)
                ('pass', []), ('pass', [])),
     'unitree_z1': (('pass', []), ('pass', []), ('pass', []),       # its boss over the M3
                    ('fail', ['R5 screw ring under 2.0', 'R5 insert wall too thin'])),   # bores
-    'yam': (('pass', []), ('fail', ['R2c flange pattern not drilled',
-                                    'R2c register not reproduced']),
-            ('pass', []), ('pass', [])),
+    'yam': (('pass', []), ('pass', []), ('pass', []), ('pass', [])),
 }
 
 

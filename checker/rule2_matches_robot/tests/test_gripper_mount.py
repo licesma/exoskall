@@ -16,7 +16,7 @@ from checker.rule2_matches_robot import gripper_mount as gm
 from checker.rule2_matches_robot.gripper_mount import gripper_mount
 from checker.common.testing import load_fixture, patched_dump, scalloped
 from checker.rule2_matches_robot.tests.planted import (
-    RULE_DIR, arm_of, checked, codes, codes_of, drilled, drilled_panda, fixture_arm,
+    RULE_DIR, arm_of, as_iso, checked, checked_iso, codes, codes_of, drilled, drilled_panda, fixture_arm,
     flange_point, frame_record, gen_v3_dump, hole_codes, module, panda_with_end_link,
     planned_drilled, slide_last_module, stored_arm, stored_dump, texts, with_entry,
     with_interface, with_obstacle, with_urdf_edit, without_interface)
@@ -260,7 +260,8 @@ class EndLink(unittest.TestCase):
         # six radial screws into a hex hub (EXO-965): judged at the flange without the record
         for d in (stored_dump('yam', 'gen-v2'), gen_v3_dump('yam')):
             r = check(arm_of(d, 'yam'))
-            self.assertEqual(codes(r), [NOT_DRILLED, REGISTER])
+            self.assertEqual(codes(r), [])                # a manual adapter (EXO-988)
+            self.assertEqual(codes(check(as_iso(d, 'yam'))), [NOT_DRILLED, REGISTER])
             self.assertLess(abs(r.numbers['mount_face_off_mm']), 1e-9)
             self.assertLess(r.numbers['fk_worst_off_line_mm'], 1e-9)
             r = check(without_interface(d, 'yam'))
@@ -269,7 +270,7 @@ class EndLink(unittest.TestCase):
         r = check(stored_arm('franka_panda', 'gen-v2'))           # blank where the corpus
         self.assertEqual(codes(r), [NOT_DRILLED, REGISTER, FACE])     # records A50 (owner)
         r = check(stored_arm('so101', 'gen-v2'))                  # its wrist_flex link refused
-        self.assertEqual(codes(r), ['R2b no zero reference', NOT_DRILLED, REGISTER])
+        self.assertEqual(codes(r), ['R2b no zero reference'])     # a manual adapter
 
     def test_R2_43_end_link_drawn_in_another_rotor_position(self):
         # EXO-733: the same drilled end link drawn in each of the rotor's four positions (its
@@ -488,10 +489,10 @@ class Pattern(unittest.TestCase):
         for key, thread, r_mm in (('vx300s', 'M2', 1.6), ('unitree_z1', 'M3', 2.0),
                                   ('kinova_gen3', 'M5', 3.2)):
             d = gen_v5_dump(key)
-            self.assertEqual(hole_codes(checked(d)), [], key)
+            self.assertEqual(hole_codes(checked_iso(d)), [], key)
             for h in d['end_link']['mount']['holes']:
                 h['r'] = r_mm + 0.25
-            r = checked(d)
+            r = checked_iso(d)
             self.assertEqual(hole_codes(r), [BORE], key)
             self.assertIn('%s insert' % thread, texts(r, BORE)[0])
 
@@ -552,7 +553,9 @@ class Pattern(unittest.TestCase):
         d['end_link']['mount']['holes'] = [{'x': 10.0, 'y': 0.0, 'r': 2.0}]
         r = check(without_interface(d, 'yam'))
         self.assertEqual(r.verdict, 'pass')
-        self.assertTrue(any('drills 1 holes, not judged' in x for x in r.not_checked))
+        self.assertTrue(any('a manual adapter' in x for x in r.not_checked))
+        ma = r.information['gripper_mount']['manual_adapter']
+        self.assertEqual((ma['maker_interface'], ma['plan_draws']['holes']), (None, 1))
 
     def test_R2_26_a_thread_or_size_the_checker_does_not_know(self):
         # an M8 hole (no insert in the table) is not sized, stated; the ISO pin table holds
@@ -593,10 +596,14 @@ class ToolInterface(unittest.TestCase):
         self.assertLess(abs(r.numbers['mount_face_off_mm']), 1e-6)
 
     def test_R2_56_a_part_of_low_confidence_is_not_checked(self):
-        r = checked(gen_v5_dump('vx300s'))              # its register (boss) is of low
-        self.assertEqual((r.verdict, r.codes), ('not checked', [UNKNOWN]))   # confidence
+        r = checked(gen_v5_dump('vx300s'))              # a servo horn: a manual adapter, its
+        self.assertEqual((r.verdict, r.codes), ('pass', []))      # low confidence register
+        self.assertIn('register', r.information['gripper_mount']['manual_adapter'][
+            'not_known'][0])                                       # reported (EXO-988)
+        r = checked_iso(gen_v5_dump('vx300s'))          # planted ISO: its register (boss) is of
+        self.assertEqual((r.verdict, r.codes), ('not checked', [UNKNOWN]))   # low confidence
         self.assertIn('register', texts(r, UNKNOWN)[0])
-        r = check(with_interface(gen_v5_dump('vx300s'), 'vx300s',
+        r = check(with_interface(gen_v5_dump('vx300s'), 'vx300s', kind='iso9409_flange',
                                  confidence={'register': 'medium'}))
         self.assertEqual(codes(r), [REGISTER])          # judged: no boss drawn
         self.assertIn('draws no boss', texts(r, REGISTER)[0])
@@ -621,7 +628,7 @@ class ToolInterface(unittest.TestCase):
         # YAM: six radial screws into the hex hub, 5 mm behind the face; generator v5 builds
         # none (its tool_notes say so): the face is blank where the corpus records them
         d = gen_v5_dump('yam')
-        r = checked(d)
+        r = checked_iso(d)
         self.assertIn(NOT_DRILLED, codes(r))
         self.assertIn('6 radial, into a hub', texts(r, NOT_DRILLED)[0])
         arm = arm_of(d, 'yam')
@@ -632,21 +639,21 @@ class ToolInterface(unittest.TestCase):
             p = mtv_local(FA, face.point(h['x'], h['y'], h['z_mm']))
             radial.append({'x': p[0], 'y': p[1], 'z': p[2], 'r': 1.5, 'axis': 'radial'})
         d['end_link']['mount']['holes'] = radial
-        r = checked(d)
+        r = checked_iso(d)
         self.assertNotIn(NOT_DRILLED, codes(r))
         self.assertNotIn('R2c radial hole not drilled', codes(r))
         self.assertTrue(any('radial holes' in x for x in r.not_checked))   # no thread: unsized
         d['end_link']['mount']['holes'] = radial[1:]
-        r = checked(d)
+        r = checked_iso(d)
         self.assertIn('1 of the robot\'s 6 radial holes', texts(r, 'R2c radial hole not '
                                                                 'drilled')[0])
 
     def test_R2_59_holes_on_a_rectangle(self):
         # Gen3: four M5 on 54 x 32; generator v5 drills them as M5 insert bores (6.4 mm)
         d = gen_v5_dump('kinova_gen3')
-        self.assertEqual(hole_codes(checked(d)), [])
+        self.assertEqual(hole_codes(checked_iso(d)), [])
         d['end_link']['mount']['holes'][0]['x'] += 0.2
-        self.assertEqual(hole_codes(checked(d)), [HOLES])
+        self.assertEqual(hole_codes(checked_iso(d)), [HOLES])
 
     def test_R2_60_holes_on_two_circles(self):
         # an xArm-like record on the UR5e face: four M6 on 50 and two on 63; the plan must
@@ -691,22 +698,22 @@ class ToolInterface(unittest.TestCase):
     def test_R2_62_the_recess_as_a_pocket(self):
         # Gen3: a 71.05 mm recess 2.9 deep, cut by the mount's register record
         d = gen_v5_dump('kinova_gen3')
-        self.assertNotIn(REGISTER, codes(checked(d)))
+        self.assertNotIn(REGISTER, codes(checked_iso(d)))
         for edit, why in ((dict(x=0.5), 'off the tool face'), (dict(r=35.0), 'across'),
                           (dict(depth=2.0), 'deep')):
             d = gen_v5_dump('kinova_gen3')
             d['end_link']['mount']['register'].update(edit)
-            r = checked(d)
+            r = checked_iso(d)
             self.assertIn(REGISTER, codes(r), edit)
             self.assertIn(why, texts(r, REGISTER)[0])
         d = gen_v5_dump('kinova_gen3')
         d['end_link']['mount']['register'] = None
-        self.assertIn('no recess', texts(checked(d), REGISTER)[0])
+        self.assertIn('no recess', texts(checked_iso(d), REGISTER)[0])
 
     def test_R2_63_a_boss_proud_of_the_face(self):
         # Z1: a 56 mm boss 7 high on the shoulder face, drawn by the register record
         d = gen_v5_dump('unitree_z1')
-        r = checked(d)
+        r = checked_iso(d)
         self.assertNotIn(REGISTER, codes(r))
         self.assertNotIn(NOT_FREE, codes(r))           # the tool engages it
         self.assertTrue(any(p.name.endswith('.boss') for p in arm_of(d).model.parts))
@@ -714,12 +721,12 @@ class ToolInterface(unittest.TestCase):
                           (dict(shape='hex'), 'is hex'), (dict(x=1.0), 'off the tool')):
             d = gen_v5_dump('unitree_z1')
             d['end_link']['mount']['register'].update(edit)
-            r = checked(d)
+            r = checked_iso(d)
             self.assertIn(REGISTER, codes(r), edit)
             self.assertIn(why, texts(r, REGISTER)[0])
         d = gen_v5_dump('unitree_z1')
         d['end_link']['mount']['register'] = None
-        self.assertIn('draws no boss', texts(checked(d), REGISTER)[0])
+        self.assertIn('draws no boss', texts(checked_iso(d), REGISTER)[0])
 
     def test_R2_71_a_boss_cut_back_round_the_holes(self):
         # EXO-983: generator v5 (c179ffa) cuts Z1's boss r 4.1 round its eight M3 bores
@@ -727,7 +734,7 @@ class ToolInterface(unittest.TestCase):
         # tool. A cut-out round no hole, one that cuts nothing and one taking the whole rim
         # (more than REGISTER_CUT_ARC_MAX_DEG) fail
         d = scalloped(gen_v5_dump('unitree_z1'))
-        r = checked(d)
+        r = checked_iso(d)
         self.assertNotIn(REGISTER, codes(r))
         info = r.information['gripper_mount']
         self.assertEqual(info['register_cuts'], 8)
@@ -738,7 +745,7 @@ class ToolInterface(unittest.TestCase):
                          ((0.0, 0.0, 40.0), 'take an arc of 360.0 deg')):
             d = scalloped(gen_v5_dump('unitree_z1'))
             d['end_link']['mount']['register']['scallops'].append(dict(zip('xyr', cut)))
-            r = checked(d)
+            r = checked_iso(d)
             self.assertIn(REGISTER, codes(r), cut)
             self.assertIn(why, texts(r, REGISTER)[0], cut)
 
@@ -746,7 +753,7 @@ class ToolInterface(unittest.TestCase):
         # SO-101's horn (19.95 mm, 2.5 high) and YAM's hex hub (35.54 across flats, 9.8 high)
         # are the robot's face itself: generator v5's 52 mm discs are not them
         for key, why in (('so101', 'not a boss'), ('yam', 'nearest hexagon')):
-            r = checked(gen_v5_dump(key))
+            r = checked_iso(gen_v5_dump(key))
             self.assertIn(REGISTER, codes(r), key)
             self.assertIn(why, texts(r, REGISTER)[0])
         d = gen_v5_dump('yam')                          # a hexagon of the hub's size, turned
@@ -754,24 +761,24 @@ class ToolInterface(unittest.TestCase):
         hexagon = [[R * math.cos(math.radians(13.0 + 60.0 * k)),
                     R * math.sin(math.radians(13.0 + 60.0 * k))] for k in range(6)]
         d['end_link']['mount'].update(pieces_xy=[hexagon], outline_xy=hexagon, register=None)
-        self.assertNotIn(REGISTER, codes(checked(d)))
+        self.assertNotIn(REGISTER, codes(checked_iso(d)))
         d = gen_v5_dump('so101')                        # a 19.95 mm disc: its boss
         disc = [[9.975 * math.cos(math.radians(a)), 9.975 * math.sin(math.radians(a))]
                 for a in range(0, 360, 5)]
         d['end_link']['mount'].update(pieces_xy=[disc], outline_xy=disc)
-        self.assertNotIn(REGISTER, codes(checked(d)))
+        self.assertNotIn(REGISTER, codes(checked_iso(d)))
 
     def test_R2_65_the_face_diameter(self):
         # Gen3's 75 mm face: the plan's 75.2 mm block loses 0.2 mm across each channel cut
         # through its rim (37.40 mm reach)
-        r = checked(gen_v5_dump('kinova_gen3'))
+        r = checked_iso(gen_v5_dump('kinova_gen3'))
         self.assertEqual(codes(r), [FACE])
         self.assertAlmostEqual(r.numbers['face_reach_mm'], 37.402, places=3)
         d = gen_v5_dump('kinova_gen3')
         disc = [[38.0 * math.cos(math.radians(a)), 38.0 * math.sin(math.radians(a))]
                 for a in range(0, 360, 5)]
         d['end_link']['mount'].update(pieces_xy=[disc], outline_xy=disc)
-        self.assertNotIn(FACE, codes(checked(d)))
+        self.assertNotIn(FACE, codes(checked_iso(d)))
 
     def test_R2_66_holes_and_the_pin_as_deep_as_the_robots(self):
         d = gen_v5_dump('kuka_iiwa14')                  # M6 13.7 deep for 6; pin 7 for 7
@@ -797,12 +804,48 @@ class ToolInterface(unittest.TestCase):
                                                            'pad')[0])
 
     def test_R2_68_blank_gen_v4_faces_now_fail(self):
-        # owner (EXO-965): a blank face where the corpus records holes fails; the stored
-        # gen-v4 YAM and SO-101 (REPRODUCED under the ISO-only 2c) are blank
+        # EXO-965: a blank face where the corpus records holes fails, on an ISO 9409-1 flange
+        # (EXO-988): the stored gen-v4 YAM and SO-101 are blank, a manual adapter each (pass);
+        # planted as ISO flanges they fail
         for key in ('yam', 'so101'):
             with open(os.path.join(GEN_V4, key + '.plan.json')) as fh:
-                r = check(arm_of(json.load(fh), key))
-            self.assertIn(NOT_DRILLED, codes(r), key)
+                d = json.load(fh)
+            self.assertNotIn(NOT_DRILLED, codes(check(arm_of(d, key))), key)
+            self.assertIn(NOT_DRILLED, codes(check(as_iso(d, key))), key)
+
+    def test_R2_72_generated_on_iso_flanges_a_manual_adapter_elsewhere(self):
+        # owner, 2026-12-02 (EXO-988): the mount is generated and judged in full only on an
+        # ISO 9409-1 flange; elsewhere the face at the tool face's place and orientation,
+        # joined and free, its interface reported under manual_adapter
+        r = checked(gen_v5_dump('ur5e'))
+        self.assertEqual(r.information['gripper_mount']['mount'], gm.GENERATED)
+        d = gen_v5_dump('ur5e')                            # an ISO face left blank fails
+        d['end_link']['mount'].update(holes=[], pin_holes=[], pin=None)
+        self.assertIn(NOT_DRILLED, codes(checked(d)))
+        d = gen_v5_dump('kinova_gen3')                     # a maker flange left blank passes
+        d['end_link']['mount'].update(holes=[], pin_holes=[], pin=None, register=None)
+        r = checked(d)
+        self.assertEqual((r.verdict, r.codes), ('pass', []))
+        gmi = r.information['gripper_mount']
+        self.assertEqual(gmi['mount'], gm.MANUAL)
+        ma = gmi['manual_adapter']
+        self.assertEqual(ma['maker_interface']['kind'], 'maker_flange')
+        self.assertTrue(any('blank' in x for x in ma['would_not_match']))
+        self.assertEqual((ma['plan_draws']['holes'], ma['proposed_face_min_mm2']),
+                         (0, gm.MANUAL_FACE_MIN_MM2))
+        self.assertTrue(ma['face_meets_proposal'])
+        d['end_link']['mount']['z'] = [v + 5.0 for v in d['end_link']['mount']['z']]
+        self.assertIn(OFF_FACE, codes(checked(d)))        # the face 5 mm off its place fails
+        d = gen_v5_dump('kinova_gen3')                     # a face tilted 10 deg off the tool
+        arm = arm_of(d, 'kinova_gen3')                     # face's normal fails
+        fr = dict(arm.entry['tool_interface']['frame'])
+        n, x = fr['normal'], fr['x_axis']
+        c, s_ = math.cos(math.radians(10.0)), math.sin(math.radians(10.0))
+        fr['normal'] = [n[i] * c + x[i] * s_ for i in range(3)]
+        fr['x_axis'] = [x[i] * c - n[i] * s_ for i in range(3)]
+        r = check(with_interface(d, 'kinova_gen3', frame=fr))
+        self.assertIn(NOT_ALONG, codes(r))
+        self.assertEqual(r.information['gripper_mount']['mount'], gm.MANUAL)
 
 
 class Unreadable(unittest.TestCase):

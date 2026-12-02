@@ -182,8 +182,16 @@ def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False, rules=RULES):
     return {'format': FORMAT, 'level': LEVEL, 'arm': arm.key,
             'generator': generator_version(d), 'plan_status': d.get('status'),
             'dump': arm.dump_path, 'urdf': arm.urdf_path, 'verdict': verdict,
-            'not_judged': not_judged, 'home_moved': home_moved(rows), 'rules': rows,
+            'not_judged': not_judged, 'home_moved': home_moved(rows), 'mount': mount_line(rows),
+            'rules': rows,
             'time_s': times, 'provenance': provenance(arm, rules)}
+
+
+def mount_line(rows):
+    """'mount: generated (ISO 9409-1)' or 'mount: manual adapter' (rule 2c, EXO-988), None when
+    rule 2 did not judge the mount."""
+    info = ((rows.get('2') or {}).get('information') or {}).get('gripper_mount') or {}
+    return 'mount: %s' % info['mount'] if info.get('mount') else None
 
 
 def print_card(card, out=None):
@@ -192,6 +200,8 @@ def print_card(card, out=None):
                                         card['verdict'], '' if not card['not_judged'] else
                                         ' (not judged: rule %s)' % ', '.join(
                                             str(k) for k in card['not_judged'])))
+    if card.get('mount'):
+        w('  %s\n' % card['mount'])
     if card.get('home_moved'):
         w('  HOME MOVED %.2f deg from the URDF zero (rule 4): %s\n'
           % (card['home_moved']['deg'], card['home_moved']['note']))

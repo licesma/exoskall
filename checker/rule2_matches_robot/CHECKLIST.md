@@ -111,3 +111,5 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - EXO-965, for the owner: the face diameter is measured on the block's convex hull, so a
   channel through the rim counts as cut (Gen3 short by 0.1 mm); PRINT_ALLOWANCE_MM 0.2 on fits;
   the ISO 9409-1 pin table holds sizes 40 and 50 only (the standard was not read).
+
+- **R2-72** (owner 2026-12-02, EXO-988) the mount generated on ISO 9409-1 flanges only: UR5e's card says `generated (ISO 9409-1)` and its face left blank fails; Gen3 (a maker flange) left blank passes, `manual adapter`, its interface reported (`would_not_match`, the proposed MANUAL_FACE_MIN_MM2); Gen3's face 5 mm off its place or 10 deg tilted fails. The full checks R2-49 to R2-71 run on non-ISO arms with their corpus kind planted as ISO.
