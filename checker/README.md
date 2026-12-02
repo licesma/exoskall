@@ -61,7 +61,7 @@ checker/
   common/              code more than one rule needs (one small module each, see its __init__)
     transforms.py urdf.py kinematics.py geometry2d.py collision.py module.py validate.py
     boundary.py ribbon.py proxies.py model.py material.py stops.py flange.py joint_ranges.py
-    robot_collision.py sampling.py dump.py arm.py results.py testing.py
+    robot_collision.py sampling.py dump.py arm.py results.py testing.py mount.py fasteners.py
     tests/             unit tests; fixtures/scorer3_golden.json (scorer-3's own outputs),
                        fixtures/dumps_gen_v2/ (the stored gen-v2 plans), fixtures/audit_scripts/
   rule1_builds/  rule2_matches_robot/  rule3_no_extra_reach/  rule4_coverage/  rule5_printable/
@@ -100,7 +100,8 @@ interpreter and each pinned library's version (`provenance.environment`).
 
 A dump is written by `python3 -I tools/plan_dump.py --planner-root <export of a tag>
 --planner-tag gen-v3 --arm <key> --out <arm>.plan.json` (tools/plan_dump.py docstring; the dump
-reader supports gen-v0 to gen-v3 and the round 4 records gen-v4 writes, `checker/common/dump.py`).
+reader supports gen-v0 to gen-v3, the round 4 records gen-v4 writes and generator v5's stop
+lanes, notches and mounts (`--planner-tag gen-v5`, EXO-965), `checker/common/dump.py`).
 run.py reads `<arm>.plan.json` and `<arm>.plan.json.gz`; it exits 0 when every arm was judged
 (FAILED and NOT CHECKED are judgements), 1 when one could not be (ERROR: a rule raised; NOT
 LOADED) and 2 without its environment. Each card carries its provenance: the checker's git
@@ -108,7 +109,8 @@ commit (None in an export) and the sha256 over its files, the environment, the s
 dump, URDF and corpus files, each rule's settings; and,
 on its front, where rule 4 moved home off the URDF zero. The stored dumps:
 scores/gen-v0__criteria-v0/dumps/ (all 29 corpus arms, committed) and
-scores/gen-v2__criteria-v0__scorer-3/dumps/ (YAM, SO-101, Panda); gen-v3 is being planned. Rule 4 runs minutes to hours
+scores/gen-v2__criteria-v0__scorer-3/dumps/ (YAM, SO-101, Panda); seven generator v5 plans are
+test fixtures (checker/common/tests/fixtures/dumps_gen_v5). Rule 4 runs minutes to hours
 per arm; keep to one CPU-heavy process on the shared laptop.
 
 ## Where things are
@@ -120,7 +122,9 @@ per arm; keep to one CPU-heavy process on the shared laptop.
 - Shared measurements: the stops (`common/stops.py`: engagement, contact angles, the device's
   stop intervals used by rules 2, 3 and 4), the flange (`common/flange.py`), the proxy model and
   device collisions (`common/model.py`), the robot's own collision model
-  (`common/robot_collision.py`).
+  (`common/robot_collision.py`), the end link's mount (`common/mount.py`: its kind, solid,
+  inner loop, register boss, second body), the bought fasteners (`common/fasteners.py`).
+- The robot's tool interface (the corpus `tool_interface`): `rule2_matches_robot/tool_interface.py`.
 - How common was checked against scorer-3: `common/tests/test_scorer3_golden.py`.
 
 ## Not ported (information outside the five rules)
