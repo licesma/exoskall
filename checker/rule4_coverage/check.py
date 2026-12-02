@@ -59,7 +59,6 @@ SEED_HOME = 5357              # the directions searched for a free home (new)
 
 # ---- the witness search (search.py) ----
 DEVICE_SAMPLES = 60000        # device shapes in the witness box: the IK seed pool
-HASH_MM = 20.0                # hash cell of the device flange points (search only)
 ROT_SCALE_MM = 100.0          # orientation error weighted as this many mm per rad
 IK_SEEDS = 20                 # damped least squares seeds per target (EXO-549: 20) ...
 IK_ITERS = 40                 # ... at this many steps
@@ -91,7 +90,7 @@ TOOL_BOX_MM = (60.0, 80.0, 100.0)   # a gripper-sized box on the flange (Codex E
 
 Settings = collections.namedtuple('Settings', (
     'pose_tol_mm pose_tol_deg batch max_targets z seed_pos seed_device seed_targets seed_ik '
-    'seed_home device_samples hash_mm rot_scale_mm ik_seeds ik_iters ik_seeds2 ik_iters2 '
+    'seed_home device_samples rot_scale_mm ik_seeds ik_iters ik_seeds2 ik_iters2 '
     'ik_damping ik_max_step_rad ik_exit_fraction cf_tries dedupe_deg resolution_mm coarse_mm '
     'roadmap_tries home_step_deg home_directions home_max_deg pos_robot_samples pos_voxel_div '
     'pos_ik_seeds tool_box_mm marks'))
@@ -100,7 +99,7 @@ STORED = Settings(
     pose_tol_mm=POSE_TOL_MM, pose_tol_deg=POSE_TOL_DEG, batch=BATCH_TARGETS,
     max_targets=MAX_TARGETS, z=INTERVAL_Z, seed_pos=SEED_POS, seed_device=SEED_DEVICE,
     seed_targets=SEED_TARGETS, seed_ik=SEED_IK, seed_home=SEED_HOME,
-    device_samples=DEVICE_SAMPLES, hash_mm=HASH_MM, rot_scale_mm=ROT_SCALE_MM,
+    device_samples=DEVICE_SAMPLES, rot_scale_mm=ROT_SCALE_MM,
     ik_seeds=IK_SEEDS, ik_iters=IK_ITERS, ik_seeds2=IK_SEEDS_DEEP, ik_iters2=IK_ITERS_DEEP,
     ik_damping=IK_DAMPING, ik_max_step_rad=IK_MAX_STEP_RAD, ik_exit_fraction=IK_EXIT_FRACTION,
     cf_tries=WITNESS_TRIES, dedupe_deg=DEDUPE_DEG, resolution_mm=RESOLUTION_MM,

@@ -119,7 +119,10 @@ STEP 3, MEASURE.
   per rad), IK_ITERS steps; (3) IK_SEEDS_DEEP more seeds (twice on 7 joint arms) at
   IK_ITERS_DEEP steps, half from the 200 nearest samples, half from all, seed SEED_IK. The device
   sample: DEVICE_SAMPLES shapes uniform in the box and inside the limits, seed SEED_DEVICE,
-  hashed by flange position in HASH_MM cells. A solution within DEDUPE_DEG of one tried is
+  their flange positions in a scipy KDTree (the 3 x k nearest, ranked by position plus
+  ROT_SCALE_MM per rad; EXO-885). The device chain, its flange and Jacobian are a pinocchio
+  model (checker.common.kinematics.DeviceModel); the damped least squares is pinocchio's
+  documented pattern with numpy's solver. A solution within DEDUPE_DEG of one tried is
   skipped; at most WITNESS_TRIES witnesses per target.
 - Outcome (`covered.py`): covered, when a witness has no contact (`contacts.at`, every body
   pair) and a certified move joins it to home or to one of the ROADMAP_TRIES nearest reached
@@ -165,7 +168,7 @@ In `check.py`, each with its reason:
 | BATCH_TARGETS, MAX_TARGETS, INTERVAL_Z | 500, 4000, 1.96 | batches until the interval clears the mark |
 | SEED_POS, SEED_DEVICE, SEED_TARGETS, SEED_IK | 5352, 5353, 5354, 5356 | scorer-3's streams: the same targets |
 | SEED_HOME | 5357 | the free-home directions (new) |
-| DEVICE_SAMPLES, HASH_MM, ROT_SCALE_MM | 60000, 20, 100 | the IK seed pool and its nearest-pose search |
+| DEVICE_SAMPLES, ROT_SCALE_MM | 60000, 100 | the IK seed pool and its nearest-pose ranking |
 | IK_SEEDS, IK_ITERS | 20, 40 | EXO-549: 20 seeds |
 | IK_SEEDS_DEEP, IK_ITERS_DEEP | 20, 80 | Codex EXO-579, Fable EXO-587; twice on 7 joints |
 | IK_DAMPING, IK_MAX_STEP_RAD, IK_EXIT_FRACTION | 5.0, 0.3, 0.5 | scorer-3's damped least squares |
@@ -183,7 +186,7 @@ In `check.py`, each with its reason:
 UNDER, NOT_THIS_URDF, NO_PLAN, UNMEASURABLE, EXTRA_MODULE, UNTURNABLE, NO_TARGET, GAVE_UP,
 NO_ROBOT_MODEL, PLACEHOLDER. Numerical constants of the steps (module tops): intervals.py
 TURN_DEG, ANGLE_EPS_DEG 1e-9, TURN_ROUND_EPS 1e-12, CLAMP_TURNS 3, NO_LIMIT_DEG; targets.py
-DRAWS_PER_TARGET 4; search.py HASH_RINGS 10, SEED_POOL 200,
+DRAWS_PER_TARGET 4; search.py SEED_POOL 200,
 NEAREST_OVERSAMPLE 3, DEEP_ARM_JOINTS 7, DRAWS_PER_SAMPLE 4; contacts.py CACHE_DECIMALS 6, TINY,
 SAG_FACTOR 1/8; estimate.py PASS_SLACK 1e-12; information.py TOOL_LIFT_MM 0.1,
 ANY_ROTATION_DEG, SHARE_DIGITS, TASK_REACH, TASK_HEIGHT, TASK_AXIS_DEG, TASK_CELL_DIV,

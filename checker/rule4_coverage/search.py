@@ -8,10 +8,14 @@ witness is a shape the robot itself can take; fix round, decision 2).
      matches modulo a turn), when the device's flange there confirms. Same
      joint angles are NOT taken on trust: a chain that could not move its tip scored 2,000 of
      2,000 that way (Codex EXO-579);
-  2. damped least squares on the device's own axes, every step clamped into the box, from
-     the clamped robot shape and the `ik_seeds - 1` device samples nearest the target (by
-     position plus `rot_scale_mm` per rad of rotation), `ik_iters` steps each; other inverse
-     kinematics branches are found this way;
+  2. damped least squares on the device's own axes (pinocchio's frame Jacobian of the flange,
+     numpy.linalg.solve: pinocchio's documented inverse kinematics pattern; EXO-885: the same
+     iterates as scorer-3's own on 2,000 solves, scipy's bounded least squares converged on
+     fewer), every step clamped into the box, from the clamped robot shape and the
+     `ik_seeds - 1` device samples nearest the target (the NEAREST_OVERSAMPLE times as many
+     nearest flange positions, scipy's KDTree, ranked by position plus `rot_scale_mm` per rad
+     of rotation), `ik_iters` steps each; other inverse kinematics branches are found this
+     way;
   3. `ik_seeds2` more seeds (twice on arms of 7 joints or more: Codex EXO-579, Panda's target 10
      needed its eighth seed; Fable EXO-587, 28 of 120 Panda targets given up had a free shape),
      half drawn from the 200 nearest samples, the rest from the whole sample, `ik_iters2` steps.
@@ -19,12 +23,10 @@ A solution within `dedupe_deg` (every joint) of one already yielded is skipped; 
 `cf_tries` witnesses are yielded. A target the search gives up on is not covered (unresolved):
 the measure is a lower bound.
 
-The device sample: `device_samples` shapes uniform in the box, hashed by flange position in
-cells of `hash_mm`, the seeds of steps 2 and 3.
+The device sample: `device_samples` shapes uniform in the box, their flange positions in a
+scipy KDTree, the seeds of steps 2 and 3.
 
-The damped least squares system is solved by numpy.linalg.solve (LAPACK, EXO-885; scorer-3's
-own Gaussian elimination is gone). Ported from scorer-3 (tools/score_arm.py at df7949b:
-solve_linear, Workspace.ik, prepare,
+Ported from scorer-3 (tools/score_arm.py at df7949b: Workspace.ik, prepare,
 nearest and the witness part of pose_test), the same draws in the same order; the box is new
 (scorer-3 searched the travel, so a free joint gave witnesses beyond the robot's limits: Fable
 EXO-718, YAM gen-v0 0.625 against 0.583).
@@ -32,62 +34,55 @@ EXO-718, YAM gen-v0 0.625 against 0.583).
 import math
 
 import numpy as np
+import pinocchio as pin
+from scipy.spatial import cKDTree
 
 from ..common.sampling import rng as stream, uniform_vector
-from ..common.transforms import cross, mm, mt, mul, mv, norm, rot_log, sub, xf
 from .device import pose_error, wrapped_distance
 from .intervals import fits, nearest
 
-HASH_RINGS = 10               # nearest(): rings of hash cells searched at most
 SEED_POOL = 200               # step 3 draws half its seeds from this many nearest samples
-NEAREST_OVERSAMPLE = 3        # nearest(): gather this many candidates per seed wanted
+NEAREST_OVERSAMPLE = 3        # nearest(): this many nearest flange positions per seed wanted,
+                              # ranked by position and rotation
 DEEP_ARM_JOINTS = 7           # arms with this many joints get twice the step-3 seeds
 DRAWS_PER_SAMPLE = 4          # the device sample gives up after this many draws per shape
 
 
-def solve_linear(A, b):
-    """x with A x = b (numpy.linalg.solve: LU with partial pivoting); None when singular."""
-    try:
-        return [float(v) for v in np.linalg.solve(np.asarray(A, float), np.asarray(b, float))]
-    except np.linalg.LinAlgError:
-        return None
-
-
 def solve_ik(device, T, q0, box, s, iters, orientation=True, tol_mm=None):
     """Damped least squares from q0 towards the flange frame T, each step clamped into the
-    box. Returns (q, position error mm, rotation error deg) by device FK. With
-    `orientation` False only the position is solved (C_pos, information), to tol_mm."""
+    box, on pinocchio's frame Jacobian of the device's flange (in the world's axes). Returns
+    (q, position error mm, rotation error deg) by device FK. With `orientation` False only the
+    position is solved (C_pos, information), to tol_mm."""
     tol_mm = s.pose_tol_mm if tol_mm is None else tol_mm
-    model = device.model
+    kin = device.kin
+    TR, Tt = np.asarray(T[0], float), np.asarray(T[1], float)
+    lam2 = s.ik_damping * s.ik_damping
     q = list(q0)
     for _ in range(iters):
-        Ts, U = device.flange_pose(q)
-        ep = sub(T[1], U[1])
-        er = rot_log(mm(T[0], mt(U[0])))
-        e_mm, e_deg = norm(ep), math.degrees(norm(er))
+        qr = np.radians(q)
+        U = kin.flange(qr)
+        ep = Tt - U.translation * 1000.0
+        er = pin.log3(TR @ U.rotation.T)
+        e_mm, e_deg = float(np.linalg.norm(ep)), math.degrees(float(np.linalg.norm(er)))
         if e_mm <= tol_mm * s.ik_exit_fraction and \
                 (not orientation or e_deg <= s.pose_tol_deg * s.ik_exit_fraction):
             return q, e_mm, e_deg
-        cols = []
-        for i in range(device.n):
-            w = mv(Ts[i][0], model.axis[i])
-            p = xf(Ts[i], model.points[i])
-            cols.append((cross(w, sub(U[1], p)), mul(w, s.rot_scale_mm)))
-        e = list(ep) + (list(mul(er, s.rot_scale_mm)) if orientation else [])
-        m = len(e)
-        J = [[(c[0][r] if r < 3 else c[1][r - 3]) for c in cols] for r in range(m)]
-        lam2 = s.ik_damping * s.ik_damping
-        JJ = [[sum(J[r][k] * J[c][k] for k in range(device.n)) + (lam2 if r == c else 0.0)
-               for c in range(m)] for r in range(m)]
-        y = solve_linear(JJ, e)
-        if y is None:
+        J6 = kin.jacobian(qr)
+        if orientation:
+            J = np.vstack([J6[:3] * 1000.0, J6[3:] * s.rot_scale_mm])
+            e = np.concatenate([ep, er * s.rot_scale_mm])
+        else:
+            J, e = J6[:3] * 1000.0, ep
+        try:
+            y = np.linalg.solve(J @ J.T + lam2 * np.eye(len(e)), e)
+        except np.linalg.LinAlgError:
             break
-        dq = [sum(J[r][k] * y[r] for r in range(m)) for k in range(device.n)]
-        step = max(abs(v) for v in dq)
+        dq = J.T @ y
+        step = float(np.max(np.abs(dq)))
         if step > s.ik_max_step_rad:
-            dq = [v * s.ik_max_step_rad / step for v in dq]
-        q = nearest([q[k] + math.degrees(dq[k]) for k in range(device.n)], box)
-    e_mm, e_deg = pose_error(T, device.flange_pose(q)[1])
+            dq = dq * (s.ik_max_step_rad / step)
+        q = nearest([q[k] + math.degrees(float(dq[k])) for k in range(device.n)], box)
+    e_mm, e_deg = pose_error(T, device.flange_frame(q))
     return q, e_mm, e_deg
 
 
@@ -97,8 +92,8 @@ class DeviceSample(object):
 
     def __init__(self, device, box, in_limits, s):
         rnd = stream(s.seed_device)
-        self.hash_mm, self.rot_scale_mm = s.hash_mm, s.rot_scale_mm
-        self.shapes, self.grid = [], {}
+        self.rot_scale_mm = s.rot_scale_mm
+        self.shapes, rotations = [], []
         tries = 0
         while len(self.shapes) < s.device_samples and tries < DRAWS_PER_SAMPLE * \
                 s.device_samples:
@@ -106,30 +101,28 @@ class DeviceSample(object):
             q = uniform_vector(rnd, [(iv.lo, iv.hi) for iv in box])
             if not in_limits(q):
                 continue
-            T = device.flange_pose(q)[1]
-            self.shapes.append((q, T))
-            self.grid.setdefault(self._cell(T[1]), []).append(len(self.shapes) - 1)
-
-    def _cell(self, p):
-        return tuple(int(math.floor(v / self.hash_mm)) for v in p)
+            U = device.kin.flange(np.radians(q))
+            self.shapes.append((q, (tuple(tuple(float(v) for v in row) for row in U.rotation),
+                                    tuple(float(v) * 1000.0 for v in U.translation))))
+            rotations.append(np.array(U.rotation))
+        self.positions = np.array([T[1] for _q, T in self.shapes], float).reshape(-1, 3)
+        self.rotations = rotations
+        self.tree = cKDTree(self.positions) if self.shapes else None
 
     def nearest(self, T, k, pool=None):
-        """The k (or `pool`) sample indices nearest T: position plus rot_scale_mm per rad."""
-        c = self._cell(T[1])
-        want = pool or NEAREST_OVERSAMPLE * k
-        found = []
-        for ring in range(HASH_RINGS):
-            found = []
-            for dx in range(-ring, ring + 1):
-                for dy in range(-ring, ring + 1):
-                    for dz in range(-ring, ring + 1):
-                        found.extend(self.grid.get((c[0] + dx, c[1] + dy, c[2] + dz), ()))
-            if len(found) >= want:
-                break
+        """The k (or `pool`) sample indices nearest T: of the NEAREST_OVERSAMPLE x k (or `pool`)
+        nearest flange positions (scipy KDTree), those of least position plus rot_scale_mm per
+        rad of rotation."""
+        want = min(pool or NEAREST_OVERSAMPLE * k, len(self.shapes))
+        if want <= 0:
+            return []
+        p, TR = np.asarray(T[1], float), np.asarray(T[0], float)
+        _d, idx = self.tree.query(p, k=want)
+        found = [int(i) for i in np.atleast_1d(idx)]
 
         def score(i):
-            U = self.shapes[i][1]
-            return norm(sub(U[1], T[1])) + self.rot_scale_mm * norm(rot_log(mm(T[0], mt(U[0]))))
+            return float(np.linalg.norm(self.positions[i] - p)) + self.rot_scale_mm * float(
+                np.linalg.norm(pin.log3(TR @ self.rotations[i].T)))
         found.sort(key=score)
         return found[:k] if pool is None else found[:pool]
 

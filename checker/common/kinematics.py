@@ -11,12 +11,18 @@ is 0; a continuous joint is turned through pinocchio's (cos, sin). Frames come b
 checker's rigid transforms (rows of R, t in millimetres). The checker's own walk of the tree
 agreed with pinocchio to 1.13e-12 mm on 33,431 link frames of the 30 corpus arms (EXO-895).
 
-Exoskeleton. The device is a chain of rigid bodies: body 0 is the base, body i + 1 turns about
-module i's axis line. `body_transforms` is the product of exponentials on the device's OWN
-axes (unit direction, a point on the line), in URDF angles: what scorer-3's Model.body_T does.
+Exoskeleton (EXO-885: pinocchio). The device is a chain of rigid bodies: body 0 is the base,
+body i + 1 turns about module i's axis line, on the device's OWN axes (unit direction, a point
+on the line), in URDF angles: what scorer-3's Model.body_T did as a product of exponentials.
+`DeviceModel` is that chain as a pinocchio model (joint i a RevoluteUnaligned joint at module
+i's axis point, along its axis), optionally carrying a flange frame on its last body:
+`bodies(q)` every body's transform (home world coordinates to world), `flange(q)` and
+`jacobian(q)` (the flange's, in the world's axes). `body_transforms` keeps one DeviceModel per
+set of axes. Agreement with the product of exponentials: 1.16e-12 mm on 47,235 body frames of
+38 stored dumps (EXO-895).
 
-Sources: scorer-3 (tools/score_arm.py at df7949b): `Urdf.joint_frame`, `Urdf.link_frame` (now
-pinocchio's) and `Model.body_T`. `urdf` is a checker.common.urdf.Urdf.
+Sources: scorer-3 (tools/score_arm.py at df7949b): `Urdf.joint_frame`, `Urdf.link_frame` and
+`Model.body_T`, all now pinocchio's. `urdf` is a checker.common.urdf.Urdf.
 """
 import math
 import xml.etree.ElementTree as ET
@@ -24,7 +30,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pinocchio as pin
 
-from .transforms import I3, compose, rot_about_line
+from .transforms import IDENTITY
 
 URDF_FILLED_EFFORT = '0'      # what urdfdom demands of a <limit> and kinematics never reads
 URDF_FILLED_VELOCITY = '0'
@@ -130,13 +136,74 @@ def joint_frame(urdf, name, q):
     return T, (float(w[0]), float(w[1]), float(w[2]))
 
 
+class DeviceModel(object):
+    """The device as a pinocchio model (module docstring). `axes` unit directions and `points`
+    points on the axis lines (mm), world, at home; `flange_home` the flange's home frame (the
+    checker's rigid transform) to carry on the last body, or None."""
+
+    def __init__(self, axes, points, flange_home=None):
+        m = pin.Model()
+        parent, prev = 0, np.zeros(3)
+        self.offsets = []
+        for i, (a, p) in enumerate(zip(axes, points)):
+            p = np.asarray(p, float) / 1000.0
+            parent = m.addJoint(parent, pin.JointModelRevoluteUnaligned(np.asarray(a, float)),
+                                pin.SE3(np.eye(3), p - prev), 'module_%d' % i)
+            self.offsets.append(pin.SE3(np.eye(3), -p))
+            prev = p
+        self.flange_id = None
+        if flange_home is not None:
+            R, t = flange_home
+            home = pin.SE3(np.asarray(R, float), np.asarray(t, float) / 1000.0)
+            self.flange_id = m.addFrame(pin.Frame('flange', parent, 0,
+                                                  pin.SE3(np.eye(3), -prev) * home,
+                                                  pin.FrameType.OP_FRAME))
+        self.model, self.n = m, len(self.offsets)
+        self.data = m.createData()
+
+    def _fk(self, q):
+        pin.forwardKinematics(self.model, self.data, np.asarray(q, float))
+
+    def _bodies(self):
+        return [IDENTITY] + [as_transform(self.data.oMi[i + 1] * self.offsets[i])
+                             for i in range(self.n)]
+
+    def bodies(self, q):
+        """Every body's rigid transform at URDF angles q (rad), body 0 the identity."""
+        self._fk(q)
+        return self._bodies()
+
+    def flange(self, q):
+        """The flange frame at q (rad) as a pinocchio SE3 (metres)."""
+        self._fk(q)
+        return pin.updateFramePlacement(self.model, self.data, self.flange_id)
+
+    def pose(self, q):
+        """(every body's transform, the flange frame as the checker's transform) at q (rad)."""
+        self._fk(q)
+        return self._bodies(), as_transform(
+            pin.updateFramePlacement(self.model, self.data, self.flange_id))
+
+    def jacobian(self, q):
+        """The flange's 6 x n Jacobian at q (rad), in the world's axes at the flange's origin
+        (rows: linear in m per rad, then angular)."""
+        return pin.computeFrameJacobian(self.model, self.data, np.asarray(q, float),
+                                        self.flange_id, pin.LOCAL_WORLD_ALIGNED)
+
+
+_DEVICES = {}
+DEVICE_CACHE = 64             # device models kept by body_transforms (one per planned arm)
+
+
 def body_transforms(axes, points, q):
     """The rigid transform of every device body at URDF angles q (rad, one per module): body 0
     is fixed, body i + 1 is turned by q[i] about the line through points[i] along axes[i]
-    (both world, at home), after every earlier joint. Source: score_arm.Model.body_T."""
-    T = (I3, (0.0, 0.0, 0.0))
-    out = [T]
-    for i in range(len(axes)):
-        T = compose(T, rot_about_line(axes[i], points[i], q[i]))
-        out.append(T)
-    return out
+    (both world, at home), after every earlier joint. Source: score_arm.Model.body_T (now a
+    pinocchio DeviceModel)."""
+    key = (tuple(tuple(a) for a in axes), tuple(tuple(p) for p in points))
+    dm = _DEVICES.get(key)
+    if dm is None:
+        if len(_DEVICES) >= DEVICE_CACHE:
+            _DEVICES.clear()
+        dm = _DEVICES[key] = DeviceModel(axes, points)
+    return dm.bodies(q)

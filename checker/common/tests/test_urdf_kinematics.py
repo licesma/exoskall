@@ -70,6 +70,41 @@ class UrdfAndKinematics(unittest.TestCase):
         self.assertEqual(len(Ts), 2)
         self.assertLess(norm(sub(Ts[1][1], (20.0, 0.0, 0.0))), 1e-9)
 
+    def test_device_model_is_the_product_of_exponentials(self):
+        # EXO-885: the pinocchio device model against scorer-3's product of exponentials (kept
+        # here as the reference) on the gen-v0 YAM plan; its flange Jacobian against the
+        # columns the own damped least squares built (w x (p - o), w)
+        from checker.common.transforms import compose, cross, rot_about_line
+        import random
+        arm = stored_arm('yam')
+        m = arm.model
+        u_frame = arm.urdf.link_frame(arm.entry['tip_link'], {})
+        dm = K.DeviceModel(m.axis, m.points, u_frame)
+        rnd = random.Random(885)
+        for _ in range(20):
+            q = [rnd.uniform(-math.pi, math.pi) for _ in range(m.n)]
+            T, ref = ((((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0)),
+                      [])
+            ref.append(T)
+            for i in range(m.n):
+                T = compose(T, rot_about_line(m.axis[i], m.points[i], q[i]))
+                ref.append(T)
+            got, flange = dm.pose(q)
+            for (Ra, ta), (Rb, tb) in zip(got, ref):
+                self.assertLess(norm(sub(ta, tb)), 1e-9)
+                self.assertLess(max(abs(x - y) for ra, rb in zip(Ra, Rb)
+                                    for x, y in zip(ra, rb)), 1e-12)
+            want_flange = compose(ref[-1], u_frame)
+            self.assertLess(norm(sub(flange[1], want_flange[1])), 1e-9)
+            J = dm.jacobian(q)
+            for i in range(m.n):
+                w = mv(ref[i][0], m.axis[i])
+                o = xf(ref[i], m.points[i])
+                lin = cross(w, sub(flange[1], o))
+                for r in range(3):
+                    self.assertAlmostEqual(J[r][i] * 1000.0, lin[r], places=6)
+                    self.assertAlmostEqual(J[r + 3][i], w[r], places=12)
+
     def test_device_axes_follow_the_robot_axes(self):
         # the gen-v0 YAM plan: every module axis stays on its URDF axis at a random pose
         arm = stored_arm('yam')

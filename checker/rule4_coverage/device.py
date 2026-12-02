@@ -1,8 +1,10 @@
 """The device as a kinematic chain: the exoskeleton's own joints inside their stops, carrying the
 robot's flange.
 
-The device is the plan's own product of exponentials (`arm.model.body_T`: the module axes as
-planned, signed by measurement against the URDF, URDF angles). Each joint's interval comes from
+The device is the plan's own chain (`arm.model.body_T`: the module axes as planned, signed by
+measurement against the URDF, URDF angles), here as a pinocchio model carrying the flange
+(checker.common.kinematics.DeviceModel, EXO-885): its bodies, its flange and the flange's
+Jacobian for the inverse kinematics (search.py). Each joint's interval comes from
 its shared stop row (`arm.stops()`, checker.common.stops; one gating, `travel_state`, and the one
 measured axis sign used by both the stop travel and the kinematics):
   HELD                                   the stop holds it: the measured travel (held_travel_deg)
@@ -21,13 +23,18 @@ flange's home pose. The physical mount (where the planned end link puts the tool
 and is not read here.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b, Workspace: device_fk, pose_err, confirm,
-the reach bound in __init__); the intervals from the shared stop rows (EXO-653, EXO-715).
+the reach bound in __init__); the intervals from the shared stop rows (EXO-653, EXO-715);
+rotation errors by pinocchio's log3 (EXO-885).
 """
 import math
 
+import numpy as np
+import pinocchio as pin
+
 from ..common import stops as S
 from ..common.flange import flange_link
-from ..common.transforms import compose, mm, mt, norm, rot_log, sub, wrap180
+from ..common.kinematics import DeviceModel, as_transform
+from ..common.transforms import norm, sub, wrap180
 from .intervals import Interval
 
 HELD_STATES = (S.HELD,)
@@ -60,8 +67,11 @@ def interval_of(row):
 
 
 def pose_error(T, U):
-    """(position error mm, full relative rotation deg) between two frames."""
-    return norm(sub(T[1], U[1])), math.degrees(norm(rot_log(mm(T[0], mt(U[0])))))
+    """(position error mm, full relative rotation deg) between two frames (pinocchio's log3
+    of the relative rotation)."""
+    rel = np.asarray(T[0], float) @ np.asarray(U[0], float).T
+    return (float(np.linalg.norm(np.subtract(T[1], U[1]))),
+            math.degrees(float(np.linalg.norm(pin.log3(rel)))))
 
 
 def wrapped_distance(a, b):
@@ -72,8 +82,8 @@ def wrapped_distance(a, b):
 class Device(object):
     """The planned exoskeleton: `names` (its arm joints), `stops` (one Interval or None per
     joint), `states` (each joint's travel_state), `jammed` (joints with no travel), `flange` and
-    `T_flange_home`, `reach_bound_mm` (no flange pose lies farther than this from module 1's
-    axis point)."""
+    `T_flange_home`, `kin` (the chain with its flange as a pinocchio DeviceModel),
+    `reach_bound_mm` (no flange pose lies farther than this from module 1's axis point)."""
 
     def __init__(self, arm):
         self.model = arm.model
@@ -81,6 +91,7 @@ class Device(object):
         self.n = len(self.names)
         self.flange = flange_link(arm.urdf, arm.entry)
         self.T_flange_home = arm.urdf.link_frame(self.flange, {})
+        self.kin = DeviceModel(self.model.axis, self.model.points, self.T_flange_home)
         rows = arm.stops()
         self.states = [r['travel_state'] for r in rows]
         self.stops = [interval_of(r) for r in rows]
@@ -93,15 +104,18 @@ class Device(object):
             norm(sub(self.T_flange_home[1], o[-1]))
 
     def flange_pose(self, q):
-        """(every body's transform, the flange frame) at shape q (deg), by the device's own
+        """(every body's transform, the flange frame) at shape q (deg), by the device's
         forward kinematics."""
-        Ts = self.model.body_T([math.radians(v) for v in q])
-        return Ts, compose(Ts[-1], self.T_flange_home)
+        return self.kin.pose(np.radians(q))
+
+    def flange_frame(self, q):
+        """The flange frame at shape q (deg)."""
+        return as_transform(self.kin.flange(np.radians(q)))
 
     def confirms(self, q, T, tol_mm, tol_deg):
         """Does the device's flange at q lie within tol_mm and tol_deg of the target frame T?
         Every witness passes here: (yes or no, mm, deg)."""
-        e_mm, e_deg = pose_error(T, self.flange_pose(q)[1])
+        e_mm, e_deg = pose_error(T, self.flange_frame(q))
         return (e_mm <= tol_mm and e_deg <= tol_deg), e_mm, e_deg
 
     def beyond_reach(self, T, tol_mm):

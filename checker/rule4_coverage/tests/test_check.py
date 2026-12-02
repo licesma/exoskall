@@ -275,6 +275,31 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual([len(s) for s, _i in rounds], [CHEAP.ik_seeds, 2 * CHEAP.ik_seeds2])
         self.assertEqual([i for _s, i in rounds], [CHEAP.ik_iters, CHEAP.ik_iters2])
 
+    def test_seeds_are_the_nearest_flange_poses(self):
+        # EXO-885: the device sample's seeds come from scipy's KDTree: the k returned are of the
+        # NEAREST_OVERSAMPLE x k nearest flange positions, ranked by position plus rot_scale_mm
+        # per rad, and confirmed by the device's own forward kinematics
+        from checker.common.transforms import norm
+        from checker.rule4_coverage.search import NEAREST_OVERSAMPLE
+        arm = stored_arm('yam')
+        device, robot, home, _c = steps(arm)
+        s = CHEAP._replace(device_samples=400)
+        search = WitnessSearch(device, device.stops, robot.in_limits, s)
+        smp = search.sample
+        q = [10.0, 40.0, 30.0, -20.0, 10.0, 5.0]
+        T = robot.flange_pose(q)
+        got = smp.nearest(T, 5)
+        self.assertEqual(len(got), 5)
+        dist = sorted((norm(sub(smp.shapes[i][1][1], T[1])), i) for i in range(len(smp.shapes)))
+        self.assertTrue(set(got) <= set(i for _d, i in dist[:NEAREST_OVERSAMPLE * 5]))
+        scores = [norm(sub(smp.shapes[i][1][1], T[1])) + s.rot_scale_mm * math.radians(
+            pose_error((T[0], (0.0, 0.0, 0.0)), (smp.shapes[i][1][0], (0.0, 0.0, 0.0)))[1])
+            for i in got]
+        self.assertEqual(scores, sorted(scores))
+        for i in got:
+            qi, Ti = smp.shapes[i]
+            self.assertLess(pose_error(Ti, device.flange_frame(qi))[0], 1e-9)
+
     def test_R4_12_arx_joint2_behind_a_blocked_band(self):
         arm = frozen_arm('arx_l5')
         device, robot, home, contacts = steps(arm)
