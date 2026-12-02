@@ -1042,6 +1042,35 @@ ok('EXO-966 1: Jaco2 link_A45 (axes 60 deg apart) offers %d shapes; with the rul
    nvj_ >= 3 and len(h0j_) > 0 and best_ is not None and not best_[1]
    and best_[2] != Lj_['route']['candidate'])
 
+# ---- EXO-966 2: insert walls and rings on the mount; a boss never over a hole ----
+def _end_at_face(key):
+    sp_ = s.spec_from_entry(s.corpus_entry(key, cp_), cp_)
+    jj_, bc_ = g.parse_urdf(sp_['urdf'])
+    o_ = g.joint_world_pose(sp_['origin_at'], jj_, bc_)[0]
+    _f, _l, tb_ = s.seed_frames(sp_, jj_, bc_, o_)
+    cb_ = dict((k_, 1) for k_, v_ in tb_.items() if v_['solved'])
+    sl_ = dict(s.end_slide_max(sp_, jj_, bc_, s.axis_signs_of(sp_, cb_, tb_)) or {})
+    fr_ = s.seed_frames(sp_, jj_, bc_, o_, signs=cb_, slides=sl_)[0]
+    sg_ = s._signs_of(sp_, jj_, bc_, fr_)
+    return s.end_link(sp_, jj_, bc_, o_, fr_, sg_, s.joint_stops(sp_, jj_, s.spec_links(sp_), sg_))
+
+
+E_s = _end_at_face('sawyer')
+_ins = (E_s.get('cup') or {}).get('pad_inserts') or []
+_w = max(s.INSERTS[3][2], g.HOLE_FLAT_RING)
+ok('EXO-966 2: Sawyer\'s cup (ISO 9409-1-40) keeps every pad insert its wall and 2 mm ring to the '
+   'pad\'s centre hole and rim (the cup grown to R %.2f)' % E_s['pad_r'],
+   E_s['mount_kind'] == 'cup' and _ins and all(
+       math.hypot(i_['x'], i_['y']) - i_['bore_r'] - _w >= g.TOP_CENTRE_R - 1e-9
+       and math.hypot(i_['x'], i_['y']) + i_['bore_r'] + _w <= E_s['pad_r'] + 1e-9 for i_ in _ins))
+E_z = _end_at_face('unitree_z1')
+_reg = E_z.get('register') or {}
+ok('EXO-966 2: Z1\'s 56 mm boss stands proud of its face and is scalloped round each of its %d M3 '
+   'insert bores it would cover' % len(_reg.get('scallops') or []),
+   _reg.get('stands') == 'proud of the face' and len(_reg.get('scallops') or []) == len(E_z['holes'])
+   and all(math.hypot(h_[0] - sc_['x'], h_[1] - sc_['y']) < 1e-9 for h_, sc_ in
+           zip(E_z['holes'], _reg['scallops'])))
+
 # ---- EXO-966: the robot self-collision requests ask coal with contacts on ----
 import robotself as RS_      # noqa: E402
 _libs = RS_.libraries()

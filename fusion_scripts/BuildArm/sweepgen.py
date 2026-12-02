@@ -4129,7 +4129,9 @@ def _mount_layout(pat, phi):
 TI_BUILD = ('high', 'medium')   # a corpus interface part is built at these confidences only
 INSERT_FLOOR_MM = 1.0        # material left under an insert bore
 CUP_INSERT_D = 3             # the cup's own screws: M3 into heat-set inserts in the pad
-CUP_SCREW_RADII = (11.0, 9.0, 8.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0)   # tried in turn, four at
+CUP_GROW_MM, CUP_GROW_STEPS = 2.0, 8   # EXO-966: the cup grown for its screws, at most 16 mm
+CUP_SCREW_RADII = (11.0, 9.0, 8.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0, 25.0, 27.0, 29.0, 31.0,
+                   33.0, 35.0)        # tried in turn, four at
 CUP_SCREW_STEP_DEG = 7.5     # 90 deg spacing turned in these steps (45 deg first)
 CUP_FLOOR_MM = 1.5           # the cup's material under its deepest bore and its screw seats
 CUP_HEAD_CLEAR = 1.0         # a cup screw head stays this far under the face
@@ -4278,7 +4280,27 @@ def interface_in_a(spec, iface, RA, R_face, loc):
                    stands=('proud of the face' if rr['kind'] == 'boss' and iface['face_d']
                            and iface['face_d'] > rr['d'] + 1e-6 else
                            'the face\'s own top' if rr['kind'] == 'boss' else 'into the face'))
+        if reg['stands'] == 'proud of the face':
+            reg['scallops'] = boss_scallops(reg, holes, pin)
     return holes, pin, reg, math.degrees(math.atan2(xa[1], xa[0]))
+
+
+def boss_scallops(reg, holes, pin):
+    """EXO-966: a register boss standing proud of the face never covers a hole: round every
+    hole (and the pin hole) whose bore with its wall reaches under the boss, the boss is cut
+    back to a circle of the bore's radius plus that wall (the insert maker's and the 2 mm ring,
+    END_RING_MARGIN over), as the robot's own boss is scalloped. [{x, y, r}] in module a,
+    mm; [] when no hole reaches it."""
+    r_out = reg['d'] / 2.0 / (math.cos(math.radians(30.0)) if reg.get('shape') == 'hex'
+                              else 1.0)
+    feats = [(h[0], h[1], h[2] + max(h[4], g.HOLE_FLAT_RING)) for h in holes]
+    if pin:
+        feats.append((pin[0], pin[1], pin[2] + g.HOLE_FLAT_RING))
+    out = []
+    for x, y, rr in feats:
+        if math.hypot(x - reg['x'], y - reg['y']) - rr < r_out + 1e-9:
+            out.append({'x': x, 'y': y, 'r': rr + END_RING_MARGIN})
+    return out
 
 
 def _feature_reach(holes, pin, face_r):
@@ -4433,21 +4455,36 @@ def two_piece_layout(holes, pin, reg, face_z, face_r=None):
             g.ROTOR_HOLE_RADIUS * math.sin(math.radians(a))) for a in g.ROTOR_HOLE_ANGLES]
     pocket_r = cb + HEAD_POCKET_CLEAR
     ins_bore, ins_depth, ins_wall = INSERTS[CUP_INSERT_D]
+    # EXO-966: a pad insert keeps the most of the insert maker's wall and the 2 mm ring to every
+    # edge of the pad's material: its centre hole, the rotor screws' counterbores, its rim
+    ins_ring = max(ins_wall, g.HOLE_FLAT_RING) + END_RING_MARGIN
     screws = None
-    for count in (4, 3):              # three at 120 deg where four at 90 cannot (a 60 deg pattern)
-        for rs in CUP_SCREW_RADII:
-            if rs + cb + g.HOLE_FLAT_RING > R + 1e-9:
-                continue
-            sp_ = 360.0 / count
-            for k in range(int(round(sp_ / CUP_SCREW_STEP_DEG))):
-                a0 = sp_ / 2.0 + CUP_SCREW_STEP_DEG * ((k + 1) // 2) * (1 if k % 2 else -1)
-                cand = [(rs * math.cos(math.radians(a0 + sp_ * m)),
-                         rs * math.sin(math.radians(a0 + sp_ * m))) for m in range(count)]
-                if all(math.hypot(sx - fx, sy - fy) >= cb + fr - 1e-9
-                       for sx, sy in cand for fx, fy, fr in keep) and all(
-                        math.hypot(sx - rx, sy - ry) >= max(cb, ins_bore / 2.0 + ins_wall)
-                        + pocket_r - 1e-9 for sx, sy in cand for rx, ry in rot):
-                    screws = cand
+    # EXO-966: where the interface leaves no room for the cup's screws inside its own face (its
+    # holes with the inserts' walls, the rotor heads, the pad's centre hole), the cup and its
+    # pad grow, CUP_GROW_MM at a time, so the screws stand outside the interface's ring
+    R0 = R
+    for R in [R0 + CUP_GROW_MM * k_ for k_ in range(CUP_GROW_STEPS + 1)]:
+        for count in (4, 3):          # three at 120 deg where four at 90 cannot (a 60 deg pattern)
+            for rs in CUP_SCREW_RADII:
+                if rs + cb + g.HOLE_FLAT_RING > R + 1e-9:
+                    continue
+                if rs - ins_bore / 2.0 - ins_ring < g.TOP_CENTRE_R - 1e-9 or \
+                        rs + ins_bore / 2.0 + ins_ring > R + 1e-9:
+                    continue
+                sp_ = 360.0 / count
+                for k in range(int(round(sp_ / CUP_SCREW_STEP_DEG))):
+                    a0 = sp_ / 2.0 + CUP_SCREW_STEP_DEG * ((k + 1) // 2) * (1 if k % 2 else -1)
+                    cand = [(rs * math.cos(math.radians(a0 + sp_ * m)),
+                             rs * math.sin(math.radians(a0 + sp_ * m))) for m in range(count)]
+                    if all(math.hypot(sx - fx, sy - fy) >= cb + fr - 1e-9
+                           for sx, sy in cand for fx, fy, fr in keep) and all(
+                            math.hypot(sx - rx, sy - ry) >= max(cb, ins_bore / 2.0 + ins_wall)
+                            + pocket_r - 1e-9 and math.hypot(sx - rx, sy - ry)
+                            >= ins_bore / 2.0 + ins_ring + cb - 1e-9
+                            for sx, sy in cand for rx, ry in rot):
+                        screws = cand
+                        break
+                if screws:
                     break
             if screws:
                 break
@@ -4468,13 +4505,14 @@ def two_piece_layout(holes, pin, reg, face_z, face_r=None):
     everything = keep + [(rx, ry, pocket_r) for rx, ry in rot] + [(sx, sy, cb)
                                                                     for sx, sy in screws]
     dowel = None
+    dw_ring = max(1.5, g.HOLE_FLAT_RING) + END_RING_MARGIN     # EXO-966: the 2 mm ring
     for rd in (19.0, 17.0, 21.0, 15.0, 23.0):
-        if rd + DOWEL_D / 2.0 + 1.5 > R:
+        if rd + DOWEL_D / 2.0 + dw_ring > R or rd - DOWEL_D / 2.0 - dw_ring < g.TOP_CENTRE_R:
             continue
         for k in range(48):
             a = math.radians(22.5 + 7.5 * k)
             p = (rd * math.cos(a), rd * math.sin(a))
-            if all(math.hypot(p[0] - fx, p[1] - fy) >= fr + DOWEL_D / 2.0 + 1.5 - 1e-9
+            if all(math.hypot(p[0] - fx, p[1] - fy) >= fr + DOWEL_D / 2.0 + dw_ring - 1e-9
                    for fx, fy, fr in everything):
                 dowel = p
                 break
