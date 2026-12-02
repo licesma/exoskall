@@ -13,7 +13,8 @@ headline 20, one commit each (VENDORED). README.md says what each holds.
 
 Two optional records a directory may add, read by checker.common.robot_collision:
   * `links.json` ({URDF link: [STL file, ...]}, metres, the link's own frame): the files for
-    each link when the URDF's own geometry is not STL (KUKA: cylinders, glTF, OBJ);
+    each link when the URDF's own geometry is not STL (KUKA: cylinders, glTF, OBJ;
+    Kinova Gen3: COLLADA);
   * `disabled_pairs.json` ({"source": text, "pairs": [[link, link], ...]}): pairs of chain
     links the MAKER documents as never checked, its source cited (Panda: panda_link5 x
     panda_link7, Franka's SRDF). No other arm has one.
@@ -34,7 +35,8 @@ New in the checker (EXO-638); scorer-3 read the meshes from a temporary folder.
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VENDORED = ('yam', 'wx250s', 'vx300s', 'so101', 'ur5e', 'franka_panda', 'kuka_iiwa14', 'xarm7')
+VENDORED = ('yam', 'wx250s', 'vx300s', 'so101', 'ur5e', 'franka_panda', 'kuka_iiwa14', 'xarm7',
+            'kinova_gen3')
 
 
 def mesh_dir(key):
