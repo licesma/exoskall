@@ -1,0 +1,265 @@
+{
+ "arm": "lite6",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/lite6.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "partial",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 0.87,
+    "C_conf_closed_form": 0.840277777777777,
+    "C_pos": 0.9109375,
+    "C_pos_voxel_mm": 18.587567435274533,
+    "C_pos_voxels": 3840,
+    "C_pose_cf_tool_box": 0.0,
+    "C_task": 0.8148148148148148,
+    "C_task_cells": 27,
+    "C_task_targets": 27,
+    "at_marks": {
+     "90": false,
+     "95": false,
+     "99": false
+    },
+    "device_samples": 60000,
+    "flange_link": "link_eef",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "home_moved": [],
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "home_note": "home is the URDF zero",
+    "home_source": "URDF zero",
+    "joint_states": {
+     "joint1": "held",
+     "joint2": "held",
+     "joint3": "held",
+     "joint4": "held",
+     "joint5": "held",
+     "joint6": "free"
+    },
+    "joints_cut_off_from_home": [
+     {
+      "blocked_above": "link_12.pad x link_23.ribbon",
+      "blocked_below": "link_12.pad x link_23.ribbon",
+      "joint": "joint2",
+      "reach_deg": [
+       -98.374,
+       98.374
+      ],
+      "stop_interval_deg": [
+       -150.0,
+       150.0
+      ]
+     },
+     {
+      "blocked_above": "link_45.pad x link_56.ribbon",
+      "blocked_below": "link_45.pad x link_56.ribbon",
+      "joint": "joint5",
+      "reach_deg": [
+       -98.369,
+       98.369
+      ],
+      "stop_interval_deg": [
+       -124.0,
+       124.0
+      ]
+     }
+    ],
+    "lost_to_pairs": {
+     "A1.stator x A5.stator": 0.004,
+     "A1.stator x A5.xl330": 0.002,
+     "A1.stator x A6.stator": 0.006,
+     "A1.stator x link_56.ribbon": 0.006,
+     "A6.stator x link_12.pad": 0.002,
+     "link_12.pad x link_23.ribbon": 0.178,
+     "link_45.pad x link_56.ribbon": 0.058
+    },
+    "met_at_urdf_zero": null,
+    "outcomes": {
+     "blocked": 118,
+     "colliding": 10,
+     "covered": 356,
+     "proven": 0,
+     "unresolved": 16
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 604.994192179617,
+    "robot_collision_model": "not computed, needs robot meshes",
+    "robot_model": false,
+    "robot_model_partial": false,
+    "stop_intervals_deg": [
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -150.0,
+      150.0,
+      false
+     ],
+     [
+      -3.5,
+      300.0,
+      false
+     ],
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -124.0,
+      124.0,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 499,
+     "outcomes": {
+      "covered": 499,
+      "unresolved": 1
+     },
+     "searched_again": 16,
+     "targets": 500,
+     "value": 0.998
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 500,
+    "targets_rejected_robot_self_collision": 0,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [],
+    "witness_box_deg": [
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -98.374,
+      98.374,
+      false
+     ],
+     [
+      -3.5,
+      300.0,
+      false
+     ],
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -98.369,
+      98.369,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.7499573927711387,
+    "ci95_low": 0.6708097689717583,
+    "covered_share": 0.712,
+    "home_in_collision": false,
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "targets": 500,
+    "targets_covered": 356,
+    "targets_lost_to_a_cause": 128,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 16,
+    "undecided_value": 0.7591836734693878,
+    "unresolved_share": 0.032
+   },
+   "reasons": [
+    {
+     "code": "R4 covered share under 95 percent",
+     "numbers": {
+      "ci95_high": 0.7499573927711387,
+      "ci95_low": 0.6708097689717583,
+      "covered_share": 0.712,
+      "home_in_collision": false,
+      "home_moved_deg": 0.0,
+      "home_moved_max_deg": 0.0,
+      "pass_mark": 0.95,
+      "targets": 500,
+      "targets_covered": 356,
+      "targets_lost_to_a_cause": 128,
+      "targets_proven_not_covered": 0,
+      "targets_search_gave_up": 16,
+      "undecided_value": 0.7591836734693878,
+      "unresolved_share": 0.032
+     },
+     "text": "covered share 0.712 (95 % interval 0.671 to 0.750) on 500 targets; at most 0.759 if every give-up were covered and no colliding target a robot pose; pass mark 0.95"
+    }
+   ],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "fail"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 97.82
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/lite6/lite6.urdf",
+ "verdict": "FAILED"
+}

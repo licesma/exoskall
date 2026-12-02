@@ -1,0 +1,20 @@
+
+== fanuc_lrmate200id (gen-v0, plan partial): FAILED (not judged: rule 1, 2, 3, 5)
+  rule 1 Builds: skipped
+  rule 2 Matches the robot: skipped
+  rule 3 Reaches nothing the robot cannot: skipped
+  rule 4 Covers the robot's reach: fail
+    R4 the device collides with itself at home: the device collides at the URDF zero (link_34.pad x link_45.ribbon) and at every shape tried within 180 deg of it
+    numbers: {"ci95_high": 0.0, "ci95_low": 0.0, "covered_share": 0.0, "home_in_collision": true, "home_moved_deg": null, "home_moved_max_deg": null, "targets": null, "targets_covered": null, "targets_lost_to_a_cause": null, "targets_proven_not_covered": null, "targets_search_gave_up": null, "undecided_value": null, "unresolved_share": null}
+    not checked: a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered
+    not checked: a target the search gives up on counts as not covered (the value is a lower bound)
+    not checked: moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)
+    not checked: without a robot model the targets include poses the robot cannot take
+    not checked: the robot's flange is carried on the last module; the planned mount is rule 2's
+    not checked: no table, environment, cables or tool in the verdict (the tool box is information)
+    not checked: the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted
+  rule 5 Printable and assemblable: skipped
+
+| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |
+|---|---|---|---|---|---|---|---|---|---|
+| fanuc_lrmate200id | gen-v0 | partial | FAILED | - | - | - | FAIL | - | R4 the device collides with itself at home |

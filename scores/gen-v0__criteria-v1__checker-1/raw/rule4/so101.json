@@ -1,0 +1,198 @@
+{
+ "arm": "so101",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/so101.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "complete",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 1.0,
+    "C_conf_closed_form": 0.9999999999999992,
+    "C_pos": 1.0,
+    "C_pos_voxel_mm": 11.11254666967027,
+    "C_pos_voxels": 3777,
+    "C_pose_cf_tool_box": 0.994,
+    "C_task": 1.0,
+    "C_task_cells": 11,
+    "C_task_targets": 11,
+    "at_marks": {
+     "90": true,
+     "95": true,
+     "99": true
+    },
+    "device_samples": 60000,
+    "flange_link": "gripper_link",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "home_moved": [],
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "home_note": "home is the URDF zero",
+    "home_source": "URDF zero",
+    "joint_states": {
+     "elbow_flex": "held",
+     "shoulder_lift": "held",
+     "shoulder_pan": "held",
+     "wrist_flex": "held",
+     "wrist_roll": "free"
+    },
+    "joints_cut_off_from_home": [],
+    "lost_to_pairs": {
+     "A2.stator x A5.stator": 0.006
+    },
+    "met_at_urdf_zero": null,
+    "outcomes": {
+     "blocked": 0,
+     "colliding": 3,
+     "covered": 497,
+     "proven": 0,
+     "unresolved": 0
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 391.98604387463405,
+    "robot_collision_model": "robot meshes in /tmp/exo535/checker-1331038/checker/common/robot_models/so101 (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: none; PARTIAL: files absent: wrist_roll_follower_so101_v1.stl",
+    "robot_model": true,
+    "robot_model_partial": true,
+    "stop_intervals_deg": [
+     [
+      -110.0,
+      110.0,
+      false
+     ],
+     [
+      -100.0,
+      100.0,
+      false
+     ],
+     [
+      -96.83,
+      96.83,
+      false
+     ],
+     [
+      -95.0,
+      95.0,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 500,
+     "outcomes": {
+      "covered": 500
+     },
+     "searched_again": 0,
+     "targets": 500,
+     "value": 1.0
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 582,
+    "targets_rejected_robot_self_collision": 82,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [],
+    "witness_box_deg": [
+     [
+      -110.0,
+      110.0,
+      false
+     ],
+     [
+      -100.0,
+      100.0,
+      false
+     ],
+     [
+      -96.83,
+      96.83,
+      false
+     ],
+     [
+      -95.0,
+      95.0,
+      false
+     ],
+     [
+      -157.211,
+      162.789,
+      false
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.9979574407023611,
+    "ci95_low": 0.9825094361891064,
+    "covered_share": 0.994,
+    "home_in_collision": false,
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "targets": 500,
+    "targets_covered": 497,
+    "targets_lost_to_a_cause": 3,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 0,
+    "undecided_value": 0.994,
+    "unresolved_share": 0.0
+   },
+   "reasons": [],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "pass"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 62.13
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/so101/so101_new_calib.urdf",
+ "verdict": "NOT CHECKED"
+}

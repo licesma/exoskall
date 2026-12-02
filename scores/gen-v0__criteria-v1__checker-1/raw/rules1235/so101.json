@@ -1,0 +1,1635 @@
+{
+ "arm": "so101",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/so101.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  4
+ ],
+ "plan_status": "complete",
+ "rules": {
+  "1": {
+   "information": {
+    "links": [
+     {
+      "failed": [],
+      "modules": [
+       0,
+       1
+      ],
+      "name": "link_12",
+      "placement": "frame_a",
+      "status": "planned"
+     },
+     {
+      "failed": [],
+      "modules": [
+       1,
+       2
+      ],
+      "name": "link_23",
+      "placement": "frame_a",
+      "status": "planned"
+     },
+     {
+      "failed": [],
+      "modules": [
+       2,
+       3
+      ],
+      "name": "link_34",
+      "placement": "frame_a",
+      "status": "planned"
+     },
+     {
+      "failed": [],
+      "modules": [
+       3,
+       4
+      ],
+      "name": "link_45",
+      "placement": "frame_a",
+      "status": "planned"
+     }
+    ],
+    "model_notes": [],
+    "provenance": {
+     "crashed": false,
+     "interim": false,
+     "killed_at_s": null,
+     "label": "native, finished",
+     "rescued": false,
+     "returncode": 0,
+     "search": {
+      "budget_clock": null,
+      "budget_s": 1800.0,
+      "budget_units": null,
+      "combos_fully_solved": 8,
+      "combos_total": 8,
+      "cpu_over_budget_s": null,
+      "cpu_s": null,
+      "state": "finished",
+      "stopped_by_budget": false,
+      "work_used": null
+     }
+    },
+    "urdf_identity": "matches"
+   },
+   "not_checked": [
+    "plan level: a link \"builds\" when its planned geometry is one connected body on its two modules; no CAD is made and nothing is printed (the Fusion path does not draw the end link yet, Codex EXO-596)",
+    "proxies, not solids: holes, counterbores, fillets and the actuator opening cut through a ribbon are not modelled; overlaps under 0.1 mm are not counted",
+    "the end link's mount pose, face and holes are rule 2 (2c); the budget is not judged"
+   ],
+   "numbers": {
+    "end_link": "none planned (rule 2c)",
+    "links_needed": 4,
+    "links_planned": 4
+   },
+   "reasons": [],
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "pass"
+  },
+  "2": {
+   "information": {
+    "axes": {
+     "fk_worst": {
+      "angle": {
+       "joint": "wrist_roll",
+       "pose_deg": [
+        12.71637636154162,
+        -65.38643777469287,
+        -51.8795229646127,
+        -89.13060869360156,
+        -18.39932210397913
+       ],
+       "value": 3.973993651728112e-16
+      },
+      "off_line": {
+       "joint": "wrist_roll",
+       "pose_deg": [
+        30.164134363153906,
+        86.81822404967953,
+        -90.07370147333091,
+        -57.25179602617997,
+        27.98878476275027
+       ],
+       "value": 1.4333789668820056e-13
+      }
+     },
+     "modules": [
+      {
+       "angle_rad": 0.0,
+       "axis_sign": -1,
+       "declared_sign": -1,
+       "joint": "shoulder_pan",
+       "module": "A1",
+       "off_line_mm": 0.0,
+       "slide_mm": 0.0
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": -1,
+       "declared_sign": -1,
+       "joint": "shoulder_lift",
+       "module": "A2",
+       "off_line_mm": 2.437425714351429e-20,
+       "slide_mm": -3.552713678716888e-15
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": -1,
+       "declared_sign": -1,
+       "joint": "elbow_flex",
+       "module": "A3",
+       "off_line_mm": 1.3053479301868318e-14,
+       "slide_mm": -32.50000000000017
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": 1,
+       "declared_sign": 1,
+       "joint": "wrist_flex",
+       "module": "A4",
+       "off_line_mm": 3.307502354025837e-14,
+       "slide_mm": -17.9990234375
+      },
+      {
+       "angle_rad": 0.0,
+       "axis_sign": -1,
+       "declared_sign": -1,
+       "joint": "wrist_roll",
+       "module": "A5",
+       "off_line_mm": 2.932305393183785e-14,
+       "slide_mm": 5.684367588868913e-14
+      }
+     ]
+    },
+    "documented_module": {},
+    "encoder_zero": {
+     "four_rotor_positions": "the link goes on the rotor in any of its four M3 positions, 90 deg apart (exo-joint.md, EXO-370): the zero must also be confirmed on the built arm",
+     "joints": [
+      {
+       "attachment_mm": {
+        "contact_mm2": 302.17811728736683,
+        "gap": 0.0
+       },
+       "carrier": "link_12",
+       "declared_sign": -1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "shoulder_pan",
+       "joint_stop_source": "documented",
+       "module": "A1",
+       "rotor_turn_deg": 0.0,
+       "sign": -1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_12 at -110.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 350.54288145987005,
+        "gap": 0.0
+       },
+       "carrier": "link_23",
+       "declared_sign": -1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "shoulder_lift",
+       "joint_stop_source": "documented",
+       "module": "A2",
+       "rotor_turn_deg": 0.0,
+       "sign": -1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_23 at -100.000 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 365.8054676538917,
+        "gap": 0.0
+       },
+       "carrier": "link_34",
+       "declared_sign": -1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "elbow_flex",
+       "joint_stop_source": "documented",
+       "module": "A3",
+       "rotor_turn_deg": 0.0,
+       "sign": -1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_34 at -96.830 deg"
+      },
+      {
+       "attachment_mm": {
+        "contact_mm2": 374.7247138689926,
+        "gap": 0.0
+       },
+       "carrier": "link_45",
+       "declared_sign": 1,
+       "engagement_mm": {
+        "axial": 3.2,
+        "radial": 4.949999999999999
+       },
+       "joint": "wrist_flex",
+       "joint_stop_source": "documented",
+       "module": "A4",
+       "rotor_turn_deg": 0.0,
+       "sign": 1,
+       "stop_state": "held",
+       "travel_state": "held",
+       "why": null,
+       "zero_reference": "the stop contact of link_45 at -95.000 deg"
+      },
+      {
+       "attachment_mm": null,
+       "carrier": null,
+       "declared_sign": -1,
+       "engagement_mm": null,
+       "joint": "wrist_roll",
+       "joint_stop_source": "documented",
+       "module": "A5",
+       "rotor_turn_deg": null,
+       "sign": -1,
+       "stop_state": "free",
+       "travel_state": "free",
+       "why": "no stop on its rotor; no planned part on its rotor carries an index notch",
+       "zero_reference": null
+      }
+     ]
+    },
+    "gripper_mount": {
+     "corpus_flange_record_off": [
+      0.0,
+      0.0
+     ],
+     "flange_axis": "z",
+     "flange_beyond_previous_joint_mm": -61.10006640559707,
+     "flange_link": "gripper_link",
+     "flange_normal": [
+      0.9999999999288826,
+      9.995631407477606e-06,
+      6.505553554836154e-06
+     ],
+     "flange_source": "corpus flange_link null: the tip link",
+     "planner_claim": {
+      "link": null,
+      "mount_link": null
+     }
+    },
+    "pass_without_gripper_mount": false,
+    "same_urdf": {}
+   },
+   "not_checked": [
+    "plan level: the end link is judged as planned; whether the Fusion path builds it is not verified",
+    "the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm"
+   ],
+   "numbers": {
+    "axes_pass": true,
+    "axes_worst_angle_rad": 0.0,
+    "axes_worst_off_line_mm": 3.307502354025837e-14,
+    "documented_module_pass": true,
+    "encoder_zero_pass": false,
+    "fk_poses": 25,
+    "fk_worst_angle_rad": 3.973993651728112e-16,
+    "fk_worst_off_line_mm": 1.4333789668820056e-13,
+    "gripper_mount_pass": false,
+    "joints": 5,
+    "joints_with_zero_reference": 4,
+    "same_urdf_pass": true
+   },
+   "reasons": [
+    {
+     "code": "R2b no zero reference",
+     "numbers": {},
+     "text": "A5 (wrist_roll): no stop on its rotor; no planned part on its rotor carries an index notch"
+    },
+    {
+     "code": "R2c no end link",
+     "numbers": {},
+     "text": "no end link: nothing on the last joint's rotor carries the gripper"
+    }
+   ],
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "fail"
+  },
+  "3": {
+   "information": {
+    "3b": {
+     "computed": true,
+     "conditioned_on": "device poses with every joint inside the robot's URDF limits (one turn for a continuous joint) and inside its stop travel where a stop holds it, drawn uniformly, free of the device's own collisions",
+     "device_collision_free": 913,
+     "model": "robot meshes in /tmp/exo535/checker-1331038/checker/common/robot_models/so101 (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: none; PARTIAL: files absent: wrist_roll_follower_so101_v1.stl",
+     "note": "the robot model is partial: a body it leaves out cannot be hit, so the share is optimistic",
+     "population": [
+      {
+       "drawn": "bounded: the held stop travel inside the URDF limits",
+       "interval_deg": [
+        -109.99987525598621,
+        109.99987525598623
+       ],
+       "joint": "shoulder_pan"
+      },
+      {
+       "drawn": "bounded: the held stop travel inside the URDF limits",
+       "interval_deg": [
+        -100.00004285756798,
+        100.00004285756796
+       ],
+       "joint": "shoulder_lift"
+      },
+      {
+       "drawn": "bounded: the held stop travel inside the URDF limits",
+       "interval_deg": [
+        -96.82986737710911,
+        96.82986737710911
+       ],
+       "joint": "elbow_flex"
+      },
+      {
+       "drawn": "bounded: the held stop travel inside the URDF limits",
+       "interval_deg": [
+        -94.99984017946122,
+        94.99984017946129
+       ],
+       "joint": "wrist_flex"
+      },
+      {
+       "drawn": "free: the URDF limits",
+       "interval_deg": [
+        -157.21102461697095,
+        162.78934171036462
+       ],
+       "joint": "wrist_roll"
+      }
+     ],
+     "robot_also_free": 866,
+     "robot_model": "partial",
+     "sample_box_deg": [
+      [
+       -109.99987525598621,
+       109.99987525598623
+      ],
+      [
+       -100.00004285756798,
+       100.00004285756796
+      ],
+      [
+       -96.82986737710911,
+       96.82986737710911
+      ],
+      [
+       -94.99984017946122,
+       94.99984017946129
+      ],
+      [
+       -157.21102461697095,
+       162.78934171036462
+      ]
+     ],
+     "samples": 1000,
+     "seed": 5353,
+     "share_robot_also_reaches": 0.9485213581599123,
+     "witnesses_robot_hits_itself_deg": [
+      [
+       -1.94,
+       58.42,
+       58.05,
+       70.87,
+       126.22
+      ],
+      [
+       -99.03,
+       98.56,
+       49.61,
+       -21.68,
+       60.0
+      ],
+      [
+       -16.03,
+       39.68,
+       48.57,
+       90.72,
+       64.71
+      ],
+      [
+       41.31,
+       62.19,
+       71.57,
+       -34.21,
+       7.9
+      ],
+      [
+       59.77,
+       -22.88,
+       94.48,
+       -26.9,
+       107.37
+      ]
+     ]
+    },
+    "joints": [
+     {
+      "attachment_mm": {
+       "contact_mm2": 302.17811728736683,
+       "gap": 0.0
+      },
+      "carrier": "link_12",
+      "carrier_status": "planned",
+      "class": "stop",
+      "class_name": "within the 330 deg cap",
+      "code": null,
+      "dead_wedge_centre_deg": -180.0,
+      "dead_wedge_deg": [
+       109.99987525598624,
+       250.0001247440138
+      ],
+      "declared_joint": "shoulder_pan",
+      "declared_sign": -1,
+      "engaged": true,
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "free_arc_deg": [
+       -109.99987525598621,
+       109.99987525598624
+      ],
+      "index": 0,
+      "joint": "shoulder_pan",
+      "joint_matches_declared": true,
+      "margin_to_limits_deg": [
+       1.4210854715202004e-14,
+       -1.4210854715202004e-14
+      ],
+      "module": "A1",
+      "motion": "revolute",
+      "overtravel_deg": 1.4210854715202004e-14,
+      "passes": true,
+      "planner_window_deg": null,
+      "planner_window_matches": null,
+      "sign": -1,
+      "sign_matches_declared": true,
+      "stop_block_cut_by_pad_chord": null,
+      "stop_problem": null,
+      "stop_volume_mm3": 1083.8516287482012,
+      "travel_deg": [
+       -109.99987525598621,
+       109.99987525598624
+      ],
+      "travel_state": "held",
+      "turn": "holds the URDF mid-range",
+      "turn_index": 0,
+      "turns_in_range": [
+       [
+        -109.99987525598621,
+        109.99987525598624
+       ]
+      ],
+      "turns_that_fit": [
+       [
+        -109.99987525598621,
+        109.99987525598624
+       ]
+      ],
+      "urdf_angles_lost_deg": [],
+      "urdf_limits_deg": [
+       -109.99987525598623,
+       109.99987525598623
+      ],
+      "urdf_range_deg": 219.99975051197245,
+      "urdf_range_lost_deg": 0
+     },
+     {
+      "attachment_mm": {
+       "contact_mm2": 350.54288145987005,
+       "gap": 0.0
+      },
+      "carrier": "link_23",
+      "carrier_status": "planned",
+      "class": "stop",
+      "class_name": "within the 330 deg cap",
+      "code": null,
+      "dead_wedge_centre_deg": -180.0,
+      "dead_wedge_deg": [
+       100.00004285756796,
+       259.999957142432
+      ],
+      "declared_joint": "shoulder_lift",
+      "declared_sign": -1,
+      "engaged": true,
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "free_arc_deg": [
+       -100.00004285756802,
+       100.00004285756796
+      ],
+      "index": 1,
+      "joint": "shoulder_lift",
+      "joint_matches_declared": true,
+      "margin_to_limits_deg": [
+       -4.263256414560601e-14,
+       1.4210854715202004e-14
+      ],
+      "module": "A2",
+      "motion": "revolute",
+      "overtravel_deg": 4.263256414560601e-14,
+      "passes": true,
+      "planner_window_deg": null,
+      "planner_window_matches": null,
+      "sign": -1,
+      "sign_matches_declared": true,
+      "stop_block_cut_by_pad_chord": null,
+      "stop_problem": null,
+      "stop_volume_mm3": 1257.2646367482012,
+      "travel_deg": [
+       -100.00004285756802,
+       100.00004285756796
+      ],
+      "travel_state": "held",
+      "turn": "holds the URDF mid-range",
+      "turn_index": 0,
+      "turns_in_range": [
+       [
+        -100.00004285756802,
+        100.00004285756796
+       ]
+      ],
+      "turns_that_fit": [
+       [
+        -100.00004285756802,
+        100.00004285756796
+       ]
+      ],
+      "urdf_angles_lost_deg": [],
+      "urdf_limits_deg": [
+       -100.00004285756798,
+       100.00004285756798
+      ],
+      "urdf_range_deg": 200.00008571513595,
+      "urdf_range_lost_deg": 0
+     },
+     {
+      "attachment_mm": {
+       "contact_mm2": 365.8054676538917,
+       "gap": 0.0
+      },
+      "carrier": "link_34",
+      "carrier_status": "planned",
+      "class": "stop",
+      "class_name": "within the 330 deg cap",
+      "code": null,
+      "dead_wedge_centre_deg": -180.0,
+      "dead_wedge_deg": [
+       96.82986737710911,
+       263.1701326228909
+      ],
+      "declared_joint": "elbow_flex",
+      "declared_sign": -1,
+      "engaged": true,
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "free_arc_deg": [
+       -96.82986737710911,
+       96.82986737710911
+      ],
+      "index": 2,
+      "joint": "elbow_flex",
+      "joint_matches_declared": true,
+      "margin_to_limits_deg": [
+       1.4210854715202004e-14,
+       1.4210854715202004e-14
+      ],
+      "module": "A3",
+      "motion": "revolute",
+      "overtravel_deg": 0.0,
+      "passes": true,
+      "planner_window_deg": null,
+      "planner_window_matches": null,
+      "sign": -1,
+      "sign_matches_declared": true,
+      "stop_block_cut_by_pad_chord": null,
+      "stop_problem": null,
+      "stop_volume_mm3": 1312.2405247482016,
+      "travel_deg": [
+       -96.82986737710911,
+       96.82986737710911
+      ],
+      "travel_state": "held",
+      "turn": "holds the URDF mid-range",
+      "turn_index": 0,
+      "turns_in_range": [
+       [
+        -96.82986737710911,
+        96.82986737710911
+       ]
+      ],
+      "turns_that_fit": [
+       [
+        -96.82986737710911,
+        96.82986737710911
+       ]
+      ],
+      "urdf_angles_lost_deg": [],
+      "urdf_limits_deg": [
+       -96.82986737710912,
+       96.82986737710912
+      ],
+      "urdf_range_deg": 193.65973475421825,
+      "urdf_range_lost_deg": 0
+     },
+     {
+      "attachment_mm": {
+       "contact_mm2": 374.7247138689926,
+       "gap": 0.0
+      },
+      "carrier": "link_45",
+      "carrier_status": "planned",
+      "class": "stop",
+      "class_name": "within the 330 deg cap",
+      "code": null,
+      "dead_wedge_centre_deg": -179.99999999999994,
+      "dead_wedge_deg": [
+       94.99984017946133,
+       265.0001598205388
+      ],
+      "declared_joint": "wrist_flex",
+      "declared_sign": 1,
+      "engaged": true,
+      "engagement_mm": {
+       "axial": 3.2,
+       "radial": 4.949999999999999
+      },
+      "free_arc_deg": [
+       -94.99984017946122,
+       94.99984017946133
+      ],
+      "index": 3,
+      "joint": "wrist_flex",
+      "joint_matches_declared": true,
+      "margin_to_limits_deg": [
+       7.105427357601002e-14,
+       -4.263256414560601e-14
+      ],
+      "module": "A4",
+      "motion": "revolute",
+      "overtravel_deg": 4.263256414560601e-14,
+      "passes": true,
+      "planner_window_deg": null,
+      "planner_window_matches": null,
+      "sign": 1,
+      "sign_matches_declared": true,
+      "stop_block_cut_by_pad_chord": null,
+      "stop_problem": null,
+      "stop_volume_mm3": 1343.976108748201,
+      "travel_deg": [
+       -94.99984017946122,
+       94.99984017946133
+      ],
+      "travel_state": "held",
+      "turn": "holds the URDF mid-range",
+      "turn_index": 0,
+      "turns_in_range": [
+       [
+        -94.99984017946122,
+        94.99984017946133
+       ]
+      ],
+      "turns_that_fit": [
+       [
+        -94.99984017946122,
+        94.99984017946133
+       ]
+      ],
+      "urdf_angles_lost_deg": [],
+      "urdf_limits_deg": [
+       -94.99984017946129,
+       94.99984017946129
+      ],
+      "urdf_range_deg": 189.99968035892257,
+      "urdf_range_lost_deg": 0
+     },
+     {
+      "attachment_mm": null,
+      "carrier": null,
+      "carrier_status": null,
+      "class": "stop",
+      "class_name": "within the 330 deg cap",
+      "code": "R3a no stop: the device passes a URDF limit (last joint)",
+      "dead_wedge_centre_deg": null,
+      "dead_wedge_deg": null,
+      "declared_joint": "wrist_roll",
+      "declared_sign": -1,
+      "engaged": false,
+      "engagement_mm": null,
+      "free_arc_deg": null,
+      "index": 4,
+      "joint": "wrist_roll",
+      "joint_matches_declared": true,
+      "margin_to_limits_deg": null,
+      "module": "A5",
+      "motion": "revolute",
+      "overtravel_deg": null,
+      "passes": false,
+      "planner_window_deg": null,
+      "planner_window_matches": null,
+      "sign": -1,
+      "sign_matches_declared": true,
+      "stop_block_cut_by_pad_chord": null,
+      "stop_problem": null,
+      "stop_volume_mm3": null,
+      "travel_deg": null,
+      "travel_state": "free",
+      "turn": null,
+      "turn_index": null,
+      "turns_in_range": null,
+      "turns_that_fit": null,
+      "urdf_angles_lost_deg": [],
+      "urdf_limits_deg": [
+       -157.21102461697095,
+       162.78934171036462
+      ],
+      "urdf_range_deg": 320.0003663273356,
+      "urdf_range_lost_deg": 0.0
+     }
+    ],
+    "overtravel_tolerance_deg": 1e-06,
+    "plan_problems": [],
+    "stop_engage_min_mm": 1.0,
+    "urdf_identity": "matches"
+   },
+   "not_checked": [
+    "the plan, not a print: contacts are measured on the planned stop blocks; the planner puts first contact exactly on the limit (each joint's margin is reported), so a printed block 0.1 mm off at r 24 mm lets the joint pass it by about 0.24 deg",
+    "the turn the recorder reads: the travel is judged on the turn that fits the URDF limits; that the encoder is read on that turn is rule 2's encoder zero (where several turns fit, the assembly chooses one: reported)",
+    "multi-turn stops or turn counting: a joint of 360 deg or more needs a single-turn stop",
+    "module frames, placement and the module record are rule 1's and rule 2's; the problems found are reported here (plan_problems)",
+    "3b is a sample of 1000 device poses (device poses with every joint inside the robot's URDF limits (one turn for a continuous joint) and inside its stop travel where a stop holds it, drawn uniformly, free of the device's own collisions), the robot's self-collision only with a partial robot model (no table, no environment); no recorder is run"
+   ],
+   "numbers": {
+    "joints_passing": 4,
+    "joints_total": 5,
+    "overtravel_deg": [
+     1.4210854715202004e-14,
+     4.263256414560601e-14,
+     0.0,
+     4.263256414560601e-14,
+     null
+    ],
+    "robot_also_reaches_share": 0.9485213581599123
+   },
+   "reasons": [
+    {
+     "code": "R3a no stop: the device passes a URDF limit (last joint)",
+     "numbers": {
+      "urdf_lower_deg": -157.21102461697095,
+      "urdf_upper_deg": 162.78934171036462
+     },
+     "text": "A5 (wrist_roll): no stop, nothing sits on its rotor (the last joint, no end link): the device turns freely past the URDF limits -157.211 / +162.789 deg"
+    }
+   ],
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "fail"
+  },
+  "4": {
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "skipped"
+  },
+  "5": {
+   "information": {
+    "bed_fit": {
+     "fits_no_printer": [],
+     "longest": {
+      "beds": {
+       "H2S": {
+        "diagonal": true,
+        "straight": true
+       },
+       "P1S": {
+        "diagonal": true,
+        "straight": true
+       }
+      },
+      "extent_mm": [
+       26.0,
+       59.1,
+       190.6
+      ]
+     },
+     "longest_part": "link_34",
+     "parts": {
+      "link_12": {
+       "beds": {
+        "H2S": {
+         "diagonal": true,
+         "straight": true
+        },
+        "P1S": {
+         "diagonal": true,
+         "straight": true
+        }
+       },
+       "extent_mm": [
+        52.0,
+        70.3,
+        109.7
+       ]
+      },
+      "link_23": {
+       "beds": {
+        "H2S": {
+         "diagonal": true,
+         "straight": true
+        },
+        "P1S": {
+         "diagonal": true,
+         "straight": true
+        }
+       },
+       "extent_mm": [
+        16.0,
+        59.1,
+        171.6
+       ]
+      },
+      "link_34": {
+       "beds": {
+        "H2S": {
+         "diagonal": true,
+         "straight": true
+        },
+        "P1S": {
+         "diagonal": true,
+         "straight": true
+        }
+       },
+       "extent_mm": [
+        26.0,
+        59.1,
+        190.6
+       ]
+      },
+      "link_45": {
+       "beds": {
+        "H2S": {
+         "diagonal": true,
+         "straight": true
+        },
+        "P1S": {
+         "diagonal": true,
+         "straight": true
+        }
+       },
+       "extent_mm": [
+        54.0,
+        62.6,
+        71.1
+       ]
+      }
+     }
+    },
+    "not_checked": [],
+    "part_count": {
+     "end_links": 0,
+     "links": 4,
+     "m3_screws": 28,
+     "module_parts": 10,
+     "printed_parts": 14
+    },
+    "parts": {
+     "link_12": {
+      "counterbore_walls": [
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "driver_path_blocked": [
+       {
+        "screw": "rotor M3 90 deg",
+        "under": [
+         "A2.stator"
+        ]
+       },
+       {
+        "screw": "rotor M3 180 deg",
+        "under": [
+         "link_12.plate"
+        ]
+       },
+       {
+        "screw": "rotor M3 270 deg",
+        "under": [
+         "link_12.plate"
+        ]
+       }
+      ],
+      "head_clearance": [],
+      "heads_freed_by_turning": [],
+      "outline_deviation_mm": {
+       "plate": 0.0004980780157455062
+      },
+      "rings": [
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.549999999999999,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.549999999999997,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 8.05,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.550000000000001,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.549999999999999,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 8.049999999999988,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.4,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "hole at 180 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 11.87121314572448,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad rotor side",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 0 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 270 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 8.249211258901038,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "screws_covered": [
+       {
+        "freed": {},
+        "own_body": [
+         "link_12.plate"
+        ],
+        "screw": "rotor M3 180 deg",
+        "under": [
+         "link_12.plate"
+        ]
+       },
+       {
+        "freed": {},
+        "own_body": [
+         "link_12.plate"
+        ],
+        "screw": "rotor M3 270 deg",
+        "under": [
+         "link_12.plate"
+        ]
+       }
+      ],
+      "section_mm": [
+       8.0,
+       52.0
+      ],
+      "web_mm": {
+       "free": {
+        "to_outline": 2.9999059521487297,
+        "to_ribbon": null
+       },
+       "mating": {
+        "to_outline": 2.999905952248662,
+        "to_ribbon": 21.59999999966945
+       }
+      }
+     },
+     "link_23": {
+      "counterbore_walls": [
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "driver_path_blocked": [],
+      "head_clearance": [],
+      "heads_freed_by_turning": [],
+      "outline_deviation_mm": {
+       "plate": 0.0004900445582278385
+      },
+      "rings": [
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.549999999999997,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.549999999999992,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 8.050000000000017,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.549999999999994,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.549999999999988,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 8.050000000000017,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.4,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "hole at 180 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 10.148836013407665,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad rotor side",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 0 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 270 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.511935069448388,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "screws_covered": [],
+      "section_mm": [
+       8.0,
+       52.0
+      ],
+      "web_mm": {
+       "free": {
+        "to_outline": 2.9999649649115363,
+        "to_ribbon": null
+       },
+       "mating": {
+        "to_outline": 2.9999649649115203,
+        "to_ribbon": null
+       }
+      }
+     },
+     "link_34": {
+      "bends": [
+       {
+        "defects": {
+         "centre_off_mm": 1.4281732235759946e-13,
+         "degenerate": false,
+         "end_off_mm": 2.929642751054232e-14,
+         "radius_off_mm": 8.348877145181177e-14
+        },
+        "inside_wall_mm": 10.999999999999988,
+        "r_mm": 15.0,
+        "segment": 1,
+        "turn_deg": 48.18718276515364
+       },
+       {
+        "defects": {
+         "centre_off_mm": 2.5579538487363607e-13,
+         "degenerate": false,
+         "end_off_mm": 2.842170943040401e-14,
+         "radius_off_mm": 1.1191048088221578e-13
+        },
+        "inside_wall_mm": 10.999999999999993,
+        "r_mm": 15.0,
+        "segment": 2,
+        "turn_deg": 48.18718276515354
+       }
+      ],
+      "counterbore_walls": [
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "driver_path_blocked": [],
+      "head_clearance": [],
+      "heads_freed_by_turning": [],
+      "outline_deviation_mm": {
+       "plate": 0.0004900445582323872
+      },
+      "over_bend_cap": [],
+      "rings": [
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.550000000000015,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 7.550000000000008,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate free face",
+        "ring_mm": 8.050000000000002,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.550000000000015,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 7.550000000000006,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "actuator opening",
+        "face": "plate mating face",
+        "ring_mm": 8.050000000000006,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.4,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "hole at 180 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 9.653443284160893,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad rotor side",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 0 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 270 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.420223582473559,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "screws_covered": [],
+      "section_mm": [
+       8.0,
+       52.0
+      ],
+      "web_mm": {
+       "free": {
+        "to_outline": 2.9999649649018347,
+        "to_ribbon": null
+       },
+       "mating": {
+        "to_outline": 2.9999649649018303,
+        "to_ribbon": null
+       }
+      }
+     },
+     "link_45": {
+      "counterbore_walls": [
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "centre bore",
+        "face": "counterbore wall",
+        "ring_mm": 1.0,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "driver_path_blocked": [],
+      "head_clearance": [],
+      "heads_freed_by_turning": [],
+      "outline_deviation_mm": {
+       "plate": 0.00045701570739598875
+      },
+      "rings": [
+       {
+        "bound": "plate outline",
+        "face": "plate free face",
+        "ring_mm": 6.149727747576801,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "plate outline",
+        "face": "plate free face",
+        "ring_mm": 6.149728715605386,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "plate outline",
+        "face": "plate free face",
+        "ring_mm": 6.14983060544165,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "plate outline",
+        "face": "plate mating face",
+        "ring_mm": 6.149727786052068,
+        "screw": "insert 0 deg"
+       },
+       {
+        "bound": "plate outline",
+        "face": "plate mating face",
+        "ring_mm": 6.149728755195687,
+        "screw": "insert 180 deg"
+       },
+       {
+        "bound": "plate outline",
+        "face": "plate mating face",
+        "ring_mm": 6.149801254611438,
+        "screw": "insert 270 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.4,
+        "screw": "rotor M3 0 deg"
+       },
+       {
+        "bound": "hole at 180 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 9.38222959223905,
+        "screw": "rotor M3 90 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 90 deg",
+        "face": "pad rotor side",
+        "ring_mm": 12.356349186104044,
+        "screw": "rotor M3 180 deg"
+       },
+       {
+        "bound": "hole at 0 deg",
+        "face": "pad outer face",
+        "ring_mm": 12.356349186104048,
+        "screw": "rotor M3 270 deg"
+       },
+       {
+        "bound": "own stop block",
+        "face": "pad rotor side",
+        "ring_mm": 7.400938518725372,
+        "screw": "rotor M3 270 deg"
+       }
+      ],
+      "screws_covered": [],
+      "section_mm": [
+       8.0,
+       52.0
+      ],
+      "web_mm": {
+       "free": {
+        "to_outline": 11.498904199586669,
+        "to_ribbon": 3.4989041995866756
+       },
+       "mating": {
+        "to_outline": 11.498933550416883,
+        "to_ribbon": null
+       }
+      }
+     }
+    },
+    "printed_mass": {
+     "modules_g": 183.2,
+     "parts_g": {
+      "link_12": 77.8,
+      "link_23": 85.6,
+      "link_34": 96.7,
+      "link_45": 56.4
+     },
+     "total_g": 499.7
+    },
+    "reference_pose_deg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "not_checked": [
+    "plan level: the checker's convex proxies of the planned geometry, not solids; no slicing, no print (fillets, labels and the counterbores themselves are not modelled)",
+    "no support material, overhang or print orientation rule",
+    "plate and pad thickness: rule 1's (the documented 8 mm), not repeated here",
+    "no assembly order: each screw is judged with every part in place, a cover by another body only at sampled single joint angles",
+    "no stiffness or strength",
+    "screwdriver access, bed fit and the planner's 135 deg bend cap: information only",
+    "the module's own printed parts (stator, rotor bottom) are not judged here: the stator's joint stop block, now sized per joint (EXO-736), is a solid of the model (it can cover a head) but its print (a minimum chord) is no rule until the owner sets one"
+   ],
+   "numbers": {
+    "bend_r_min_mm": {
+     "link_34": 15.0
+    },
+    "bend_wall_min_mm": {
+     "link_34": 10.999999999999988
+    },
+    "counterbore_wall_min_mm": {
+     "link_12": 1.0,
+     "link_23": 1.0,
+     "link_34": 1.0,
+     "link_45": 1.0
+    },
+    "ring_min_mm": {
+     "link_12": 7.4,
+     "link_23": 7.4,
+     "link_34": 7.4,
+     "link_45": 6.149727747576801
+    },
+    "screws_covered": {
+     "link_12": 2,
+     "link_23": 0,
+     "link_34": 0,
+     "link_45": 0
+    },
+    "section_min_side_mm": {
+     "link_12": 8.0,
+     "link_23": 8.0,
+     "link_34": 8.0,
+     "link_45": 8.0
+    },
+    "web_min_mm": {
+     "link_12": 2.9999059521487297,
+     "link_23": 2.9999649649115203,
+     "link_34": 2.9999649649018303,
+     "link_45": 3.4989041995866756
+    }
+   },
+   "reasons": [
+    {
+     "code": "R5 plate or wall on a screw head",
+     "numbers": {
+      "never_free_of": [
+       "link_12.plate"
+      ],
+      "part": "link_12",
+      "screw": "rotor M3 180 deg",
+      "under": [
+       "link_12.plate"
+      ]
+     },
+     "text": "link_12: rotor M3 180 deg under link_12.plate (its own rigid body)"
+    },
+    {
+     "code": "R5 plate or wall on a screw head",
+     "numbers": {
+      "never_free_of": [
+       "link_12.plate"
+      ],
+      "part": "link_12",
+      "screw": "rotor M3 270 deg",
+      "under": [
+       "link_12.plate"
+      ]
+     },
+     "text": "link_12: rotor M3 270 deg under link_12.plate (its own rigid body)"
+    }
+   ],
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "fail"
+  }
+ },
+ "time_s": {
+  "1": 0.37,
+  "2": 0.03,
+  "3": 68.8,
+  "5": 1.21
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/so101/so101_new_calib.urdf",
+ "verdict": "FAILED"
+}

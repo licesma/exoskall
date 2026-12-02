@@ -1,0 +1,250 @@
+{
+ "arm": "unitree_z1",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/unitree_z1.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "partial",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 1.0,
+    "C_conf_closed_form": 0.9999999999999996,
+    "C_pos": 1.0,
+    "C_pos_voxel_mm": 19.90371744722239,
+    "C_pos_voxels": 3826,
+    "C_pose_cf_tool_box": 0.962,
+    "C_task": 0.9782608695652174,
+    "C_task_cells": 46,
+    "C_task_targets": 46,
+    "at_marks": {
+     "90": true,
+     "95": true,
+     "99": false
+    },
+    "device_samples": 60000,
+    "flange_link": "link06",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     -6.536577,
+     0.0,
+     -13.324079,
+     10.057142,
+     -7.759218,
+     -2.491195
+    ],
+    "home_moved": [
+     {
+      "home_deg": -6.536577,
+      "joint": "joint1",
+      "why": "the device collides at the URDF zero"
+     },
+     {
+      "home_deg": -13.324079,
+      "joint": "joint3",
+      "why": "the device collides at the URDF zero"
+     },
+     {
+      "home_deg": 10.057142,
+      "joint": "joint4",
+      "why": "the device collides at the URDF zero"
+     },
+     {
+      "home_deg": -7.759218,
+      "joint": "joint5",
+      "why": "the device collides at the URDF zero"
+     },
+     {
+      "home_deg": -2.491195,
+      "joint": "joint6",
+      "why": "the device collides at the URDF zero"
+     }
+    ],
+    "home_moved_deg": 19.69303240706575,
+    "home_moved_max_deg": 13.324078731539995,
+    "home_note": "HOME MOVED 19.69 deg (largest joint 13.32 deg) from the URDF zero to the nearest collision-free shape; at the URDF zero these parts touch: A5.stator x link_23.ribbon; A5.xl330 x link_23.ribbon; link_23.ribbon x link_45.insert_heads; link_23.ribbon x link_45.plate; link_23.ribbon x link_45.ribbon; link_23.ribbon x link_56.pad; link_23.ribbon x link_56.plate; link_23.ribbon x link_56.ribbon; link_23.ribbon x link_56.stop; link_23.ribbon x link_56.top",
+    "home_source": "nearest collision-free shape",
+    "joint_states": {
+     "joint1": "held",
+     "joint2": "held",
+     "joint3": "held",
+     "joint4": "held",
+     "joint5": "held",
+     "joint6": "free"
+    },
+    "joints_cut_off_from_home": [],
+    "lost_to_pairs": {
+     "A5.stator x link_23.ribbon": 0.01,
+     "A5.xl330 x link_23.ribbon": 0.002,
+     "link_23.ribbon x link_45.plate": 0.004,
+     "link_23.ribbon x link_45.ribbon": 0.014
+    },
+    "met_at_urdf_zero": "A5.stator x link_23.ribbon",
+    "outcomes": {
+     "blocked": 0,
+     "colliding": 15,
+     "covered": 485,
+     "proven": 0,
+     "unresolved": 0
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 763.2522863315706,
+    "robot_collision_model": "robot meshes in /tmp/exo535/checker-1331038/checker/common/robot_models/unitree_z1 (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: none",
+    "robot_model": true,
+    "robot_model_partial": false,
+    "stop_intervals_deg": [
+     [
+      -150.0,
+      150.0,
+      false
+     ],
+     [
+      0.0,
+      170.0,
+      false
+     ],
+     [
+      -165.0,
+      -0.0,
+      false
+     ],
+     [
+      -87.0,
+      87.0,
+      false
+     ],
+     [
+      -77.0,
+      77.0,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 500,
+     "outcomes": {
+      "covered": 500
+     },
+     "searched_again": 0,
+     "targets": 500,
+     "value": 1.0
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 525,
+    "targets_rejected_robot_self_collision": 25,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [
+     "A5.stator x link_23.ribbon",
+     "A5.xl330 x link_23.ribbon",
+     "link_23.ribbon x link_45.insert_heads",
+     "link_23.ribbon x link_45.plate",
+     "link_23.ribbon x link_45.ribbon",
+     "link_23.ribbon x link_56.pad",
+     "link_23.ribbon x link_56.plate",
+     "link_23.ribbon x link_56.ribbon",
+     "link_23.ribbon x link_56.stop",
+     "link_23.ribbon x link_56.top"
+    ],
+    "witness_box_deg": [
+     [
+      -150.0,
+      150.0,
+      false
+     ],
+     [
+      0.0,
+      170.0,
+      false
+     ],
+     [
+      -165.0,
+      -0.0,
+      false
+     ],
+     [
+      -87.0,
+      87.0,
+      false
+     ],
+     [
+      -77.0,
+      77.0,
+      false
+     ],
+     [
+      -160.0,
+      160.0,
+      false
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.9817369507659165,
+    "ci95_low": 0.9510959078150344,
+    "covered_share": 0.97,
+    "home_in_collision": false,
+    "home_moved_deg": 19.69303240706575,
+    "home_moved_max_deg": 13.324078731539995,
+    "targets": 500,
+    "targets_covered": 485,
+    "targets_lost_to_a_cause": 15,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 0,
+    "undecided_value": 0.97,
+    "unresolved_share": 0.0
+   },
+   "reasons": [],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "pass"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 68.25
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/unitree_z1/z1.urdf",
+ "verdict": "NOT CHECKED"
+}

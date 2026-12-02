@@ -1,0 +1,36 @@
+
+== kuka_iiwa14 (gen-v0, plan partial): FAILED (not judged: rule 4)
+  rule 1 Builds: fail
+    R1 rescued by the adapter seed: the unmodified generator raises in first_hint on this arm (EXO-524); the plan judged was made with the adapter's seed
+    numbers: {"end_link": "none planned (rule 2c)", "links_needed": 6, "links_planned": 6}
+    not checked: plan level: a link "builds" when its planned geometry is one connected body on its two modules; no CAD is made and nothing is printed (the Fusion path does not draw the end link yet, Codex EXO-596)
+    not checked: proxies, not solids: holes, counterbores, fillets and the actuator opening cut through a ribbon are not modelled; overlaps under 0.1 mm are not counted
+    not checked: the end link's mount pose, face and holes are rule 2 (2c); the budget is not judged
+  rule 2 Matches the robot: fail
+    R2b no zero reference: A7 (iiwa_joint_7): no stop on its rotor; no planned part on its rotor carries an index notch
+    R2c no end link: no end link: nothing on the last joint's rotor carries the gripper
+    numbers: {"axes_pass": true, "axes_worst_angle_rad": 0.0, "axes_worst_off_line_mm": 3.668203209277705e-29, "documented_module_pass": true, "encoder_zero_pass": false, "fk_poses": 25, "fk_worst_angle_rad": 3.002224531865041e-16, "fk_worst_off_line_mm": 3.9509198405112074e-13, "gripper_mount_pass": false, "joints": 7, "joints_with_zero_reference": 6, "same_urdf_pass": true}
+    not checked: plan level: the end link is judged as planned; whether the Fusion path builds it is not verified
+    not checked: the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm
+  rule 3 Reaches nothing the robot cannot: fail
+    R3a no stop: the device passes a URDF limit (last joint): A7 (iiwa_joint_7): no stop, nothing sits on its rotor (the last joint, no end link): the device turns freely past the URDF limits -175.000 / +175.000 deg
+    numbers: {"joints_passing": 6, "joints_total": 7, "overtravel_deg": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null], "robot_also_reaches_share": 0.999}
+    not checked: the plan, not a print: contacts are measured on the planned stop blocks; the planner puts first contact exactly on the limit (each joint's margin is reported), so a printed block 0.1 mm off at r 24 mm lets the joint pass it by about 0.24 deg
+    not checked: the turn the recorder reads: the travel is judged on the turn that fits the URDF limits; that the encoder is read on that turn is rule 2's encoder zero (where several turns fit, the assembly chooses one: reported)
+    not checked: multi-turn stops or turn counting: a joint of 360 deg or more needs a single-turn stop
+    not checked: module frames, placement and the module record are rule 1's and rule 2's; the problems found are reported here (plan_problems)
+    not checked: 3b is a sample of 1000 device poses (device poses with every joint inside the robot's URDF limits (one turn for a continuous joint) and inside its stop travel where a stop holds it, drawn uniformly, free of the device's own collisions), the robot's self-collision only with a complete robot model (no table, no environment); no recorder is run
+  rule 4 Covers the robot's reach: skipped
+  rule 5 Printable and assemblable: pass
+    numbers: {"bend_r_min_mm": {"link_23": 15.0, "link_45": 15.0, "link_67": 15.0}, "bend_wall_min_mm": {"link_23": 11.0, "link_45": 11.0, "link_67": 11.0}, "counterbore_wall_min_mm": {"link_12": 1.0, "link_23": 1.0, "link_34": 1.0, "link_45": 1.0, "link_56": 1.0, "link_67": 1.0}, "ring_min_mm": {"link_12": 6.149711364350312, "link_23": 6.149711364350322, "link_34": 6.149711364350312, "link_45": 6.149711364350
+    not checked: plan level: the checker's convex proxies of the planned geometry, not solids; no slicing, no print (fillets, labels and the counterbores themselves are not modelled)
+    not checked: no support material, overhang or print orientation rule
+    not checked: plate and pad thickness: rule 1's (the documented 8 mm), not repeated here
+    not checked: no assembly order: each screw is judged with every part in place, a cover by another body only at sampled single joint angles
+    not checked: no stiffness or strength
+    not checked: screwdriver access, bed fit and the planner's 135 deg bend cap: information only
+    not checked: the module's own printed parts (stator, rotor bottom) are not judged here: the stator's joint stop block, now sized per joint (EXO-736), is a solid of the model (it can cover a head) but its print (a minimum chord) is no rule until the owner sets one
+
+| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |
+|---|---|---|---|---|---|---|---|---|---|
+| kuka_iiwa14 | gen-v0 | partial | FAILED | FAIL | FAIL | FAIL | - | pass | R1 rescued by the adapter seed |

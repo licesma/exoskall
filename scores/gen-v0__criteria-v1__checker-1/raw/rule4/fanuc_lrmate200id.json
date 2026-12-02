@@ -1,0 +1,91 @@
+{
+ "arm": "fanuc_lrmate200id",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/fanuc_lrmate200id.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  5
+ ],
+ "plan_status": "partial",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "flange_link": "flange",
+    "met_at_urdf_zero": "link_34.pad x link_45.ribbon",
+    "touching_at_urdf_zero": [
+     "link_34.pad x link_45.plate",
+     "link_34.pad x link_45.ribbon",
+     "link_34.plate x link_45.plate",
+     "link_34.ribbon x link_45.plate",
+     "link_34.rotor_heads x link_45.plate",
+     "link_34.rotor_heads x link_45.ribbon"
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.0,
+    "ci95_low": 0.0,
+    "covered_share": 0.0,
+    "home_in_collision": true,
+    "home_moved_deg": null,
+    "home_moved_max_deg": null,
+    "targets": null,
+    "targets_covered": null,
+    "targets_lost_to_a_cause": null,
+    "targets_proven_not_covered": null,
+    "targets_search_gave_up": null,
+    "undecided_value": null,
+    "unresolved_share": null
+   },
+   "reasons": [
+    {
+     "code": "R4 the device collides with itself at home",
+     "numbers": {
+      "covered_share": 0.0
+     },
+     "text": "the device collides at the URDF zero (link_34.pad x link_45.ribbon) and at every shape tried within 180 deg of it"
+    }
+   ],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "fail"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 11.42
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/fanuc_lrmate200id/lrmate200id.urdf",
+ "verdict": "FAILED"
+}

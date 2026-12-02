@@ -1,0 +1,248 @@
+{
+ "arm": "vx300s",
+ "dump": "/Users/esteban/repos/exo/scores/gen-v0__criteria-v0/dumps/vx300s.plan.json",
+ "format": "exo-checker-card/1",
+ "generator": "gen-v0",
+ "level": "plan level: the planner's geometry as data (the plan dump), judged with the checker's own constants and proxies; no CAD, no print",
+ "not_judged": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "plan_status": "complete",
+ "rules": {
+  "1": {
+   "rule": 1,
+   "title": "Builds",
+   "verdict": "skipped"
+  },
+  "2": {
+   "rule": 2,
+   "title": "Matches the robot",
+   "verdict": "skipped"
+  },
+  "3": {
+   "rule": 3,
+   "title": "Reaches nothing the robot cannot",
+   "verdict": "skipped"
+  },
+  "4": {
+   "information": {
+    "C_conf": 0.83,
+    "C_conf_closed_form": 0.8402831271777944,
+    "C_pos": 0.9987110079917505,
+    "C_pos_voxel_mm": 21.032517743625693,
+    "C_pos_voxels": 3879,
+    "C_pose_cf_tool_box": 0.933,
+    "C_task": 0.9555555555555556,
+    "C_task_cells": 90,
+    "C_task_targets": 92,
+    "at_marks": {
+     "90": true,
+     "95": false,
+     "99": false
+    },
+    "device_samples": 60000,
+    "flange_link": "vx300s/ee_arm_link",
+    "flange_note": "the robot's flange carried on the last module; the planned mount is rule 2's and is not read",
+    "home_deg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "home_moved": [],
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "home_note": "home is the URDF zero",
+    "home_source": "URDF zero",
+    "joint_states": {
+     "elbow": "held",
+     "forearm_roll": "held",
+     "shoulder": "held",
+     "waist": "held",
+     "wrist_angle": "held",
+     "wrist_rotate": "free"
+    },
+    "joints_cut_off_from_home": [
+     {
+      "blocked_above": "link_23.ribbon x link_34.plate",
+      "blocked_below": null,
+      "joint": "elbow",
+      "reach_deg": [
+       -101.0,
+       83.295
+      ],
+      "stop_interval_deg": [
+       -101.0,
+       92.0
+      ]
+     }
+    ],
+    "lost_to_pairs": {
+     "A6.stator x link_23.pad": 0.001,
+     "link_23.ribbon x link_34.plate": 0.02
+    },
+    "met_at_urdf_zero": null,
+    "outcomes": {
+     "blocked": 20,
+     "colliding": 1,
+     "covered": 935,
+     "proven": 0,
+     "unresolved": 44
+    },
+    "proven_not_covered_share": 0.0,
+    "reach_bound_mm": 770.8175360209198,
+    "robot_collision_model": "robot meshes in /tmp/exo535/checker-1331038/checker/common/robot_models/vx300s (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: vx300s/gripper_link; PARTIAL: files absent: vx300s_7_gripper.stl, vx300s_9_gripper_bar.stl",
+    "robot_model": true,
+    "robot_model_partial": true,
+    "stop_intervals_deg": [
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -106.0,
+      72.0,
+      false
+     ],
+     [
+      -101.0,
+      92.0,
+      false
+     ],
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -107.0,
+      128.0,
+      false
+     ],
+     [
+      -180.0,
+      180.0,
+      true
+     ]
+    ],
+    "stop_only_bound": {
+     "covered": 960,
+     "outcomes": {
+      "covered": 960,
+      "unresolved": 40
+     },
+     "searched_again": 44,
+     "targets": 1000,
+     "value": 0.96
+    },
+    "target_distribution": "robot shapes uniform in the URDF joint box (one turn per joint over 360 deg, continuous joints over one turn), shapes where the robot hits itself drawn again where a robot collision model exists; the target is the robot flange frame. Over-weights poses near singular shapes and poses with several inverse kinematics branches; under-weights the workspace boundary.",
+    "targets_drawn": 1065,
+    "targets_rejected_robot_self_collision": 65,
+    "tool_box_mm": [
+     60.0,
+     80.0,
+     100.0
+    ],
+    "touching_at_urdf_zero": [],
+    "witness_box_deg": [
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -106.0,
+      72.0,
+      false
+     ],
+     [
+      -101.0,
+      83.295,
+      false
+     ],
+     [
+      -165.0,
+      165.0,
+      false
+     ],
+     [
+      -107.0,
+      128.0,
+      false
+     ],
+     [
+      -179.999,
+      179.999,
+      false
+     ]
+    ]
+   },
+   "not_checked": [
+    "a sample, not a proof: a PASS means at most 5 percent of the sampled poses were lost (the interval, nominal because the stopping is adaptive, says how sure), not that every pose is covered",
+    "a target the search gives up on counts as not covered (the value is a lower bound)",
+    "moves from home are straight in joint space from home or a few reached shapes: another route is not searched (a lower bound)",
+    "without a robot model the targets include poses the robot cannot take",
+    "the robot's flange is carried on the last module; the planned mount is rule 2's",
+    "no table, environment, cables or tool in the verdict (the tool box is information)",
+    "the plan's convex proxies, not CAD: overlaps under 0.1 mm, and contacts shorter than RESOLUTION_MM of travel, are not counted"
+   ],
+   "numbers": {
+    "ci95_high": 0.9486764526121207,
+    "ci95_low": 0.9179941456177196,
+    "covered_share": 0.935,
+    "home_in_collision": false,
+    "home_moved_deg": 0.0,
+    "home_moved_max_deg": 0.0,
+    "targets": 1000,
+    "targets_covered": 935,
+    "targets_lost_to_a_cause": 21,
+    "targets_proven_not_covered": 0,
+    "targets_search_gave_up": 44,
+    "undecided_value": 0.979,
+    "unresolved_share": 0.044
+   },
+   "reasons": [
+    {
+     "code": "R4 not checked: the search gave up on the targets that decide it",
+     "numbers": {
+      "ci95_high": 0.9486764526121207,
+      "ci95_low": 0.9179941456177196,
+      "covered_share": 0.935,
+      "home_in_collision": false,
+      "home_moved_deg": 0.0,
+      "home_moved_max_deg": 0.0,
+      "pass_mark": 0.95,
+      "targets": 1000,
+      "targets_covered": 935,
+      "targets_lost_to_a_cause": 21,
+      "targets_proven_not_covered": 0,
+      "targets_search_gave_up": 44,
+      "undecided_value": 0.979,
+      "unresolved_share": 0.044
+     },
+     "text": "covered share 0.935 (95 % interval 0.918 to 0.949) on 1000 targets; the search gave up on 44 targets"
+    }
+   ],
+   "rule": 4,
+   "title": "Covers the robot's reach",
+   "verdict": "not checked"
+  },
+  "5": {
+   "rule": 5,
+   "title": "Printable and assemblable",
+   "verdict": "skipped"
+  }
+ },
+ "time_s": {
+  "4": 115.6
+ },
+ "urdf": "/tmp/exo535/checker-1331038/arms/vx300s/vx300s.urdf",
+ "verdict": "NOT CHECKED"
+}
