@@ -36,7 +36,7 @@ the URDF.")
 `check.py`:
 
 ```
-check(arm)                      no plan geometry: FAIL (R2 no plan)
+check(arm)                      no plan geometry: NOT CHECKED (R2 not checked: no plan)
     same_urdf(arm)              the plan was made for this URDF (else NOT CHECKED)
     documented_module(arm)      ... and for the documented module
     axes(arm)               2a  axes.py           every module turns about its URDF joint's axis
@@ -52,8 +52,10 @@ own sub-steps and tolerances; `geometry.py` holds the angle, distance and hull i
 
 ## Exact definition
 
-**Preconditions.** A model of the plan exists (else `R2 no plan`: no modules, a plan made for
-another URDF, modules that cannot be read). The dump's URDF hash matches the URDF judged
+**Preconditions.** A model of the plan exists (else `R2 not checked: no plan`, NOT CHECKED: no
+modules, a plan made for another URDF, modules that cannot be read; rule 1 is the one rule that
+fails a missing plan, rules 3 and 4 do the same).
+A plan that exists but lacks a module still FAILS (2a, 2b). The dump's URDF hash matches the URDF judged
 (`checker.common.arm.urdf_identity`; else `R2 URDF not verified`, NOT CHECKED). The dump's
 module record is the documented module (`checker.common.module.module_differences` empty: every
 field finite and within 1e-3 of exo-joint.md, `pad_t` included).
@@ -138,6 +140,7 @@ joint axis, turned from the previous joint out to the flange):
 | FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); 0.1 mm is the face tolerance, under an M6 clearance |
 | ISO9409_1_SIZES | iso9409 | 50: 4 x M6, pin 6 mm | the one size the corpus names (UR e-Series 50-4-M6; Franka, KUKA iiwa A50); another size is unknown, never guessed |
 | NOT_COVERED | check | sentences | what every PASS leaves out |
+| NO_PLAN | check | `R2 not checked: no plan` | the code of a dump with no plan geometry (NOT CHECKED) |
 | ACOS_RESOLUTION_RAD | scorer3 | 1e-7 rad | parity only: scorer-3's stored angles under this are its acos floor (1.49e-8 to 3.94e-8 rad), compared as 0 |
 
 Shared constants it relies on: `checker.common.stops` STOP_ENGAGE_MIN_MM 1.0 mm (ENGAGE_TOL_MM
@@ -150,6 +153,7 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 
 | Area | Choice | Effect |
 |---|---|---|
+| No plan | no plan geometry is NOT CHECKED (`R2 not checked: no plan`), read as scorer-3's `R2 no plan` (coordinator, 2026-12-01: rule 1 fails a missing plan) | no stored card has no plan; a plan missing a module still fails |
 | URDF | the dump's hash must match the URDF judged, else NOT CHECKED (common.arm's contract) | all 38 stored dumps match; a test URDF must be stamped (`testing.judged_against`) |
 | Module | every documented field finite and within 1e-3; a disagreement FAILS rule 2 too | NaN, strings and `pad_t` 999 fail; no stored dump differs |
 | 2a order | module i is corpus joint i; its `joint` label must match; extra or missing modules fail | a deleted last module fails 2a and 2b (6 joints, 5 references) |
@@ -178,7 +182,7 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 
 The keys of `REASONS` in check.py; `scorer3.py`'s CODE_MAP names the scorer-3 code each was
 counted under.
-- Preconditions: `R2 no plan`, `R2 URDF not verified` (NOT CHECKED),
+- Preconditions: `R2 not checked: no plan` (NOT CHECKED), `R2 URDF not verified` (NOT CHECKED),
   `R2 module is not the documented module` (fields).
 - 2a: `R2a joint without a module`, `R2a module without a corpus joint`,
   `R2a module names another joint`, `R2a URDF joint does not turn`,

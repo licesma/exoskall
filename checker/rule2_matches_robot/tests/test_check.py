@@ -14,7 +14,7 @@ from checker.rule2_matches_robot.check import NUMBERS, REASONS, verdict_of
 from checker.rule2_matches_robot.finding import Finding
 from checker.rule2_matches_robot.tests.planted import RULE_DIR, arm_of, checked, codes
 
-NOT_IN_SCORER3 = ('R2 no plan', 'R2 URDF not verified', 'R2 module is not the documented module',
+NOT_IN_SCORER3 = ('R2 URDF not verified', 'R2 module is not the documented module',
                   'R2b joint not judged', 'R2c flange outward sense unknown',
                   'R2c flange pattern unknown')
 MODULES = ('check.py', 'axes.py', 'encoder_zero.py', 'gripper_mount.py', 'iso9409.py',
@@ -74,7 +74,7 @@ class Documents(unittest.TestCase):
                 if isinstance(node, ast.Str) and re.match(r'R2[abc]? [A-Za-z]', node.s) and \
                         len(node.s) < 60 and name != 'check.py':
                     used.add(node.s)
-        used.add('R2 no plan')
+        used.add('R2 not checked: no plan')
         self.assertTrue(used <= set(REASONS), used - set(REASONS))
         self.assertEqual(set(REASONS) - used, {'R2 URDF not verified',
                                                'R2 module is not the documented module'})
@@ -98,17 +98,23 @@ class Verdict(unittest.TestCase):
         self.assertEqual(r.verdict, FAIL)
         self.assertEqual(r.numbers, {'a_pass': False, 'b_pass': False})
 
-    def test_no_plan(self):
+    def test_no_plan_is_not_checked(self):
+        # rule 1 fails a missing plan; rule 2 cannot judge one (as rules 3 and 4)
         d = stored_dump('yam')
         d['urdf_sha256'] = '0' * 64                    # a plan made for another URDF
-        self.assertEqual(checked(d).codes, ['R2 no plan'])
-        d = stored_dump('yam')
-        d['modules'] = []                              # no plan geometry
-        self.assertEqual(checked(d).codes, ['R2 no plan'])
-        d = stored_dump('yam')
-        d['modules'][2]['R'] = 'not a frame'           # modules that cannot be read
-        r = checked(d)
-        self.assertEqual((r.verdict, r.codes), (FAIL, ['R2 no plan']))
+        d2 = stored_dump('yam')
+        d2['modules'] = []                             # no plan geometry
+        d3 = stored_dump('yam')
+        d3['modules'][2]['R'] = 'not a frame'          # modules that cannot be read
+        for dump in (d, d2, d3):
+            r = checked(dump)
+            self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R2 not checked: no plan']))
+        self.assertEqual(scorer3.CODE_MAP['R2 not checked: no plan'], 'R2 no plan')
+        card = {'rules': {'2': {'pass': False, 'axes': {'pass': False, 'reasons': ['no plan']}}}}
+        self.assertEqual(scorer3.stored_verdict({}, card), NOT_CHECKED)
+        d = stored_dump('yam', 'gen-v2')               # a plan without its last module still
+        d['modules'].pop()                             # fails (it is a plan)
+        self.assertEqual(checked(d).verdict, FAIL)
 
     def test_a_plan_without_its_urdf_hash_is_not_checked(self):
         d = stored_dump('yam', 'gen-v2')

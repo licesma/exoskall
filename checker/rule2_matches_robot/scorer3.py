@@ -7,6 +7,7 @@ with the names check() reports."""
 # without its hash, a module record that differs (its rule 1 failed it), nor a part it could
 # not judge: those codes are not in this map.
 CODE_MAP = {
+    'R2 not checked: no plan': 'R2 no plan',
     'R2a joint without a module': 'R2 axis off the URDF axis',
     'R2a module without a corpus joint': 'R2 axis off the URDF axis',
     'R2a module names another joint': 'R2 axis off the URDF axis',
@@ -50,8 +51,13 @@ def resolved(angle_rad):
 
 
 def stored_verdict(v0, v1):
-    """'pass' or 'fail' as scorer-3 judged rule 2 (axes, encoder and end mount)."""
-    return 'pass' if v1['rules']['2']['pass'] else 'fail'
+    """'pass' or 'fail' as scorer-3 judged rule 2 (axes, encoder and end mount); a card that
+    failed it for no plan reads 'not checked', the checker's verdict for no plan (scorer-3
+    failed it; rule 1 is the one rule that fails a missing plan)."""
+    r = v1['rules']['2']
+    if (r.get('axes') or {}).get('reasons') == ['no plan']:
+        return 'not checked'
+    return 'pass' if r['pass'] else 'fail'
 
 
 def stored_numbers(v0, v1):

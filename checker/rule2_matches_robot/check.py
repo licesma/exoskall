@@ -1,7 +1,7 @@
 """Rule 2, Matches the robot: every joint axis, the encoder zero and the gripper mount match
 the robot's URDF.
 
-    check(arm)                      no plan geometry: FAIL (R2 no plan)
+    check(arm)                      no plan geometry: NOT CHECKED (rule 1 fails it)
         same_urdf(arm)              the plan was made for this URDF (else NOT CHECKED)
         documented_module(arm)      ... and for the documented module
         axes(arm)               2a  every module turns about its URDF joint's axis (axes.py)
@@ -24,6 +24,7 @@ from .gripper_mount import gripper_mount
 
 RULE = 2
 TITLE = 'Matches the robot'
+NO_PLAN = 'R2 not checked: no plan'
 
 
 def check(arm, fk_poses=FK_CHECK_POSES):
@@ -40,8 +41,8 @@ def check(arm, fk_poses=FK_CHECK_POSES):
 
 # ---- failure reasons (README "Failure reasons"); the code is what a card counts ----
 REASONS = {
-    'R2 no plan': 'no plan geometry: no modules, a plan made for another URDF, or modules '
-        'that cannot be read',
+    NO_PLAN: 'NOT CHECKED: no plan geometry (no modules, a plan made for another URDF, '
+        'modules that cannot be read): nothing to compare with the robot; rule 1 fails it',
     'R2 URDF not verified': 'NOT CHECKED: the dump does not show the plan was made for the '
         'URDF judged (no hash; common.arm.urdf_identity)',
     'R2 module is not the documented module': 'the dump\'s module record disagrees with the '
@@ -147,10 +148,11 @@ def documented_module(arm):
 
 
 def no_plan(arm):
-    """FAIL: there is no plan geometry for this URDF, so nothing can match the robot."""
+    """NOT CHECKED: there is no plan geometry for this URDF, so nothing can be compared with
+    the robot (rule 1 is the rule that fails a missing plan; rules 3 and 4 do the same)."""
     why = arm.urdf_mismatch or arm.model_problem or (
         'the dump holds no plan geometry (status %s)' % arm.dump.get('status'))
-    return RuleResult(RULE, TITLE, FAIL, [Reason('R2 no plan', why)],
+    return RuleResult(RULE, TITLE, NOT_CHECKED, [Reason(NO_PLAN, why)],
                       numbers=dict(('%s_pass' % p, False) for p in (
                           'same_urdf', 'documented_module', 'axes', 'encoder_zero',
                           'gripper_mount')))

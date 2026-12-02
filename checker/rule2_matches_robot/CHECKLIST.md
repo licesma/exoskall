@@ -65,6 +65,7 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - **R2-38** the last module deleted. FAIL 2a and 2b on 6 corpus joints (5 references). Codex 7.
 - **R2-39** a block down through its own module. FAIL `R2c mount runs into its module`. Fable S3.
 - **R2-40** mutation survivors (Codex 13 of 21, Fable 20 of 71): each tolerance either side of its edge, a posed-only fault (joints out of order), the probe's radius, length and offset, a fifth hole, clocking, the pattern's centre, the flange below the face, an absolute import of another rule.
+- **R2-41** no plan geometry (another URDF, no modules, unreadable modules) is NOT CHECKED (`R2 not checked: no plan`; scorer-3 failed it as `R2 no plan`), as in rules 3 and 4; rule 1 fails a missing plan. A plan missing a module still FAILS. Coordinator, 2026-12-01. Verdict.test_no_plan_is_not_checked.
 
 ## Open (owner or builder decision)
 
