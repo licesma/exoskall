@@ -98,14 +98,18 @@ REASONS = {
         'out of the face at home',
     'R2c flange pattern not drilled': 'the corpus names the robot\'s flange pattern and the '
         'mount face is blank',
-    'R2c flange holes not at the pattern': 'a pattern hole is missing, extra or more than '
-        'FLANGE_PATTERN_TOL_MM off its ISO 9409-1 place',
-    'R2c flange hole not in material': 'a drilled flange hole is not wholly inside the face\'s '
-        'material',
+    'R2c flange holes not at the pattern': 'the corpus count of threaded holes is not drilled, '
+        'or one is more than FLANGE_PATTERN_TOL_MM off its place (measured from the pin)',
+    'R2c flange hole not in material': 'a drilled flange hole (or the pin hole) is not wholly '
+        'inside the face\'s material',
+    'R2c pin hole not at its place': 'the corpus gives the robot\'s locating pin direction and '
+        'the pin hole is missing or more than FLANGE_PATTERN_TOL_MM off its place',
+    'R2c pin hole not the pin\'s size': 'the pin hole is narrower than the robot\'s pin or more '
+        'than PIN_HOLE_CLEARANCE_MM wider',
     'R2c flange outward sense unknown': 'NOT CHECKED: the robot flange lies in the previous '
         'joint\'s plane, so which way the tool points cannot be read',
-    'R2c flange pattern unknown': 'NOT CHECKED: the corpus pattern is of a size the checker '
-        'does not know (iso9409.ISO9409_1_SIZES)',
+    'R2c flange pattern unknown': 'NOT CHECKED: the corpus pattern\'s pitch circle, bolt count '
+        'or pin direction is not one the checker can place (iso9409)',
 }
 
 # ---- numbers this rule reports (README "Numbers") ----
@@ -113,7 +117,7 @@ NUMBERS = ('same_urdf_pass', 'documented_module_pass', 'axes_pass', 'encoder_zer
            'gripper_mount_pass', 'axes_worst_angle_rad', 'axes_worst_off_line_mm', 'fk_poses',
            'fk_worst_angle_rad', 'fk_worst_off_line_mm', 'joints_with_zero_reference',
            'joints', 'mount_face_off_mm', 'mount_face_to_flange_deg',
-           'flange_hole_worst_off_mm')
+           'flange_hole_worst_off_mm', 'pin_hole_off_mm', 'pin_hole_d_mm')
 
 # What every PASS leaves out (README "Not checked"); each part adds its own.
 NOT_COVERED = (

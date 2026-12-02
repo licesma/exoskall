@@ -21,8 +21,11 @@ the URDF.")
 - A blank mount face where the corpus names a `flange_pattern` FAILS (`R2c flange pattern not
   drilled`): the mount exists so the robot's real gripper bolts on. Where the corpus names no
   pattern a blank face passes, stated under "not checked".
-- The dowel pin is not judged until the corpus carries a sourced pin direction per arm: the bolt
-  holes and their count are; the pin is stated under "not checked".
+- The locating pin is judged where the corpus gives its direction (`flange_pin_direction`, read
+  from the maker drawings on all seven patterned arms since e3496e2, EXO-822, EXO-842): a pin
+  hole at the flange origin plus 25 mm along it, 6.0 to 6.2 mm across, in material; the bolt
+  holes are counted from `flange_bolt_count` and placed from the pin. Where the corpus direction
+  is null, the pin is stated under "not checked".
 - OpenMANIPULATOR-X (its outward sense cannot be read): 2c orientation is NOT CHECKED, and no
   independent failure is hidden by it.
 - A version that plans no end link fails 2c (and 2b on the last joint). A planned end link that
@@ -114,12 +117,22 @@ joint axis, turned from the previous joint out to the flange):
   be read, the line is still judged and the sense is NOT CHECKED;
 - tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from F along its outward normal,
   starting TOOL_PROBE_OFFSET_MM off the face, meets no device part at home;
-- pattern: where the corpus names a `flange_pattern` (`iso9409.pattern`), the plan drills it:
-  a blank face fails; as many holes as the pattern; each place within FLANGE_PATTERN_TOL_MM of a
-  hole (the pitch circle round F's origin on the face, 180 / n deg off a flange axis in the
-  face's plane, 360 / n apart); every hole wholly in the face's material (centre in a piece,
-  at least its radius from the union's boundary). The dowel pin is stated, not judged. Where
-  the corpus names none, holes are stated, not judged.
+- pattern: where the corpus names a `flange_pattern` (`iso9409.corpus_pattern`: pitch circle
+  `flange_bolt_circle_mm`, hole count `flange_bolt_count`, pin direction `flange_pin_direction`
+  in the flange link's frame), the plan drills it: a blank face fails; exactly
+  `flange_bolt_count` threaded holes, each place within FLANGE_PATTERN_TOL_MM of a hole; the
+  places on the pitch circle round F's origin on the face, measured from the pin as the maker
+  drawings are (HOLE_ANGLES_FROM_PIN_DEG: 4 holes at 45 and 135 deg either side, UR and Franka;
+  7 holes every 45 deg with the pin in the eighth place, KUKA iiwa); the pin hole at the pin's
+  place within FLANGE_PATTERN_TOL_MM, its diameter from the pin's (PIN_D_MM, 6 mm) to
+  PIN_HOLE_CLEARANCE_MM over it; every hole, the pin hole included, wholly in the face's
+  material (centre in a piece, at least its radius from the union's boundary). Where the corpus
+  gives no pin direction, 4 holes are placed from a flange axis in the face's plane (the same
+  four places for any of them) and the pin is stated; other counts are NOT CHECKED. Where the
+  corpus names no pattern, holes are stated, not judged.
+  The plan fields read: `end_link.mount.holes` [{x, y, r}] and `end_link.mount.pin` {x, y, r}
+  (mm, r the radius, in the frame the mount is drawn in: its `pieces_xy` frame, the end link's
+  frame_a), on the face `max(end_link.mount.z)`.
 
 ## Constants (every module of the rule)
 
@@ -139,8 +152,10 @@ joint axis, turned from the previous joint out to the flange):
 | TOOL_PROBE_R_MM | gripper_mount | 20 mm | a tool needs room on its side of the face; scorer-3's size (Codex EXO-596), catches a face turned back into its own block (R2-23) |
 | TOOL_PROBE_MM | gripper_mount | 20 mm | same, out of the face |
 | TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |
-| FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); 0.1 mm is the face tolerance, under an M6 clearance |
-| ISO9409_1_SIZES | iso9409 | 50: 4 x M6, pin 6 mm | the one size the corpus names (UR e-Series 50-4-M6; Franka, KUKA iiwa A50); another size is unknown, never guessed |
+| FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); the makers hold 0.04 to 0.1 mm (EXO-842); 0.1 mm is the face tolerance, under an M6 clearance |
+| PIN_HOLE_CLEARANCE_MM | gripper_mount | 0.2 mm | the pin hole is 6.0 to 6.2 mm across: it takes the robot's 6 mm pin (H7 on the robot); the fit is rule 5's (EXO-842) |
+| HOLE_ANGLES_FROM_PIN_DEG | iso9409 | 4: 45, 135, 225, 315; 7: 45 to 315 every 45 | the maker drawings: UR manual 9.2 and Franka handbook p. 45 (45 deg from the pin, 90 between holes), KUKA Fig. 4-1 (7 x M6 at 45 deg steps, the pin in the eighth place) (EXO-839 to EXO-841) |
+| PIN_D_MM | iso9409 | 50: 6 mm | the locating pin of every 50 mm flange in the corpus (6 H7 on all three makers' drawings); another pitch circle is unknown, never guessed |
 | NOT_COVERED | check | sentences | what every PASS leaves out |
 | NO_PLAN | check | `R2 not checked: no plan` | the code of a dump with no plan geometry (NOT CHECKED) |
 | ACOS_RESOLUTION_RAD | scorer3 | 1e-7 rad | parity only: scorer-3's stored angles under this are its acos floor (1.49e-8 to 3.94e-8 rad), compared as 0 |
@@ -176,9 +191,9 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2c position | the flange origin within 0.1 mm of the top face's plane either side, and within the convex hull of the pieces | a central opening passes; material off to one side fails; a C-shaped face whose mouth holds the flange would pass |
 | 2c orientation | the face normal against the ROBOT's outward flange normal (URDF: the flange axis most along the last joint, signed from the previous joint) | a flange turned 30 deg fails; OpenMANIPULATOR-X: the line judged, the sense NOT CHECKED |
 | 2c tool side | a 20 x 20 mm cylinder from 0.1 mm off the flange along its outward normal, at HOME, against every part of every body | a face turned back fails; Fable proposes the last body's own parts only (open) |
-| 2c pattern | named pattern and blank face FAIL; count n; each place within 0.1 mm; places round the flange origin at 180 / n deg off a flange axis in the face (the four places are the same for any of them); each hole wholly in material | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; a quarter turn passes |
-| 2c pin | not judged, stated under not checked | the gen-v3 Panda and UR5e pins, 22.5 deg off their ISO place, pass |
-| 2c sizes | only d1 50 is known; hole and pin sizes are not judged (rule 5 measures their rings) | another size is NOT CHECKED |
+| 2c pattern | named pattern and blank face FAIL; count from `flange_bolt_count` (not from the designation: A50 is 4 holes on Franka, 7 on the iiwa); each place within 0.1 mm; places measured from the corpus pin direction (HOLE_ANGLES_FROM_PIN_DEG); each hole wholly in material | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; the gen-v3 iiwa 14's four holes fail (seven needed) |
+| 2c pin | where the corpus gives `flange_pin_direction`: a pin hole at the flange origin + 25 mm along it, within 0.1 mm, 6.0 to 6.2 mm across, in material (owner via the coordinator, EXO-842); where it is null: stated, not judged | gen-v3 drilled the pin 22.5 deg off its own guessed axis: 9.755 mm off on Panda, 41.573 mm on UR5e and 49.039 mm on the iiwa 14, all FAIL; the pin's true place lies in a planned channel over a rotor screw (in air) |
+| 2c sizes | only the 50 mm pitch circle is known (pin 6 mm); threaded hole sizes are not judged (rule 5 measures their rings) | another size, or a count other than 4 and 7, is NOT CHECKED |
 
 ## Failure reasons
 
@@ -202,7 +217,9 @@ counted under.
   (off_axis_mm), `R2c mount face not along the flange` (angle_deg, tol_deg),
   `R2c tool side not free` (parts, probe_r_mm, probe_mm), `R2c flange pattern not drilled`,
   `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
-  `R2c flange hole not in material` (holes), `R2c flange outward sense unknown` (NOT CHECKED),
+  `R2c flange hole not in material` (holes), `R2c pin hole not at its place` (off_mm,
+  tol_mm; missing: None), `R2c pin hole not the pin's size` (d_mm, pin_d_mm, clearance_mm),
+  `R2c flange outward sense unknown` (NOT CHECKED),
   `R2c flange pattern unknown` (NOT CHECKED).
 
 ## Numbers reported
@@ -212,7 +229,8 @@ counted under.
 `fk_worst_angle_rad`, `fk_worst_off_line_mm` (posed); `joints_with_zero_reference` of
 `joints` (corpus joints); when an end link is judged `mount_face_off_mm` (flange above the
 face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
-`flange_hole_worst_off_mm` (None: a place without a hole).
+`flange_hole_worst_off_mm` (None: a place without a hole), and where the corpus gives the pin
+`pin_hole_off_mm` (None: no pin hole) and `pin_hole_d_mm`.
 
 ## Information only (never the verdict)
 
@@ -231,15 +249,18 @@ face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
 - Plan level: whether the Fusion path builds the end link.
 - The encoder offset itself: 2b asks for a physical reference; the offset is read on the built
   arm. An index notch is declared, not measured, and its stator mark is not in exo-joint.md.
-- The dowel pin's place; a blank face's clocking where the corpus names no pattern.
-- Hole and pin sizes and the material round them (rule 5).
+- The pin's place where the corpus gives no direction; a blank face's clocking where the
+  corpus names no pattern.
+- Threaded hole sizes, the pin's fit and the material round them (rule 5); the pin hole's
+  depth, the 31.5 H7 centring bore and the 63 h8 collar (on the drawings only, EXO-842).
 - The tool side at any pose but home; the posed axes are a sample of 25 poses.
 
 ## Inputs
 
 `arm.model` (frames, measured axis signs, body_T, parts, end_link, end_attach, placement,
 module_parts), `arm.stops()`, `arm.urdf`, `arm.urdf_verified`, `arm.entry` (arm_joints,
-flange_link, flange_pattern), `arm.dump` (module, modules' joint and axis_sign, end_link;
+flange_link, flange_pattern, flange_bolt_circle_mm, flange_bolt_count, flange_thread,
+flange_pin_direction), `arm.dump` (module, modules' joint and axis_sign, end_link;
 end_mount as a claim). Shared code: checker.common.stops (rows, stop_carrier), flange
 (flange_frame, flange_axis, flange_normal, flange_record_offsets), material
 (one_connected_body), boundary (mount_pieces, union_boundary, boundary_dist), validate
@@ -296,6 +317,16 @@ the module record and URDF hash judged here, a notch on any planned part.
   (`KeptApart`). The builder's mutation run (tests/fixtures/audit_scripts/builder_exo637):
   64 mutations of the five modules, all caught (61 at first, the last three after a wrong
   notch kind, a 2b failure's FAIL verdict and a bore crossing the block's edge were tested).
-- Acceptance on genuine gen-v3 plans (tests/fixtures/dumps_gen_v3): YAM (blank face, no
-  corpus pattern), UR5e (drilled 50-4-M6, x-out flange) and Panda (drilled A50, its planner's
-  refusal lifted) pass.
+- Genuine gen-v3 plans (tests/fixtures/dumps_gen_v3): YAM (blank face, no corpus pattern)
+  passes; UR5e, Panda (its planner's refusal lifted) and iiwa 14 as planned FAIL on the pin
+  (and the iiwa on its four holes of seven); drilled right (the pin hole at its corpus place,
+  the iiwa's seven holes, a solid block where the planned channel crossed the pin) they pass
+  (`Pattern.test_R2_44_*`, `test_R2_45_*`).
+
+## The pin from the maker drawings (EXO-822, EXO-842)
+
+Since e3496e2 the corpus carries `flange_pin_direction` on all seven patterned arms (UR3e,
+UR5e, UR10e: flange -z, tool0 -y, at the tool connector; Panda, FR3: link8 +x; iiwa 7, 14:
+flange -x) and `flange_bolt_count` (Franka 4, iiwa 7). Rule 2 reads them (2c pattern and pin
+rows above). Parity after the change: every stored plan that drills a pattern now FAILS 2c on
+the pin (gen-v3 UR5e and iiwa 14 were PASS); the generator is to drill it at the corpus place.

@@ -13,13 +13,16 @@
         face_along_flange          orientation: the face's outward normal is the robot's flange
                                    normal, outward (a face turned back into the arm fails)
         tool_side_free             no device part in front of the face along the flange normal
-        flange_pattern             where the corpus names a bolt pattern (ISO 9409-1): every
-                                   hole drilled at its place and in material; a blank face fails
+        flange_pattern             where the corpus names a bolt pattern (ISO 9409-1): the
+                                   threaded holes and the locating pin hole drilled at their
+                                   places (measured from the corpus pin direction) and in
+                                   material; a blank face fails
 
 Only the plan's geometry is judged: the end link's pad and mount pieces (`pieces_xy`, the solid
 the model builds; the declared `outline_xy` is not read), its measured frame. `end_mount` and
-the end link's `mount_link` are the planner's claims: recorded, never judged. The dowel pin is
-reported, not judged: its direction on each robot's flange is not sourced (owner, 2026-12-01).
+the end link's `mount_link` are the planner's claims: recorded, never judged. The locating pin
+hole is judged where the corpus gives the pin's direction (`flange_pin_direction`, read from the
+maker drawings, EXO-822); elsewhere it is stated, not judged.
 Source: score_arm.end_mount_check and end_link_mount (df7949b).
 """
 import math
@@ -32,7 +35,7 @@ from ..common.flange import (flange_axis, flange_frame, flange_link, flange_norm
 from ..common.geometry2d import point_in_poly, poly_area
 from ..common.material import one_connected_body
 from ..common.model import MALFORMED, envelope_hits
-from ..common.transforms import IDENTITY, col, frame_along, mtv, norm, sub
+from ..common.transforms import IDENTITY, col, frame_along, mtv, mv, norm, sub
 from ..common.validate import finite, vector_problem
 from . import iso9409
 from .finding import Finding
@@ -45,7 +48,8 @@ FACE_ALONG_FLANGE_TOL_RAD = 1e-3   # the face's outward normal along the robot's
 TOOL_PROBE_R_MM = 20.0         # the tool side of the face: a cylinder this wide ...
 TOOL_PROBE_MM = 20.0           # ... and this long out of the face along the flange normal ...
 TOOL_PROBE_OFFSET_MM = 0.1     # ... from this far off it, meets no device part at home
-FLANGE_PATTERN_TOL_MM = 0.1    # each drilled hole at its ISO 9409-1 place
+FLANGE_PATTERN_TOL_MM = 0.1    # each drilled hole and the pin hole at its place
+PIN_HOLE_CLEARANCE_MM = 0.2    # the pin hole is the pin's diameter to this much over it
 
 Flange = namedtuple('Flange', 'link source R origin axis_name axis normal beyond_previous_mm')
 
@@ -273,55 +277,95 @@ def tool_side_free(arm, flange, found):
 # --------------------------------------------------------------------------- the bolt pattern
 
 def flange_pattern(arm, face, flange, found):
-    """Where the corpus names the robot's flange pattern, the plan drills it: as many holes as
-    the pattern, each within FLANGE_PATTERN_TOL_MM of its ISO 9409-1 place round the flange
-    origin and wholly in the face's material. A blank face fails; holes where the corpus
-    names no pattern are information; the dowel pin is reported, not judged."""
-    text = arm.entry.get('flange_pattern')
+    """Where the corpus names the robot's flange pattern (iso9409.corpus_pattern), the plan
+    drills it: the corpus's number of threaded holes and the locating pin hole, each within
+    FLANGE_PATTERN_TOL_MM of its place round the flange origin (measured from the pin, as the
+    maker drawings are), the pin hole of the pin's size, every hole wholly in the face's
+    material. A blank face fails; a pin direction the corpus does not give is stated, not
+    judged; holes where the corpus names no pattern are stated, not judged."""
+    pat = iso9409.corpus_pattern(arm.entry)
     holes, pin = face.mount.get('holes') or [], face.mount.get('pin')
-    if pin:
-        found.not_covered.append('the dowel pin hole%s: its place on this robot\'s flange is '
-                                 'not sourced (owner, 2026-12-01)' % (
-                                     '' if hole_xyr(pin) is None else ' at (%.2f, %.2f) r %.2f'
-                                     % hole_xyr(pin)))
-    if not text:
-        found.not_covered.append('the bolt pattern: the corpus names none for this robot%s' % (
-            '' if not holes else ' (the plan drills %d holes, not judged)' % len(holes)))
-        return
-    pat = iso9409.pattern(text)
     if pat is None:
-        found.cannot_judge('R2c flange pattern unknown', 'the corpus flange pattern %r is not '
-                           'a size the checker knows' % text)
+        found.not_covered.append('the bolt pattern: the corpus names none for this robot%s' % (
+            '' if not (holes or pin) else ' (the plan drills %d holes%s, not judged)'
+            % (len(holes), ' and a pin hole' if pin else '')))
         return
-    if not holes:
+    if pat['unknown']:
+        found.cannot_judge('R2c flange pattern unknown', 'the corpus flange pattern %s: %s'
+                           % (pat['text'], pat['unknown']))
+        return
+    if not holes and not pin:
         found.fail('R2c flange pattern not drilled', 'the mount face is blank: the robot\'s '
-                   'flange is %s, the gripper bolts on through its %d holes' % (text, pat['n']))
+                   'flange is %s, the gripper bolts on through %d holes and locates on its pin'
+                   % (pat['text'], pat['n']))
         return
-    holes_at_pattern(face, flange, pat, holes, found)
-    holes_in_material(face, holes, found)
-
-
-def holes_at_pattern(face, flange, pat, holes, found):
-    """As many holes as the pattern, each place with a hole within FLANGE_PATTERN_TOL_MM."""
     x, y, _z = face.local(flange.origin)
-    ref = mtv(face.R, iso9409.reference_axis(flange.R, flange.axis_name))
-    want = iso9409.hole_places(pat, (x, y), math.degrees(math.atan2(ref[1], ref[0])))
+    want_holes, want_pin = iso9409.places(pat, (x, y), pin_angle_deg(face, flange, pat))
+    holes_at_pattern(want_holes, holes, pat, found)
+    if pat['pin_direction'] is None:
+        found.not_covered.append('the locating pin hole: the corpus gives no pin direction for '
+                                 'this robot')
+        holes_in_material(face, holes, found)
+    else:
+        pin_hole_at_its_place(want_pin, pin, pat, found)
+        holes_in_material(face, holes + ([pin] if pin else []), found)
+
+
+def pin_angle_deg(face, flange, pat):
+    """The direction of the robot's locating pin on the face (deg in the face's xy frame): the
+    corpus `flange_pin_direction`, in the flange link's frame, turned into the face's frame;
+    without one, an axis of the flange frame in its plane (4 holes only, iso9409)."""
+    if pat['pin_direction'] is not None:
+        world = mv(flange.R, pat['pin_direction'])
+    else:
+        world = iso9409.in_plane_axis(flange.R, flange.axis_name)
+    d = mtv(face.R, world)
+    return math.degrees(math.atan2(d[1], d[0]))
+
+
+def holes_at_pattern(want, holes, pat, found):
+    """As many threaded holes as the corpus gives, each place with a hole within
+    FLANGE_PATTERN_TOL_MM."""
     got = [h for h in (hole_xyr(h) for h in holes) if h is not None]
     offs = [min([math.hypot(g[0] - w[0], g[1] - w[1]) for g in got] or [None]) for w in want]
     worst = None if None in offs else max(offs)
     found.numbers['flange_hole_worst_off_mm'] = worst
     if len(holes) != pat['n'] or len(got) != len(holes) or worst is None or \
             worst > FLANGE_PATTERN_TOL_MM:
-        found.fail('R2c flange holes not at the pattern', '%s calls for %d holes: %d drilled '
-                   '(%d readable), the worst place %s' % (
+        found.fail('R2c flange holes not at the pattern', '%s calls for %d threaded holes: %d '
+                   'drilled (%d readable), the worst place %s' % (
                        pat['text'], pat['n'], len(holes), len(got), 'has none' if worst is None
                        else '%.3f mm from one' % worst),
                    holes=len(holes), need=pat['n'], worst_off_mm=worst,
                    tol_mm=FLANGE_PATTERN_TOL_MM)
 
 
+def pin_hole_at_its_place(want, pin, pat, found):
+    """The locating pin hole at the flange origin plus half the pitch circle along the corpus
+    pin direction, within FLANGE_PATTERN_TOL_MM, of a diameter from the pin's to
+    PIN_HOLE_CLEARANCE_MM over it."""
+    got = hole_xyr(pin)
+    off = None if got is None else math.hypot(got[0] - want[0], got[1] - want[1])
+    found.numbers['pin_hole_off_mm'] = off
+    if off is None or off > FLANGE_PATTERN_TOL_MM:
+        found.fail('R2c pin hole not at its place', 'the locating pin hole of %s is %s (its place '
+                   '(%.2f, %.2f), %.0f mm out along the corpus pin direction)'
+                   % (pat['text'], 'missing' if got is None else '%.3f mm off its place' % off,
+                      want[0], want[1], pat['pcd'] / 2.0),
+                   off_mm=off, tol_mm=FLANGE_PATTERN_TOL_MM)
+        return
+    d = 2.0 * got[2]
+    found.numbers['pin_hole_d_mm'] = d
+    if not pat['pin_d'] <= d <= pat['pin_d'] + PIN_HOLE_CLEARANCE_MM:
+        found.fail('R2c pin hole not the pin\'s size', 'the locating pin hole is %.3f mm across; '
+                   'the robot\'s pin is %.1f mm (a hole of %.1f to %.1f mm takes it)'
+                   % (d, pat['pin_d'], pat['pin_d'], pat['pin_d'] + PIN_HOLE_CLEARANCE_MM),
+                   d_mm=d, pin_d_mm=pat['pin_d'], clearance_mm=PIN_HOLE_CLEARANCE_MM)
+
+
 def holes_in_material(face, holes, found):
-    """Every drilled hole wholly within the face's material (a hole in air holds no bolt)."""
+    """Every drilled hole wholly within the face's material (a hole in air holds no bolt and
+    locates no pin)."""
     air = [h for h in (hole_xyr(h) for h in holes)
            if h is not None and not face.in_material(*h)]
     if air:

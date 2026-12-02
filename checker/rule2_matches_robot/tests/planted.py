@@ -32,14 +32,46 @@ def gen_v3_dump(key):
     return copy.deepcopy(_V3[key])
 
 
-def drilled_panda():
-    """gen-v3 Panda as planned, its end link taken as planned (its planner refused it for the
-    60 x 80 x 100 mm tool box at the reference pose, which is not rule 2): a mount block of r
-    31.15 drilled for DIN ISO 9409-1-A50, four M6 bores on the 50 mm circle, the dowel pin
-    22.5 deg off its ISO place. Rule 2 passes it."""
-    d = gen_v3_dump('franka_panda')
+# Where the corpus locating pin (flange_pin_direction, EXO-822) falls on each drilled gen-v3
+# mount face (the last module's frame at home), measured once and kept as data: UR5e's flange -z
+# (tool0 -y, the tool connector) is A6's -y; Panda's link8 +x is A7's +x; iiwa 14's flange -x is
+# A7's -x. 25 mm out: half the 50 mm pitch circle.
+PIN_PLACE = {'ur5e': (0.0, -25.0), 'franka_panda': (25.0, 0.0), 'kuka_iiwa14': (-25.0, 0.0)}
+
+
+def planned_drilled(key):
+    """A gen-v3 plan drilled for its robot's flange pattern, as planned (Panda's end link taken
+    as planned: its planner refused it for the 60 x 80 x 100 mm tool box at the reference pose,
+    which is not rule 2): four M6 bores at 45 deg off the planner's reference axis, its dowel
+    pin 22.5 deg off that axis, channels over the rotor screws at 0, 90, 180, 270 deg."""
+    d = gen_v3_dump(key)
     d['end_link'].update(status='planned', reason=None)
     return d
+
+
+def drilled(key):
+    """The same plan drilled right for rule 2: the pin hole (6 mm) at its corpus place, for
+    the iiwa the seven bores at the pin plus 45 k deg, on a solid block of the pad's radius
+    (the planned channels run through the pin's place; where they should turn is rule 5's)."""
+    d = planned_drilled(key)
+    E = d['end_link']
+    r = float(E['pad']['r'])
+    disc = [[r * math.cos(math.radians(a)), r * math.sin(math.radians(a))]
+            for a in range(0, 360, 5)]
+    E['mount'].update(outline_xy=disc, pieces_xy=[disc])
+    px, py = PIN_PLACE[key]
+    E['mount']['pin'] = {'x': px, 'y': py, 'r': 3.0}
+    if key == 'kuka_iiwa14':
+        pin = math.degrees(math.atan2(py, px))
+        E['mount']['holes'] = [{'x': 25.0 * math.cos(math.radians(pin + 45.0 * k)),
+                                'y': 25.0 * math.sin(math.radians(pin + 45.0 * k)), 'r': 4.05}
+                               for k in range(1, 8)]
+    return d
+
+
+def drilled_panda():
+    """gen-v3 Panda drilled right (`drilled`): rule 2 passes it."""
+    return drilled('franka_panda')
 
 
 def fixture_arm(name):

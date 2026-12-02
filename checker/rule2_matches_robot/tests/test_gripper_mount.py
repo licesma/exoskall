@@ -8,19 +8,22 @@ import os
 import unittest
 
 from checker.common.arm import DEFAULT_CORPUS
-from checker.common.flange import flange_frame, flange_normal
+from checker.common.flange import flange_normal
 from checker.common.transforms import col, compose, dot, frame_of, norm, sub
 from checker.rule2_matches_robot import check, iso9409
 from checker.rule2_matches_robot.gripper_mount import gripper_mount
 from checker.rule2_matches_robot.tests.planted import (
-    RULE_DIR, arm_of, checked, codes, codes_of, drilled_panda, fixture_arm, flange_point,
-    frame_record, gen_v3_dump, module, panda_with_end_link, slide_last_module, stored_arm,
-    stored_dump, texts, with_entry, with_obstacle, with_urdf_edit)
+    RULE_DIR, arm_of, checked, codes, codes_of, drilled, drilled_panda, fixture_arm,
+    flange_point, frame_record, gen_v3_dump, module, panda_with_end_link, planned_drilled,
+    slide_last_module, stored_arm, stored_dump, texts, with_entry, with_obstacle,
+    with_urdf_edit)
 
 NO_END_LINK = 'R2c no end link'
 NOT_DRILLED = 'R2c flange pattern not drilled'
 HOLES = 'R2c flange holes not at the pattern'
 IN_AIR = 'R2c flange hole not in material'
+PIN = 'R2c pin hole not at its place'
+SIZE = 'R2c pin hole not the pin\'s size'
 OFF_FACE = 'R2c flange off the mount face'
 NOT_ALONG = 'R2c mount face not along the flange'
 NOT_FREE = 'R2c tool side not free'
@@ -174,7 +177,7 @@ class EndLink(unittest.TestCase):
         a7 = r.information['encoder_zero']['joints'][-1]
         self.assertAlmostEqual(a7['engagement_mm']['radial'], 4.95, places=6)
         self.assertAlmostEqual(a7['engagement_mm']['axial'], 3.2, places=6)
-        self.assertEqual(checked(drilled_panda()).verdict, 'pass')
+        self.assertEqual(checked(drilled_panda()).verdict, 'pass')     # drilled right
 
     def test_R2_21_mount_face_1_mm_off_the_flange(self):
         r = checked(panda_with_end_link(face=106.0))
@@ -313,23 +316,84 @@ class ToolSide(unittest.TestCase):
 
 
 class Pattern(unittest.TestCase):
-    """The robot's ISO 9409-1 bolt pattern where the corpus names one (R2-26)."""
+    """The robot's bolt pattern where the corpus names one: threaded holes and the locating pin
+    hole placed from the corpus pin direction (R2-26, R2-44 to R2-48)."""
 
-    def test_R2_26_holes_at_the_iso_places_pass(self):
-        # gen-v3 as planned: Panda (z-out flange, A50) and UR5e (x-out flange, 50-4-M6)
-        for arm in (arm_of(drilled_panda()), arm_of(gen_v3_dump('ur5e'))):
-            r = check(arm)
-            self.assertEqual(r.verdict, 'pass', codes(r))
+    def test_R2_44_the_planned_pins_are_off_their_place(self):
+        # gen-v3 drills the bolts right and the pin 22.5 deg off its own guessed axis: 9.755 mm
+        # from Panda's real pin (link8 +x), 41.573 mm from UR5e's (flange -z, tool0 -y)
+        for key, off in (('franka_panda', 9.755), ('ur5e', 41.573)):
+            r = checked(planned_drilled(key))
+            self.assertEqual(mount_codes(r), [PIN], key)
+            self.assertAlmostEqual(r.numbers['pin_hole_off_mm'], off, places=3)
             self.assertLess(r.numbers['flange_hole_worst_off_mm'], 1e-9)
-            self.assertTrue(any('dowel pin' in x and 'not sourced' in x for x in r.not_checked))
 
-    def test_R2_26_the_pin_is_not_judged(self):
-        d = drilled_panda()
-        pin = d['end_link']['mount']['pin']
-        pin['x'], pin['y'] = turned((pin['x'], pin['y']), 90.0)
-        self.assertEqual(checked(d).verdict, 'pass')
-        d['end_link']['mount']['pin'] = None
-        self.assertEqual(checked(d).verdict, 'pass')
+    def test_R2_44_a_corrected_pattern_passes(self):
+        for key in ('franka_panda', 'ur5e'):
+            r = checked(drilled(key))
+            self.assertEqual(r.verdict, 'pass', (key, codes(r)))
+            self.assertLess(r.numbers['pin_hole_off_mm'], 1e-9)
+            self.assertAlmostEqual(r.numbers['pin_hole_d_mm'], 6.0, places=9)
+        d = planned_drilled('franka_panda')           # the pin moved to its place, the planned
+        d['end_link']['mount']['pin'].update(x=25.0, y=0.0)   # channel at 0 deg still under it
+        self.assertEqual(mount_codes(checked(d)), [IN_AIR])
+
+    def test_R2_45_the_iiwa_has_seven_holes_and_its_pin(self):
+        r = checked(planned_drilled('kuka_iiwa14'))   # gen-v3 read A50 as four holes
+        self.assertEqual(mount_codes(r), [HOLES, PIN])
+        self.assertIn('calls for 7 threaded holes: 4 drilled', texts(r, HOLES)[0])
+        self.assertEqual(checked(drilled('kuka_iiwa14')).verdict, 'pass')
+        d = drilled('kuka_iiwa14')                    # the four diagonal holes alone
+        d['end_link']['mount']['holes'] = [h for h in d['end_link']['mount']['holes']
+                                           if abs(h['x']) > 1.0 and abs(h['y']) > 1.0]
+        self.assertEqual(mount_codes(checked(d)), [HOLES])
+
+    def test_R2_46_the_pin_hole_at_its_edges(self):
+        def pin(**kw):
+            d = drilled_panda()
+            if kw.get('gone'):
+                d['end_link']['mount']['pin'] = None
+            else:
+                d['end_link']['mount']['pin'].update(kw)
+            return checked(d)
+        for kw, want in (({'x': 25.09}, []), ({'x': 25.12}, [PIN]),        # 0.1 mm
+                         ({'r': 3.0}, []), ({'r': 3.1}, []),               # 6.0 to 6.2 mm
+                         ({'r': 2.95}, [SIZE]), ({'r': 3.15}, [SIZE]),
+                         ({'gone': True}, [PIN])):
+            self.assertEqual(mount_codes(pin(**kw)), want, kw)
+        self.assertIn('missing', texts(pin(gone=True), PIN)[0])
+        d = drilled_panda()                     # a block of r 27.8: the bores (r 2) fit, the
+        disc = [[27.8 * math.cos(math.radians(a)), 27.8 * math.sin(math.radians(a))]
+                for a in range(0, 360, 5)]      # pin hole at its place (25 + 3) does not
+        d['end_link']['mount'].update(outline_xy=disc, pieces_xy=[disc])
+        for h in d['end_link']['mount']['holes']:
+            h['r'] = 2.0
+        r = checked(d)
+        self.assertEqual(mount_codes(r), [IN_AIR])
+        self.assertIn('1 of 5', texts(r, IN_AIR)[0])
+
+    def test_R2_47_without_a_corpus_pin_direction(self):
+        # four holes are placed from a flange axis and the pin is stated; seven need the pin
+        r = check(with_entry(planned_drilled('franka_panda'), 'franka_panda',
+                             flange_pin_direction=None))
+        self.assertEqual(r.verdict, 'pass', codes(r))
+        self.assertTrue(any('pin hole' in x and 'no pin direction' in x for x in r.not_checked))
+        r = check(with_entry(drilled('kuka_iiwa14'), 'kuka_iiwa14', flange_pin_direction=None))
+        self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c flange pattern unknown']))
+
+    def test_R2_48_the_hole_count_comes_from_the_corpus(self):
+        # not from reading A50 as four holes: Panda's entry asking for seven fails its four
+        r = check(with_entry(drilled_panda(), 'franka_panda', flange_bolt_count=7))
+        self.assertEqual(mount_codes(r), [HOLES])
+        r = check(with_entry(drilled_panda(), 'franka_panda', flange_bolt_count=None))
+        self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c flange pattern unknown']))
+        for key, n, pin in (('kuka_iiwa14', 7, [-1.0, 0.0, 0.0]), ('franka_panda', 4,
+                                                                     [1.0, 0.0, 0.0]),
+                            ('ur5e', 4, [0.0, 0.0, -1.0])):
+            pat = iso9409.corpus_pattern(stored_arm(key).entry)
+            self.assertEqual((pat['pcd'], pat['n'], pat['pin_d'], pat['pin_direction'],
+                              pat['unknown']), (50.0, n, 6.0, pin, None), key)
+        self.assertIsNone(iso9409.corpus_pattern(stored_arm('yam').entry))
 
     def test_R2_26_holes_off_the_pattern_fail(self):
         def edit(f):
@@ -376,17 +440,8 @@ class Pattern(unittest.TestCase):
         self.assertTrue(any('drills 1 holes, not judged' in x for x in r.not_checked))
 
     def test_R2_26_a_size_the_checker_does_not_know(self):
-        r = check(with_entry(drilled_panda(), 'franka_panda',
-                             flange_pattern='ISO 9409-1-A31.5'))
+        r = check(with_entry(drilled_panda(), 'franka_panda', flange_bolt_circle_mm=31.5))
         self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c flange pattern unknown']))
-
-    def test_R2_26_designations(self):
-        ur = iso9409.pattern('EN ISO 9409-1-50-4-M6 (UR e-Series datasheet)')
-        self.assertEqual((ur['pcd'], ur['n'], ur['thread']), (50.0, 4, 'M6'))
-        self.assertEqual(iso9409.pattern('ISO 9409-1-50-6-M8')['n'], 6)
-        self.assertEqual(iso9409.pattern('DIN ISO 9409-1-A50 (Franka datasheet)')['n'], 4)
-        self.assertIsNone(iso9409.pattern('ISO 9409-1-A31.5'))
-        self.assertIsNone(iso9409.pattern(None))
 
     def test_R2_26_the_flange_axis_is_urs_tool0_z(self):
         for key in ('ur5e', 'ur3e', 'ur10e'):
@@ -394,8 +449,6 @@ class Pattern(unittest.TestCase):
             normal = flange_normal(arm.urdf, arm.entry)[0]
             R0, _o0 = arm.urdf.link_frame('tool0', {})
             self.assertGreater(dot(normal, col(R0, 2)), 1 - 1e-9, key)
-            ref = iso9409.reference_axis(flange_frame(arm.urdf, arm.entry)[0], 'x')
-            self.assertGreater(abs(dot(ref, col(R0, 0))), 1 - 1e-9, key)
 
 
 class Unreadable(unittest.TestCase):
@@ -411,7 +464,8 @@ class Unreadable(unittest.TestCase):
                          'mount': {'pieces_xy': [rect(-32, -32, 32, 32)], 'z': [8.0, 16.0],
                                    'holes': [{'x': 17.678, 'y': 17.678, 'r': 4.05}]}}
         slide_last_module(d, col(F[0], 2), -16.0)
-        arm = with_entry(d, 'open_manipulator_x', flange_pattern='ISO 9409-1-50-4-M6')
+        arm = with_entry(d, 'open_manipulator_x', flange_pattern='ISO 9409-1-50-4-M6',
+                         flange_bolt_circle_mm=50.0, flange_bolt_count=4)
         found = gripper_mount(arm)
         self.assertEqual([x.code for x in found.unjudged], ['R2c flange outward sense unknown'])
         self.assertEqual([x.code for x in found.failures], [HOLES])
