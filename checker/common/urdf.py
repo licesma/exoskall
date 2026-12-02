@@ -1,4 +1,5 @@
-"""The robot's URDF, parsed by the checker's own reader (metres to millimetres).
+"""The robot's URDF as a table of its joints and links (metres to millimetres), read with the
+standard library's XML parser; posed by pinocchio (checker.common.kinematics).
 
 `Urdf(path)` reads every <joint> and <link>:
   joints[name] = {'name', 'type', 'xyz' (mm), 'rpy' (rad), 'axis' (unit; (0, 0, 0) for a zero
@@ -19,7 +20,11 @@ continuous joint has None and None (no limits to pass). `joint_motion` names wha
 does, so a rule can tell a turning joint from one it cannot judge (prismatic: metres, never
 degrees).
 
-Forward kinematics (`joint_frame`, `link_frame`, `motion`) is in checker.common.kinematics; the
+Why the table is read here and not taken from pinocchio's model (EXO-885): urdfdom, the parser
+inside pinocchio, refuses URDFs the checker must still read and judge (a revolute joint without
+<limit>, a <limit> without effort), and its model keeps neither which bounds the file left out
+nor the joints' URDF types; the table is what the rules and the corpus flags read. Forward
+kinematics (`joint_frame`, `link_frame`) is pinocchio's, in checker.common.kinematics; the
 methods here call it, so rule code written against scorer-3's `Urdf` runs unchanged.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b, class `Urdf`); EXO-653: bounds read one by
@@ -77,10 +82,6 @@ class Urdf(object):
     def joint_frame(self, name, q):
         """See checker.common.kinematics.joint_frame."""
         return kinematics.joint_frame(self, name, q)
-
-    def motion(self, jn, v):
-        """See checker.common.kinematics.motion (by joint name)."""
-        return kinematics.motion(self.joints[jn], v)
 
     def link_frame(self, link, q):
         """See checker.common.kinematics.link_frame."""

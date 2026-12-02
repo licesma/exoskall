@@ -44,6 +44,10 @@ PY313 = ('S0, Python 3.13: from 3.12 the float sum() is compensated (Neumaier), 
          'more than two terms differ in their last bits (at most 1.3e-12 mm); on gen-v0 Sawyer '
          'a Douglas-Peucker split of a plate outline flips on such a tie (a vertex moves '
          '0.25 mm)')
+PIN_URDF = ('S2, the robot posed by pinocchio instead of the own walk of the URDF tree: link '
+            'and joint frames agree to 9.1e-13 mm on the 30 corpus URDFs, so the posed link '
+            'frames and the tool direction move in their last bits (the URDF digests of UR5e, '
+            'Gen3, Sawyer and SO-101 had moved at S0 already)')
 # (arm or 'prims', digest key): (digest, reason)
 REPINNED = {
     ('gen-v0/yam', 'model'):
@@ -63,13 +67,13 @@ REPINNED = {
     ('gen-v0/ur5e', 'posed'):
         ('e30b78fa440292839589069815bfdf5295a3caadd1e9f8d7c6a8dc427ab28893', PY313),
     ('gen-v0/ur5e', 'urdf'):
-        ('a19a226bf2e009ea53c9fa24c184851803176b9cff3c591244455881aba5f4ed', PY313),
+        ('b8b0bfe43cef7e2995756f68c1e4aa074f3e32fd11faee82f5df97ffccf9b702', PIN_URDF),
     ('gen-v0/kinova_gen3', 'model'):
         ('9414a4f7d572cc89c9dedc8e0dc9b554a4f975f8d1b0eaa8afeb800cf7d04e00', PY313),
     ('gen-v0/kinova_gen3', 'posed'):
         ('22efc9403f7c0e2fbbb33093cc0fa1039929533fc2ece068da9d874848363099', PY313),
     ('gen-v0/kinova_gen3', 'urdf'):
-        ('70addc00430b6e378b182ab5a0f5bd71a332e4f2d5ec924dfac90e7555ebe2a8', PY313),
+        ('023ff46d163d365cc9b56e6586b187e40ac46a5c809d6a3698e4616f0128ba0a', PIN_URDF),
     ('gen-v0/sawyer', 'model'):
         ('f898224cf5b307427806c96cffba1bf210e2723be285f1cd16a8479fa4968a2c', PY313),
     ('gen-v0/sawyer', 'posed'):
@@ -77,7 +81,7 @@ REPINNED = {
     ('gen-v0/sawyer', 'ribbon_and_outlines'):
         ('6b7b63824b70d08680429ffd124faaef80ac9399d46ead5f29141e28189ed391', PY313),
     ('gen-v0/sawyer', 'urdf'):
-        ('e54b8ea71883af214aab2a153063d0e2fee0bfd36937965b9822d844a7c03215', PY313),
+        ('6566c310c5477e711d922a67d07634011d57a6bcc5670f4cca41860224a2d629', PIN_URDF),
     ('gen-v0/xarm6', 'model'):
         ('536cfe7248fb2781a2f49a9e2ae07ff196f0e9f00739c96feb664b7b57120dc4', PY313),
     ('gen-v0/xarm6', 'posed'):
@@ -91,13 +95,43 @@ REPINNED = {
     ('gen-v2/so101', 'posed'):
         ('45b4388b1dcf446e31ff81e6aaa1ffd3ccf63e95c64bd4f95d105410f69fb32a', PY313),
     ('gen-v2/so101', 'urdf'):
-        ('5c4e330ee055c9a7e4e15021a1f230427d4c97fe82d214bc50da22d2c28e2c44', PY313),
+        ('d4f85455229b6006c2789f0f87b0db399da713c107e6016ce761474fe43360cd', PIN_URDF),
     ('gen-v2/franka_panda', 'model'):
         ('7bda20b8db00909aed80128a23c2e18b03ebe61548943ffd2e2fc94e06cd4daf', PY313),
     ('gen-v2/franka_panda', 'posed'):
         ('6137fe17e8a26813a291e4145d0ef4437633fa20768d748f206dff9a4393804d', PY313),
     ('prims', 'digest'):
         ('78c3952920a223aa12b06e62bc3704b8ed245b3c6f951cd7718dedc4888b2706', PY313),
+    ('gen-v0/yam', 'tool_direction'):
+        ('2e44fd4c05352ffefe8369ed1bda94daa05d7f011d5e920c62f69f2bff46f7f1', PIN_URDF),
+    ('gen-v0/yam', 'urdf'):
+        ('aa47d0b7fc25c77cdc3daea8254d0d890e1e7d555188ef10895cd2dd03bd0bbf', PIN_URDF),
+    ('gen-v0/piper', 'tool_direction'):
+        ('5fc6ebf9e683ef43088b544f90ec072bd139760fc291936d734abfa7d33f5af0', PIN_URDF),
+    ('gen-v0/piper', 'urdf'):
+        ('dcdadc90ecdbe8df8fe6388d5520badebb1c3b11c6cbc7585d8fdebb2540a0ba', PIN_URDF),
+    ('gen-v0/franka_panda', 'tool_direction'):
+        ('89815befcf76871ee3b8efdda94e191d0986de938a353c3d680c8cea0eae3dc2', PIN_URDF),
+    ('gen-v0/franka_panda', 'urdf'):
+        ('45f70aef0b5f467956ee784548d4a2354dbc61b68e9310bfdb3fcf2734472239', PIN_URDF),
+    ('gen-v0/kinova_gen3', 'tool_direction'):
+        ('980e6bbe47edc54074bf6fd935aa7eb997dfa1ae988a44ad7fda3c6df906b61c', PIN_URDF),
+    ('gen-v0/sawyer', 'tool_direction'):
+        ('0eae171c0739860a6167e311413b3ceb1c7f538185f520a8839f64b6b3b6d656', PIN_URDF),
+    ('gen-v0/xarm6', 'tool_direction'):
+        ('8144ccd8135e7b89e663b8e95eea66dc41564b4051b19d3fa157efa8c6d62ba7', PIN_URDF),
+    ('gen-v0/xarm6', 'urdf'):
+        ('dcc5ce31ba55a387b6f7b0a7d4627f4090a80072817dab18ff04e958ae92d995', PIN_URDF),
+    ('gen-v2/yam', 'tool_direction'):
+        ('2e44fd4c05352ffefe8369ed1bda94daa05d7f011d5e920c62f69f2bff46f7f1', PIN_URDF),
+    ('gen-v2/yam', 'urdf'):
+        ('aa47d0b7fc25c77cdc3daea8254d0d890e1e7d555188ef10895cd2dd03bd0bbf', PIN_URDF),
+    ('gen-v2/so101', 'tool_direction'):
+        ('dde7dd65639ca3e35e0f0079f559e8ee75e13dee1d1fb08db6842b7cd1229be5', PIN_URDF),
+    ('gen-v2/franka_panda', 'tool_direction'):
+        ('89815befcf76871ee3b8efdda94e191d0986de938a353c3d680c8cea0eae3dc2', PIN_URDF),
+    ('gen-v2/franka_panda', 'urdf'):
+        ('45f70aef0b5f467956ee784548d4a2354dbc61b68e9310bfdb3fcf2734472239', PIN_URDF),
 }
 
 

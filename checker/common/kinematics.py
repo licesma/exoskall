@@ -1,50 +1,133 @@
 """Forward kinematics: the robot's (from its URDF) and the exoskeleton's (from its modules).
 
-Robot. `joint_frame` and `link_frame` walk the URDF tree from the root: each joint applies its
-<origin>, then its own motion (`motion`: a turn about its axis for revolute and continuous
-joints, a slide in metres turned into millimetres for prismatic ones, nothing for fixed ones).
-Joint values are radians (metres for prismatic), keyed by joint name; a joint not given is 0.
+Robot (EXO-885: pinocchio). `link_frame` and `joint_frame` pose the URDF with pinocchio's
+forward kinematics, on a pinocchio model built once per URDF (`robot_model`) from the file's
+kinematics: every <link> by name and every <joint> with its type, parent, child, <origin> and
+<axis> as written, its <limit> bounds as written (0 where left out) and the effort and velocity
+urdfdom insists on but kinematics never reads (a URDF that leaves them out, or a revolute joint
+without <limit>, is a URDF the checker still has to read and judge; urdfdom would refuse it).
+Joint values are radians (metres for a prismatic joint), keyed by joint name; a joint not given
+is 0; a continuous joint is turned through pinocchio's (cos, sin). Frames come back as the
+checker's rigid transforms (rows of R, t in millimetres). The checker's own walk of the tree
+agreed with pinocchio to 1.13e-12 mm on 33,431 link frames of the 30 corpus arms (EXO-895).
 
 Exoskeleton. The device is a chain of rigid bodies: body 0 is the base, body i + 1 turns about
 module i's axis line. `body_transforms` is the product of exponentials on the device's OWN
 axes (unit direction, a point on the line), in URDF angles: what scorer-3's Model.body_T does.
 
-Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): `Urdf.motion`,
-`Urdf.joint_frame`, `Urdf.link_frame` and `Model.body_T`. Pure functions; `urdf` is any object
-with the parsed `joints` dict and a `chain(link)` method (checker.common.urdf.Urdf).
+Sources: scorer-3 (tools/score_arm.py at df7949b): `Urdf.joint_frame`, `Urdf.link_frame` (now
+pinocchio's) and `Model.body_T`. `urdf` is a checker.common.urdf.Urdf.
 """
-from .transforms import I3, compose, mul, mv, rod, rot_about_line
+import math
+import xml.etree.ElementTree as ET
+
+import numpy as np
+import pinocchio as pin
+
+from .transforms import I3, compose, rot_about_line
+
+URDF_FILLED_EFFORT = '0'      # what urdfdom demands of a <limit> and kinematics never reads
+URDF_FILLED_VELOCITY = '0'
 
 
-def motion(joint, v):
-    """The joint's own motion at value v (rad, or m for a prismatic joint) as a rigid transform.
-    Source: score_arm.Urdf.motion."""
-    j = joint
-    if j['type'] in ('revolute', 'continuous'):
-        return (rod(j['axis'], v), (0.0, 0.0, 0.0))
-    if j['type'] == 'prismatic':
-        return (I3, mul(j['axis'], v * 1000.0))
-    return (I3, (0.0, 0.0, 0.0))
+def kinematic_urdf(path):
+    """The URDF's kinematics as URDF text for pinocchio: links by name; joints with their type,
+    parent, child, origin and axis as the file writes them; each revolute or prismatic joint a
+    <limit> with the file's bounds (0 where left out) and the effort and velocity urdfdom asks
+    for (URDF_FILLED_*)."""
+    root = ET.parse(path).getroot()
+    out = ET.Element('robot', name=root.get('name') or 'robot')
+    for link in root.findall('link'):
+        ET.SubElement(out, 'link', name=link.get('name'))
+    for j in root.findall('joint'):
+        e = ET.SubElement(out, 'joint', name=j.get('name'), type=j.get('type'))
+        for tag in ('parent', 'child', 'origin', 'axis'):
+            el = j.find(tag)
+            if el is not None:
+                ET.SubElement(e, tag, dict(el.attrib))
+        if j.get('type') in ('revolute', 'prismatic'):
+            lim = j.find('limit')
+            attrs = {'lower': '0', 'upper': '0'}
+            if lim is not None:
+                attrs.update((k, v) for k, v in lim.attrib.items() if k in ('lower', 'upper'))
+            attrs.update(effort=URDF_FILLED_EFFORT, velocity=URDF_FILLED_VELOCITY)
+            ET.SubElement(e, 'limit', attrs)
+    return ET.tostring(out, encoding='unicode')
 
 
-def joint_frame(urdf, name, q):
-    """World frame of joint `name` (after its origin, before its own motion) at q
-    {joint: rad}, and its world axis. Source: score_arm.Urdf.joint_frame."""
-    T = (I3, (0.0, 0.0, 0.0))
-    for jn in urdf.chain(urdf.joints[name]['parent']):
-        T = compose(T, urdf.joints[jn]['origin'])
-        T = compose(T, motion(urdf.joints[jn], q.get(jn, 0.0)))
-    T = compose(T, urdf.joints[name]['origin'])
-    return T, mv(T[0], urdf.joints[name]['axis'])
+class RobotModel(object):
+    """A URDF's pinocchio model and data, its configuration from a {joint: value} dict."""
+
+    def __init__(self, path):
+        self.model = pin.buildModelFromXML(kinematic_urdf(path))
+        self.data = self.model.createData()
+        self.joint = {}
+        for jid in range(1, self.model.njoints):
+            jm = self.model.joints[jid]
+            self.joint[self.model.names[jid]] = (jm.idx_q, jm.nq, jid)
+
+    def configuration(self, q):
+        x = pin.neutral(self.model)
+        for name, v in q.items():
+            got = self.joint.get(name)
+            if got is None:
+                continue
+            idx, nq, _jid = got
+            if nq == 1:
+                x[idx] = v
+            else:                                  # continuous: (cos, sin)
+                x[idx:idx + 2] = (math.cos(v), math.sin(v))
+        return x
+
+    def frame_id(self, name, kind):
+        fid = self.model.getFrameId(name, kind)
+        if fid >= self.model.nframes:
+            raise KeyError('%s: no such %s in the URDF' % (
+                name, 'link' if kind == pin.BODY else 'joint'))
+        return fid
+
+
+def robot_model(urdf):
+    """The pinocchio model of a parsed URDF, built once and kept on it."""
+    rm = getattr(urdf, '_pinocchio', None)
+    if rm is None:
+        rm = urdf._pinocchio = RobotModel(urdf.path)
+    return rm
+
+
+def as_transform(M):
+    """A pinocchio SE3 (metres) as the checker's rigid transform (rows of R, t in mm)."""
+    R = M.rotation
+    t = M.translation * 1000.0
+    return (tuple(tuple(float(v) for v in row) for row in R),
+            (float(t[0]), float(t[1]), float(t[2])))
 
 
 def link_frame(urdf, link, q):
-    """World frame of `link` at q {joint: rad}. Source: score_arm.Urdf.link_frame."""
-    T = (I3, (0.0, 0.0, 0.0))
-    for jn in urdf.chain(link):
-        T = compose(T, urdf.joints[jn]['origin'])
-        T = compose(T, motion(urdf.joints[jn], q.get(jn, 0.0)))
-    return T
+    """World frame of `link` at q {joint: rad}; KeyError for a link the URDF does not have.
+    Source: score_arm.Urdf.link_frame (pinocchio's forward kinematics)."""
+    rm = robot_model(urdf)
+    fid = rm.frame_id(link, pin.BODY)
+    pin.forwardKinematics(rm.model, rm.data, rm.configuration(q))
+    return as_transform(pin.updateFramePlacement(rm.model, rm.data, fid))
+
+
+def joint_frame(urdf, name, q):
+    """World frame of joint `name` (after its origin, before its own motion) at q {joint:
+    rad}, and its world axis (the URDF axis, unit). Source: score_arm.Urdf.joint_frame."""
+    rm = robot_model(urdf)
+    x = rm.configuration(q)
+    pin.forwardKinematics(rm.model, rm.data, x)
+    got = rm.joint.get(name)
+    if got is not None:                       # a moving joint: its parent's frame and origin
+        jid = got[2]
+        M = rm.data.oMi[rm.model.parents[jid]] * rm.model.jointPlacements[jid]
+    else:                                     # a fixed joint: its frame
+        M = pin.updateFramePlacement(rm.model, rm.data, rm.frame_id(name, pin.FIXED_JOINT))
+    T = as_transform(M)
+    a = urdf.joints[name]['axis']
+    w = M.rotation @ np.asarray(a, float)
+    return T, (float(w[0]), float(w[1]), float(w[2]))
 
 
 def body_transforms(axes, points, q):

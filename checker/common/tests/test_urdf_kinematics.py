@@ -7,7 +7,7 @@ import unittest
 from checker.common import kinematics as K
 from checker.common.arm import REPO
 from checker.common.testing import stored_arm
-from checker.common.transforms import I3, dot, mul, mv, norm, sub, xf
+from checker.common.transforms import dot, mul, mv, norm, sub, xf
 from checker.common.urdf import Urdf
 
 TWO_LINK = """<robot name="t">
@@ -44,7 +44,26 @@ class UrdfAndKinematics(unittest.TestCase):
         self.assertLess(norm(sub(T[1], (0.0, 250.0, 100.0))), 1e-9)
         Tj, ax = self.u.joint_frame('j2', {'j1': math.pi / 2})
         self.assertLess(norm(sub(ax, (-1.0, 0.0, 0.0))), 1e-12)
-        self.assertEqual(K.motion(self.u.joints['f'], 1.0), (I3, (0.0, 0.0, 0.0)))
+        self.assertLess(norm(sub(Tj[1], (0.0, 200.0, 100.0))), 1e-9)
+        # the fixed joint's frame is where its child sits; a link the URDF does not have is
+        # no frame (EXO-885: the own walk returned the identity for it)
+        Tf, _a = self.u.joint_frame('f', {'j1': math.pi / 2})
+        self.assertLess(norm(sub(Tf[1], T[1])), 1e-9)
+        with self.assertRaises(KeyError):
+            self.u.link_frame('no_such_link', {})
+
+    def test_pinocchio_reads_what_urdfdom_refuses(self):
+        # EXO-885: TWO_LINK's <limit> has no effort (urdfdom refuses the file as it is); a
+        # revolute joint without any <limit> still poses
+        p = os.path.join(tempfile.mkdtemp(prefix='checker_urdf_'), 'n.urdf')
+        with open(p, 'w') as fh:
+            fh.write(TWO_LINK.replace('<limit lower="-1" upper="1"/>', ''))
+        u = Urdf(p)
+        self.assertEqual(u.limit_notes['j1']['problem'],
+                         'a revolute joint without <limit> (the URDF requires one)')
+        T = u.link_frame('tip', {'j1': math.pi / 2, 'j2': 0.0})
+        self.assertLess(norm(sub(T[1], (0.0, 250.0, 100.0))), 1e-9)
+        self.assertIn('effort', K.kinematic_urdf(p))
 
     def test_body_transforms(self):
         Ts = K.body_transforms([(0.0, 0.0, 1.0)], [(10.0, 0.0, 0.0)], [math.pi])
