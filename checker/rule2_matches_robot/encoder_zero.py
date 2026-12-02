@@ -5,7 +5,9 @@
                                    row: a solid block attached to its part's pad, engaging the
                                    joint stop, with a free arc): the zero is its contact
         notch_reference            an index notch on the planned part on its rotor: a supported
-                                   feature drawn as geometry that cuts its pad's rim
+                                   feature drawn as geometry that cuts its pad's rim, and the
+                                   stator mark it reads against, where the dump draws one, at
+                                   its angle on the stator's rim (generator v5, EXO-965)
     otherwise the joint fails, named by what its stop lacks.
 
 The stop rows are the shared ones (arm.stops(), checker.common.stops.joint_stops, which rule 3
@@ -19,6 +21,12 @@ enough: a valid notch beside a stop that does not hold still fixes the zero. Tha
 deg apart is information: the offset itself is read on the built arm. Source: score_arm.rule2
 (df7949b), its encoder part.
 """
+import math
+
+from shapely.geometry import Point, Polygon
+
+from ..common.boundary import outline_polygon
+from ..common.module import DOC_MODULE
 from ..common.stops import (BLOCKED, DETACHED, FREE, HELD, NOT_ENGAGED, NOT_SOLID,
                             STOP_ENGAGE_MIN_MM, stop_carrier)
 from ..common.validate import finite
@@ -33,6 +41,10 @@ NOTCH_FIELDS = ('angle_deg', 'r_in', 'r_out', 'width', 'z')   # the notch as dra
                                            # pad frame: its angle, radial extent, width across
                                            # (mm) and z range; a record without them is a label,
                                            # no zero reference (EXO-845 W4)
+NOTCH_ON_RIM_TOL_MM = 0.05    # a notch's rim points lie on the pad's chord outline within this
+                              # (the proxies' OUTLINE_TOL_MM)
+MARK_AGREE_DEG = 1e-6          # a notch and its stator mark stand at one angle at the zero this
+                              # closely (the planner writes both from one number)
 FOUR_POSITIONS = ('the link goes on the rotor in any of its four M3 positions, 90 deg apart '
                   '(exo-joint.md, EXO-370): the zero must also be confirmed on the built arm')
 
@@ -54,9 +66,9 @@ def encoder_zero(arm):
     found.numbers['joints'] = len(names)
     found.information.update(joints=joints, four_rotor_positions=FOUR_POSITIONS)
     if any((j['zero_reference'] or '').startswith('the index notch') for j in joints):
-        found.not_covered.append('an index notch is declared, not measured: the dump gives it '
-                                 'no geometry and its partner mark on the stator is not in '
-                                 'exo-joint.md')
+        found.not_covered.append('an index notch is judged as drawn (on its pad\'s rim, and its '
+                                 'stator mark where the dump draws one), not as cut: the mark is '
+                                 'not in exo-joint.md and the zero is read on the built arm')
     return found
 
 
@@ -122,8 +134,42 @@ def notch_reference(arm, i):
     if bad:
         return None, 'the index notch of %s is not drawn on its pad: %s' % (part.get('name'),
                                                                             bad)
+    bad = stator_mark_problem(part['index'], arm.model.rotor_turn_deg(part) or 0.0)
+    if bad:
+        return None, 'the index notch of %s reads against no mark: %s' % (part.get('name'), bad)
     return 'the index notch of %s at %+.1f deg (%s)' % (
         part['name'], finite(part['index']['angle_deg']), part['index']['kind']), None
+
+
+def stator_mark_problem(index, turn_deg):
+    """None when the notch's partner mark on the stator (`stator_mark`, generator v5,
+    EXO-916 3) is drawn where the notch reads it: at the notch's angle in the module frame (its
+    record's angle turned by the rotor position its part sits in) within MARK_AGREE_DEG, cutting
+    the stator's rim (r_in < the stator's radius <= r_out, a width over 0) within the stator's
+    z range; or when the record states no mark (a gen-v3 or gen-v4 notch: stated, not judged)."""
+    mark = index.get('stator_mark')
+    if mark is None:
+        return None
+    if not isinstance(mark, dict):
+        return 'its stator mark is not a record (%r)' % (mark,)
+    v = dict((k, finite(mark.get(k))) for k in ('angle_deg', 'r_in', 'r_out', 'width'))
+    z = mark.get('z')
+    z = [finite(x) for x in z] if isinstance(z, (list, tuple)) and len(z) == 2 else None
+    if None in v.values() or not z or None in z:
+        return 'its stator mark is not drawn (not finite numbers)'
+    off = abs((v['angle_deg'] - finite(index['angle_deg']) - turn_deg + 180.0) % 360.0 - 180.0)
+    if off > MARK_AGREE_DEG:
+        return ('its stator mark is %.6g deg from where the notch stands at the zero (the notch '
+                'at %.6g deg, its part turned %.0f deg on the rotor)'
+                % (off, finite(index['angle_deg']), turn_deg))
+    r_st, z_st = DOC_MODULE['stator_r'], DOC_MODULE['stator_z']
+    if not v['r_in'] < r_st <= v['r_out'] or not v['width'] > 0.0:
+        return ('its stator mark r %.3g to %.3g mm, %.3g mm wide, does not cut the stator rim at '
+                'r %.3g' % (v['r_in'], v['r_out'], v['width'], r_st))
+    if not min(max(z), z_st[1]) - max(min(z), z_st[0]) > 0.0:
+        return ('its stator mark z %.3g to %.3g mm misses the stator (z %.3g to %.3g)'
+                % (min(z), max(z), z_st[0], z_st[1]))
+    return None
 
 
 def notch_problem(index):
@@ -162,6 +208,15 @@ def notch_geometry_problem(index, pad):
                 % (v['r_in'], v['r_out'], v['width'], pr))
     if not min(z1, max(pz)) - max(z0, min(pz)) > 0.0:
         return 'z %.3g to %.3g mm misses the pad (z %.3g to %.3g)' % (z0, z1, min(pz), max(pz))
+    poly, _source = outline_polygon(pad)
+    if poly:                                  # a pad cut by its chord: the notch on its rim
+        a = math.radians(finite(index.get('angle_deg')) or 0.0)
+        half = v['width'] / 2.0 / pr
+        rim = Polygon(poly).buffer(NOTCH_ON_RIM_TOL_MM)
+        if not all(rim.contains(Point(pr * math.cos(a + d), pr * math.sin(a + d)))
+                   for d in (-half, 0.0, half)):
+            return ('at %.3g deg its pad\'s rim is cut away by the pad\'s chord: it cuts nothing'
+                    % math.degrees(a))
     return None
 
 

@@ -56,6 +56,22 @@ class Kinds(unittest.TestCase):
 
 class Cup(unittest.TestCase):
 
+    def test_the_cup_record_agrees_with_what_is_drawn(self):
+        for key in ('so101', 'vx300s'):
+            E = stored_dump(key, 'gen-v5')['end_link']
+            cp, problems = mount.cup(E)
+            self.assertEqual(problems + mount.cup_problems(E, cp), [], key)
+            self.assertTrue(all(mount.pocket_clears(cp, x, y) for x, y in mount.rotor_heads()))
+        E = stored_dump('vx300s', 'gen-v5')['end_link']
+        sb = E['mount']['second_body']
+        sb['R'] = 30.0
+        sb['dowel']['x'] = 40.0
+        sb['assembly'] = []
+        cp, _p = mount.cup(E)
+        problems = mount.cup_problems(E, cp)
+        for words in ('its R 30', 'the dowel at', 'no assembly stages'):
+            self.assertTrue(any(words in p for p in problems), (words, problems))
+
     def test_the_screws_reach(self):
         d = stored_dump('vx300s', 'gen-v5')
         E = d['end_link']

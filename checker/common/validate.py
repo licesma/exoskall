@@ -138,8 +138,11 @@ def plan_problems(dump):
     module's frame, axis_sign and own joint stop (checker.common.module.module_joint_stop: a
     module without one has the documented block; its buttress, EXO-965), each planned link's
     frame_a and plate frame, the planned end link's frame_a, and every stop block's support on
-    its pad (checker.common.stops.pad_ear, field 'stop_block.pad_ear')."""
-    from .stops import pad_ear              # stops imports this module
+    its pad (checker.common.stops.pad_ear, field 'stop_block.pad_ear'), and an end link's second
+    body against what it draws (checker.common.mount.cup_problems, field
+    'mount.second_body')."""
+    from . import mount                     # mount and stops import this module
+    from .stops import pad_ear
     out = []
     mods = dump.get('modules') or []
     stops = module_joint_stops(mods)
@@ -182,4 +185,9 @@ def plan_problems(dump):
         if p:
             out.append(Problem('end link %s stop_block' % E.get('name'), p, END_LINK,
                                E.get('name'), 'stop_block.pad_ear'))
+        cp, problems = mount.cup(E)
+        problems = problems + (mount.cup_problems(E, cp) if cp else [])
+        for p in problems:
+            out.append(Problem('end link %s second body' % E.get('name'), p, END_LINK,
+                               E.get('name'), 'mount.second_body'))
     return out

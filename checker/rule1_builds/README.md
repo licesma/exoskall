@@ -108,7 +108,9 @@ step 1, 2 or 5 has said why.
     (`R1 link runs into its own module`). A mount printed as a second body (generator v5's
     cup, `checker.common.mount`, EXO-965): the end link is one body without it, the cup one
     body of its own (`R1 link not one connected body`) standing on its pad over a shared face
-    of at least CONTACT_MIN_MM2 (`R1 second body not seated`).
+    of at least CONTACT_MIN_MM2 (`R1 second body not seated`); its record against what it draws
+    is step 5's (`mount.cup_problems`: its radius and z the pieces', each screw over a pad
+    insert of its thread and through its material, the inserts and the dowel in the pad).
 
 Generator v5's stop supports (EXO-965): a block standing out past the stator's r 27 is carried
 by its module record's `buttress`, past its pad's radius by the stop block's `pad_ear` (both

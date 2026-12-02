@@ -2,6 +2,7 @@
 checks (EXO-648 items 4 to 7, EXO-697 W3, S2, S4), each a planted fault on a stored dump (or a
 valid variant) asserted by reason code."""
 import copy
+import math
 import os
 import re
 import tempfile
@@ -83,7 +84,7 @@ class Checklist(unittest.TestCase):
         r = checked(d)
         self.assertEqual(codes_of(r, 'R2b'), [])
         self.assertIn('index notch of end_A7', joint_row(r, 'A7')['zero_reference'])
-        self.assertTrue(any('index notch is declared' in x for x in r.not_checked))
+        self.assertTrue(any('index notch is judged as drawn' in x for x in r.not_checked))
         # the owner's "planned part": a notch on an inter-joint link counts too
         d = stored_dump('yam')
         link(d, 'link_12').update(stop_block=None, index=dict(PAD_NOTCH))
@@ -246,6 +247,31 @@ class Notch(unittest.TestCase):
         r = check(without_interface(d, 'yam'))
         self.assertEqual(r.verdict, 'pass', codes(r))
         self.assertIn('index notch of end_A6', joint_row(r, 'A6')['zero_reference'])
+
+    def test_R2_70_the_notch_and_its_stator_mark(self):
+        # generator v5 (EXO-916 3): Gen3's continuous joints A1, A3, A5 and its end link A7 are
+        # zeroed by drawn notches read against their stator marks
+        d = stored_dump('kinova_gen3', 'gen-v5')
+        r = checked(d)
+        refs = [joint_row(r, m)['zero_reference'] or '' for m in ('A1', 'A3', 'A5', 'A7')]
+        self.assertTrue(all(x.startswith('the index notch') for x in refs), refs)
+        self.assertEqual(codes_of(r, 'R2b'), [])
+        d['links'][0]['index']['stator_mark']['angle_deg'] += 10.0     # mark 10 deg off
+        r = checked(d)
+        self.assertTrue(starts(r, NO_REFERENCE, 'A1 '))
+        self.assertIn('reads against no mark', texts(r, NO_REFERENCE)[0])
+        d = stored_dump('kinova_gen3', 'gen-v5')
+        d['links'][0]['index']['stator_mark']['r_out'] = 26.5          # inside the stator rim
+        self.assertTrue(starts(checked(d), NO_REFERENCE, 'A1 '))
+        d = stored_dump('kinova_gen3', 'gen-v5')       # a chord across the pad where the
+        L = d['links'][0]                              # notch stands: the rim is cut away
+        a = math.radians(L['index']['angle_deg'])
+        L['pad']['outline_xy'] = [[26.0 * math.cos(t), 26.0 * math.sin(t)] for t in
+                                  [math.radians(k) for k in range(0, 360, 5)]
+                                  if math.cos(t - a) < 0.9]
+        r = checked(d)
+        self.assertTrue(starts(r, NO_REFERENCE, 'A1 '))
+        self.assertIn('cut away by the pad', texts(r, NO_REFERENCE)[0])
 
     def test_a_notch_on_another_rotor_or_a_refused_part(self):
         d = stored_dump('yam')                                    # A6's rotor is bare

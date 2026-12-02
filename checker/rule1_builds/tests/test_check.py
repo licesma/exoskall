@@ -208,6 +208,9 @@ class GenV5(RuleOneTest):
         disc = d['end_link']['mount']['pieces_xy'][0]
         d['end_link']['mount']['pieces_xy'] = [disc, [[x + 80.0, y] for x, y in disc]]
         self.assertFailsWith(judge(d), ONE_BODY, 'its cup')
+        d = stored_dump('vx300s', 'gen-v5')             # a screw over no insert
+        d['end_link']['mount']['second_body']['pad_inserts'].pop()
+        self.assertFailsWith(judge(d), INVALID, 'second body', 'no pad insert under it')
 
 
 class Interface(RuleOneTest):

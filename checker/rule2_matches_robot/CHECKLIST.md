@@ -95,6 +95,7 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - **R2-67** (EXO-916 4, EXO-965) a cup (second body) is attached when seated on its pad and its screws reach their inserts: SO-101's 68 mm cup's M3 x 30 end 34.2 mm above the pad (`R2c mount not attached to its pad`); ViperX's passes; lifted 1 mm it shares no face. ToolInterface.test_R2_67_a_cup_is_held_by_its_screws.
 - **R2-68** (owner, EXO-965) blank gen-v4 faces where the corpus records an interface now fail (stored gen-v4 YAM and SO-101). ToolInterface.test_R2_68_blank_gen_v4_faces_now_fail.
 - **R2-69** (EXO-965) the ISO 9409-1 fields kept consistent with tool_interface: a pin direction, count, thread or pitch circle that disagrees is `R2c corpus records disagree` (NOT CHECKED); every corpus arm agrees; the thread table holds M2, M3, M4, M5, M6 (CNC Kitchen's standard inserts) and the ISO pin table sizes 40 and 50. Pattern.test_R2_47_the_pin_is_the_tool_interfaces, test_R2_48_the_hole_count_comes_from_the_corpus, test_R2_49_the_threaded_holes_take_their_inserts, test_R2_49_M2_M3_M5_holes_take_their_inserts, test_R2_26_a_thread_or_size_the_checker_does_not_know.
+- **R2-70** (EXO-916 3, EXO-965) generator v5's index notches carry the stator mark they read against: a mark off the notch's angle, or a notch where its pad's chord took the rim, is no zero reference. Notch.test_R2_70_the_notch_and_its_stator_mark.
 
 ## Open (owner or builder decision)
 

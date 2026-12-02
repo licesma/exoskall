@@ -53,6 +53,19 @@ Round 4 (EXO-672, the planner after the 330 deg cap, EXO-736; tools/plan_dump.py
   documented 15 deg block (every older dump); checker.common.module.module_joint_stop reads
   and checks the record, so the stops and the model draw the same block.
 
+Generator v5 (EXO-916, candidate c069f60; tools/plan_dump.py GenV5Adapter, EXO-965):
+  modules[i].joint_stop gains lane_r_out (the lane its blocks stand in, its r_out) and buttress
+  {r_in, r_out, arc_deg, z, why} (the stator material under a block's overhang past r 27);
+  links[i].stop_block and end_link.stop_block gain pad_ear {r_in, r_out, arc_deg, z, why} (the
+  pad grown over the block's arc), both read and drawn by checker.common.module and
+  checker.common.stops; links[i] gain index {angle_deg, kind, r_in, r_out, width, z,
+  stator_mark, frame} (rule 2b's notch); end_link.mount gains kind ('bore', 'channels', 'cup'),
+  bore {x, y, r, z, inner_xy, why} (the inner loop of a bored one-piece mount), register {kind,
+  shape, d, r, depth, fit, x, y, stands}, second_body (a cup: R, z, screws, pad_inserts,
+  head_pockets, dowel, assembly, other_styles_refused), pin_holes [{x, y, r, depth}], pin_depth,
+  holes[i].depth and .wall, and the claims tool_kind, tool_notes, face_frame
+  (checker.common.mount reads the mount); the dump gains planner_robot_model.
+
 PLAN versus CLAIM. The checker measures the plan's GEOMETRY (module frames, centre lines,
 sections, pads, plates, stop blocks, the end link's pad and mount pieces) with its own
 constants and its own code. Everything the planner SAYS about its plan is a claim, recorded and
@@ -83,6 +96,10 @@ CLAIM_FIELDS = (
     'planner_reference_pose_deg', 'planner_range_gate',
     'planner_plan_status', 'planner_refused', 'planner_joints_without_stop',   # gen-v3
     'planner_stop_windows_deg',  # gen-v3: picks the branch stop contacts are measured from only
+    'planner_stop_strength', 'planner_tool_contacts', 'planner_face_blocked',   # gen-v4
+    'planner_ledger', 'planner_robot_model',                                    # gen-v4, v5
+    # gen-v5 end link mount: tool_kind, tool_notes, face_frame (the face it says it holds),
+    # other_styles_refused and the cup's assembly sentences
     # per module: planner_limits_rad, planner_capped, planner_stop
     # per link: planner_reported, attach, landing, family, solver, end_in_plate, collar (labels:
     # a measurement must not change when one of them changes, Codex EXO-579 xArm6 web)

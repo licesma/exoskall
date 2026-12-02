@@ -93,9 +93,13 @@ Angles are atan2(|a x b|, a . b) of unit vectors: no cosine is clipped.
   INDEX_FEATURE ("a notch on the pad rim", gen-v3's wording; words that merely hold it, "no
   notch on the pad rim is cut", are no notch: EXO-880), DRAWN as geometry (NOTCH_FIELDS:
   `angle_deg`, `r_in`, `r_out`, `width` mm across, `z` in the part's pad frame) that cuts its
-  pad's rim (r_in < pad r <= r_out, a width over 0, depth shared with the pad's z range): a
-  record of kind and angle alone is a label, no reference (EXO-845 W4). No generator draws one
-  yet.
+  pad's rim (r_in < pad r <= r_out, a width over 0, depth shared with the pad's z range) where
+  the pad has material (a pad cut by its chord: its rim points within NOTCH_ON_RIM_TOL_MM of
+  the chord outline); where it records the stator's mark it reads against (`stator_mark`,
+  generator v5), the mark stands at the notch's angle in the module frame (its part's rotor
+  position counted) within MARK_AGREE_DEG and cuts the stator's rim within its z range: a
+  record of kind and angle alone is a label, no reference (EXO-845 W4). Generator v5 draws
+  them on the links of continuous joints (Gen3, Jaco2) and on end links without a stop.
 One valid reference is enough: a valid notch beside a stop that does not hold fixes the zero.
 Otherwise the joint fails, named by what its stop lacks: `R2b no zero reference` (no stop, no
 module), `R2b stop is not a solid`, `R2b stop not attached`, `R2b stop does not engage`,
@@ -188,6 +192,8 @@ most nearly along the last joint axis, turned from the previous joint out to the
 | INDEX_FEATURE | encoder_zero | "a notch on the pad rim" | the one index feature a plan carries (gen-v3 end link `index.kind` begins with it); any other record is no feature |
 | NOTCH_FIELDS | encoder_zero | angle_deg, r_in, r_out, width, z | the notch as drawn; a record without them is a label (EXO-845 W4) |
 | FOUR_POSITIONS | encoder_zero | sentence | the information line of 2b (exo-joint.md, EXO-370) |
+| NOTCH_ON_RIM_TOL_MM | encoder_zero | 0.05 mm | a notch's rim points on a chord-cut pad's outline (the proxies' OUTLINE_TOL_MM): a notch where the chord took the rim cuts nothing |
+| MARK_AGREE_DEG | encoder_zero | 1e-6 deg | the notch and its stator mark at one angle at the zero (the planner writes both from one number) |
 | MOUNT_JOIN_OVERLAP_MM | gripper_mount | 0.5 mm | the block and its pad share this much material, or a stacked face (rule 1's CONNECT_OVERLAP_MM; EXO-616 overlap 0.5 mm) |
 | FLANGE_ON_FACE_TOL_MM | gripper_mount | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
 | FACE_ALONG_FLANGE_TOL_RAD | gripper_mount | 1e-6 rad (common.validate SAME_DIRECTION_TOL_RAD; was 1e-3, EXO-845: one judged direction) | stored faces lie within 4e-15 rad; before, 1e-3 rad: a 100 mm gripper tilts 0.1 mm at its tip, the face tolerance; the planner places the face along the flange exactly (stored: under 1e-12 deg) |
@@ -313,7 +319,7 @@ face's centre).
 
 - Plan level: whether the Fusion path builds the end link.
 - The encoder offset itself: 2b asks for a physical reference; the offset is read on the built
-  arm. An index notch is declared, not measured, and its stator mark is not in exo-joint.md.
+  arm. An index notch is judged as drawn, not as cut; its stator mark is not in exo-joint.md.
 - A part of the interface the corpus gives at low confidence or not at all; a blank face's
   clocking where the corpus records no interface; the size of a hole whose thread the table
   does not hold (M8) or that has neither thread nor diameter (YAM's radial holes); a drilled
