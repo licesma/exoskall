@@ -197,6 +197,19 @@ class GenV5(RuleOneTest):
         arm.model.link_parts[id(L)].append(part)
         self.assertFailsWith(check(arm), LANDING, 'A3.buttress')
 
+    def test_R1_73_a_cup_is_a_second_body_seated_on_its_pad(self):
+        for key in ('so101', 'vx300s'):
+            self.assertPasses(judge(stored_dump(key, 'gen-v5')))
+        d = stored_dump('vx300s', 'gen-v5')             # lifted 1 mm: it stands on nothing
+        d['end_link']['mount']['z'][0] = 9.0
+        d['end_link']['mount']['second_body']['z'][0] = 9.0
+        self.assertFailsWith(judge(d), 'R1 second body not seated', 'end_A6')
+        d = stored_dump('vx300s', 'gen-v5')             # two discs apart: two bodies
+        disc = d['end_link']['mount']['pieces_xy'][0]
+        d['end_link']['mount']['pieces_xy'] = [disc, [[x + 80.0, y] for x, y in disc]]
+        self.assertFailsWith(judge(d), ONE_BODY, 'its cup')
+
+
 class Interface(RuleOneTest):
 
     def test_returns_a_result_of_this_rule(self):

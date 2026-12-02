@@ -16,7 +16,10 @@
     (outline simplified to OUTLINE_TOL_MM less the actuator opening, convex pieces) and the
     three insert M3 heads under the plate;
   * the end link (gen-v2 on), when planned and on a rotor: the rotor side of a link plus its
-    mount block (the dumped convex pieces over the mount's z range).
+    mount block (the dumped convex pieces over the mount's z range; role 'cup' when generator
+    v5 prints it as a second body, EXO-965) and the register boss its record stands proud of
+    the face (checker.common.mount.register_boss: printed material, drawn round its corner
+    circle).
 A link is placed by MEASURED geometry, not by its labels a / b (`locate`): its pad on the
 module whose frame its frame_a coincides with, turned about the module's z to any of the
 rotor's four positions (`pad_place`, ROTOR_TURNS_DEG; EXO-733), its rotor side then drawn in
@@ -64,6 +67,7 @@ checker.common.boundary, the one boundary the rules measure.
 import collections
 import math
 
+from . import mount
 from .boundary import mount_pieces, outline_polygon
 from .collision import Prim, Placed, gjk, prims_overlap
 from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
@@ -478,9 +482,16 @@ class Model(object):
         mo = E.get('mount') or {}
         if mo.get('pieces_xy'):
             z0, z1 = min(mo['z']), max(mo['z'])
-            self._add(Part('%s.mount' % name, ia + 1, [
+            role = 'cup' if mount.is_cup(E) else 'mount'     # EXO-965: a second printed body
+            self._add(Part('%s.%s' % (name, role), ia + 1, [
                 Prim('prism', (pc, z0, z1), FA[0], FA[1]) for pc in mount_pieces(mo)],
-                ia, 'mount'))
+                ia, role))
+            boss = mount.register_boss(mo, z1)                # EXO-965: printed over the face
+            if boss is not None:
+                bp = self._add(Part('%s.boss' % name, ia + 1, [Prim(
+                    'prism', (mount.boss_polygon(boss), boss.z0, boss.z1), FA[0], FA[1])],
+                    ia, role))
+                bp.register = True        # the interface the tool engages (rule 2c's probe)
         self.link_parts[id(E)] = self.parts[first:]
 
     def link_module(self, L):

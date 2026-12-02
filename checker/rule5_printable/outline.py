@@ -15,7 +15,10 @@ Points are 2D in the part's own frame, millimetres.
 """
 from ..common.boundary import (boundary_dist, mount_outline_deviation_mm, mount_pieces,
                                outline_deviation_mm, outline_polygon, union_boundary)
+from shapely.geometry import Point
+
 from ..common.geometry2d import point_in_poly, poly_boundary_dist
+from ..common.mount import solid
 
 
 class Outline(object):
@@ -42,15 +45,18 @@ class Outline(object):
 
 class MountBlock(object):
     """An end link's mount block as the model builds it: its convex `pieces`, the `boundary`
-    of their union, and `deviation_mm` of the dumped `outline_xy` from that boundary."""
+    of their union, and `deviation_mm` of the dumped `outline_xy` (and of a declared inner
+    loop, EXO-965) from that boundary. Whether a point is in the block is asked of the union
+    (Shapely, checker.common.mount.solid): a point on the seam of two pieces is in it."""
 
     def __init__(self, mount):
         self.pieces = mount_pieces(mount)
         self.boundary = union_boundary(self.pieces)
+        self.solid = solid(mount)
         self.deviation_mm = mount_outline_deviation_mm(mount)
 
     def contains(self, p):
-        return any(point_in_poly(p, pc) for pc in self.pieces)
+        return self.solid.covers(Point(p[0], p[1]))
 
     def signed_distance(self, p):
         """Distance from p to the block's boundary, negative outside the block; minus

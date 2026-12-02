@@ -8,7 +8,9 @@ interface, where the robot's real gripper bolts on.
                                    tool_interface.py); the flange where the corpus records none
         mount_face                 the plan's end link: planned, placed on the last corpus
                                    joint's rotor by its measured frame, with a mount block
-        mount_attached             the block is one body with the end link's pad
+        mount_attached             the block is one body with the end link's pad; a second body
+                                   (generator v5's cup) seated on the pad and its screws reaching
+                                   their inserts
         mount_clear_of_its_module  the block does not run into the module it turns on
         face_holds_flange          position: the tool face's origin on the top face's plane,
                                    within the face's material (its convex hull: a central opening
@@ -44,7 +46,7 @@ from ..common.flange import (flange_axis, flange_frame, flange_link, flange_norm
                              flange_record_offsets, flange_source)
 from ..common.geometry2d import point_in_poly, poly_area
 from ..common.collision import prims_overlap
-from ..common.material import one_connected_body
+from ..common.material import CONTACT_MIN_MM2, one_connected_body
 from ..common.model import MALFORMED, envelope_hits
 from ..common.transforms import IDENTITY, col, frame_along, mtv, norm, sub
 from ..common.validate import SAME_DIRECTION_TOL_RAD, finite, vector_problem
@@ -244,7 +246,13 @@ def block_problem(mount):
 
 def mount_attached(arm, face, found):
     """The block is one body with the end link's pad (checker.common.material
-    .one_connected_body): every component holding mount material holds the pad too."""
+    .one_connected_body): every component holding mount material holds the pad too. A cup (a
+    second printed body, EXO-965) is held instead: seated on the pad (a shared face of at
+    least material.CONTACT_MIN_MM2) and every screw of its record reaching into its pad insert
+    (checker.common.mount.screw_reach)."""
+    if M.is_cup(face.record):
+        cup_attached(arm, face, found)
+        return
     body = one_connected_body(arm.model, face.record, MOUNT_JOIN_OVERLAP_MM, ('pad', 'mount'))
     found.information['end_link_body'] = {'components': body.components,
                                           'missing': body.missing}
@@ -257,12 +265,35 @@ def mount_attached(arm, face, found):
                    components=len(body.components))
 
 
+def cup_attached(arm, face, found):
+    """A cup on its pad: seated and bolted (mount_attached)."""
+    model, E = arm.model, face.record
+    seat = M.cup_seat_mm2(model, E)
+    cp, _problems = M.cup(E)
+    reach = M.screw_reach(E, cp) if cp else []
+    found.information['cup'] = {'seat_mm2': seat, 'screws': reach}
+    why = []
+    if seat < CONTACT_MIN_MM2:
+        why.append('it shares %.3f mm2 of face with its pad (need %.1f)' % (seat, CONTACT_MIN_MM2))
+    if not reach:
+        why.append('no screw of its record holds it')
+    short = [r for r in reach if r['engage_mm'] is None or r['engage_mm'] <= 0.0]
+    gaps = [-r['engage_mm'] for r in short if r['engage_mm'] is not None]
+    if short:
+        why.append('%d of %d screws do not reach their pad inserts (%s)' % (
+            len(short), len(reach), 'the worst ends %.1f mm above it' % max(gaps) if gaps else
+            'no length, or no insert of its thread'))
+    if why:
+        found.fail('R2c mount not attached to its pad', 'the cup of %s is not held on its pad: %s'
+                   % (E.get('name'), '; '.join(why)), screws=len(short))
+
+
 def mount_clear_of_its_module(arm, face, found):
     """The block does not run into the module it turns on (its stator, actuator, joint stop,
     buttress; overlaps under the collision tolerance are not counted)."""
     model = arm.model
     mount = [p for part in model.link_parts.get(id(face.record), [])
-             if part.role == 'mount' for p in part.prims]
+             if part.role in ('mount', 'cup') for p in part.prims]
     hit = sorted(set(part.name for part in model.module_parts(model.end_attach)
                      for q in part.prims for p in mount
                      if prims_overlap(p, IDENTITY, q, IDENTITY)))
@@ -319,7 +350,8 @@ def face_along_flange(face, flange, found):
 def tool_side_free(arm, flange, found):
     """The tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from the tool face origin
     along its outward normal, from TOOL_PROBE_OFFSET_MM off the face, meets no device part at
-    home. Not run when the outward sense is unknown (stated)."""
+    home, the register boss drawn on the face excepted (the tool engages it; the register is
+    judged as such). Not run when the outward sense is unknown (stated)."""
     if flange.normal is None:
         found.not_covered.append('the tool side of the face: the flange\'s outward sense is '
                                  'unknown')
@@ -328,7 +360,8 @@ def tool_side_free(arm, flange, found):
                          TOOL_PROBE_OFFSET_MM + TOOL_PROBE_MM), frame_along(flange.normal),
                  flange.origin, erode=False)
     home = arm.model.body_T([0.0] * arm.model.n)
-    hits = envelope_hits(arm.model, probe, IDENTITY, skip=set(), Ts=home)
+    boss = set(p for p in arm.model.parts if getattr(p, 'register', False))
+    hits = envelope_hits(arm.model, probe, IDENTITY, skip=boss, Ts=home)
     found.information['tool_side_hits'] = hits
     if hits:
         found.fail('R2c tool side not free', 'the tool side of the mount face is not free: %s '

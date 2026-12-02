@@ -257,7 +257,10 @@ proxies, overlaps under 0.1 mm and contacts shorter than RESOLUTION_MM of travel
 - The verdict reads the value, not the interval.
 - Generator v5's printed material is drawn as the collision model's parts, over the whole range
   (EXO-965, `checker.common.model`): a stator block's buttress on the stator's body, a link
-  block's pad ear on the link's. R4-37.
+  block's pad ear on the link's, a cup (the end link's second body, role `cup`) on the last
+  body, a register boss standing proud of the face round its corner circle (a hex boss's turn
+  is not recorded); recesses, notches, pockets and bores are not cut (the solid is kept, which
+  only lowers coverage). R4-37.
 
 ## Cost
 

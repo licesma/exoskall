@@ -397,8 +397,9 @@ class ScrewRings(unittest.TestCase):
         r = dump_result(gen_v3_end_link_on_panda(), 'franka_panda')
         rings = r.information['parts']['end_A7']['rings']
         self.assertEqual(len([x for x in rings if x['face'] == 'mount face']), 5)
-        self.assertFalse([x for x in r.reasons if x.numbers.get('part') == 'end_A7'],
-                         r.reasons)
+        self.assertEqual([x.code for x in r.reasons if x.numbers.get('part') == 'end_A7'],
+                         ['R5 insert wall too thin'])      # 2.1 mm: under the insert maker's
+                                                           # 3.3 mm for M6 (EXO-965)
         # a hole moved out to the block's edge fails, bounded by the block
         far = [(30.0, 0.5, 4.05)]
         bad = found(dump_result(gen_v3_end_link_on_panda(holes=far), 'franka_panda'), RING,
@@ -912,7 +913,8 @@ class FixRoundExo880(unittest.TestCase):
         from checker.rule5_printable.check import STOP_ROOT_CHORD_MIN_MM
         self.assertEqual(STOP_ROOT_CHORD_MIN_MM, 3.0)
         base = dump_result(stored_dump('kuka_iiwa14', 'round-4'), 'kuka_iiwa14')
-        self.assertEqual(base.verdict, PASS)
+        self.assertEqual(base.codes, ['R5 insert wall too thin'])   # its M6 bores' 2.1 mm walls
+                                                    # (the insert maker's 3.3, EXO-965)
         chords = base.numbers['stop_root_chord_min_mm']
         self.assertAlmostEqual(chords['A2.stator'], 2 * 21.05 * math.sin(math.radians(30.0)),
                                places=6)                           # its own 60 deg block
@@ -1038,8 +1040,102 @@ class Placement(unittest.TestCase):
 
 
 class GenV5Mounts(unittest.TestCase):
-    """Generator v5's stop supports (EXO-916, EXO-965), on real plans
-    (common/tests/fixtures/dumps_gen_v5): R5-60."""
+    """Generator v5's mounts and stop supports (EXO-916, EXO-965), on real plans
+    (common/tests/fixtures/dumps_gen_v5): R5-52 to R5-62."""
+
+    INSERT_SHALLOW, INSERT_THROUGH = 'R5 insert bore too shallow', 'R5 insert bore through its part'
+    INSERT_WALL, SCREW = 'R5 insert wall too thin', 'R5 screw does not hold'
+
+    def test_R5_52_a_bored_mount_is_one_outline_with_its_inner_loop(self):
+        # the 24 ring sectors and the declared outer outline plus the bore's circle: one solid
+        # (it was NOT CHECKED, 16.683 mm apart, the inner loop not read)
+        r = dump_result(stored_dump('ur5e', 'gen-v5'), 'ur5e')
+        self.assertEqual(r.verdict, PASS, [x.text for x in r.reasons])
+        self.assertLess(r.information['parts']['end_A6']['outline_deviation_mm']
+                        ['mount block'], OUTLINE_AGREE_TOL_MM)
+        for edit in (lambda b: b.update(x=1.0), lambda b: b.update(r=15.0),
+                     lambda b: b['inner_xy'].__setitem__(0, [16.5, 0.0])):
+            d = stored_dump('ur5e', 'gen-v5')
+            edit(d['end_link']['mount']['bore'])
+            r = dump_result(d, 'ur5e')
+            self.assertEqual(r.verdict, NOT_CHECKED)
+            self.assertTrue(found(r, OUTLINES, 'end_A6'))
+
+    def test_R5_53_rings_round_every_bore(self):
+        # an insert bore's ring to the inner bore: the bore grown to r 20 leaves 0.95 mm
+        d = stored_dump('ur5e', 'gen-v5')
+        mo = d['end_link']['mount']
+        R = max(math.hypot(*q) for q in mo['outline_xy'])
+        mo.update(bored(R, 20.0))
+        r = dump_result(d, 'ur5e')
+        rings = found(r, RING, 'end_A6')                # to the 24-gon round the bore: its
+        self.assertTrue(rings)                          # corners 0.17 mm past the circle
+        self.assertTrue(0.7 < rings[0].numbers['ring_mm'] < 25.0 - 4.05 - 20.0)
+
+    def test_R5_54_an_insert_bore_as_deep_as_its_insert_inside_its_part(self):
+        d = stored_dump('ur5e', 'gen-v5')               # M6: 12.7 mm long, bored 13.7
+        d['end_link']['mount']['holes'][0]['depth'] = 10.0
+        self.assertTrue(found(dump_result(d, 'ur5e'), self.INSERT_SHALLOW, 'end_A6'))
+        d = stored_dump('ur5e', 'gen-v5')               # face z 16 over the pad's z 0
+        d['end_link']['mount']['holes'][0]['depth'] = 16.5
+        self.assertTrue(found(dump_result(d, 'ur5e'), self.INSERT_THROUGH, 'end_A6'))
+        r = dump_result(stored_dump('unitree_z1', 'gen-v5'), 'unitree_z1')
+        rows = r.information['parts']['end_A6']['insert_bores']
+        self.assertEqual(set(x['thread'] for x in rows), {'M3'})
+        self.assertEqual([x['length_mm'] for x in rows[:1]], [5.7])
+
+    def test_R5_55_an_insert_walled_as_its_maker_asks_and_as_declared(self):
+        d = stored_dump('kuka_iiwa14', 'gen-v5')        # M6 bores: the maker's 3.3 mm wall
+        self.assertEqual(dump_result(d, 'kuka_iiwa14').verdict, PASS)
+        mo = d['end_link']['mount']
+        R = max(math.hypot(*q) for q in mo['outline_xy'])
+        mo.update(bored(R - 0.4, 15.75))                # 2.97 mm to the rim: over 2, under 3.3
+        r = dump_result(d, 'kuka_iiwa14')
+        self.assertEqual([x.code for x in r.reasons], [self.INSERT_WALL])
+        self.assertIn('the insert maker', r.reasons[0].text)
+        d = stored_dump('kuka_iiwa14', 'gen-v5')        # a wall declared thicker than drawn
+        d['end_link']['mount']['holes'][0]['wall'] = 4.0
+        self.assertTrue(found(dump_result(d, 'kuka_iiwa14'), self.INSERT_WALL, 'end_A7'))
+
+    def test_R5_56_a_cup_is_its_own_printed_part(self):
+        # SO-101: the pad and the cup, each judged on its own; the rotor screws are driven
+        # before the cup goes on (their heads free), the cup's own screws end 34.2 mm short
+        r = dump_result(stored_dump('so101', 'gen-v5'), 'so101')
+        self.assertEqual(sorted(r.information['parts']), ['end_A5', 'end_A5.cup', 'link_A12',
+                                                          'link_A23', 'link_A34', 'link_A45'])
+        self.assertEqual(sorted(set(x.code for x in r.reasons)), [self.SCREW])
+        self.assertEqual(len(found(r, self.SCREW, 'end_A5.cup')), 4)
+        self.assertFalse(found(r, HEAD))
+        self.assertEqual(r.information['part_count']['printed_parts'], 6 + 2 * 5)
+
+    def test_R5_57_a_cup_screw_engages_its_insert(self):
+        # ViperX: M3 x 8 from a seat at z 12 end 4.0 mm into the pad's insert (an ISO 4032
+        # M3 nut is 2.4 high); x 6 reaches 2.0, x 14 ends below the bore
+        r = dump_result(stored_dump('vx300s', 'gen-v5'), 'vx300s')
+        self.assertFalse(found(r, self.SCREW))
+        for length, why in ((6.0, 'reaches 2.00 mm'), (14.0, 'below its insert')):
+            d = stored_dump('vx300s', 'gen-v5')
+            for sc in d['end_link']['mount']['second_body']['screws']:
+                sc['length_mm'] = length
+            got = found(dump_result(d, 'vx300s'), self.SCREW, 'end_A6.cup')
+            self.assertEqual(len(got), 4, length)
+            self.assertIn(why, got[0].text)
+
+    def test_R5_58_the_cup_does_not_press_on_a_rotor_head(self):
+        d = stored_dump('vx300s', 'gen-v5')
+        d['end_link']['mount']['second_body']['head_pockets'].pop(0)
+        got = found(dump_result(d, 'vx300s'), HEAD, 'end_A6.cup')
+        self.assertEqual(len(got), 1)
+        self.assertIn('rotor M3 at (11.0, 0.0)', got[0].text)
+
+    def test_R5_59_the_pads_inserts_and_dowel_under_a_cup(self):
+        d = stored_dump('vx300s', 'gen-v5')
+        sb = d['end_link']['mount']['second_body']
+        sb['pad_inserts'][0].update(x=13.0, y=3.0)       # next to the rotor screw at 0 deg
+        sb['screws'][0].update(x=13.0, y=3.0)
+        rings = found(dump_result(d, 'vx300s'), RING, 'end_A6')
+        self.assertTrue(rings)
+        self.assertIn('pad insert', rings[0].text)
 
     def test_R5_60_a_stop_supports_root(self):
         # a buttress or a pad ear is part of the stator or the link, its root the 3 mm wall too
@@ -1054,6 +1150,49 @@ class GenV5Mounts(unittest.TestCase):
         got = found(dump_result(d, 'kuka_iiwa14'), STOP_ROOT, 'end_A7')
         self.assertTrue(got)
         self.assertEqual(got[0].numbers['block'], 'pad ear')
+
+    def test_R5_61_holes_beside_a_register_boss(self):
+        # Z1: the 56 mm boss covers 0.25 mm of each M3 insert bore on 59.5 (the robot's boss
+        # has scallops for them); a 50 mm boss leaves them clear
+        r = dump_result(stored_dump('unitree_z1', 'gen-v5'), 'unitree_z1')
+        rings = found(r, RING, 'end_A6')
+        self.assertTrue(rings)
+        self.assertAlmostEqual(rings[0].numbers['ring_mm'], -0.25, places=2)
+        d = stored_dump('unitree_z1', 'gen-v5')
+        d['end_link']['mount']['register'].update(d=50.0, r=25.0)
+        self.assertFalse(found(dump_result(d, 'unitree_z1'), RING, 'end_A6'))
+
+    def test_R5_62_holes_in_a_recess_pocket(self):
+        # Gen3: the four M5 open in the floor of the 71.05 recess pocket (no bound); one moved
+        # across its edge has none
+        d = stored_dump('kinova_gen3', 'gen-v5')
+        self.assertEqual(dump_result(d, 'kinova_gen3').verdict, PASS)
+        h = d['end_link']['mount']['holes'][0]
+        k = 35.525 / math.hypot(h['x'], h['y'])
+        h.update(x=h['x'] * k, y=h['y'] * k)
+        rings = found(dump_result(d, 'kinova_gen3'), RING, 'end_A7')
+        self.assertTrue(rings)
+        self.assertIn('register pocket', rings[0].text)
+
+
+def bored(R, rb, n=24):
+    """A mount block bored through (generator v5's bore: n ring sectors, its outer outline and
+    its bore record)."""
+    pieces = []
+    for k in range(n):
+        a0, a1 = 2.0 * math.pi * k / n, 2.0 * math.pi * (k + 1) / n
+        rr = rb / math.cos((a1 - a0) / 2.0)
+        pieces.append([[R * math.cos(a0 + (a1 - a0) * i / 3.0),
+                        R * math.sin(a0 + (a1 - a0) * i / 3.0)] for i in range(4)] +
+                      [[rr * math.cos(a1), rr * math.sin(a1)],
+                       [rr * math.cos(a0), rr * math.sin(a0)]])
+    return {'pieces_xy': pieces,
+            'outline_xy': [[R * math.cos(math.radians(a)), R * math.sin(math.radians(a))]
+                           for a in range(0, 360, 5)],
+            'bore': {'x': 0.0, 'y': 0.0, 'r': rb, 'inner_xy': [
+                [rb * math.cos(2.0 * math.pi * k / 72.0), rb * math.sin(2.0 * math.pi * k / 72.0)]
+                for k in range(72)]}}
+
 
 class Information(unittest.TestCase):
 

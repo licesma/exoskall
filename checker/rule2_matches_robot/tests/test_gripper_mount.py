@@ -707,6 +707,8 @@ class ToolInterface(unittest.TestCase):
         d = gen_v5_dump('unitree_z1')
         r = checked(d)
         self.assertNotIn(REGISTER, codes(r))
+        self.assertNotIn(NOT_FREE, codes(r))           # the tool engages it
+        self.assertTrue(any(p.name.endswith('.boss') for p in arm_of(d).model.parts))
         for edit, why in ((dict(d=50.0, r=25.0), '50.000 mm'), (dict(depth=6.0), 'stands 6'),
                           (dict(shape='hex'), 'is hex'), (dict(x=1.0), 'off the tool')):
             d = gen_v5_dump('unitree_z1')
@@ -757,6 +759,20 @@ class ToolInterface(unittest.TestCase):
         r = checked(d)
         self.assertEqual(codes(r), ['R2c hole shallower than the robot\'s',
                                     'R2c pin hole shallower than the robot\'s'])
+
+    def test_R2_67_a_cup_is_held_by_its_screws(self):
+        # SO-101's cup is 68 mm tall: its M3 x 30 screws end 34.2 mm above the pad's inserts
+        r = checked(gen_v5_dump('so101'))
+        self.assertIn('R2c mount not attached to its pad', codes(r))
+        self.assertIn('4 of 4 screws do not reach', texts(r, 'R2c mount not attached to its '
+                                                         'pad')[0])
+        self.assertNotIn('R2c mount not attached to its pad',
+                         codes(checked(gen_v5_dump('vx300s'))))
+        d = gen_v5_dump('vx300s')                       # ViperX's cup lifted off its pad
+        d['end_link']['mount']['z'][0] = 9.0
+        d['end_link']['mount']['second_body']['z'][0] = 9.0
+        self.assertIn('shares 0.000 mm2', texts(checked(d), 'R2c mount not attached to its '
+                                                           'pad')[0])
 
     def test_R2_68_blank_gen_v4_faces_now_fail(self):
         # owner (EXO-965): a blank face where the corpus records holes fails; the stored

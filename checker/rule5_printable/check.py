@@ -27,8 +27,11 @@ from ..common.results import FAIL, NOT_CHECKED, PASS, RuleResult
 from . import reasons as why
 from .bends import bend_measures
 from .information import report
-from .parts import Poses, printed_parts
-from .rings import counterbore_walls, insert_rings, mount_face_rings, rotor_pad_rings
+from ..common import mount
+from ..common.fasteners import NUT_HEIGHT_MM
+from .parts import CUP, Poses, printed_parts
+from .rings import (counterbore_walls, insert_bore_rows, insert_rings, mount_face_rings,
+                    pad_face_rings, rotor_pad_rings)
 from .screw_heads import covered_heads
 from .stop_roots import link_roots, printed_stators, stator_roots
 from .web import plate_webs
@@ -100,11 +103,20 @@ REASONS = {
     'R5 stop root chord under 3.0': 'a stop block\'s root (the link stop on its pad, the '
         'joint stop on its stator; the pad ear or buttress carrying its overhang) is narrower '
         'than STOP_ROOT_CHORD_MIN_MM',
+    'R5 insert bore too shallow': 'a heat-set insert bore is shallower than its insert is long '
+        '(common.fasteners.INSERTS)',
+    'R5 insert bore through its part': 'a heat-set insert bore is deeper than the part\'s '
+        'material under it: it breaks through',
+    'R5 insert wall too thin': 'a heat-set insert bore has less material round it than its '
+        'insert\'s maker asks (common.fasteners.INSERTS), RING_MIN_MM, or its record declares',
+    'R5 screw does not hold': 'a cup\'s screw reaches into its pad insert less than an ISO 4032 '
+        'nut is high (common.fasteners.NUT_HEIGHT_MM), or ends below the insert\'s bore',
 }
 
 # ---- numbers this rule reports, each by part name (README "Numbers") ----
 NUMBERS = ('web_min_mm', 'ring_min_mm', 'counterbore_wall_min_mm', 'section_min_side_mm',
-           'bend_r_min_mm', 'bend_wall_min_mm', 'screws_covered', 'stop_root_chord_min_mm')
+           'bend_r_min_mm', 'bend_wall_min_mm', 'screws_covered', 'stop_root_chord_min_mm',
+           'insert_wall_min_mm', 'cup_screw_engage_min_mm')
 
 # ---- what a PASS does not cover (README "What a PASS does not cover") ----
 NOT_COVERED = (
@@ -165,14 +177,15 @@ def judge(part, poses):
     if part.unreadable:
         return [Finding(unchecked=[why.not_on_modules(part)])]
     found = [outlines(part), section(part), bends(part),
-             stop_root(part.name, link_roots(part.record))]
+             stop_root(part.name, link_roots(part.record) if part.piece != CUP else [])]
     if part.not_placed:
         return found + [Finding(unchecked=[why.not_on_modules(part)])]
     if any(f.unchecked for f in found):
         return found
     faces = part.plate.faces(part.model, part.record, FOOTPRINT_STEP_MM, FLUSH_TOL_MM) \
         if part.plate is not None else []
-    return found + [web(part, faces), screw_rings(part, faces), screw_heads(part, poses)]
+    return found + [web(part, faces), screw_rings(part, faces), insert_bores(part),
+                    screw_heads(part, poses), cup_screws(part)]
 
 
 class Finding(object):
@@ -260,21 +273,74 @@ def web(part, faces):
 
 def screw_rings(part, faces):
     """At least RING_MIN_MM of flat material from every screw hole's edge (the plate's inserts
-    on both faces, the rotor pad's holes on both faces, the tool's flange holes and pin), and
-    at least COUNTERBORE_WALL_MIN_MM round every rotor counterbore."""
+    on both faces, the rotor pad's holes on both faces, the tool's flange holes and pin, a cup's
+    pad inserts, dowel and screw counterbores), and at least COUNTERBORE_WALL_MIN_MM round every
+    rotor counterbore."""
     rings = (insert_rings(part, faces) + rotor_pad_rings(part, FOOTPRINT_STEP_MM, FLUSH_TOL_MM)
-             + mount_face_rings(part))
+             + mount_face_rings(part) + pad_face_rings(part))
     walls = counterbore_walls(part)
-    worst = min(rings, key=lambda r: r['ring_mm'])
-    thinnest = min(walls, key=lambda r: r['ring_mm'])
-    bad = [r for r in rings if under(r['ring_mm'], RING_MIN_MM)]
-    thin = [r for r in walls if under(r['ring_mm'], COUNTERBORE_WALL_MIN_MM)]
-    reasons = ([why.ring_under(part, worst, len(bad), len(rings), RING_MIN_MM)] if bad else [])
-    reasons += ([why.counterbore_wall_under(part, thinnest, len(thin), COUNTERBORE_WALL_MIN_MM)]
-                if thin else [])
-    return Finding({'ring_min_mm': worst['ring_mm'],
-                    'counterbore_wall_min_mm': thinnest['ring_mm']}, reasons,
-                   detail={'rings': rings, 'counterbore_walls': walls})
+    reasons, numbers = [], {}
+    if rings:
+        worst = min(rings, key=lambda r: r['ring_mm'])
+        bad = [r for r in rings if under(r['ring_mm'], RING_MIN_MM)]
+        numbers['ring_min_mm'] = worst['ring_mm']
+        if bad:
+            reasons.append(why.ring_under(part, worst, len(bad), len(rings), RING_MIN_MM))
+    if walls:
+        thinnest = min(walls, key=lambda r: r['ring_mm'])
+        thin = [r for r in walls if under(r['ring_mm'], COUNTERBORE_WALL_MIN_MM)]
+        numbers['counterbore_wall_min_mm'] = thinnest['ring_mm']
+        if thin:
+            reasons.append(why.counterbore_wall_under(part, thinnest, len(thin),
+                                                      COUNTERBORE_WALL_MIN_MM))
+    return Finding(numbers, reasons, detail={'rings': rings, 'counterbore_walls': walls})
+
+
+def insert_bores(part):
+    """Every heat-set insert bore of the part (a mount hole of an insert's bore,
+    checker.common.fasteners.thread_of_bore, and a cup's pad inserts): as deep as its insert is
+    long, inside the part's material to its bottom, and walled at least as the insert's maker
+    asks, RING_MIN_MM and as its own record declares (rings.insert_bores)."""
+    rows = insert_bore_rows(part, RING_MIN_MM)
+    if not rows:
+        return Finding()
+    shallow = [r for r in rows if r['depth_mm'] is not None and
+               under(r['depth_mm'], r['length_mm'])]
+    through = [r for r in rows if r['depth_mm'] is not None and r['material_mm'] is not None
+               and r['depth_mm'] > r['material_mm'] + MEAS_TOL_MM]
+    thin = [r for r in rows if r['wall_mm'] is not None and under(r['wall_mm'], r['wall_need_mm'])]
+    reasons = [why.insert_too_shallow(part, r) for r in shallow[:1]]
+    reasons += [why.insert_through(part, r) for r in through[:1]]
+    reasons += [why.insert_wall_thin(part, r, len(thin)) for r in
+                sorted(thin, key=lambda r: r['wall_mm'] - r['wall_need_mm'])[:1]]
+    return Finding({'insert_wall_min_mm': min([r['wall_mm'] for r in rows
+                                               if r['wall_mm'] is not None] or [None])},
+                   reasons, detail={'insert_bores': rows,
+                                    'insert_depth_not_given': sum(1 for r in rows
+                                                                  if r['depth_mm'] is None)})
+
+
+def cup_screws(part):
+    """A cup (an end link's second body): each of its screws reaches into its pad insert at
+    least as far as an ISO 4032 nut is high (checker.common.fasteners.NUT_HEIGHT_MM) and ends
+    before the bottom of the insert's bore; a pocket of the cup clears every rotor screw head
+    under it (else the cup presses on the head)."""
+    if part.piece != CUP or part.cup is None:
+        return Finding()
+    rows = mount.screw_reach(part.record, part.cup)
+    reasons = []
+    for r in rows:
+        need = NUT_HEIGHT_MM.get(r['thread'])
+        if r['engage_mm'] is None or need is None or under(r['engage_mm'], need) or r['bottoms']:
+            reasons.append(why.screw_does_not_hold(part, r, need))
+    for hx, hy in mount.rotor_heads():
+        if not mount.pocket_clears(part.cup, hx, hy):
+            reasons.append(why.head_covered(part, {
+                'screw': 'rotor M3 at (%.1f, %.1f)' % (hx, hy), 'under': [part.name],
+                'own_body': [part.name], 'freed': {}}))
+    return Finding({'cup_screw_engage_min_mm': min([r['engage_mm'] for r in rows
+                                                    if r['engage_mm'] is not None] or [None])},
+                   reasons, detail={'cup_screws': rows})
 
 
 def screw_heads(part, poses):

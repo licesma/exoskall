@@ -105,7 +105,10 @@ step 1, 2 or 5 has said why.
     (`R1 end link refused`); sits on the last corpus joint's rotor
     (`R1 link not between consecutive modules`); is one body with pad, stop and mount (d); does
     not run into the module it turns on, the pairs meant to touch excepted
-    (`R1 link runs into its own module`).
+    (`R1 link runs into its own module`). A mount printed as a second body (generator v5's
+    cup, `checker.common.mount`, EXO-965): the end link is one body without it, the cup one
+    body of its own (`R1 link not one connected body`) standing on its pad over a shared face
+    of at least CONTACT_MIN_MM2 (`R1 second body not seated`).
 
 Generator v5's stop supports (EXO-965): a block standing out past the stator's r 27 is carried
 by its module record's `buttress`, past its pad's radius by the stop block's `pad_ear` (both
@@ -159,6 +162,7 @@ Shared (checker.common), on which rule 1's verdict depends:
 | proxies | straights in 40 mm boxes, arcs in 3 deg, stops in 10 deg sectors, pads in 15 deg, outlines simplified to 0.05 mm; GJK undecided after 80 steps counts as touching | approximations of the solids; no sampling anywhere in rule 1 |
 | ARC_AGREE_MM, ARC_DEGENERATE_MM | 1e-6 mm, 1e-9 | an arc is drawn from its three points unless its declared c, r agree |
 | supports (EXO-965) | a buttress and a pad ear drawn from their records, SUPPORT_AGREE_MM 1e-6 mm on the numbers they repeat | an overhang carried by nothing, a support off its part or narrower than its block, a lane that is not the block's radius fail step 5; no stored or gen-v4 plan has an overhang (their blocks end at r 27 and the pad's r 26) |
+| second body (EXO-965) | a cup judged as its own body, seated by a shared face of 1 mm2 | generator v5 SO-101 and ViperX pass; lifted 1 mm a cup fails |
 
 ## Failure reasons
 
@@ -170,7 +174,7 @@ The codes are the keys of `REASONS` in `check.py`; `scorer3.CODE_MAP` maps them 
 `R1 link refused`, `R1 link not between consecutive modules`, `R1 link missing`,
 `R1 extra link`, `R1 centre line broken`, `R1 sharp corner`, `R1 section not the one swept`,
 `R1 link not one connected body`, `R1 plate not seated`, `R1 link runs into its own module`,
-`R1 end link refused`. NOT_CHECKED_CODES are the two NOT CHECKED ones. Every reason carries its
+`R1 end link refused`, `R1 second body not seated` (EXO-965). NOT_CHECKED_CODES are the two NOT CHECKED ones. Every reason carries its
 numbers (measured value, tolerance) and, for a link, `record` (its index in the dump's link
 list, END_RECORD for the end link).
 

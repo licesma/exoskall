@@ -142,7 +142,7 @@ class Piece(object):
         self.role, self.prim, self.core, self.grown = role, prim, core, grown
 
 
-def printed_pieces(model, record, overlap_mm):
+def printed_pieces(model, record, overlap_mm, roles=PRINTED_ROLES):
     """The printed material of a planned link or end link AFTER the cuts the model makes (pad
     round its bore and under its chord, ribbon from where it leaves the bore, plate less the
     actuator opening), as Pieces, from the model's own parts. Not modelled: the actuator
@@ -150,7 +150,7 @@ def printed_pieces(model, record, overlap_mm):
     e = overlap_mm / 2.0
     out = []
     for part in model.link_parts.get(id(record), []):
-        if part.role not in PRINTED_ROLES:
+        if part.role not in roles:
             continue
         if part.role == 'ribbon':
             cores = [None if b is None else Prim('box', b[2], b[1], b[0], erode=False)
@@ -277,23 +277,25 @@ def required_interfaces(record):
         need.append('link_stop')
         if isinstance(record['stop_block'], dict) and record['stop_block'].get('pad_ear'):
             need.append('pad_ear')
-    if record.get('mount'):
-        need.append('mount')
+    if record.get('mount') and (record['mount'] or {}).get('kind') != 'cup':
+        need.append('mount')              # a cup is a second body (checker.common.mount)
     return tuple(need)
 
 
-def one_connected_body(model, record, overlap_mm, interfaces=None):
+def one_connected_body(model, record, overlap_mm, interfaces=None, roles=PRINTED_ROLES):
     """Is this printed part ONE connected body that contains these interfaces? Measured on the
     material left after the cuts (`printed_pieces`), every printed piece counted (a piece far
     from the rest is a second body, whatever the labels say), joins as `pieces_join` (shared
     material of at least overlap_mm between roles: each rule passes its own constant; stacked
     faces; touching pieces of one role). `interfaces` defaults to `required_interfaces`.
     Returns BodyReport(one_body, components: [[roles in one body, sorted]], missing:
-    [interfaces with no material left], pieces: {role: number of convex pieces}).
+    [interfaces with no material left], pieces: {role: number of convex pieces}). `roles` are
+    the printed roles of the body (an end link's second body, its cup, is judged as the body of
+    role 'cup' alone, EXO-965).
     New in the checker (EXO-653; Codex EXO-645: a plate cut away entirely, a ribbon 1,000 mm
     off and a stop 500 mm off all passed, a straight split into 100 records failed)."""
     need = tuple(interfaces) if interfaces is not None else required_interfaces(record)
-    pieces = printed_pieces(model, record, overlap_mm)
+    pieces = printed_pieces(model, record, overlap_mm, roles)
     counts = {}
     for p in pieces:
         counts[p.role] = counts.get(p.role, 0) + 1

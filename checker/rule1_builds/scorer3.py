@@ -16,6 +16,7 @@ CODE_MAP = {
     'R1 plate not seated': ONE_BODY_S3,
     'R1 link runs into its own module': ONE_BODY_S3,
     'R1 part dimensions differ from the doc': ONE_BODY_S3,
+    'R1 second body not seated': ONE_BODY_S3,
 }
 
 

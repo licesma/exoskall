@@ -32,6 +32,7 @@ class Part(object):
         self.name, self.body, self.prims = name, body, prims
         self.joint, self.role = joint, role
         self.sym_axis = None      # module index whose axis this part is round (turning it there
+        self.register = False     # an end link's register boss: the tool engages it (EXO-965)
         for p in prims:           # changes nothing), else None
             p.part = self
         if prims:

@@ -279,7 +279,12 @@ def boundary_dist(p, segments):
 
 def mount_outline_deviation_mm(mo, step=OUTLINE_STEP_MM):
     """The largest distance, both ways, between the mount's `outline_xy` and the boundary of
-    the union of its pieces (the solid the model builds); None without both."""
+    the union of its pieces (the solid the model builds); None without both. A block that
+    declares an inner loop (generator v5's bore, EXO-965) is measured with it, on Shapely
+    (checker.common.mount.outline_deviation_mm)."""
+    from . import mount                       # mount imports this module
+    if mount.inner_loops(mo):
+        return mount.outline_deviation_mm(mo)
     poly = _points((mo or {}).get('outline_xy') or [])
     bound = union_boundary(mount_pieces(mo))
     if not poly or len(poly) < 3 or not bound:

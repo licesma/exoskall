@@ -26,10 +26,14 @@ sector's edges and read up to 0.001 mm long), the opening as the face's projecte
 """
 import math
 
+from ..common import mount
+from ..common import fasteners
 from ..common.geometry2d import point_in_poly, seg_dist
 from ..common.module import DOC_BORE_R, DOC_MODULE
 from ..common.proxies import face_point
+from ..common.validate import finite
 from .footprint import distance_to, ribbon_slices
+from .parts import CUP, PAD
 
 INSERTS = DOC_MODULE['inserts']
 ROTOR = DOC_MODULE['rotor_holes']
@@ -99,7 +103,10 @@ def ribbon_leaving_pad(part, step_mm, flush_mm):
 
 def rotor_pad_rings(part, step_mm, flush_mm):
     """The four rotor holes' rings, from the hole's edge, on the pad's outer face and its
-    rotor side."""
+    rotor side (none on a cup: it has no pad; on the pad under a cup the cup is not yet there
+    when they are driven, its pockets are judged by the cup)."""
+    if part.piece == CUP:
+        return []
     hr = ROTOR['hole_r']
     rising = ribbon_leaving_pad(part, step_mm, flush_mm)
     stop = part.record.get('stop_block')
@@ -123,6 +130,8 @@ def rotor_pad_rings(part, step_mm, flush_mm):
 def counterbore_walls(part):
     """The wall round each rotor screw's counterbore: to the pad's edge, the centre bore and
     the other counterbores."""
+    if part.piece == CUP:
+        return []
     cr = ROTOR['cbore_r']
     out = []
     for a, c in rotor_holes():
@@ -136,30 +145,142 @@ def counterbore_walls(part):
 
 
 def mount_face_features(part):
-    """[(name, centre, radius)] of the tool's flange holes and dowel pin on the end link's
-    mount face (gen-v3 `mount.holes`, `mount.pin`); [] without them."""
-    mount = (part.record.get('mount') or {}) if part.is_end_link else {}
-    feats = [('flange hole', (float(h['x']), float(h['y'])), float(h['r']))
-             for h in mount.get('holes') or []]
-    if mount.get('pin'):
-        p = mount['pin']
-        feats.append(('dowel pin', (float(p['x']), float(p['y'])), float(p['r'])))
+    """[(name, centre, radius, record)] of the features on the end link's mount face: the tool's
+    flange holes (`mount.holes`), the plain locating holes (`mount.pin_holes`) and the dowel pin
+    hole (`mount.pin`); on a cup, its own screws' counterbores where they open in its face
+    (EXO-965). [] for a link, and for the pad under a cup (its face is not the tool's)."""
+    if not part.is_end_link or part.piece == PAD:
+        return []
+    mo = part.record.get('mount') or {}
+    feats = [('flange hole', (float(h['x']), float(h['y'])), float(h['r']), h)
+             for h in mo.get('holes') or [] if h.get('axis', 'normal') == 'normal']
+    feats += [('locating hole', (float(h['x']), float(h['y'])), float(h['r']), h)
+              for h in mo.get('pin_holes') or []]
+    if mo.get('pin'):
+        p = mo['pin']
+        feats.append(('dowel pin', (float(p['x']), float(p['y'])), float(p['r']), p))
+    if part.piece == CUP and part.cup is not None:
+        face = max(float(v) for v in mo['z'])
+        feats += [('cup screw counterbore', (s.x, s.y), s.cbore_r, None)
+                  for s in part.cup.screws if s.seat_z < face]
     return feats
 
 
+def _cut_bound(c, r, centre, radius, what):
+    """A pocket cut round `centre` (a recess the face's record declares): a feature wholly
+    inside it opens into its floor (no bound), one outside keeps its distance to it, one across
+    its edge has none (negative)."""
+    d = math.hypot(c[0] - centre[0], c[1] - centre[1])
+    if d + r <= radius:
+        return None
+    return (what, d - radius - r) if d - r >= radius else (what, -min(d + r - radius,
+                                                                      radius - d + r))
+
+
 def mount_face_rings(part):
-    """Each flange hole's and the pin's ring on the mount face: to the block's boundary (the
-    union of its pieces; a feature outside every piece is held by nothing) and to every other
-    feature."""
+    """Each feature's ring on the mount face (`mount_face_features`): to the block's boundary
+    (the union of its pieces; a feature outside every piece is held by nothing), to every other
+    feature, to a recess pocket the face's record cuts (`_cut_bound`) and, where a register boss
+    stands on the face (checker.common.mount.register_boss), into the boss (a feature it covers
+    in part has none)."""
     feats = mount_face_features(part)
+    mo = part.record.get('mount') or {}
+    face = max(float(v) for v in mo['z']) if feats else None
+    reg = mo.get('register') if isinstance(mo.get('register'), dict) else {}
+    pocket = None
+    if reg.get('kind') == 'recess' and part.mount is not None and part.mount.pieces:
+        v = [finite(reg.get(k)) for k in ('x', 'y', 'r')]
+        if None not in v and mount.hole_at(mount.solid(mo), v[0], v[1]) is None:
+            pocket = v
+    boss = mount.register_boss(mo, face) if feats else None
     out = []
-    for k, (name, c, r) in enumerate(feats):
+    for k, (name, c, r, _rec) in enumerate(feats):
         held = part.mount is not None and part.mount.pieces
         bounds = [('mount block', part.mount.signed_distance(c) - r) if held else
                   ('no mount block to hold it', -r)]
         bounds += [('%s at %.0f deg' % (n2, math.degrees(math.atan2(c2[1], c2[0]))),
                     math.hypot(c[0] - c2[0], c[1] - c2[1]) - r - r2)
-                   for k2, (n2, c2, r2) in enumerate(feats) if k2 != k]
+                   for k2, (n2, c2, r2, _r2) in enumerate(feats) if k2 != k]
+        if pocket:
+            b = _cut_bound(c, r, pocket[:2], pocket[2], 'register pocket')
+            if b:
+                bounds.append(b)
+        if boss is not None:
+            over = boss.r_out + r - math.hypot(c[0] - boss.x, c[1] - boss.y)
+            if over > 0.0:
+                bounds.append(('register boss over it', -over))
         out.append(ring('%s %.0f deg' % (name, math.degrees(math.atan2(c[1], c[0]))),
                         'mount face', bounds))
     return out
+
+
+def pad_face_features(part):
+    """[(name, centre, radius, record)] on the outer face of the pad under a cup (EXO-965): the
+    cup's pad inserts and its dowel hole."""
+    if part.piece != PAD or part.cup is None:
+        return []
+    feats = [('pad insert', (i.x, i.y), i.bore_r, i) for i in part.cup.inserts]
+    if part.cup.dowel:
+        x, y, d, _depth = part.cup.dowel
+        feats.append(('cup dowel', (x, y), d / 2.0, None))
+    return feats
+
+
+def pad_face_rings(part):
+    """Each pad insert's and the dowel's ring on the pad's outer face under a cup: to the pad's
+    edge, the centre bore, every rotor counterbore and every other such feature."""
+    feats = pad_face_features(part)
+    out = []
+    for k, (name, c, r, _rec) in enumerate(feats):
+        bounds = [('pad edge', part.pad_edge_distance(c) - r),
+                  ('centre bore', math.hypot(c[0], c[1]) - DOC_BORE_R - r)]
+        bounds += [('rotor counterbore at %.0f deg' % a,
+                    math.hypot(c[0] - h[0], c[1] - h[1]) - ROTOR['cbore_r'] - r)
+                   for a, h in rotor_holes()]
+        bounds += [('%s at (%.1f, %.1f)' % (n2, c2[0], c2[1]),
+                    math.hypot(c[0] - c2[0], c[1] - c2[1]) - r - r2)
+                   for k2, (n2, c2, r2, _r2) in enumerate(feats) if k2 != k]
+        out.append(ring('%s at (%.1f, %.1f)' % (name, c[0], c[1]), 'pad outer face', bounds))
+    return out
+
+
+def insert_bore_rows(part, ring_min):
+    """One row per heat-set insert bore of the part: a mount face hole whose drilled diameter
+    is an insert's bore (common.fasteners.thread_of_bore: read by its size, never its label),
+    a pad insert under a cup; each {'bore', 'thread', 'depth_mm' (as the record declares it,
+    None when it gives none), 'length_mm' (the insert's), 'material_mm' (the part's material
+    under the face there: the mount block and, for a one-piece mount over the pad's ring, the
+    pad), 'wall_mm' (its ring), 'wall_need_mm' (the most of ring_min, the insert maker's least
+    wall and the record's declared wall)}."""
+    rows = []
+    mo = (part.record.get('mount') or {}) if part.is_end_link else {}
+    feats = [(f, g) for f, g in zip(mount_face_features(part), mount_face_rings(part))
+             if f[0] == 'flange hole']
+    feats += [(f, g) for f, g in zip(pad_face_features(part), pad_face_rings(part))
+              if f[0] == 'pad insert']
+    pad = part.record.get('pad') or {}
+    pz = sorted(float(v) for v in pad.get('z') or [0.0, 0.0])
+    pr = float(pad.get('r') or 0.0)
+    for (name, c, r, rec), g in feats:
+        if name == 'pad insert':
+            thread, depth, top, bottom = rec.thread, rec.depth, pz[1], pz[0]
+            declared = None
+        else:
+            thread = fasteners.thread_of_bore(2.0 * r)
+            if thread is None:
+                continue
+            depth, declared = finite(rec.get('depth')), finite(rec.get('wall'))
+            top = max(float(v) for v in mo['z'])
+            bottom = min(float(v) for v in mo['z'])
+            d = math.hypot(c[0], c[1])
+            if part.piece is None and d - r >= DOC_BORE_R and d + r <= pr:
+                bottom = pz[0]                  # a one-piece mount: the pad under it too
+        ins = fasteners.insert_of(thread)
+        if ins is None:
+            continue
+        rows.append({'bore': '%s at (%.1f, %.1f)' % (name, c[0], c[1]), 'thread': thread,
+                     'depth_mm': depth, 'length_mm': ins.length_mm,
+                     'material_mm': top - bottom, 'wall_mm': g['ring_mm'],
+                     'wall_need_mm': max(ring_min, ins.wall_mm, declared or 0.0),
+                     'declared_wall_mm': declared})
+    return rows

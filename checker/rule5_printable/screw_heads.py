@@ -15,6 +15,12 @@ the link's own ribbon, plate, stop and mount count only above the pad face (what
 after the cut); its own insert screws are bought parts and count over the whole head. An
 insert head may touch only the plate it holds and its own insert heads.
 
+An end link printed in two bodies (generator v5's cup, EXO-965) is assembled in stages: its
+rotor screws are driven before the cup goes on, so the cup is not over them then (`later`);
+the cup's own screws are driven from its face, through counterbores cut down to their seats
+(the cup counts only above its face); the cup's pockets over the rotor heads are judged with
+the cup (check.cup_screws).
+
 A head covered by a part of its OWN rigid body (the device body it turns with) can never be
 fitted: a failure. A head covered by a part of ANOTHER body at the reference pose is assembled
 with the joints between the two turned: it fails only when no sampled angle of those joints
@@ -30,12 +36,13 @@ from ..common.collision import Prim
 from ..common.model import envelope_parts
 from ..common.module import DOC_MODULE, DOC_PAD_FACE_Z, M3_HEAD_H, M3_HEAD_R
 from ..common.transforms import xf
-from .parts import pose
+from .parts import CUP, pose
 
 ROTOR = DOC_MODULE['rotor_holes']
 INSERTS = DOC_MODULE['inserts']
 OWN_SEATS = ('pad', 'top', 'rotor_heads')                # a rotor head sits in these
-OWN_CUT = ('ribbon', 'plate', 'link_stop', 'mount')      # printed, cut by the counterbore
+OWN_CUT = ('ribbon', 'plate', 'link_stop', 'mount', 'pad_ear', 'cup')   # printed, cut by the
+                                                         # counterbore
 
 
 class Screw(object):
@@ -59,8 +66,16 @@ def _on_circle(frame, radius, deg):
 
 
 def screws(part, flush_mm):
-    """The part's four rotor M3 screws and, for a link, its three insert M3 screws."""
+    """The part's four rotor M3 screws and, for a link, its three insert M3 screws; a cup's
+    own screws, driven from its face onto their seats (EXO-965)."""
     seat = ROTOR['seat_z']
+    if part.piece == CUP:
+        if part.cup is None:
+            return []
+        face = part.cup.z[1]
+        return [Screw('cup %s at (%.1f, %.1f)' % (s.thread, s.x, s.y), 'cup', part.pad_frame,
+                      xf(part.pad_frame, (s.x, s.y, 0.0)), (s.seat_z, s.seat_z + M3_HEAD_H),
+                      face, 1) for s in part.cup.screws]
     out = [Screw('rotor M3 %.0f deg' % a, 'rotor', part.pad_frame,
                  _on_circle(part.pad_frame, ROTOR['radius'], a), (seat, seat + M3_HEAD_H),
                  DOC_PAD_FACE_Z, 1) for a in ROTOR['angles_deg']]
@@ -85,7 +100,7 @@ def solids_on(part, screw, radius, transforms, flush_mm):
                               exclude=part.proxies_of('plate', 'insert_heads'))
     cut = part.proxies_of(*OWN_CUT)
     hits = envelope_parts(model, screw.cylinder(radius, z0, z1), T, transforms,
-                          exclude=part.proxies_of(*OWN_SEATS) + cut)
+                          exclude=part.proxies_of(*OWN_SEATS) + cut + part.later)
     above = screw.face_z + flush_mm
     if above < z1:
         hits += envelope_parts(model, screw.cylinder(radius, above, z1), T, transforms,
@@ -132,7 +147,7 @@ def clearance_contacts(part, poses, flush_mm, insert_clear_mm):
     counterbore (r 3.1) or the clearance asked round an insert head, but not on the head."""
     out = []
     for screw in screws(part, flush_mm):
-        r = ROTOR['cbore_r'] if screw.kind == 'rotor' else M3_HEAD_R + insert_clear_mm
+        r = ROTOR['cbore_r'] if screw.kind in ('rotor', 'cup') else M3_HEAD_R + insert_clear_mm
         head = set(id(q) for q in solids_on(part, screw, M3_HEAD_R, poses.reference, flush_mm))
         near = [q.name for q in solids_on(part, screw, r, poses.reference, flush_mm)
                 if id(q) not in head]
@@ -147,9 +162,9 @@ def blocked_driver_paths(part, poses, radius_mm, length_mm, flush_mm):
     `length_mm` from the face it is driven from) meets a solid."""
     out = []
     for screw in screws(part, flush_mm):
-        if screw.kind == 'rotor':
+        if screw.kind in ('rotor', 'cup'):
             path = screw.cylinder(radius_mm, screw.head_z[1], screw.face_z + length_mm)
-            exclude = part.proxies_of(*OWN_SEATS)
+            exclude = part.proxies_of(*OWN_SEATS) + part.proxies_of('cup') + part.later
         else:
             path = screw.cylinder(radius_mm, screw.face_z - length_mm, screw.head_z[0])
             exclude = part.proxies_of('plate', 'insert_heads')

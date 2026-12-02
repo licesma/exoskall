@@ -121,8 +121,11 @@ most nearly along the last joint axis, turned from the previous joint out to the
   `checker.common.boundary.mount_pieces`). `end_mount`, `mount_link` and the mount's
   `face_frame` are claims: recorded (the face frame's distance from T), never judged;
 - the block is one body with the end link's pad (`checker.common.material.one_connected_body`
-  with MOUNT_JOIN_OVERLAP_MM: every component holding mount material holds the pad); the
-  block does not enter the stator, actuator, joint stop or buttress of the module it turns on;
+  with MOUNT_JOIN_OVERLAP_MM: every component holding mount material holds the pad); a cup
+  (generator v5's second body, `checker.common.mount`) is held instead: it shares a face of at
+  least 1 mm2 with its pad and every screw of its record reaches into its pad insert
+  (`mount.screw_reach`); the block does not enter the stator, actuator, joint stop or buttress
+  of the module it turns on;
 - position: T's origin lies on the top face's plane (z = max of `mount.z` in the module frame)
   within FLANGE_ON_FACE_TOL_MM, either side, and within the face's material (the convex hull of
   its pieces: a central opening is allowed);
@@ -131,7 +134,8 @@ most nearly along the last joint axis, turned from the previous joint out to the
   outward normal; at a flange whose outward sense cannot be read, the line is still judged and
   the sense is NOT CHECKED;
 - tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from T along its outward normal,
-  starting TOOL_PROBE_OFFSET_MM off the face, meets no device part at home;
+  starting TOOL_PROBE_OFFSET_MM off the face, meets no device part at home (the register boss
+  drawn on the face excepted: the tool engages it);
 - the interface, where the corpus records one, each part judged when its confidence is high or
   medium (CONFIDENT; low or null, or a record of unknowns as Jaco2's, is `R2c tool interface
   part not known`, NOT CHECKED for that part, never a pass), at T's frame mapped into the
@@ -261,7 +265,7 @@ counted under.
   axial_mm, need_mm), `R2b stop has no contact angle`.
 - 2c: `R2c no end link`, `R2c end link refused`, `R2c end link malformed`,
   `R2c end link not on the last rotor`, `R2c no mount block`,
-  `R2c mount not attached to its pad` (components),
+  `R2c mount not attached to its pad` (components; a cup: screws),
   `R2c mount runs into its module` (parts), `R2c flange off the mount face` (off_mm, tol_mm),
   `R2c flange outside the mount face` (off_axis_mm),
   `R2c mount face not along the flange` (angle_deg, tol_deg),
@@ -302,8 +306,8 @@ face's centre).
   beyond the previous joint, the corpus `flange_from_tip` against the URDF, the tool face
   (link, kind, origin, normal, its distance from the flange origin, the planner's face_frame
   claim off it), the face in the module frame and off the axis, the face height, the mount's
-  kind and number of pieces, the end link's body components, the tool probe's hits, the
-  planner's claims.
+  kind and number of pieces, the end link's body components (a cup: its seat and screws), the
+  tool probe's hits, the planner's claims.
 
 ## Not checked (what a PASS does not cover)
 
@@ -327,8 +331,8 @@ flange_link, tool_interface, and to keep them consistent flange_pattern,
 flange_bolt_circle_mm, flange_bolt_count, flange_thread, flange_pin_direction), `arm.dump`
 (module, modules' joint and axis_sign, end_link; end_mount as a claim). Shared code:
 checker.common.stops (rows, stop_carrier), flange (flange_frame, flange_axis, flange_normal,
-flange_record_offsets), material (one_connected_body), mount (solid, kind, register_boss,
-reach_mm, hole_at, hex_deviation_mm),
+flange_record_offsets), material (one_connected_body, CONTACT_MIN_MM2), mount (solid, kind,
+register_boss, cup, cup_seat_mm2, screw_reach, reach_mm, hole_at, hex_deviation_mm),
 fasteners (INSERTS), boundary (mount_pieces, union_boundary, outline_polygon), validate
 (frame_problem, finite), model (envelope_hits), collision (Prim, prims_overlap), module
 (module_differences), joint_ranges, sampling, urdf (joint_motion). Nothing from another rule.

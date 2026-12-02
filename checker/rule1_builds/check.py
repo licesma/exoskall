@@ -14,7 +14,8 @@ steps in this order (README.md, "Exact definition"); each finding is a named rea
    9. links_on_consecutive_modules every planned link measured onto two consecutive joints
   10. one_link_per_joint_pair      every pair of consecutive arm joints joined exactly once
   11. each_link_one_body           each placed link passes the sub-checks a to g below
-  12. planned_end_link_valid       an end link the version plans: placed, one body, clear
+  12. planned_end_link_valid       an end link the version plans: placed, one body, clear;
+                                   a second body (a cup) one body, seated on its pad
 
 Steps 9 to 12 measure the plan's geometry (checker.common.model, the checker's own module
 dimensions) and run only when there is a model; without one, step 1, 2 or 5 has said why.
@@ -28,7 +29,8 @@ import collections
 
 from ..common.dump import end_link
 from ..common.model import INVALID_FRAME, MALFORMED, NO_FRAME_A, UNPLACED
-from ..common.material import join_width_mm, one_connected_body
+from ..common import mount
+from ..common.material import CONTACT_MIN_MM2, join_width_mm, one_connected_body
 from ..common.module import MODULE_MATCH_TOL, module_differences
 from ..common.results import FAIL, NOT_CHECKED, PASS, Reason, RuleResult
 from ..common.ribbon import path_turns_deg
@@ -89,6 +91,8 @@ REASONS = {
     'R1 link runs into its own module': 'f. a link runs into the module it lands on; g. a link '
         '(or the end link) into the module it turns on, the pairs meant to touch excepted',
     'R1 end link refused': 'the version plans an end link and refused it',
+    'R1 second body not seated': 'the end link\'s second printed body (generator v5\'s cup) '
+        'shares less than material.CONTACT_MIN_MM2 of face with its pad',
 }
 NOT_CHECKED_CODES = ('R1 URDF not verified', 'R1 run record missing')
 
@@ -492,13 +496,36 @@ def planned_end_link_valid(arm):
                        {'record': END_RECORD, 'placement': state,
                         'pad_module': None if model.end_attach is None
                         else model.end_attach + 1})]
-    out = [one_body(model, E, END_RECORD)]
+    out = [one_body(model, E, END_RECORD)] + second_body(model, E)
     hits = link_body.own_module_hits(E, model, last)
     if hits:
         out.append(Reason('R1 link runs into its own module', '%s: %s' % (E.get('name'), '; '.join(
             '%s runs into %s, the module it turns on' % h for h in hits)),
             {'record': END_RECORD, 'hits': ['%s x %s' % h for h in hits]}))
     return [r for r in out if r is not None]
+
+
+def second_body(model, E):
+    """An end link printed in two bodies (generator v5's cup, checker.common.mount): the cup
+    is one connected body of its own and stands on its pad (a shared face of at least
+    material.CONTACT_MIN_MM2). Its record against what it draws is step 5's
+    (checker.common.mount.cup_problems); its screws are rule 5's."""
+    if not mount.is_cup(E):
+        return []
+    out = []
+    body = one_connected_body(model, E, CONNECT_OVERLAP_MM, ('cup',), ('cup',))
+    if not body.one_body:
+        out.append(Reason('R1 link not one connected body', '%s: its cup is not one connected '
+                          'body (%s)' % (E.get('name'), '%d bodies' % len(body.components)
+                                         if body.components else 'no material'),
+                          {'record': END_RECORD, 'bodies': len(body.components)}))
+    seat = mount.cup_seat_mm2(model, E)
+    if seat < CONTACT_MIN_MM2:
+        out.append(Reason('R1 second body not seated', '%s: its cup shares %.3f mm2 of face with '
+                          'its pad (need %.1f): it stands on nothing' % (E.get('name'), seat,
+                                                                         CONTACT_MIN_MM2),
+                          {'record': END_RECORD, 'seat_mm2': seat, 'need_mm2': CONTACT_MIN_MM2}))
+    return out
 
 
 # ---- the result ----

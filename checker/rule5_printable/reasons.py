@@ -91,3 +91,44 @@ def head_covered(part, cover):
                      'at every sampled angle of the joints between'),
                   {'part': part.name, 'screw': cover['screw'], 'under': cover['under'],
                    'never_free_of': stuck})
+
+
+def insert_too_shallow(part, row):
+    return Reason('R5 insert bore too shallow', '%s: its %s insert bore %s is %.2f mm deep, the '
+                  'insert %.1f mm long' % (part.name, row['thread'], row['bore'], row['depth_mm'],
+                                           row['length_mm']),
+                  {'part': part.name, 'depth_mm': row['depth_mm'],
+                   'need_mm': row['length_mm']})
+
+
+def insert_through(part, row):
+    return Reason('R5 insert bore through its part', '%s: its %s insert bore %s is %.2f mm deep '
+                  'in %.2f mm of material: it breaks through' % (
+                      part.name, row['thread'], row['bore'], row['depth_mm'],
+                      row['material_mm']),
+                  {'part': part.name, 'depth_mm': row['depth_mm'],
+                   'material_mm': row['material_mm']})
+
+
+def insert_wall_thin(part, row, n):
+    return Reason('R5 insert wall too thin', '%s: %d insert bores walled thinner than asked: '
+                  'the worst, %s (%s), %.3f mm (need %.2f: the insert maker\'s, the 2 mm rule '
+                  'and its record\'s %s)' % (part.name, n, row['bore'], row['thread'],
+                                             row['wall_mm'], row['wall_need_mm'],
+                                             row['declared_wall_mm']),
+                  {'part': part.name, 'wall_mm': row['wall_mm'], 'need_mm': row['wall_need_mm'],
+                   'bores': n})
+
+
+def screw_does_not_hold(part, row, need):
+    if row['engage_mm'] is None:
+        what = 'has no length or no insert of its thread under it'
+    elif row['bottoms']:
+        what = 'ends at z %.2f, below its insert\'s bore' % row['tip_z']
+    else:
+        what = ('reaches %.2f mm into its insert (need %.1f, an ISO 4032 nut\'s height)'
+                % (row['engage_mm'], need) if row['engage_mm'] > 0.0 else
+                'ends %.2f mm above its pad insert' % -row['engage_mm'])
+    return Reason('R5 screw does not hold', '%s: its %s x %s screw at (%.1f, %.1f) %s' % (
+        part.name, row['thread'], row['length_mm'], row['x'], row['y'], what),
+        {'part': part.name, 'engage_mm': row['engage_mm'], 'need_mm': need})

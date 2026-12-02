@@ -35,7 +35,10 @@ check(arm)            no model: NOT CHECKED (R5 no plan); no planned part: NOT C
     -- the part placed on its modules, its outlines agreeing (else NOT CHECKED) --
     web(part)         3 mm round the actuator opening, both plate faces
     screw_rings(part) 2 mm round every screw hole; 1 mm round every counterbore
+    insert_bores(part) every heat-set insert bore as deep as its insert, inside its part,
+                      walled as its maker asks (EXO-965)
     screw_heads(part) no solid on a screw head that cannot be moved off it
+    cup_screws(part)  a cup's screws engage their pad inserts; its pockets clear the rotor heads
   every module's printed stator (stop_roots.printed_stators): stop_root on its joint stop and
   its buttress
   information: bed fit, mass, part count, head clearances, driver paths (information.py)
@@ -166,6 +169,11 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | The stators are printed parts (`stop_roots.printed_stators`), judged on their joint stop's root only | stored stators carry the documented or their own blocks (chords 5.5 to 21.05 mm) | EXO-880 |
 | Stop root chord at the inner radius, 3.0 mm, both blocks | a block under about 8.6 deg at r 20 fails: no gen-v0 to gen-v3 plan; gen-v4 UR5e (A3, A5, A6), ViperX and WidowX (A1), whose 5 deg blocks are 1.80 mm (link) and 1.84 mm (stator) | EXO-845, EXO-889, owner via EXO-880 |
 | A stop's supports are parts of their stator or link (EXO-965): the buttress and the pad ear drawn by the model, each with a root chord 2 r_in sin(arc / 2) held to the same 3.0 mm | they collide and cover heads like any solid; generator v5's (r 27 and 26, arcs of 7.25 to 65.5 deg) pass; a 5 deg one fails | EXO-916 2 |
+| A mount bored through is one outline with its inner loop (`checker.common.mount`): `outline_xy` plus the bore's circle against the union of its pieces, a hole of the union a polygon circumscribing the declared circle | generator v5's bored mounts are measured (they were NOT CHECKED, 16.683 mm apart); a bore record moved 1 mm or 0.75 mm smaller is NOT CHECKED | EXO-965 |
+| In the block is asked of the union of its pieces (Shapely) | a hole on the seam of two pieces is in material (a ring of -11 mm before) | EXO-965 |
+| Rings round every bore: a mount face's holes to the block (its bore included), each other, a recess pocket its record cuts (a hole inside it opens into its floor) and a register boss over them; a cup's screw counterbores; a pad's cup inserts and dowel to its edge, centre bore, rotor counterbores | Z1's M3 bores 0.25 mm under its 56 mm boss fail; Gen3's M5 in the floor of its 71 mm pocket pass | EXO-965 |
+| Insert bores read by their drilled size (common.fasteners.thread_of_bore), never their label: depth at least the insert's length (CNC Kitchen standard inserts), within the part's material under the face (a one-piece mount over the pad's ring: the pad too; a cup: its own), the ring at least the most of RING_MIN_MM, the insert maker's least wall and the record's declared wall | generator v5's bores pass; a gen-v3 or gen-v4 hole without a depth is judged on its wall only (stated) | EXO-965 |
+| A cup is a second printed part (`<end link>.cup`), judged on its own; the pad's rotor screws are judged before it goes on (it is not over them then), its own screws from its face through their counterbores; each reaches into its pad insert at least an ISO 4032 nut's height (M3 2.4 mm) and ends before the bore's bottom; a pocket of the cup clears every rotor head under it | SO-101's 68 mm cup's M3 x 30 end 34.2 mm short: FAIL; ViperX's M3 x 8 engage 4.0 mm: pass | EXO-916 4, EXO-965 |
 
 ## Reasons
 
@@ -173,7 +181,9 @@ The keys of `REASONS` in `check.py`; one reason per part for its web, its rings 
 with the count under), its counterbore walls, its section; one per bad bend and per stuck head:
 `R5 web under 3.0`, `R5 screw ring under 2.0`, `R5 counterbore wall under 1.0`,
 `R5 section side under 3.0`, `R5 bend radius`, `R5 plate or wall on a screw head`,
-`R5 stop root chord under 3.0` (failures; one per part or stator whose block's root is under);
+`R5 stop root chord under 3.0` (failures; one per part or stator whose block's root is under),
+`R5 insert bore too shallow`, `R5 insert bore through its part`, `R5 insert wall too thin`
+(one per part, the worst), `R5 screw does not hold` (one per cup screw; EXO-965);
 `R5 no plan`, `R5 no printed part`, `R5 URDF not verified`, `R5 part not on its modules`,
 `R5 outlines disagree` (NOT CHECKED). The codes keep scorer-3's threshold values in their
 names (parity; rename at the switch-over, Fable EXO-694).
@@ -183,7 +193,8 @@ names (parity; rename at the switch-over, Fable EXO-694).
 By part name: `web_min_mm` (links), `ring_min_mm`, `counterbore_wall_min_mm`,
 `section_min_side_mm` (parts with a ribbon), `bend_r_min_mm`, `bend_wall_min_mm` (parts with an
 arc), `screws_covered` (heads that fail), `stop_root_chord_min_mm` (parts with a stop block and
-every stator, by `<module>.stator`; the narrowest of a block's and its support's roots).
+every stator, by `<module>.stator`; the narrowest of a block's and its support's roots),
+`insert_wall_min_mm` (parts with insert bores), `cup_screw_engage_min_mm` (a cup).
 
 ## Information only (never the verdict)
 

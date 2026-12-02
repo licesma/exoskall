@@ -1,6 +1,8 @@
 """The printed parts a plan emits, as rule 5 measures them, and the poses screws are judged at.
 
-Every planned link and the end link is one `PrintedPart`, placed by MEASURED geometry
+Every planned link and the end link is one `PrintedPart` (an end link whose mount is a cup,
+generator v5's second body, is two: its pad and its cup, each judged on its own, EXO-965),
+placed by MEASURED geometry
 (checker.common.model: a pad on the module whose frame its frame_a coincides with, a plate
 under the module whose origin and axis its plate frame coincides with). A record without
 frame_a, or with one on no module, is not placed: no label ever places a part (Codex EXO-651:
@@ -15,6 +17,7 @@ choice; a module beyond the corpus joints, or a joint the URDF lacks, stays at 0
 """
 import math
 
+from ..common import mount
 from ..common.joint_ranges import sweep_interval
 from ..common.model import MALFORMED
 from ..common.sampling import grid
@@ -25,19 +28,30 @@ FACES = (('free', min), ('mating', max))   # a plate's two faces: the free face 
                                             # screw heads sit on it) and the mating face
 
 
+PAD, CUP = 'pad', 'cup'      # the two printed bodies of an end link printed in two (EXO-965)
+
+
 class PrintedPart(object):
     """One printed part: `name` (unique on the card), `record` (its dump record),
-    `is_end_link`, `placement` (how the model placed its pad), `pad_frame` and `body` (the
-    rotor it is on and the device body it turns with), `proxies` (its parts in the proxy
-    model), `plate` (a `Plate` once placed; None for the end link), its descriptions
-    (`plate_outline`, `pad_outline`, `mount`), `section_mm` (its ribbon's sides, thinner
-    first), `not_placed` (why the checks that need its placement cannot run, else None) and
-    `unreadable` (its record cannot be read at all)."""
+    `is_end_link`, `piece` (None for a part printed whole; PAD or CUP for the two bodies of an
+    end link whose mount is a cup, checker.common.mount), `placement` (how the model placed its
+    pad), `pad_frame` and `body` (the rotor it is on and the device body it turns with),
+    `proxies` (its parts in the proxy model), `later` (the proxies of the parts assembled
+    after this one's screws are driven: the cup over the pad's rotor screws), `cup` (the
+    end link's second body record, checker.common.mount.Cup, or None), `plate` (a `Plate`
+    once placed; None for the end link), its descriptions (`plate_outline`, `pad_outline`,
+    `mount`), `section_mm` (its ribbon's sides, thinner first), `not_placed` (why the checks
+    that need its placement cannot run, else None) and `unreadable` (its record cannot be read
+    at all)."""
 
-    def __init__(self, model, record, name, is_end_link):
+    def __init__(self, model, record, name, is_end_link, piece=None):
         self.model, self.record, self.name, self.is_end_link = model, record, name, is_end_link
+        self.piece = piece
         self.placement = model.placement_of(record)
-        self.proxies = model.link_parts.get(id(record), [])
+        every = model.link_parts.get(id(record), [])
+        self.proxies = [p for p in every if (p.role == 'cup') == (piece == CUP)]
+        self.later = [p for p in every if p.role == 'cup'] if piece == PAD else []
+        self.cup = mount.cup(record)[0] if piece is not None else None
         self.pad_frame = self.body = self.plate = None
         self.plate_outline = self.pad_outline = self.mount = None
         self.section_mm = None
@@ -71,15 +85,16 @@ class PrintedPart(object):
         record = self.record
         pad = record['pad']
         float(pad['r'])
-        self.pad_outline = Outline(pad) if pad.get('outline_xy') or pad.get('outline') \
-            else None
+        self.pad_outline = Outline(pad) if (pad.get('outline_xy') or pad.get('outline')) \
+            and self.piece != CUP else None
         if self.is_end_link:
-            self.mount = MountBlock(record.get('mount') or {})
+            if self.piece != PAD:
+                self.mount = MountBlock(record.get('mount') or {})
         else:
             self.plate_outline = Outline(record['plate'])
             if self.plate_outline.polygon is None:
                 raise ValueError('the plate has no outline')
-        if record.get('centre_line'):
+        if record.get('centre_line') and not self.is_end_link:
             self.section_mm = tuple(sorted((float(record['section']['width']),
                                             float(record['section']['thickness']))))
 
@@ -148,7 +163,11 @@ def printed_parts(model):
         if name in seen:
             name = '%s#%d' % (name, k)
         seen.add(name)
-        out.append(PrintedPart(model, record, name, is_end_link))
+        if is_end_link and mount.is_cup(record):       # two printed bodies (EXO-965)
+            out.append(PrintedPart(model, record, name, True, PAD))
+            out.append(PrintedPart(model, record, name + '.cup', True, CUP))
+        else:
+            out.append(PrintedPart(model, record, name, is_end_link))
     return out
 
 

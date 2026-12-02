@@ -84,7 +84,8 @@ REASONS = {
         'rotor or on another joint\'s',
     'R2c no mount block': 'the end link has no mount block of solid pieces',
     'R2c mount not attached to its pad': 'the mount block is not one body with the end link\'s '
-        'pad (an air gap, a piece apart)',
+        'pad (an air gap, a piece apart); a cup (a second body) not seated on the pad or a screw '
+        'of it not reaching its pad insert',
     'R2c mount runs into its module': 'the mount block enters the stator, actuator, joint '
         'stop or buttress of the module it turns on',
     'R2c flange off the mount face': 'the robot\'s tool face origin (the corpus tool_interface '

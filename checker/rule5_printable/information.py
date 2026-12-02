@@ -144,7 +144,7 @@ def link_volume_mm3(part):
 def end_link_volume_mm3(part):
     """The end link's printed volume, solid: pad, fused top, stop block, mount block."""
     E = part.record
-    v = _rotor_side_mm3(E)
+    v = _rotor_side_mm3(E) if part.piece != 'cup' else 0.0     # a cup: its own body (EXO-965)
     mount = E.get('mount') or {}
     if part.mount is not None and part.mount.pieces:
         v += sum(abs(poly_area(pc)) for pc in part.mount.pieces) * (
@@ -183,9 +183,11 @@ def part_count(parts, n_modules):
     M3 screws (four on each rotor pad, three under each plate)."""
     links = sum(1 for p in parts if not p.is_end_link)
     ends = sum(1 for p in parts if p.is_end_link)
+    cups = [p for p in parts if p.piece == 'cup']
     return {'printed_parts': links + ends + 2 * n_modules, 'links': links, 'end_links': ends,
             'module_parts': 2 * n_modules,
-            'm3_screws': 4 * (links + ends) + 3 * links}
+            'm3_screws': 4 * (links + ends - len(cups)) + 3 * links + sum(
+                len(p.cup.screws) for p in cups if p.cup is not None)}
 
 
 def report(found, poses, beds, footprint_step_deg, turn_step_deg, g_per_cm3, driver_r_mm,

@@ -1,23 +1,45 @@
-"""The end link's mount, read once for every rule: its kind, its solid and the register boss
-its record draws (EXO-965; generator v5's mounts, EXO-916 4). Plane geometry on Shapely, in the
-frame the end link is drawn in (its module frame turned to its rotor position,
-checker.common.model.Model.record_frame), millimetres.
+"""The end link's mount, read once for every rule: its kind, its solid, its declared outline with
+its inner loop, the register boss it draws and its second body (EXO-965; generator v5's mounts,
+EXO-916 4). Plane geometry on Shapely, in the frame the end link is drawn in (its module frame
+turned to its rotor position, checker.common.model.Model.record_frame), millimetres.
 
-  * `kind(mo)`: 'bore', 'channels' or 'cup' (generator v5), KIND_BLOCK for a dump that states
-    none (gen-v2 to gen-v4);
+Generator v5 builds the robot's tool interface in one of three kinds (`mount.kind`):
+  * 'bore': one printed body, a tube on the pad whose bore is the register recess carried down
+    to the pad (the rotor screws are driven down it): `pieces_xy` are convex ring sectors, the
+    declared `outline_xy` is the outer loop only and `bore` {x, y, r, inner_xy} the inner one;
+  * 'channels': one printed body with channels over the rotor screws (gen-v3 and gen-v4's);
+  * 'cup': two printed bodies: the end link's pad, then a printed cup (`pieces_xy`, the mount's
+    z range) bolted on after the rotor screws by `second_body` {R, z, screws [{x, y, thread,
+    through_r, cbore_r, seat_z, length_mm}], pad_inserts [{x, y, thread, bore_r, depth}],
+    head_pockets [{x, y, r, z}], dowel {x, y, d, depth_each}, assembly [stages, in order]}.
+A dump without `kind` (gen-v2 to gen-v4) is one printed block: KIND_BLOCK.
+
+What is read, and checked against what is drawn (a plan never passes by declaring what it does
+not draw):
   * `solid(mo)`: the union of the convex pieces, the solid the model collides with;
-  * `reach_mm`, `hole_at`: how far the block reaches round a point, the hole it leaves there;
+  * `inner_loops(mo)`: the declared inner loops, the bore's circle (its x, y, r; its inner_xy
+    must lie on that circle); `outline_deviation_mm(mo)` measures both descriptions of the
+    block (`outline_xy` with the inner loops against the solid's boundary): the outer loops by
+    their Hausdorff distance, every hole of the solid against a declared circle as a polygon
+    circumscribing it (each hole edge tangent to the circle within its distance, no hole vertex
+    inside it), a hole or a circle without the other as infinite;
   * `register_boss(mo)`: a register boss the plan says stands proud of the face (the record's
-    shape, x, y, d, depth), its footprint `boss_polygon`; `hex_deviation_mm` how far an outline
-    is from a hexagon of a size.
+    shape, x, y, d, depth), drawn by the model as printed material over the face;
+  * `cup(E)`: the second body, its record checked against the drawn cup and the end link's pad
+    (`cup_problems`): its radius and z range the pieces', every screw over a pad insert of its
+    thread with its seat in the cup, every insert and the dowel in the pad's material (a pocket
+    over every rotor screw head, `pocket_clears`, is rule 5's: the cup on a screw head).
 """
 import collections
 import math
 
 import shapely
-from shapely.geometry import Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 
-from .boundary import mount_pieces
+from .boundary import _points, mount_pieces
+from .fasteners import insert_of
+from .material import stacked_contact
+from .module import DOC_BORE_R, DOC_MODULE, M3_HEAD_H, M3_HEAD_R
 from .validate import finite
 
 KIND_BORE, KIND_CHANNELS, KIND_CUP = 'bore', 'channels', 'cup'
@@ -32,12 +54,21 @@ GRID_MM = 1e-9                # the pieces are united on this grid: two pieces d
 PROUD = 'proud of the face'   # a register boss's `stands`: printed over the face
 
 Boss = collections.namedtuple('Boss', 'shape x y d r_out z0 z1')
+CupScrew = collections.namedtuple('CupScrew', 'x y thread through_r cbore_r seat_z length_mm')
+PadInsert = collections.namedtuple('PadInsert', 'x y thread bore_r depth')
+Pocket = collections.namedtuple('Pocket', 'x y r z0 z1')
+Cup = collections.namedtuple('Cup', 'R z screws inserts pockets dowel assembly')
 
 
 def kind(mo):
     """The mount's kind (KINDS), KIND_BLOCK for a dump that states none, else the text given."""
     k = (mo or {}).get('kind') if isinstance(mo, dict) else None
     return KIND_BLOCK if k is None else k
+
+
+def is_cup(E):
+    """Is the end link's mount a second printed body (kind 'cup')?"""
+    return isinstance(E, dict) and kind(E.get('mount')) == KIND_CUP
 
 
 def solid(mo):
@@ -48,9 +79,67 @@ def solid(mo):
     return shapely.union_all(polys, grid_size=GRID_MM) if polys else Polygon()
 
 
+def bore_circle(mo):
+    """(x, y, r) of the mount's declared bore (finite numbers, r > 0), else None."""
+    b = (mo or {}).get('bore') if isinstance(mo, dict) else None
+    if not isinstance(b, dict):
+        return None
+    v = [finite(b.get(k)) for k in ('x', 'y', 'r')]
+    return None if None in v or v[2] <= 0.0 else tuple(v)
+
+
+def inner_loops(mo):
+    """The declared inner loops of the block: the bore's circle [(x, y, r)] ([] without one)."""
+    c = bore_circle(mo)
+    return [c] if c else []
+
+
 def _polygons(geom):
     return list(geom.geoms) if geom.geom_type == 'MultiPolygon' else \
         [geom] if geom.geom_type == 'Polygon' and not geom.is_empty else []
+
+
+def _hole_off_circle(ring, c):
+    """How far a hole of the solid is from being a polygon circumscribing the circle c = (x, y,
+    r): the largest distance of an edge's nearest point from the circle, and of a vertex inside
+    it."""
+    x, y, r = c
+    centre = Point(x, y)
+    pts = list(ring.coords)
+    worst = 0.0
+    for a, b in zip(pts, pts[1:]):
+        worst = max(worst, abs(LineString([a, b]).distance(centre) - r))
+    for p in pts:
+        worst = max(worst, r - math.hypot(p[0] - x, p[1] - y))
+    return worst
+
+
+def outline_deviation_mm(mo):
+    """The largest disagreement between the block's two descriptions when it declares an inner
+    loop: `outline_xy` (outer) and the bore against the solid's boundary (module docstring);
+    None without `outline_xy` or pieces."""
+    outer = _points((mo or {}).get('outline_xy') or [])
+    body = solid(mo)
+    polys = _polygons(body)
+    if not outer or len(outer) < 3 or not polys:
+        return None
+    declared = Polygon(outer)
+    worst = 0.0 if len(polys) == 1 else float('inf')
+    worst = max(worst, shapely.hausdorff_distance(polys[0].exterior, declared.exterior,
+                                                  densify=DENSIFY))
+    loops = inner_loops(mo)
+    holes = [h for p in polys for h in p.interiors]
+    for c in loops:
+        inside = [h for h in holes if Polygon(h).contains(Point(c[0], c[1]))]
+        worst = max(worst, _hole_off_circle(inside[0], c) if inside else float('inf'))
+    if len(holes) != len(loops):
+        worst = float('inf')
+    b = (mo or {}).get('bore') or {}
+    ring = _points(b.get('inner_xy') or []) if loops else None
+    if loops and ring:
+        x, y, r = loops[0]
+        worst = max([worst] + [abs(math.hypot(p[0] - x, p[1] - y) - r) for p in ring])
+    return worst
 
 
 def reach_mm(geom, x, y):
@@ -108,3 +197,161 @@ def boss_polygon(boss, sides=72):
     R = boss.r_out / math.cos(math.pi / sides)
     return [(boss.x + R * math.cos(2.0 * math.pi * k / sides),
              boss.y + R * math.sin(2.0 * math.pi * k / sides)) for k in range(sides)]
+
+
+# ------------------------------------------------------------------------------ the cup
+
+def _num(rec, k):
+    return finite(rec.get(k)) if isinstance(rec, dict) else None
+
+
+def cup(E):
+    """(Cup, [problems]) of the end link's second body (kind 'cup'), or (None, [problems])
+    when its record cannot be read; (None, []) for any other kind."""
+    if not is_cup(E):
+        return None, []
+    mo = E.get('mount') or {}
+    sb = mo.get('second_body')
+    if not isinstance(sb, dict):
+        return None, ['the mount is a cup and the dump gives no second_body record']
+    R = finite(sb.get('R'))
+    z = sb.get('z')
+    z = [finite(v) for v in z] if isinstance(z, (list, tuple)) and len(z) == 2 else None
+    out = []
+    screws, inserts, pockets = [], [], []
+    for s in sb.get('screws') or []:
+        v = [_num(s, k) for k in ('x', 'y', 'through_r', 'cbore_r', 'seat_z')]
+        if None in v:
+            out.append('a cup screw is not finite numbers (%r)' % (s,))
+            continue
+        screws.append(CupScrew(v[0], v[1], s.get('thread'), v[2], v[3], v[4],
+                               _num(s, 'length_mm')))
+    for s in sb.get('pad_inserts') or []:
+        v = [_num(s, k) for k in ('x', 'y', 'bore_r', 'depth')]
+        if None in v:
+            out.append('a pad insert is not finite numbers (%r)' % (s,))
+            continue
+        inserts.append(PadInsert(v[0], v[1], s.get('thread'), v[2], v[3]))
+    for s in sb.get('head_pockets') or []:
+        v = [_num(s, k) for k in ('x', 'y', 'r')]
+        pz = s.get('z') if isinstance(s, dict) else None
+        pz = [finite(w) for w in pz] if isinstance(pz, (list, tuple)) and len(pz) == 2 else None
+        if None in v or not pz or None in pz:
+            out.append('a head pocket is not finite numbers (%r)' % (s,))
+            continue
+        pockets.append(Pocket(v[0], v[1], v[2], min(pz), max(pz)))
+    dw = sb.get('dowel')
+    dowel = None
+    if isinstance(dw, dict):
+        v = [_num(dw, k) for k in ('x', 'y', 'd', 'depth_each')]
+        dowel = None if None in v else tuple(v)
+        if dowel is None:
+            out.append('its dowel is not finite numbers (%r)' % (dw,))
+    stages = sb.get('assembly')
+    stages = [s for s in stages if isinstance(s, str) and s.strip()] \
+        if isinstance(stages, list) else []
+    if R is None or not z or None in z:
+        out.append('its R or z is not finite numbers')
+        return None, out
+    return Cup(R, sorted(z), screws, inserts, pockets, dowel, stages), out
+
+
+def rotor_heads():
+    """[(x, y)] of the four rotor M3 heads under an end link's pad face (its own frame)."""
+    rh = DOC_MODULE['rotor_holes']
+    return [(rh['radius'] * math.cos(math.radians(a)), rh['radius'] * math.sin(math.radians(a)))
+            for a in rh['angles_deg']]
+
+
+def pocket_clears(cp, hx, hy):
+    """Does a head pocket of the cup clear the rotor screw head at (hx, hy): the head's circle
+    inside the pocket's, the pocket open from the cup's floor to over the head's top?"""
+    head_top = DOC_MODULE['rotor_holes']['seat_z'] + M3_HEAD_H
+    return any(math.hypot(p.x - hx, p.y - hy) + M3_HEAD_R <= p.r and p.z1 >= head_top and
+               p.z0 <= cp.z[0] + RECORD_AGREE_MM for p in cp.pockets)
+
+
+def cup_problems(E, cp):
+    """Where the cup's record disagrees with what is drawn: the cup's pieces and z, the end
+    link's pad (its radius and z), the rotor screws under it (module docstring). [] when it
+    agrees."""
+    mo = E.get('mount') or {}
+    out = []
+    body = solid(mo)
+    polys = _polygons(body)
+    if not polys:
+        return ['the cup has no pieces']
+    radii = [math.hypot(px, py) for px, py in polys[0].exterior.coords]
+    if len(polys) != 1 or max(abs(r - cp.R) for r in radii) > RECORD_AGREE_MM:
+        out.append('its R %.6g mm is not the drawn cup (%d piece groups, r %.4g to %.4g)'
+                   % (cp.R, len(polys), min(radii), max(radii)))
+    mz = sorted(float(v) for v in mo.get('z') or [])
+    if not mz or max(abs(a - b) for a, b in zip(mz, cp.z)) > RECORD_AGREE_MM:
+        out.append('its z %r is not the mount\'s z %r' % (cp.z, mz))
+    pad = E.get('pad') or {}
+    pr = finite(pad.get('r'))
+    pz = sorted(finite(v) or 0.0 for v in pad.get('z') or [0.0, 0.0])
+    if not cp.assembly:
+        out.append('it gives no assembly stages')
+    if not cp.screws:
+        out.append('it gives no screws: nothing holds the cup on its pad')
+    by_place = dict(((round(i.x, 6), round(i.y, 6)), i) for i in cp.inserts)
+    for s in cp.screws:
+        ins = by_place.get((round(s.x, 6), round(s.y, 6)))
+        if ins is None:
+            out.append('the screw at (%.2f, %.2f) has no pad insert under it' % (s.x, s.y))
+        elif ins.thread != s.thread:
+            out.append('the screw at (%.2f, %.2f) is %s, its insert %s'
+                       % (s.x, s.y, s.thread, ins.thread))
+        if not body.buffer(-s.through_r).contains(Point(s.x, s.y)):
+            out.append('the screw at (%.2f, %.2f) is not through the cup\'s material'
+                       % (s.x, s.y))
+        if not cp.z[0] < s.seat_z <= cp.z[1]:
+            out.append('the screw at (%.2f, %.2f) seats at z %.2f, outside the cup'
+                       % (s.x, s.y, s.seat_z))
+    for i in cp.inserts:
+        r = math.hypot(i.x, i.y)
+        if pr is None or r + i.bore_r > pr or r - i.bore_r < DOC_BORE_R or \
+                i.depth > pz[1] - pz[0]:
+            out.append('the pad insert at (%.2f, %.2f) is not in the pad\'s material'
+                       % (i.x, i.y))
+    if cp.dowel:
+        x, y, d, _dep = cp.dowel
+        r = math.hypot(x, y)
+        if pr is None or r + d / 2.0 > pr or not body.buffer(-d / 2.0).contains(Point(x, y)):
+            out.append('the dowel at (%.2f, %.2f) is not in both parts\' material' % (x, y))
+    return out
+
+
+def cup_seat_mm2(model, E):
+    """The face the cup shares with its end link's pad (mm2), both as the model builds them
+    (checker.common.material.stacked_contact on the 'cup' and 'pad' parts)."""
+    parts = model.link_parts.get(id(E), [])
+    cup_prims = [p for part in parts if part.role == 'cup' for p in part.prims]
+    pad_prims = [p for part in parts if part.role == 'pad' for p in part.prims]
+    if not cup_prims or not pad_prims:
+        return 0.0
+    return stacked_contact(cup_prims, pad_prims)[1]
+
+
+def screw_reach(E, cp):
+    """How each cup screw meets its pad insert: [{'x', 'y', 'thread', 'tip_z' (the screw's end,
+    its head on its seat), 'engage_mm' (how far it runs into the insert, pressed flush with the
+    pad's top over its length, common.fasteners; negative: it ends that far above the pad;
+    None: no length or no insert of its thread), 'bottoms' (it would end below its bore)}]."""
+    pad_top = max(finite(v) or 0.0 for v in (E.get('pad') or {}).get('z') or [0.0])
+    by_place = dict(((round(i.x, 6), round(i.y, 6)), i) for i in cp.inserts)
+    out = []
+    for s in cp.screws:
+        ins = by_place.get((round(s.x, 6), round(s.y, 6)))
+        spec = insert_of(s.thread)
+        row = {'x': s.x, 'y': s.y, 'thread': s.thread, 'length_mm': s.length_mm,
+               'tip_z': None, 'engage_mm': None, 'bottoms': False}
+        if s.length_mm is not None and ins is not None and spec is not None:
+            tip = s.seat_z - s.length_mm
+            row['tip_z'] = tip
+            row['engage_mm'] = pad_top - max(tip, pad_top - spec.length_mm) \
+                if tip < pad_top else pad_top - tip
+            row['bottoms'] = tip < pad_top - ins.depth
+        out.append(row)
+    return out

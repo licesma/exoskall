@@ -148,14 +148,20 @@ def cut_of(travel, joint):
 class GenV5PrintedMaterial(unittest.TestCase):
     """R4-37 (EXO-965): the collision model draws what generator v5 prints, over the whole
     range: the buttress under a stator block's overhang (the stator's body), the pad ear over
-    a link block's (the link's)."""
+    a link block's (the link's), a cup (the end link's second body) and a register boss
+    standing on the face."""
 
-    def test_R4_37_supports_are_drawn_and_collide(self):
+    def test_R4_37_supports_cups_and_bosses_are_drawn_and_collide(self):
         arm = stored_arm('kuka_iiwa14', 'gen-v5')
         roles = dict((p.name, (p.role, p.body)) for p in arm.model.parts)
         self.assertEqual(roles['A1.buttress'], ('buttress', 0))   # the stator's body
         self.assertEqual(roles['link_A12.pad_ear'], ('pad_ear', 1))   # the rotor's
         self.assertEqual(roles['end_A7.pad_ear'], ('pad_ear', 7))
+        self.assertEqual(stored_arm('so101', 'gen-v5').model.end_link['mount']['kind'], 'cup')
+        self.assertIn('end_A5.cup', [p.name for p in stored_arm('so101', 'gen-v5').model.parts])
+        boss = [p for p in stored_arm('unitree_z1', 'gen-v5').model.parts
+                if p.name == 'end_A6.boss'][0]
+        self.assertTrue(boss.register)
         # a planted solid on the next body where A1's buttress stands: a collision at home that
         # turning A1 carries away (the buttress turns with nothing but the base)
         bt = [p for p in arm.model.parts if p.name == 'A1.buttress'][0]
