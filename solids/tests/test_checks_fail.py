@@ -191,6 +191,19 @@ class BuildChecks(unittest.TestCase):
         self.assertEqual(rep['checks']['axes_vs_urdf']['state'], 'FAIL')
         self.assertEqual(rep['exit_code'], 1)
 
+    def test_shifted_joint_line_fails_fk(self):
+        """A joint line moved 0.5 mm off the robot's (module A3's origin moved along its x): no
+        rotation differs, only where the bodies go; the device FK check fails on the distance."""
+        d = small_dump()
+        m = [x for x in d['modules'] if x['label'] == 'A3'][0]
+        R = np.array(m['R'])
+        m['t'] = (np.array(m['t']) + 0.5 * R[:, 0]).tolist()
+        rep = build(d, interference=False)
+        c = rep['checks']['device_fk_vs_robot']
+        self.assertEqual(c['state'], 'FAIL', c)
+        self.assertGreater(c['max_mm'], 0.1)
+        self.assertLess(c['max_deg'], 1e-6)
+
     def test_open_mesh_fails_meshes_and_interference(self):
         real = MS.tessellate
         calls = []
