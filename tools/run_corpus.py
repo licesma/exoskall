@@ -1000,9 +1000,15 @@ def difference_causes(ck, s3):
             if 'R5 web under 3.0' in b['codes'] and 'R5 web under 3.0' not in codes:
                 cause.append('the 1e-3 mm tolerance on lengths (scorer-3 1e-6): webs of '
                              '2.99988 mm pass')
-            if 'R5 plate or wall on a screw head' in b['codes'] and inf.get(
-                    'heads_freed_by_turning'):
-                cause.append('a head covered by another body, freed by turning a joint')
+            freed = [(pn, h) for pn, pv in sorted((inf.get('parts') or {}).items())
+                     for h in (pv or {}).get('heads_freed_by_turning') or []]
+            if 'R5 plate or wall on a screw head' in b['codes'] and freed:
+                cause.append('; '.join(
+                    '%s %s under %s, another body: freed by turning %s' % (
+                        pn, h.get('screw'), ', '.join(h.get('under') or []),
+                        ', '.join('%s %.1f deg' % (j_, a_) for j_, a_ in
+                                  (h.get('freed') or {}).values()))
+                    for pn, h in freed))
         elif k == '3':
             if any('placeholder' in c_.lower() for c_ in codes):
                 cause.append('placeholder URDF limits: those joints NOT CHECKED')
