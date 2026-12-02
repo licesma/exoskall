@@ -1058,7 +1058,10 @@ def _propose(c, in_r):
             y_land = g.dot(dE, c.y_t) if c.attach == 'face' else 0.0
             net = abs(math.degrees(c.e))
             reach = math.sqrt(c.C[0] ** 2 + c.C[1] ** 2 + (c.C[2] - Z0) ** 2)
-            if L + y_land > DETOUR_FACTOR * reach + DETOUR_ADD:
+            # EXO-966: a shape variant (never the default link) may be a detour: the repair
+            # takes it only where its coverage and contacts make it the better plan
+            if (not getattr(c, 'allow_detour', False)
+                    and L + y_land > DETOUR_FACTOR * reach + DETOUR_ADD):
                 raise ValueError('a %.0f mm detour for plates %.0f mm apart (more than %.0f x + '
                                  '%.0f mm)' % (L + y_land, reach, DETOUR_FACTOR, DETOUR_ADD))
             bends = arc_angles(segs)
@@ -1323,28 +1326,44 @@ def _memo_key(R_ab, t_ab, pad_r, sec, web, kw):
 
 def general_route(R_ab, t_ab, pad_r, width, thickness=None, web=None, stop_angle=None,
                   stop_half=10.0, stop_h=g.STOP_H, stop_why=None, plate_check=True,
-                  spin_free=False, section=None, attach=ATTACH, **_ignored):
+                  spin_free=False, section=None, attach=ATTACH, variant=0, **_ignored):
     """Size the general route for one pair (see the module docstring for the rule).
 
     `spin_free` False (what `sweepgen.sweep_route` passes): module B is already placed, so the
     chosen route must need no further spin, or it is refused by name (it would be drawn
     against an actuator that is not where it is). `spin_check` passes True and applies the
     spin. `attach` restricts the stator attachments (tests). Raises ValueError naming every
-    candidate's refusal."""
+    candidate's refusal.
+
+    EXO-966: `variant` 0 is the rule's link (unchanged); variant k >= 1 is the k-th other
+    candidate of the pair (`shape_variants`: every attachment, plate-normal sense, tongue side
+    or travel sense and departure sense, at ITS OWN spin of module B, detours admitted), sized
+    and checked in full like the rule's own, so the plan may take any of them where the
+    coverage repair finds it better (the other landing side, the other way round); one that
+    does not route is refused by name. `route['variants']` counts the candidates (the rule's
+    link among them)."""
     sec = section if section is not None else Section(width, s.RIBBON_T if thickness is None
                                                       else thickness)
     attachment_check(pad_r, sec)
     web = s.LAND_WEB if web is None else web
     stop_kw = {'stop_angle': stop_angle, 'stop_half': stop_half, 'stop_h': stop_h,
                'stop_why': stop_why}
+    vk = max(int(variant or 0), 0)
     mk = _memo_key(R_ab, t_ab, pad_r, sec, web, dict(stop_kw, plate_check=plate_check,
                                                      attach=tuple(attach),
-                                                     spin_free=bool(spin_free)))
+                                                     spin_free=bool(spin_free), variant=vk))
     hit = _MEMO.get(mk)
     if hit is None:
         s.add_work(s.WORK_GENERAL_SOLVE, 'general_solve')     # EXO-672 (work units)
-        hit = _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach,
-                     fixed_spin=not spin_free)
+        if vk == 0:
+            hit = _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach,
+                         fixed_spin=not spin_free)
+        else:
+            hit = _solve_variant(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach,
+                                 vk, fixed_spin=not spin_free)
+        if hit[0] is not None:
+            hit[0]['variant'] = vk
+            hit[0]['variants'] = len(_candidates(R_ab, t_ab, pad_r, sec, web, attach))
         if len(_MEMO) >= MEMO_MAX:
             _MEMO.clear()
         _MEMO[mk] = hit
@@ -1352,6 +1371,116 @@ def general_route(R_ab, t_ab, pad_r, width, thickness=None, web=None, stop_angle
     if route is None:
         raise ValueError(err)
     return dict(route)
+
+
+_CANDS = {}
+
+
+def _candidates(R_ab, t_ab, pad_r, sec, web, attach):
+    """EXO-966: every distinct candidate of the pair (attachment, plate-normal sense, tongue
+    side or travel sense, departure sense and mode), each at its own spin of module B, in the
+    rule's enumeration order. Built, not proposed: cheap."""
+    key = _memo_key(R_ab, t_ab, pad_r, sec, web, {'attach': tuple(attach)})
+    hit = _CANDS.get(key)
+    if hit is not None:
+        return hit
+    out, seen = [], set()
+    parallel = plate_axis(R_ab)[1]
+    for att in ATTACH:
+        if att not in attach:
+            continue
+        modes = ('common',) if att == 'face' or parallel else ('common', 'toward')
+        for mode, usign, sigma, kappa in ((md, us, sg, kp) for md in modes for us in USIGNS
+                                          for sg in SIGMAS for kp in KAPPAS):
+            c = _Cand(R_ab, t_ab, pad_r, sec, web, att, sigma, kappa, usign, mode)
+            k = c.key()
+            if k in seen:
+                continue
+            seen.add(k)
+            out.append(c)
+    if len(_CANDS) >= MEMO_MAX:
+        _CANDS.clear()
+    _CANDS[key] = out
+    return out
+
+
+def _default_label(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach):
+    """The candidate label of the rule's own link at a free spin (None when refused)."""
+    try:
+        return general_route(R_ab, t_ab, pad_r, sec.width, thickness=sec.depth, web=web,
+                             plate_check=plate_check, spin_free=True, section=sec,
+                             attach=attach, **stop_kw)['candidate']
+    except ValueError:
+        return None
+
+
+def shape_variants(R_ab, t_ab, pad_r, sec, web, attach, default_label):
+    """EXO-966: the pair's other shapes, variant 1, 2, ...: every candidate but the rule's own
+    link's, in the rule's enumeration order."""
+    return [c for c in _candidates(R_ab, t_ab, pad_r, sec, web, attach)
+            if c.label != default_label]
+
+
+def _check_proposal(pr, web, stop_kw, plate_check):
+    """Every solid check of one proposal (the rule's `full`): (route, None) or (None, why)."""
+    c = pr['cand']
+    try:
+        q = pr
+        if c.attach == 'edge':
+            q['y_wall'] = g.STATOR_PAD_R + s.RIM_MARGIN + EDGE_TONGUE
+            land = _land(q, web)
+            if land[0] > g.STATOR_PAD_R + 1e-9:
+                q2 = _propose(c, land[0] + s.RIM_MARGIN)
+                q2['order'] = q['order']
+                q = q2
+            q['y_wall'] = min(land[0] + s.RIM_MARGIN + EDGE_TONGUE, _edge_leave(q))
+            land = _land(q, web)
+        else:
+            land = _land(q, web)
+        r = _finish(q, stop_kw, plate_check, land)
+        r['_order'] = pr['order']
+        return r, None
+    except ValueError as e:
+        if c.attach == 'face' and any(k in str(e) for k in RETREAT_ON):
+            r = _retreat_face(pr, stop_kw, plate_check, web, str(e))
+            if r is not None:
+                return r, None
+        return None, str(e)
+
+
+def _solve_variant(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach, vk,
+                   fixed_spin=False):
+    """EXO-966: the pair's shape variant `vk` (>= 1; past the last, the last), proposed with
+    detours admitted and checked in full like the rule's own. With `fixed_spin`, module B must
+    already stand at the spin this candidate needs (the chain spins it when it takes the
+    variant, `sweepgen.solve_spins`)."""
+    others = shape_variants(R_ab, t_ab, pad_r, sec, web, attach,
+                            _default_label(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check,
+                                           attach))
+    if not others:
+        return None, ('EXO-966: the pair has no shape but the rule\'s own link (variant %d '
+                      'asked)' % vk)
+    c = others[min(vk, len(others)) - 1]
+    if fixed_spin:
+        off = ((c.spin + 180.0) % 360.0) - 180.0
+        if abs(off) > SPIN_TOL:
+            return None, ('EXO-966 shape variant %d (%s): module B is placed %.6f deg off the '
+                          'spin it needs' % (vk, c.label, off))
+    c.allow_detour = True
+    try:
+        pr = _propose(c, (g.STATOR_PAD_R if c.attach == 'edge' else 0.0) + s.RIM_MARGIN)
+    except ValueError as e:
+        return None, 'EXO-966 shape variant %d (%s): %s' % (vk, c.label, e)
+    finally:
+        c.allow_detour = False
+    pr['order'] = 0
+    r, why = _check_proposal(pr, web, stop_kw, plate_check)
+    if r is None:
+        return None, 'EXO-966 shape variant %d (%s): %s' % (vk, c.label, why)
+    r['landing_tried'] = [(c.label, pr['fam'], pr['L'], None)]
+    r['level_tried'] = [(c.label, pr['L'], None)]
+    r['landing_taken_by'] = ('EXO-966 shape variant %d: %s' % (vk, r['tongue_why']))
+    return r, None
 
 
 def attachment_check(pad_r, sec):

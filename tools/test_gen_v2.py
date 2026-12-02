@@ -997,6 +997,51 @@ ok('EXO-672 2: on WidowX, ViperX, UR5e, Panda and iiwa 14 every stop window lies
    'joint\'s URDF limits (rule 3; the invariant gen-v3 broke on the UR5e elbow)', not outside_,
    '; '.join(outside_[:3]))
 
+# ---- EXO-966 1: links that do not refuse ----
+# WidowX, the face at the wrist rotate horn (EXO-917): A6 sits at most 16 mm behind it, so its
+# landing plate stands over A5's rotor pad once A5 is slid clear; the EXO-151 collar alone would
+# stand on A5's rotor screw head there, and is left off
+sp_x = s.spec_from_entry(s.corpus_entry('wx250s', cp_), cp_)
+cx_ = {'A1': 1, 'A2': -1, 'A3': 1, 'A5': 1}
+slx_ = {'A1': 0.0, 'A2': 0.0, 'A3': 0.0, 'A4': 0.0, 'A5': -38.0, 'A6': -16.0}
+s.COLLAR_YIELDS = False
+s._ROUTE_MEMO.clear()
+px0_ = s.plan_at(sp_x, cx_, slx_)
+s.COLLAR_YIELDS = True
+s._ROUTE_MEMO.clear()
+px_ = s.plan_at(sp_x, cx_, slx_)
+L0_ = [L for L in px0_['links'] if L['name'] == 'link_A56'][0]
+L1_ = [L for L in px_['links'] if L['name'] == 'link_A56'][0]
+ok('EXO-966 1: WidowX link_A56 (A5 slid 38 mm, A6 16 mm behind the servo-horn face) is drawn '
+   'without its collar, which alone stood on a rotor screw head (%s)'
+   % (L1_['route'] or {}).get('collar_why'),
+   L1_['route'] is not None and L1_['route'].get('collar_r') == 0.0
+   and L0_['route'] is None and 'screw' in (L0_['refused'] or ''), (L0_['refused'] or '')[:120])
+# Jaco2, a 60 deg wrist with A6 at the face: link_A45 and link_A56 cross in one plane with the
+# rule's shapes; another shape of link_A45, at its own spin of A5, clears it
+sp_j = s.spec_from_entry(s.corpus_entry('kinova_jaco2', cp_), cp_)
+cj_ = {'A1': -1, 'A3': -1}
+slj_ = {'A1': 33.7783203125, 'A2': 0.0, 'A3': 24.5, 'A4': -4.48828125, 'A5': 200.0, 'A6': -16.0}
+pj_ = s.plan_at(sp_j, cj_, slj_)
+Lj_ = [L for L in pj_['links'] if L['name'] == 'link_A45'][0]
+nvj_ = (Lj_['route'] or {}).get('variants', 1)
+best_ = None
+for vk_ in range(1, nvj_):
+    pv_ = s.plan_at(dict(sp_j, route_variants={'link_A45': vk_}), cj_, slj_)
+    Lv_ = [L for L in pv_['links'] if L['name'] == 'link_A45'][0]
+    if Lv_['route'] is None:
+        continue
+    hv_ = RG.rest_contacts(pv_)[0]
+    if best_ is None or len(hv_) < len(best_[1]):
+        best_ = (vk_, hv_, Lv_['route']['candidate'])
+h0j_ = RG.rest_contacts(pj_)[0]
+ok('EXO-966 1: Jaco2 link_A45 (axes 60 deg apart) offers %d shapes; with the rule\'s it meets '
+   'link_A56 at the reference pose (%d contacts), with variant %s (%s) %s'
+   % (nvj_, len(h0j_), best_ and best_[0], best_ and best_[2],
+      'nothing' if best_ and not best_[1] else best_ and best_[1]),
+   nvj_ >= 3 and len(h0j_) > 0 and best_ is not None and not best_[1]
+   and best_[2] != Lj_['route']['candidate'])
+
 if not FAST:
     # ---- EXO-672 1: Panda, the gen-v3 regression ----
     sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', cp_), cp_)

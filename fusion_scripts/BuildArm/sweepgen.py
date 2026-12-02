@@ -108,6 +108,12 @@ BURY = g.PAD_T / 2.0            # how deep the ribbon dies inside the landing pl
 AXIS_SQUARE_MAX = 1e-2          # rad; the landing plate's normal must lie in the pad plane
 SWITCH_BAND = 0.5               # EXO-578: the share of AXIS_SQUARE_MAX past which a refused
                                 # square pair is also offered to the general solver
+SQUARE_TO_GENERAL = False       # EXO-966: True offers every square pair the square family
+                                # refuses to the general family (its spin re-solved by it).
+                                # Off: in the refusal census (12 arms, single slides and every
+                                # sign combination's quick answer) it and the collar together
+                                # cleared 6 of 255 refused plans, and a general solve per refusal
+                                # inside the slide scans cost Panda its repair at 450 units
 AXIS_SWITCH_TOL = 1e-9          # rad; EXO-578 (Codex EXO-574): a pair AT the switch must not
                                 # change solver under a rigid rotation (floating point)
 CLEAR_R = max(g.MODULE_R, g.STATOR_PAD_R)       # 27: module A's stator / the previous slab
@@ -562,16 +568,20 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
             hit = (None, str(e))
             _n = g.landing_numbers(R_ab, t_ab)
             if (share is None and is_square(R_ab, t_ab)
-                    and _n['snap_axis_rad'] > AXIS_SQUARE_MAX * SWITCH_BAND):
+                    and (SQUARE_TO_GENERAL
+                         or _n['snap_axis_rad'] > AXIS_SQUARE_MAX * SWITCH_BAND)):
                 # EXO-578: a pair NEAR the switch (snapped by more than half of what the square
                 # solver allows) that the square solver refuses is offered to the general
-                # solver too, so the verdict does not jump where the two families meet; an
-                # exactly square pair is not (it would cost a general solve per refusal)
+                # solver too, so the verdict does not jump where the two families meet.
+                # EXO-966: every square pair the square family refuses is (SQUARE_TO_GENERAL):
+                # the general family's other attachments, senses and the edge entry are links
+                # too, and a refusal costs the plan the whole arm
                 try:
                     r2 = _pairgen().general_route(R_ab, t_ab, pad_r, width, thickness=thickness,
                                                   web=web, stop_angle=stop_angle,
                                                   stop_half=stop_half, stop_h=stop_h,
-                                                  stop_why=stop_why, plate_check=plate_check)
+                                                  stop_why=stop_why, plate_check=plate_check,
+                                                  variant=variant)
                     r2['square_refused'] = str(e)
                     hit = (r2, None)
                 except ValueError as e2:
@@ -610,7 +620,7 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         return _pairgen().general_route(R_ab, t_ab, pad_r, width, thickness=thickness,
                                         web=web, stop_angle=stop_angle, stop_half=stop_half,
                                         stop_h=stop_h, stop_why=stop_why,
-                                        plate_check=plate_check)
+                                        plate_check=plate_check, variant=variant)
     P = _pairgen()
     # EXO-526: the section must be flush with both pads and the link stop must overlap the
     # joint stop, or the pair is refused by name (the same rule as the general solver)
@@ -946,6 +956,17 @@ def _sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         # stood on two rotor pad screws); the straight driver path is reported only
         _rib = [p for part, p in link_samples(route) if part in ('ribbon', COLLAR_PART)]
         hd, hd_what, hd_ang = P.head_clash(num, _rib, plate_pa)
+        if hd is not None and COLLAR_YIELDS:
+            # EXO-966: a blend never stands on a screw head. Where the EXO-151 collar alone
+            # meets one (the plate stands over the rotor pad, its fillet over a head), the
+            # link is drawn without it: a plain inside corner there, the section unchanged
+            _bare = [p for part, p in link_samples(route, collar=0.0) if part == 'ribbon']
+            if P.head_clash(num, _bare, plate_pa)[0] is None:
+                route['collar_r'] = 0.0
+                route['collar_why'] = ('EXO-966: no collar: the %.1f mm fillet would stand %.3f '
+                                       'mm inside the %s screw head at %.0f deg'
+                                       % (ELBOW_R_IN, hd, hd_what, hd_ang))
+                _rib, hd = _bare, None
         if hd is not None:
             raise ValueError('the link stands on the %s screw at %.0f deg, %.3f mm inside its '
                              'head (r %.1f, %.1f mm over the seat), EXO-526'
@@ -1483,6 +1504,8 @@ def cut_gap(route, step=0.25, margin=None):
 # landing plate is the one part the opening is cut THROUGH; every other
 # solid the builder makes (ribbon, its EXO-151 collar, rotor pad, stop block, fused top) is
 # sampled here, in pure Python, before anything is built, and refused BY NAME if it is inside.
+COLLAR_YIELDS = True            # EXO-966: the collar is left off a link where it alone would
+                                # stand on a screw head (route['collar_r'] 0, collar_why)
 COLLAR_PART = 'fillet collar'   # the EXO-151/EXO-183 blend; a tangent to the plate, not
                                 # a body, so `actuator_check` bars it against the XL330's
                                 # own box and every body against the grown volume
@@ -1526,7 +1549,8 @@ def link_samples(route, step=ACT_STEP, collar=None):
     tab over theirs. Surfaces only: against a convex box the nearest material is on one."""
     num = route['numbers']
     half_w, half_t = route['width'] / 2.0, route['thickness'] / 2.0
-    collar = ELBOW_R_IN if collar is None else collar
+    # EXO-966: a route drawn without its collar (it would stand on a screw head) says so
+    collar = route.get('collar_r', ELBOW_R_IN) if collar is None else collar
     s_near = route['s_near']
     depth = _plate_depth_fn(route)      # EXO-481: None on a square route
     owned = route.get('in_plate')       # EXO-481: an edge entry's flush end IS the plate
@@ -2515,7 +2539,7 @@ def flatten_steps(remake, links, order, slides, stops=None, target=None, slide_m
     return slides, rows
 
 
-def solve_spins(frames, links, stops=None, **kw):
+def solve_spins(frames, links, stops=None, variants=None, **kw):
     """Fix the whole chain's spins by the EXO-150 rule and check each link at its own.
 
     `stops` (EXO-214) is {rotor joint label: the `stop_angle / stop_half / stop_h / stop_why`
@@ -2571,8 +2595,24 @@ def solve_spins(frames, links, stops=None, **kw):
             continue
         per = dict(kw)
         per.update((stops or {}).get(a, {}))
+        # EXO-966: a general pair's shape variant needs module B at ITS spin, so the chain
+        # spins B for the variant the plan takes (a square pair's variants keep the rule's)
+        vk = int((variants or {}).get(name, 0) or 0)
+        if general and vk:
+            per['variant'] = vk
         try:
-            route, fit = spin_check(R_ab, t_ab, pad_r, width, **per)
+            try:
+                route, fit = spin_check(R_ab, t_ab, pad_r, width, **per)
+            except ValueError as e_sq:
+                if general or not SQUARE_TO_GENERAL:
+                    raise
+                # EXO-966: the square family refuses the pair; the general family is asked at
+                # its own spin (sweep_route then finds it at the spin placed here)
+                try:
+                    route, fit = _pairgen().spin_check(R_ab, t_ab, pad_r, width,
+                                                       variant=vk, **per)
+                except ValueError:
+                    raise e_sq
             fit['refused'] = None
             routes[name] = route
         except ValueError as e:
@@ -5662,7 +5702,8 @@ def plan_at(spec, combo, slides, gate=False):
 
 def _plan_links(base, seed, links, slides):
     """The spun frames and the routes of a plan at these seed frames and slides."""
-    frames, spins = solve_spins(seed, links, stops=base['stops'])
+    frames, spins = solve_spins(seed, links, stops=base['stops'],
+                                variants=base.get('route_variants'))
     out = dict(base)
     out.update({'slides': dict(slides), 'frames': frames,
                 'spins': dict((k, v.get('spin')) for k, v in spins.items()), 'links': []})
