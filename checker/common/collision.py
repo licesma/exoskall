@@ -1,4 +1,4 @@
-"""Convex primitives and the collision test between them (own GJK, millimetres).
+"""Convex primitives and the collision test between them (coal, millimetres).
 
 A primitive (`Prim`) is one convex solid in its body's frame at the home pose:
   'box'    dims (hx, hy, hz) half extents, centred on its pose;
@@ -11,15 +11,27 @@ would vanish): two primitives "overlap" for the checker when their eroded copies
 overlap shallower than COLLISION_TOL_MM is not counted. `c`, `r` are a bounding sphere (world,
 home) used to skip far pairs before GJK. `part` is filled in by checker.common.proxies.Part.
 
-`gjk(A, B)` answers "do two convex shapes overlap?" from their support functions; an undecided
-run (80 iterations) counts as touching. `overlap_depth` bisects the uniform erosion at which
-two overlapping primitives separate (reported depth, mm).
+Whether two primitives meet is coal's (EXO-885: the successor of hpp-fcl, GJK and EPA on the
+shapes themselves): `geometry(prim)` is a primitive as a coal shape (coal.Box, coal.Cylinder,
+coal.Sphere, or the convex hull of a prism's or a hull's corners) with its pose, `overlap`
+asks coal whether two placed primitives meet, `prims_overlap` asks it of their eroded copies.
+Against scorer-3's own GJK: every one of 1,351,502 part-pair decisions of the seven gen-v3
+plans at 300 or 100 shapes, and the 400 random primitive pairs of the golden test, the same
+(EXO-897). The erosion, the bounding spheres and the primitives themselves stay: they are the
+checker's tolerance and its proxies of the plan.
 
-Ported unchanged from scorer-3 (tools/score_arm.py at df7949b, section "convex proxies and GJK").
+`gjk(A, B)` is scorer-3's own GJK on support functions, left only for rule 4's swept volumes
+(rule4_coverage.contacts) until EXO-885 S5 moves them to coal's distance.
+
+Ported from scorer-3 (tools/score_arm.py at df7949b, section "convex proxies and GJK");
+EXO-885: the tests are coal's; overlap_depth and share_material (no caller) are gone.
 """
 import math
 
-from .geometry2d import inradius, poly_area
+import coal
+import numpy as np
+
+from .geometry2d import poly_area
 from .transforms import add, cross, dot, mm, mtv, mul, mv, norm, sub, xf
 
 COLLISION_TOL_MM = 0.1        # overlaps shallower than this are not counted (scorer-3: rules 4
@@ -32,10 +44,11 @@ class Prim(object):
     body's home world frame. `ero` is the same primitive eroded by COLLISION_TOL_MM / 2, used
     for every collision test, so an overlap shallower than the tolerance is not counted.
     Source: score_arm.Prim."""
-    __slots__ = ('kind', 'dims', 'R', 't', 'c', 'r', 'ero', 'part')
+    __slots__ = ('kind', 'dims', 'R', 't', 'c', 'r', 'ero', 'part', '_geom')
 
     def __init__(self, kind, dims, R, t, part=None, erode=True):
         self.kind, self.dims, self.R, self.t, self.part = kind, dims, R, t, part
+        self._geom = None
         lc, lr = local_sphere(kind, dims)
         self.c, self.r = xf((R, t), lc), lr
         self.ero = None
@@ -246,60 +259,64 @@ def _do_simplex(s):
     return True, s, (0.0, 0.0, 0.0)
 
 
+def geometry(prim):
+    """(coal shape, R, t) of a primitive: the shape in its own frame, and the pose (numpy) that
+    places it in its body's home world frame. Built once per primitive."""
+    if prim._geom is None:
+        k, d = prim.kind, prim.dims
+        R, t = np.asarray(prim.R, float), np.asarray(prim.t, float)
+        if k == 'box':
+            g = coal.Box(2.0 * d[0], 2.0 * d[1], 2.0 * d[2])
+        elif k == 'cyl':
+            r, z0, z1 = d
+            g = coal.Cylinder(r, z1 - z0)
+            t = t + R[:, 2] * ((z0 + z1) / 2.0)
+        elif k == 'sphere':
+            g = coal.Sphere(d[0])
+        elif k in ('prism', 'hull'):
+            pts = coal.StdVec_Vec3s()
+            if k == 'prism':
+                poly, z0, z1 = d
+                for z in (z0, z1):
+                    for x, y in poly:
+                        pts.append(np.array([x, y, z], float))
+            else:
+                for q in d[0]:
+                    pts.append(np.array(q, float))
+            g = coal.ConvexBase.convexHull(pts, False, '')
+        else:
+            raise ValueError(k)
+        g.computeLocalAABB()          # the box a broadphase culls by (a hull has none until asked)
+        prim._geom = (g, R, t)
+    return prim._geom
+
+
+_REQUEST = coal.CollisionRequest()
+_REQUEST.enable_contact = True    # coal's default, kept explicit: with it off, coal's GJK missed
+                                  # two coincident 0.4 mm cubes (rule 4's R4-05 plates)
+
+
+def placed(prim, T):
+    """(coal shape, coal transform) of a primitive moved by the rigid transform T."""
+    g, R, t = geometry(prim)
+    TR = np.asarray(T[0], float)
+    return g, coal.Transform3s(TR @ R, TR @ t + np.asarray(T[1], float))
+
+
+def overlap(pa, Ta, pb, Tb):
+    """Do primitives pa (moved by Ta) and pb (moved by Tb) meet? coal.collide on the shapes as
+    they are."""
+    ga, ta = placed(pa, Ta)
+    gb, tb = placed(pb, Tb)
+    return coal.collide(ga, ta, gb, tb, _REQUEST, coal.CollisionResult()) > 0
+
+
 def prims_overlap(pa, Ta, pb, Tb, eroded=True):
     """Do primitives pa (moved by Ta) and pb (moved by Tb) overlap? With `eroded` (default)
     their eroded copies are tested, so overlaps under COLLISION_TOL_MM do not count.
-    Source: score_arm.prims_overlap."""
+    Source: score_arm.prims_overlap (coal's test, EXO-885)."""
     a = pa.ero if eroded else pa
     b = pb.ero if eroded else pb
     if a is None or b is None:
         return False
-    return gjk(Placed(a, Ta), Placed(b, Tb))
-
-
-def share_material(A, B, overlap_mm):
-    """Do two groups of primitives (both at their home poses) share material: does some pair,
-    each eroded by overlap_mm / 2, still overlap? (Two pieces of one body touching only at a
-    face do not.) Source: score_arm._share_material, which used rule 1's CONNECT_OVERLAP_MM =
-    0.5 for both its users (rule 1's link connection and rule 2's legacy end mount body); the
-    overlap is a parameter here so each rule passes its own constant."""
-    I = (((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0))
-    e = overlap_mm / 2.0
-    for a in A:
-        for b in B:
-            if norm(sub(a.c, b.c)) > a.r + b.r:
-                continue
-            da, db = erode_dims(a.kind, a.dims, e), erode_dims(b.kind, b.dims, e)
-            if da is None or db is None:
-                continue
-            if gjk(Placed(Prim(a.kind, da, a.R, a.t, erode=False), I),
-                   Placed(Prim(b.kind, db, b.R, b.t, erode=False), I)):
-                return True
-    return False
-
-
-def overlap_depth(pa, Ta, pb, Tb):
-    """Twice the uniform erosion at which two overlapping proxies separate, mm (bisection,
-    14 steps); 0 when they do not overlap. Source: score_arm.overlap_depth."""
-    lo, hi = 0.0, None
-    for p in (pa, pb):
-        k, d = p.kind, p.dims
-        cap = {'box': lambda: min(d), 'cyl': lambda: min(d[0], (d[2] - d[1]) / 2.0),
-               'sphere': lambda: d[0],
-               'prism': lambda: min((d[2] - d[1]) / 2.0, inradius(d[0]))}[k]()
-        hi = cap if hi is None else min(hi, cap)
-    if not gjk(Placed(pa, Ta), Placed(pb, Tb)):
-        return 0.0
-    for _ in range(14):
-        e = (lo + hi) / 2.0
-        da, db = erode_dims(pa.kind, pa.dims, e), erode_dims(pb.kind, pb.dims, e)
-        if da is None or db is None:
-            hi = e
-            continue
-        A = Prim(pa.kind, da, pa.R, pa.t, erode=False)
-        B = Prim(pb.kind, db, pb.R, pb.t, erode=False)
-        if gjk(Placed(A, Ta), Placed(B, Tb)):
-            lo = e
-        else:
-            hi = e
-    return 2.0 * lo
+    return overlap(a, Ta, b, Tb)

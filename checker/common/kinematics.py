@@ -139,14 +139,17 @@ def joint_frame(urdf, name, q):
 class DeviceModel(object):
     """The device as a pinocchio model (module docstring). `axes` unit directions and `points`
     points on the axis lines (mm), world, at home; `flange_home` the flange's home frame (the
-    checker's rigid transform) to carry on the last body, or None."""
+    checker's rigid transform) to carry on the last body, or None. Lengths are metres
+    (`unit` 1000 mm a metre), or millimetres with unit 1.0 (a collision scene of coal shapes
+    in millimetres: checker.common.model.Scene); `bodies` and `pose` answer in
+    millimetres only for the default."""
 
-    def __init__(self, axes, points, flange_home=None):
+    def __init__(self, axes, points, flange_home=None, unit=1000.0):
         m = pin.Model()
         parent, prev = 0, np.zeros(3)
         self.offsets = []
         for i, (a, p) in enumerate(zip(axes, points)):
-            p = np.asarray(p, float) / 1000.0
+            p = np.asarray(p, float) / unit
             parent = m.addJoint(parent, pin.JointModelRevoluteUnaligned(np.asarray(a, float)),
                                 pin.SE3(np.eye(3), p - prev), 'module_%d' % i)
             self.offsets.append(pin.SE3(np.eye(3), -p))
@@ -154,7 +157,7 @@ class DeviceModel(object):
         self.flange_id = None
         if flange_home is not None:
             R, t = flange_home
-            home = pin.SE3(np.asarray(R, float), np.asarray(t, float) / 1000.0)
+            home = pin.SE3(np.asarray(R, float), np.asarray(t, float) / unit)
             self.flange_id = m.addFrame(pin.Frame('flange', parent, 0,
                                                   pin.SE3(np.eye(3), -prev) * home,
                                                   pin.FrameType.OP_FRAME))

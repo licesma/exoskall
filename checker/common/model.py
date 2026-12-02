@@ -50,7 +50,10 @@ module). Collision queries: `pair_hits` (parts of two bodies), `collision_at` (t
 parts that meet at a configuration in degrees, named: EXO-797) and `collides` (whether one
 does), `envelope_parts` (the parts a probe solid meets, kept or left out by part identity:
 EXO-792) and `envelope_hits` (their names), `part_hit` and `parts_overlap` (two parts at home:
-EXO-761).
+EXO-761). Every test of two primitives is coal's (checker.common.collision); `collision_at`
+asks pinocchio's broadphase over the same shapes and pairs first (`Scene`, EXO-885: the same
+answer and the same pair named on 840 shapes of the gen-v3 and gen-v5 plans, 3.6 times
+faster).
 
 Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): class `Model` (with its methods
 locate, opening_quad, _build, _rotor_side, _end_link, link_module, body_T,
@@ -67,11 +70,14 @@ checker.common.boundary, the one boundary the rules measure.
 import collections
 import math
 
+import numpy as np
+import pinocchio as pin
+
 from . import mount
 from .boundary import mount_pieces, outline_polygon
-from .collision import Prim, Placed, gjk, prims_overlap
+from .collision import Prim, geometry, overlap, prims_overlap
 from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
-from .kinematics import body_transforms
+from .kinematics import DeviceModel, body_transforms
 from .module import (DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R,
                      module_joint_stops)
 from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pieces,
@@ -641,14 +647,84 @@ class Collision(collections.namedtuple('Collision', 'part_a part_b bodies')):
         return pair_name(self.part_a, self.part_b)
 
 
+class Scene(object):
+    """The device as pinocchio and coal see it (EXO-885): every primitive's eroded copy a coal
+    shape on its body (millimetres), the pairs the checker tests active (primitives of two
+    parts on two bodies, the pair not exempt; with `skip_adjacent` not on neighbouring bodies),
+    and pinocchio's broadphase (coal's DynamicAABBTree) over them. `collides(q)`: does any
+    active pair meet at URDF angles q (rad)? The same shapes, pairs and test as the ordered
+    search of `collision_at`, which names the pair."""
+
+    def __init__(self, model, skip_adjacent):
+        self.device = DeviceModel(model.axis, model.points, unit=1.0)
+        gm = pin.GeometryModel()
+        body, part = [], []
+        for k, pt in enumerate(model.parts):
+            for p in pt.prims:
+                if p.ero is None:
+                    continue
+                g, R, t = geometry(p.ero)
+                if pt.body:
+                    t = t - np.asarray(model.points[pt.body - 1], float)
+                gm.addGeometryObject(pin.GeometryObject('%d_%d' % (k, len(body)), pt.body,
+                                                        pin.SE3(R, t), g))
+                body.append(pt.body)
+                part.append(k)
+        body, part = np.array(body), np.array(part)
+        allowed = np.ones((len(model.parts), len(model.parts)), bool)
+        index = dict((id(pt), k) for k, pt in enumerate(model.parts))
+        for pair in model.exempt_parts:
+            ids = list(pair)
+            if len(ids) == 2 and ids[0] in index and ids[1] in index:
+                a, b = index[ids[0]], index[ids[1]]
+                allowed[a, b] = allowed[b, a] = False
+        gap = np.abs(body[:, None] - body[None, :])
+        active = (gap >= (2 if skip_adjacent else 1)) & allowed[part[:, None], part[None, :]]
+        if len(body):
+            gm.setCollisionPairs(active)
+        self.gm, self.data = gm, self.device.model.createData()
+        self.gdata = pin.GeometryData(gm)
+        for req in self.gdata.collisionRequests:
+            # coal's test as checker.common.collision asks it: pinocchio's default request
+            # (enable_contact off) missed two coincident 0.4 mm cubes (R4-05's planted plates)
+            req.enable_contact = True
+        self.empty = not len(gm.collisionPairs)
+        self.manager = None if self.empty else \
+            pin.BroadPhaseManager_DynamicAABBTreeCollisionManager(self.device.model, gm,
+                                                                  self.gdata)
+
+    def collides(self, q):
+        if self.empty:
+            return False
+        return pin.computeCollisions(self.device.model, self.data, self.manager,
+                                     np.asarray(q, float), True)
+
+
+def scene_of(model, skip_adjacent=False):
+    """The model's Scene, built once for its parts, exemptions and axes (rebuilt when a test
+    adds a part or edits them)."""
+    key = (bool(skip_adjacent), tuple(id(p) for p in model.parts), len(model.exempt_parts),
+           tuple(tuple(a) for a in model.axis), tuple(tuple(p) for p in model.points))
+    cache = model.__dict__.setdefault('_scenes', {})
+    if key not in cache:
+        cache.clear()
+        cache[key] = Scene(model, skip_adjacent)
+    return cache[key]
+
+
 def collision_at(model, qd, skip_adjacent=False, hint=None):
     """The first collision of the device with itself at qd (URDF degrees, one per module), a
     `Collision` naming the two parts and their bodies, or None. Every pair of bodies is tested
     (neighbouring bodies left out with `skip_adjacent`), in body order. `hint` is an optional
     caller-owned one-element list holding the body pair that collided last: it is tried first
     and updated, a speed-up only (whether it collides does not depend on it; WHICH pair is
-    named first may). Rule 4 asked for the pair (EXO-797): its contacts.at repeated this loop."""
-    Ts = model.body_T([math.radians(v) for v in qd])
+    named first may). Rule 4 asked for the pair (EXO-797): its contacts.at repeated this loop.
+    EXO-885: pinocchio's broadphase over the coal shapes (`Scene`) answers first; the ordered
+    search runs only where it finds a contact, to name the pair."""
+    q = [math.radians(v) for v in qd]
+    if not scene_of(model, skip_adjacent).collides(q):
+        return None
+    Ts = model.body_T(q)
     n = model.n
     pairs = [(i, j) for i in range(n + 1) for j in range(i + 1 + (1 if skip_adjacent else 0),
                                                           n + 1)]
@@ -695,7 +771,7 @@ def envelope_parts(model, probe, T_probe, Ts, exclude=(), only=None):
             if norm(sub(c, xf(Tp, p.c))) > probe.r + p.r:
                 continue
             q = p.ero if p.ero is not None else p
-            if gjk(Placed(probe, T_probe), Placed(q, Tp)):
+            if overlap(probe, T_probe, q, Tp):
                 out.append(part)
                 break
     return out

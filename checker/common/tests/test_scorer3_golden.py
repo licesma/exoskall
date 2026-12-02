@@ -6,10 +6,11 @@ URDF joints and posed link frames, the proxy model (every part and primitive, ex
 axes, placement), body transforms and every body pair's hits at six poses, the measured stop
 intervals, flange, tool direction, joint classes and swept intervals, module record
 differences, ribbons and plate pieces, robot primitive collisions, device collisions at twelve
-poses, and 400 random primitive pairs through GJK and the overlap depth. A digest is a sha256 of
-the repr, so equal digests mean bit-identical numbers. The stops are also compared with planner
-stop windows planted: since EXO-653 they change no interval (they no longer pick the branch),
-and the contacts, now solved in closed form, are held to scorer-3's within 1e-12 deg.
+poses, and 400 random primitive pairs (since EXO-885 S4 their two overlap decisions). A digest
+is a sha256 of the repr, so equal digests mean bit-identical numbers. The stops are also
+compared with planner stop windows planted: since EXO-653 they change no interval (they no
+longer pick the branch), and the contacts, now solved in closed form, are held to scorer-3's
+within 1e-12 deg.
 Since EXO-653 the robot's primitive model folds in the geometry of links fixed to a chain link;
 for an arm where that adds geometry (Sawyer) every pose scorer-3 found colliding must still
 collide, for the others the outputs are compared as before.
@@ -52,6 +53,9 @@ PIN_DEVICE = ('S3, the device posed by pinocchio instead of the own product of '
               'exponentials: body transforms agree to 4.6e-13 mm on these arms and the hits '
               'of every body pair at the six poses are identical, so the posed digests move in '
               'their last bits')
+COAL = ('S4, the primitives tested by coal: the overlap depth (no production caller) is gone, '
+        'so the digest is of the two decisions per pair, pinned from scorer-3\'s own GJK '
+        'before S4; coal decides all 400 pairs the same')
 # (arm or 'prims', digest key): (digest, reason)
 REPINNED = {
     ('gen-v0/yam', 'model'):
@@ -105,7 +109,7 @@ REPINNED = {
     ('gen-v2/franka_panda', 'posed'):
         ('934c99a0e205522f96f42d7533ffbc45cc9f21711f90ad5340c0d66170f71c0c', PIN_DEVICE),
     ('prims', 'digest'):
-        ('78c3952920a223aa12b06e62bc3704b8ed245b3c6f951cd7718dedc4888b2706', PY313),
+        ('d5ecd10906dd809a2b79659cae98a3355b252410d2ade3a2d7ce0a3cbe2a7679', COAL),
     ('gen-v0/yam', 'tool_direction'):
         ('2e44fd4c05352ffefe8369ed1bda94daa05d7f011d5e920c62f69f2bff46f7f1', PIN_URDF),
     ('gen-v0/yam', 'urdf'):
@@ -215,7 +219,9 @@ def digests(arm, label):
 
 
 def primitive_pairs():
-    """The 400 random primitive pairs through GJK and the overlap depth, as scorer-3 ran them."""
+    """The 400 random primitive pairs, as scorer-3 drew them: (eroded copies overlap, the
+    primitives overlap) of each (EXO-885: coal's test; scorer-3's overlap depth, which no
+    production code read, is gone)."""
     rnd = random.Random(G.POSE_SEED)
     res = []
     for _ in range(GOLD['prims']['pairs']):
@@ -239,8 +245,7 @@ def primitive_pairs():
         a, b = rp(), rp()
         pa, pb = C.Prim(*a), C.Prim(*b)
         T = tf.IDENTITY
-        res.append((C.prims_overlap(pa, T, pb, T), C.prims_overlap(pa, T, pb, T, eroded=False),
-                    C.overlap_depth(pa, T, pb, T)))
+        res.append((C.prims_overlap(pa, T, pb, T), C.prims_overlap(pa, T, pb, T, eroded=False)))
     return res
 
 

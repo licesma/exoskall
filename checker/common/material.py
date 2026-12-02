@@ -5,7 +5,7 @@ block; an end link's pad, stop block and mount block) by joining solids. Two pie
 body only where they share material. Two kinds of join are measured here:
 
   * volumetric: the pieces overlap by at least `overlap_mm` (each eroded by overlap_mm / 2
-    still overlaps: checker.common.collision.share_material), as a ribbon swept into its pad;
+    still overlaps, coal's test: checker.common.collision.overlap), as a ribbon swept into its pad;
   * stacked: two groups of prisms in ONE frame (a link stop under its pad, a mount block on
     its pad, both in the module frame) whose z ranges meet within FLUSH_TOL_MM over a shared
     footprint of at least CONTACT_MIN_MM2 (the builder joins bodies that share a face). The
@@ -36,7 +36,7 @@ from collections import namedtuple
 
 import math
 
-from .collision import Placed, Prim, erode_dims, gjk, offset_convex
+from .collision import Prim, erode_dims, offset_convex, overlap
 from .geometry2d import convex_intersection, convex_intersection_area, ensure_ccw, poly_area
 from .module import DOC_MODULE
 from .ribbon import bore_skip, ribbon_core
@@ -128,7 +128,7 @@ def _overlap(a, b):
     """Do two primitives (both at their home poses) overlap? None counts as no."""
     if a is None or b is None or norm(sub(a.c, b.c)) > a.r + b.r:
         return False
-    return gjk(Placed(a, IDENTITY), Placed(b, IDENTITY))
+    return overlap(a, IDENTITY, b, IDENTITY)
 
 
 class Piece(object):
