@@ -6,7 +6,8 @@ how the search ended) and a failure list. These are the RUN's records; what the 
 its own plan (refusal list, plan status, coverage) is not read. Every function here reads only
 `status`, `seed` and `solve`; the failure list is read for its messages, as explanation only.
 
-    holds_a_plan     the one definition of "the dump holds a plan"
+    holds_a_plan     the one definition of "the dump holds a plan" (checker.common.dump's,
+                     which every rule reads through LoadedArm.has_plan)
     missing_records  which of the records the adapter always writes are absent
     rescued_by_seed  the plan exists only because the adapter seeded the first module
     crash_messages   the generator raised: status crash or a crashed sign combination
@@ -27,7 +28,8 @@ owner's decisions of 2026-12-01): crashes from status and solve only; a missing 
 unknown, never "native"; the budget is information, a plan not returned is a failure.
 """
 
-PLAN_STATUSES = ('complete', 'partial')     # the statuses of a dump that holds a plan
+from ..common.dump import PLAN_STATUSES, holds_a_plan  # noqa: F401 (the one definition)
+
 RUN_RECORDS = ('seed', 'solve')             # what the adapter writes on every run that starts
 SEED_FIELDS = ('crash_without_seed', 'events')   # what its seed record always says (every
                                             # stored dump, gen-v0 to round 4): a seed record
@@ -35,12 +37,6 @@ SEED_FIELDS = ('crash_without_seed', 'events')   # what its seed record always s
                                             # record turned a rescued plan into a PASS)
 SEED_CRASH_WHERE = 'first module seed'      # the adapter's failure record of its own seed
 UNKNOWN = 'unknown'
-
-
-def holds_a_plan(dump):
-    """Does the dump hold a plan: status complete or partial, modules, and a link list?"""
-    return (dump.get('status') in PLAN_STATUSES and bool(dump.get('modules'))
-            and isinstance(dump.get('links'), list))
 
 
 def missing_records(dump):

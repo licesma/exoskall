@@ -57,8 +57,8 @@ class Dump(unittest.TestCase):
         import io
         from checker import run
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self.assertEqual(run.main(['--dumps', folder, '--rules', '1']), 0)
+        with contextlib.redirect_stdout(out):               # not loaded: exit status 1
+            self.assertEqual(run.main(['--dumps', folder, '--rules', '1']), 1)
         self.assertIn('| yam | - | - | NOT LOADED |', out.getvalue())
 
     def test_not_a_dump(self):

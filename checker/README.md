@@ -2,9 +2,9 @@
 
 Judges one planned exoskeleton arm against the owner's five rules (Esteban, criteria v1,
 EXO-528), one directory per rule, so the code reads as the rules. It replaces scorer-3
-(tools/score_arm.py) step by step (EXO-613): this foundation (EXO-614) holds the shared code,
-the five rule directories with their definitions, interfaces and audit checklists, a runner and
-a parity harness; each rule's `check` is a documented stub until its builder ports it.
+(tools/score_arm.py) step by step (EXO-613): the shared code, the five rule directories with
+their definitions, interfaces and audit checklists, a runner and a parity harness; every rule is
+implemented.
 
 ## The five rules, in the owner's words
 
@@ -45,7 +45,9 @@ not counted), and the sampled rules (2's posed axes, 3's software half, 4) are s
 certificates. What the planner says about its own plan (its failure list, module record,
 coverage estimate, claimed mount frame, labels) is never trusted (`checker/common/dump.py`). A
 dump whose `units` are not the millimetres and degrees every adapter states is refused, not
-loaded (`checker.common.dump.UNITS`).
+loaded (`checker.common.dump.UNITS`). Whether a dump holds a plan has one definition for every
+rule (`checker.common.dump.holds_a_plan`: status complete or partial, modules, a link list):
+rule 1 fails a dump without one, rules 2 to 5 call it NOT CHECKED, whatever geometry it keeps.
 
 ## Layout
 
@@ -77,7 +79,7 @@ checker/
 Standard library Python 3 only (the laptop's python3 is 3.9). From the repository root:
 
 ```
-python3 -I -m unittest discover -s checker -t .                    # every test (about 20 s)
+python3 -I -m unittest discover -s checker -t .                    # every test (about 8 min)
 python3 -I checker/run.py --dump scores/gen-v0__criteria-v0/dumps/yam.plan.json
 python3 -I checker/run.py --dumps scores/gen-v0__criteria-v0/dumps --rules 1,2,3,5
 python3 -I checker/run.py --dump D --out /tmp/cards                  # vendored meshes by default
@@ -87,7 +89,12 @@ python3 -I checker/parity.py --rules 4 --arms yam                  # rule 4: slo
 
 A dump is written by `python3 -I tools/plan_dump.py --planner-root <export of a tag>
 --planner-tag gen-v3 --arm <key> --out <arm>.plan.json` (tools/plan_dump.py docstring; the dump
-reader supports gen-v0 to gen-v3, `checker/common/dump.py`). The stored dumps:
+reader supports gen-v0 to gen-v3 and the round 4 records gen-v4 writes, `checker/common/dump.py`).
+run.py reads `<arm>.plan.json` and `<arm>.plan.json.gz`; it exits 0 when every arm was judged
+(FAILED and NOT CHECKED are judgements) and 1 when one could not be (ERROR: a rule raised; NOT
+LOADED). Each card carries its provenance: the checker's git commit (None in an export) and the
+sha256 over its files, the sha256 of the dump, URDF and corpus files, each rule's settings; and,
+on its front, where rule 4 moved home off the URDF zero. The stored dumps:
 scores/gen-v0__criteria-v0/dumps/ (all 29 corpus arms, committed) and
 scores/gen-v2__criteria-v0__scorer-3/dumps/ (YAM, SO-101, Panda); gen-v3 is being planned. Rule 4 runs minutes to hours
 per arm; keep to one CPU-heavy process on the shared laptop.

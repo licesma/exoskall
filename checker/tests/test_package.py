@@ -271,6 +271,66 @@ class Parity(unittest.TestCase):
         finally:
             parity.SCORES, parity.RULES = saved
 
+    def test_card_provenance_exit_status_and_gzipped_dumps(self):
+        # EXO-845 (EXO-891 items 1, 2; I): the card names what made it; run.py exits 1 when an
+        # arm could not be judged (ERROR, NOT LOADED), 0 on a judgement, FAILED included; a
+        # folder of .plan.json.gz is read; home moved is on the card's front
+        import contextlib
+        import hashlib
+        import io
+        import shutil
+        import tempfile
+        from checker.common.arm import load_arm
+        from checker.common.testing import stored_dump_path
+        path = stored_dump_path('kuka_iiwa14', 'round-4')
+        card = run.check_arm(load_arm(path), rule_numbers=(1, 2))
+        pv = card['provenance']
+        with open(path, 'rb') as fh:
+            self.assertEqual(pv['dump_sha256'], hashlib.sha256(fh.read()).hexdigest())
+        self.assertEqual(len(pv['checker']['content_sha256']), 64)
+        self.assertEqual(len(pv['urdf_sha256']), 64)
+        self.assertEqual(len(pv['corpus_sha256']), 64)
+        self.assertEqual(pv['settings']['rule 4']['settings']['pose_tol_mm'], 1.0)
+        self.assertEqual(pv['settings']['rule 3'], {'r3b_samples': 1000})
+        self.assertIsNone(card['home_moved'])
+        self.assertEqual(run.home_moved({'4': {'numbers': {'home_moved_deg': 20.5,
+                                                           'home_moved_max_deg': 12.0},
+                                               'information': {'home_note': 'HOME MOVED'}}}),
+                         {'deg': 20.5, 'max_deg': 12.0, 'note': 'HOME MOVED'})
+        folder = os.path.dirname(path)                      # a folder of .plan.json.gz
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(run.main(['--dumps', folder, '--rules', '1,2']), 0)
+        self.assertIn('| kuka_iiwa14 | gen-v3 | partial | FAILED |', out.getvalue())
+        tmp = tempfile.mkdtemp(prefix='checker_run_')
+        self.addCleanup(shutil.rmtree, tmp)
+        with open(os.path.join(tmp, 'yam.plan.json'), 'w') as fh:
+            fh.write('{"format": "exo-plan-dump/1"')                  # not JSON: NOT LOADED
+        empty = os.path.join(tmp, 'empty')
+        os.mkdir(empty)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(run.main(['--dumps', tmp, '--rules', '1']), 1)
+            self.assertEqual(run.main(['--dumps', empty, '--rules', '1']), 1)   # no arm judged
+
+    def test_one_definition_of_no_plan(self):
+        # EXO-845 (EXO-891 items 3, 4): gen-v3 YAM with status no_plan and its geometry kept
+        # failed rule 1 and passed rules 2, 3, 5; without its `failures` claim list rule 4 was
+        # NOT CHECKED while the others passed
+        from checker.common.testing import arm_of
+        from checker.rule2_matches_robot.tests.planted import gen_v3_dump
+        from checker.rule4_coverage.check import validate_plan
+        d = gen_v3_dump('yam')
+        d['status'] = 'no_plan'
+        card = run.check_arm(arm_of(d, 'yam'), rule_numbers=(1, 2, 3, 5))
+        verdicts = dict((k, card['rules'][k]['verdict']) for k in '1235')
+        self.assertEqual(verdicts, {'1': 'fail', '2': 'not checked', '3': 'not checked',
+                                    '5': 'not checked'})
+        d = gen_v3_dump('yam')
+        d.pop('failures')
+        arm = arm_of(d, 'yam')
+        self.assertIsNone(validate_plan(arm))
+        self.assertEqual(arm.plan_problems(), [])
+
     def test_run_card_of_the_real_rules(self):
         # whatever is implemented today: no rule raises on a stored plan, every verdict is one
         # of the four, and the arm verdict follows from them (rule 4, slow, left out)

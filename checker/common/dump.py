@@ -129,6 +129,17 @@ def generator_version(dump):
     return p.get('adapter') or p.get('tag')
 
 
+PLAN_STATUSES = ('complete', 'partial')     # the statuses of a dump that holds a plan
+
+
+def holds_a_plan(dump):
+    """THE definition of "the dump holds a plan", for every rule (EXO-845: rule 1 read the
+    status, rules 2 to 5 the geometry, so a dump of status no_plan with its geometry kept failed
+    rule 1 and passed the others): status complete or partial, modules, and a link list."""
+    return (isinstance(dump, dict) and dump.get('status') in PLAN_STATUSES
+            and bool(dump.get('modules')) and isinstance(dump.get('links'), list))
+
+
 def has_geometry(dump):
     """True when the dump has module frames and a link list to build a model from (what
     scorer-3 required before building one: modules non-empty, links present)."""
@@ -173,7 +184,8 @@ def schema_records(dump):
     optional (EXO-736: a module without its own joint stop has the documented one)."""
     out = []
     _need(dump, ('format', 'planner', 'arm', 'urdf', 'urdf_sha256', 'arm_joints', 'status',
-                 'failures', 'module'), 'dump', out)
+                 'module'), 'dump', out)       # `failures` is a claim (CLAIM_FIELDS): never
+                                              # needed (EXO-845: its absence stopped rule 4)
     if not has_geometry(dump):
         return out
     for i, m in enumerate(dump['modules']):

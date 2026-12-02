@@ -574,9 +574,8 @@ class Findings(unittest.TestCase):
 
     def test_R4_33_planner_claims_and_rule_1_are_not_read(self):
         a = cheap_check('piper')
-        d = stored_dump('piper')
-        d['status'] = 'refused'
-        d['planner_coverage'] = 0.0
+        d = stored_dump('piper')                 # (its status is the adapter's run record, not
+        d['planner_coverage'] = 0.0                # a claim: one that is no plan is NOT CHECKED)
         d['failures'] = ['every link refused']
         b = check(arm_of(d, 'piper'), CHEAP)
         self.assertEqual((a.verdict, a.numbers), (b.verdict, b.numbers))

@@ -9,15 +9,23 @@ default: the arm's vendored meshes in checker/common/robot_models, if any),
 --out DIR (write one JSON card per arm), --urdf PATH (one arm only: another URDF, tests).
 
 For each arm it prints one card (every rule's verdict, named reasons, numbers and what was not
-checked) and, at the end, one table row per arm. There is no rule logic here: each rule's
+checked, where home moved for rule 4, and the card's provenance: the checker's commit and the
+content hash of its files, the dump's, URDF's and corpus's sha256, each rule's settings) and, at
+the end, one table row per arm. Dumps are `<arm>.plan.json` or `<arm>.plan.json.gz`. Exit status:
+0 when every arm was judged (FAILED and NOT CHECKED included: a judgement), 1 when one could not
+be: a rule raised (ERROR) or a dump could not be loaded (NOT LOADED). There is no rule logic here:
+each rule's
 `check(arm)` decides (checker/rules.py lists them in order), and
 checker.common.results.arm_verdict combines them (REPRODUCED only if all five pass). A rule
 that raises, or returns anything but its own RuleResult (another rule's number, None), is shown
 as ERROR (the arm's verdict too) and the run goes on; --strict re-raises.
 """
 import argparse
+import hashlib
+import inspect
 import json
 import os
+import subprocess
 import sys
 import time
 import traceback
@@ -38,6 +46,89 @@ LEVEL = ('plan level: the planner\'s geometry as data (the plan dump), judged wi
 CELL = {PASS: 'pass', FAIL: 'FAIL', NOT_CHECKED: 'n/c', NOT_IMPLEMENTED: 'n/i'}
 TABLE_HEAD = ('| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |\n'
               '|---|---|---|---|---|---|---|---|---|---|')
+
+
+CHECKER = os.path.join(REPO, 'checker')
+_CHECKER_ID = {}
+
+
+def checker_identity():
+    """Which checker judged: {'commit': the git commit of the checker's directory or None (an
+    export has no git), 'dirty': whether its files differ from that commit (None without git),
+    'content_sha256': the sha256 over every file of the package (path and bytes, __pycache__
+    left out), which names the code with or without git}. Computed once per process."""
+    if not _CHECKER_ID:
+        h = hashlib.sha256()
+        for root, dirs, files in os.walk(CHECKER):
+            dirs[:] = sorted(d for d in dirs if d != '__pycache__')
+            for f in sorted(files):
+                if f.endswith('.pyc'):
+                    continue
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, CHECKER).encode() + b'\0')
+                with open(p, 'rb') as fh:
+                    h.update(fh.read())
+        commit = dirty = None
+        try:
+            commit = subprocess.check_output(['git', '-C', CHECKER, 'rev-parse', 'HEAD'],
+                                             stderr=subprocess.DEVNULL).decode().strip()
+            dirty = bool(subprocess.check_output(
+                ['git', '-C', CHECKER, 'status', '--porcelain', '--', '.'],
+                stderr=subprocess.DEVNULL).strip())
+        except (OSError, subprocess.CalledProcessError):
+            pass
+        _CHECKER_ID.update(commit=commit, dirty=dirty, content_sha256=h.hexdigest())
+    return dict(_CHECKER_ID)
+
+
+def file_sha256(path):
+    """sha256 of a file, None when there is no such file."""
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, 'rb') as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def rule_settings(pkg):
+    """The settings a rule's check ran with: the defaults of its `check` parameters after `arm`
+    (rule 4's Settings as a dict), as run.py calls it."""
+    out = {}
+    try:
+        params = list(inspect.signature(pkg.check).parameters.values())[1:]
+    except (TypeError, ValueError):
+        return out
+    for p in params:
+        if p.default is not inspect.Parameter.empty:
+            v = p.default
+            out[p.name] = v._asdict() if hasattr(v, '_asdict') else v
+    return out
+
+
+def provenance(arm, rules):
+    """What a card was made from and by (EXO-845: a card could not be traced): the checker
+    (`checker_identity`), the dump (its path and the sha256 of its file; of its canonical JSON
+    when it has no file), the URDF and the corpus files' sha256, each rule's settings."""
+    dump_file = file_sha256(arm.dump_path)
+    corpus = getattr(arm, 'corpus_path', None)
+    return {'checker': checker_identity(),
+            'dump_sha256': dump_file or hashlib.sha256(json.dumps(
+                arm.dump, sort_keys=True, default=str).encode()).hexdigest(),
+            'dump_sha256_of': 'file' if dump_file else 'canonical JSON',
+            'urdf_sha256': arm.urdf_sha256, 'corpus': corpus,
+            'corpus_sha256': file_sha256(corpus),
+            'settings': dict(('rule %d' % pkg.RULE, rule_settings(pkg)) for pkg in rules)}
+
+
+def home_moved(rows):
+    """Rule 4's home, when it moved off the URDF zero (a contact there), for the card's front:
+    {'deg', 'max_deg', 'note'}; None when rule 4 did not run or home is the URDF zero."""
+    r4 = rows.get('4') or {}
+    nums = r4.get('numbers') or {}
+    deg = nums.get('home_moved_deg')
+    if not deg:
+        return None
+    return {'deg': deg, 'max_deg': nums.get('home_moved_max_deg'),
+            'note': (r4.get('information') or {}).get('home_note')}
 
 
 def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False, rules=RULES):
@@ -71,15 +162,24 @@ def check_arm(arm, rule_numbers=(1, 2, 3, 4, 5), strict=False, rules=RULES):
     return {'format': FORMAT, 'level': LEVEL, 'arm': arm.key,
             'generator': generator_version(d), 'plan_status': d.get('status'),
             'dump': arm.dump_path, 'urdf': arm.urdf_path, 'verdict': verdict,
-            'not_judged': not_judged, 'rules': rows, 'time_s': times}
+            'not_judged': not_judged, 'home_moved': home_moved(rows), 'rules': rows,
+            'time_s': times, 'provenance': provenance(arm, rules)}
 
 
-def print_card(card, out=sys.stdout):
-    w = out.write
+def print_card(card, out=None):
+    w = (out or sys.stdout).write
     w('\n== %s (%s, plan %s): %s%s\n' % (card['arm'], card['generator'], card['plan_status'],
                                         card['verdict'], '' if not card['not_judged'] else
                                         ' (not judged: rule %s)' % ', '.join(
                                             str(k) for k in card['not_judged'])))
+    if card.get('home_moved'):
+        w('  HOME MOVED %.2f deg from the URDF zero (rule 4): %s\n'
+          % (card['home_moved']['deg'], card['home_moved']['note']))
+    pv = card.get('provenance') or {}
+    w('  checker %s (files %s), dump %s, URDF %s\n' % (
+        (pv.get('checker') or {}).get('commit'),
+        ((pv.get('checker') or {}).get('content_sha256') or '')[:12],
+        (pv.get('dump_sha256') or '')[:12], (pv.get('urdf_sha256') or '')[:12]))
     for k in '12345':
         r = card['rules'][k]
         w('  rule %s %s: %s\n' % (k, r['title'], r['verdict']))
@@ -130,10 +230,10 @@ def main(argv=None):
     else:
         only = [k for k in a.arms.split(',') if k]
         paths = sorted(os.path.join(a.dumps, f) for f in os.listdir(a.dumps)
-                       if f.endswith('.plan.json') and (not only or f[:-10] in only))
-    rows = []
+                       if arm_key(f) and (not only or arm_key(f) in only))
+    rows, failed = [], 0
     for p in paths:
-        key = os.path.basename(p)[:-len('.plan.json')] if p.endswith('.plan.json') else None
+        key = arm_key(os.path.basename(p))
         try:
             arm = load_arm(p, a.corpus, key=None, urdf_path=a.urdf if a.dump else None,
                            robot_meshes=meshes.get(key))
@@ -142,10 +242,12 @@ def main(argv=None):
                 raise
             print('\n== %s: cannot be loaded: %s' % (p, e))
             rows.append('| %s | - | - | NOT LOADED | - | - | - | - | - | %s |' % (key, e))
+            failed += 1
             continue
         card = check_arm(arm, rule_numbers, a.strict)
         print_card(card)
         rows.append(table_row(card))
+        failed += card['verdict'] == 'ERROR'
         if a.out:
             os.makedirs(a.out, exist_ok=True)
             with open(os.path.join(a.out, arm.key + '.json'), 'w') as fh:
@@ -153,7 +255,15 @@ def main(argv=None):
     print('\n' + TABLE_HEAD)
     for r in rows:
         print(r)
-    return 0
+    return 1 if failed or not rows else 0
+
+
+def arm_key(filename):
+    """The arm key of a dump file name (`<arm>.plan.json` or `<arm>.plan.json.gz`), else None."""
+    for ext in ('.plan.json', '.plan.json.gz'):
+        if filename.endswith(ext):
+            return filename[:-len(ext)]
+    return None
 
 
 if __name__ == '__main__':

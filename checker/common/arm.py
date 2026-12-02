@@ -11,7 +11,9 @@ corpus names, relative to the repository the corpus sits in) and the plan dump, 
     is judged against (EXO-653: a YAM plan without its hash passed against PiPER's URDF, whose
     joint names are YAM's). A rule must turn any other state into NOT CHECKED or a failure of
     its own; it is never a pass, and never "no plan";
-  * builds the proxy `model` (checker.common.model.Model) when the dump has geometry, else None;
+  * builds the proxy `model` (checker.common.model.Model) when the dump holds a plan
+    (checker.common.dump.holds_a_plan, the one definition: status complete or partial,
+    modules, a link list), else None;
     when its modules cannot be read, `model` is None and `model_problem` says why (EXO-653: a
     malformed dump is a named state, never an exception);
     for a mismatched hash the model is None and `urdf_mismatch` holds the sentence (scorer-3's
@@ -37,7 +39,8 @@ import gzip
 import json
 import os
 
-from .dump import DumpError, has_geometry, load_dump, schema_records, units_problem
+from .dump import (DumpError, has_geometry, holds_a_plan, load_dump, schema_records,
+                   units_problem)
 from .model import Model
 from .robot_collision import robot_model
 from .robot_models import mesh_dir
@@ -65,7 +68,7 @@ class LoadedArm(object):
     dump's interim state) and run_record (that record as read, or None)."""
 
     def __init__(self, dump, urdf, entry, dump_path=None, urdf_path=None, robot_meshes=None,
-                 timeout_s=None, returncode=None, run_record=None):
+                 timeout_s=None, returncode=None, run_record=None, corpus_path=None):
         names = list(entry['arm_joints'])
         if dump.get('arm_joints') and list(dump['arm_joints']) != names:
             raise ValueError('the dump\'s arm joints %r are not the corpus entry\'s %r'
@@ -78,6 +81,7 @@ class LoadedArm(object):
         self.dump_path, self.urdf_path = dump_path, urdf_path or getattr(urdf, 'path', None)
         self.robot_meshes, self.timeout_s = robot_meshes, timeout_s
         self.returncode, self.run_record = returncode, run_record
+        self.corpus_path = corpus_path            # the corpus the entry came from (provenance)
         self.urdf_sha256 = file_sha256(self.urdf_path) if self.urdf_path else None
         self.urdf_identity, self.urdf_identity_why = urdf_identity(dump, self.urdf_sha256)
         self.urdf_mismatch = None
@@ -85,8 +89,11 @@ class LoadedArm(object):
         if self.urdf_identity == URDF_HASH_MISMATCH:
             # the plan was made for another file: nothing of it can be judged against this one
             self.urdf_mismatch = self.urdf_identity_why + ': judged as no plan'
-        elif has_geometry(dump):
+        elif holds_a_plan(dump):
             self.model, self.model_problem = build_model(dump, urdf, entry)
+        elif has_geometry(dump):        # geometry kept beside a status that is no plan: no plan
+            self.model_problem = ('the dump holds no plan (status %r): its geometry is not '
+                                  'judged (checker.common.dump.holds_a_plan)' % dump.get('status'))
         self._stops = None
         self._robot = None
 
@@ -114,7 +121,7 @@ class LoadedArm(object):
         if self.model is not None:
             out += [Problem(p[0], 'malformed: %s' % p[1], getattr(p, 'record', LINK), p[0],
                             None, UNREADABLE) for p in self.model.problems]
-        if self.model_problem:
+        if self.model_problem and holds_a_plan(self.dump):    # no plan: rule 1's step 1 says so
             out.append(Problem('modules', self.model_problem, MODULE, None, None, UNREADABLE))
         return out
 
@@ -222,4 +229,4 @@ def load_arm(dump_path, corpus_path=DEFAULT_CORPUS, key=None, urdf_path=None,
         returncode = returncode_of(run)
     return LoadedArm(dump, Urdf(up), entry, dump_path=dump_path, urdf_path=up,
                      robot_meshes=robot_meshes, timeout_s=timeout_s, returncode=returncode,
-                     run_record=run)
+                     run_record=run, corpus_path=corpus_path)

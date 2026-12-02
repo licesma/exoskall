@@ -63,7 +63,7 @@ def arm_of(dump, key=None, urdf_path=None, robot_meshes=None, corpus_path=DEFAUL
     entry = corpus_entry(corpus_path, key or dump.get('arm'))
     up = urdf_path or urdf_path_of(corpus_path, entry)
     return LoadedArm(dump, Urdf(up), entry, urdf_path=up, robot_meshes=robot_meshes,
-                     timeout_s=timeout_s, returncode=returncode)
+                     timeout_s=timeout_s, returncode=returncode, corpus_path=corpus_path)
 
 
 def stored_arm(key, gen='gen-v0', **kw):
