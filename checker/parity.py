@@ -18,7 +18,8 @@ are byte for byte the files its stored cards were scored with); an arm whose sto
 meshes that are not vendored is named in the table. The planner's hard-limit timeout comes from
 <arm>.run.json.
 
-The table has one row per arm and one cell per rule: `same`, `VERDICT` (verdicts differ), `numbers` / `codes` (verdict same, the rest not), `ERR`. --details
+The table has one row per arm and one cell per rule: `same`, `VERDICT` (verdicts differ),
+`numbers` / `codes` (verdict same, the rest not), `ERR`. --details
 lists every difference. The goal for each rule builder: zero differences, or each one explained
 as a fix in the rule's README ("Parity with scorer-3"). Rule 4 is slow (minutes to hours per
 arm): select it alone and one arm at a time. --strict exits 1 on any difference or error, and

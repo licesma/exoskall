@@ -287,8 +287,9 @@ def flange_pattern(arm, face, flange, found):
     drills it: the corpus's number of threaded holes and the locating pin hole, each within
     FLANGE_PATTERN_TOL_MM of its place round the flange origin (measured from the pin, as the
     maker drawings are), each threaded hole the bore its thread's insert needs, the pin hole of
-    the pin's size, every hole wholly in the face's material. A blank face fails; a pin direction the corpus does not give is stated, not
-    judged; holes where the corpus names no pattern are stated, not judged."""
+    the pin's size, every hole wholly in the face's material. A blank face fails; a pin
+    direction the corpus does not give is stated, not judged; holes where the corpus names no
+    pattern are stated, not judged."""
     pat = iso9409.corpus_pattern(arm.entry)
     holes, pin = face.mount.get('holes') or [], face.mount.get('pin')
     if pat is None:
