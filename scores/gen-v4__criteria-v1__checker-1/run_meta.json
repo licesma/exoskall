@@ -245,6 +245,88 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 22:46:08"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "koch_v11"
+   ],
+   "started": "2026-12-01 23:03:18"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "ur3e"
+   ],
+   "started": "2026-12-01 23:04:54"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur10e"
+   ],
+   "started": "2026-12-01 23:20:01"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "xarm6"
+   ],
+   "started": "2026-12-01 23:22:31"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_jaco2"
+   ],
+   "started": "2026-12-01 23:23:00"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur3e"
+   ],
+   "started": "2026-12-01 23:36:39"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kuka_iiwa7"
+   ],
+   "started": "2026-12-01 23:42:05"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "arx_l5"
+   ],
+   "started": "2026-12-01 23:43:48"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa7"
+   ],
+   "started": "2026-12-01 23:45:01"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "unitree_z1"
+   ],
+   "started": "2026-12-01 23:47:56"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "xarm6"
+   ],
+   "started": "2026-12-01 23:51:05"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 23:53:39"
   }
  ]
 }

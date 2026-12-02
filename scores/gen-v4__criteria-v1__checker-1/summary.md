@@ -37,7 +37,13 @@ Versions: gen-v3 checker-1: generator commit 9d0b5b1, judged by the checker at 2
 | kinova_gen3 | FAILED | - | pass FAIL pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 2 in full, 353 s CPU, stopped early on a passing plan | no scorer-3 card |
 | franka_fr3 | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 32 in full, 760 s CPU, stopped early on a passing plan | no scorer-3 card |
 | piper | REPRODUCED | - | pass pass pass pass pass | 0.996 [0.986, 0.999] (1.000) | - | 1 of 16 in full, 591 s CPU, stopped early on a passing plan | no scorer-3 card |
+| kinova_jaco2 | FAILED | - | pass FAIL pass FAIL pass | 0.430 [0.387, 0.474], home moved 73.9 deg (FAIL) (1.000) | - | 1 of 4 in full, 3519 s CPU, stopped by budget | no scorer-3 card |
+| koch_v11 | REPRODUCED | - | pass pass pass pass pass | 0.980 [0.964, 0.989] (0.980) | - | 2 of 4 in full, 1690 s CPU, stopped by budget | no scorer-3 card |
 | flexiv_rizon4 | REPRODUCED | - | pass pass pass pass pass | 0.998 [0.989, 1.000] (0.998) | - | 1 of 2 in full, 310 s CPU, stopped early on a passing plan | no scorer-3 card |
+| ur10e | REPRODUCED | - | pass pass pass pass pass | 0.982 [0.966, 0.991] (0.984) | - | 2 of 8 in full, 1962 s CPU, stopped by budget | no scorer-3 card |
+| ur3e | FAILED | - | pass pass pass FAIL pass | 0.886 [0.855, 0.911] (FAIL) (0.986) | - | 2 of 8 in full, 1843 s CPU, stopped by budget | no scorer-3 card |
+| xarm6 | REPRODUCED | - | pass pass pass pass pass | 0.976 [0.959, 0.986] (0.976) | - | 2 of 16 in full, 1696 s CPU, stopped by budget | no scorer-3 card |
+| kuka_iiwa7 | FAILED | - | pass FAIL pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 16 in full, 175 s CPU, stopped early on a passing plan | no scorer-3 card |
 | yam | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 32 in full, 520 s CPU, stopped early on a passing plan | no scorer-3 card |
 
 ## Every FAIL and NOT CHECKED, by arm
@@ -48,4 +54,13 @@ Versions: gen-v3 checker-1: generator commit 9d0b5b1, judged by the checker at 2
   rule 2 FAIL, R2b no zero reference: A1 (joint_1): no stop on its rotor; no index notch on link_A12
   rule 2 FAIL, R2b no zero reference: A3 (joint_3): no stop on its rotor; no index notch on link_A34
   rule 2 FAIL, R2b no zero reference: A5 (joint_5): no stop on its rotor; no index notch on link_A56
+- **kinova_jaco2** (FAILED):
+  rule 2 FAIL, R2b no zero reference: A1 (j2n6s300_joint_1): no stop on its rotor; no index notch on link_A12
+  rule 2 FAIL, R2b no zero reference: A4 (j2n6s300_joint_4): no stop on its rotor; no index notch on link_A45
+  rule 2 FAIL, R2b no zero reference: A5 (j2n6s300_joint_5): no stop on its rotor; no index notch on link_A56
+  rule 4 FAIL, R4 covered share under 95 percent: covered share 0.430 (95 % interval 0.387 to 0.474) on 500 targets; at most 0.430 if every give-up were covered; pass mark 0.95
+- **ur3e** (FAILED):
+  rule 4 FAIL, R4 covered share under 95 percent: covered share 0.886 (95 % interval 0.855 to 0.911) on 500 targets; at most 0.936 if every give-up were covered; pass mark 0.95
+- **kuka_iiwa7** (FAILED):
+  rule 2 FAIL, R2c flange pattern not drilled: the mount face is blank: the robot's flange is DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6), the gripper bolts on through 7 holes and locates on its pin
 
