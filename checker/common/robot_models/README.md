@@ -23,6 +23,7 @@ file with its bytes and sha256 (checked by `tests/test_robot_models.py`). Data o
 | flexiv_rizon4 | flexivrobotics/flexiv_description @2fc4f62, collision set | Apache-2.0 | 8 STL (coarse hulls), byte for byte | EXO-851 |
 | ur10e | Universal_Robots_ROS2_Description @0eb1a86, collision set | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
 | ur3e | Universal_Robots_ROS2_Description @0eb1a86, collision set | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
+| xarm6 | xArm-Developer/xarm_ros2 @ac736c9 | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
 
 ## Choices and their effects
 
