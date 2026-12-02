@@ -2847,10 +2847,14 @@ STOP_FOOT_MM = 1.5               # a root moved out for its chord stays this far
                                  # lug's buttress and ear add to the root, they never replace it
                                  # (UR10e A5 at 6 deg put both roots at r 29.1, off both parts)
 STOP_TRAVEL_STEP_DEG = 0.5       # travels tried per joint
-STOP_COV_TARGET = 0.98           # rule 4's mark 0.95 with margin for the device's own contacts:
-                                 # the stops-only bound (rangegate.kinematic_coverage) a choice
-                                 # must keep; never above the full-travel bound less
-STOP_COV_TOL = 0.005             # (on 600 draws its 2 sigma is about 0.011 near 0.98)
+STOP_COV_TARGET = 0.99           # rule 4's mark 0.95 with margin: the stops-only bound
+                                 # (rangegate.kinematic_coverage) a choice keeps with strong
+                                 # stops; never above the strong lanes' own bound less
+                                 # (short of it, no joint is narrowed below what the strong
+                                 # lanes keep). The margin is measured: WidowX's 0.980 gave the
+                                 # planner 0.973 and the checker 0.958 (062d016)
+STOP_COV_FLOOR = 0.97            # only where the strong lanes cannot keep this bound does a
+                                 # joint open past its safety factor (said: under_safety)
 STOP_CHOOSER = 'load_and_coverage'   # EXO-916 2; 'travels' is gen-v4's choose_travels
 
 
@@ -2933,12 +2937,13 @@ def choose_stops(spec, joints, by_child, shift):
     URDF range, at most one turn's maximum, STOP_TRAVEL_STEP_DEG steps) whose two equal blocks
     break at STOP_SAFETY times the demand or more. A joint whose whole URDF range already holds
     in the plain lane keeps it. The others are opened lane by lane, all together (level 0 the
-    plain lane's travels, 1 and 2 the lugs', 3 one turn's maximum with the widest lug, under
-    the safety factor and said so), to the first level whose stops-only bound (rule 4's upper
-    bound, other inverse kinematics branches included) reaches STOP_COV_TARGET (never more than
-    the full-travel bound less STOP_COV_TOL); then, most loaded joint first, each is closed
-    back level by level while the bound holds: the smallest travel that keeps rule 4 above its
-    mark, in the weakest lane that is strong enough. Windows centred on the URDF range.
+    plain lane's travels, 1 and 2 the lugs'), to the first level whose stops-only bound (rule
+    4's upper bound, other inverse kinematics branches included) reaches STOP_COV_TARGET, or the
+    strong lanes' own bound when that is lower; a last level (the widest drawable travel in the
+    widest lane, under the safety factor and said so) is used only where the strong lanes keep
+    less than STOP_COV_FLOOR. Then, most loaded joint first, each is closed back level by level
+    while the bound holds: the smallest travel that keeps rule 4 above its mark, in the weakest
+    lane that is strong enough. Windows centred on the URDF range.
     Returns (spec with 'stop_windows' and 'stop_lanes', record)."""
     import rangegate
     rows = _joint_rows(spec, joints, by_child, shift)
@@ -2999,12 +3004,26 @@ def choose_stops(spec, joints, by_child, shift):
     nmax = max([len(p['levels']) for p in plan_j.values()] or [1])
     full_state = dict((lab, len(p['levels']) - 1) for lab, p in plan_j.items())
     full = kin(full_state) if plan_j else 1.0
-    target = min(STOP_COV_TARGET, full - STOP_COV_TOL)
+    # EXO-916 2: strong stops first: the bound every joint's strongest strong level keeps;
+    # the levels past the safety factor only where that bound is under STOP_COV_FLOOR
+    strong_state = dict((lab, max([i for i, lv in enumerate(p['levels']) if lv[2]] or [0]))
+                        for lab, p in plan_j.items())
+    strong = kin(strong_state) if plan_j else 1.0
+    if strong >= STOP_COV_FLOOR - 1e-12 and any(strong_state[l_] < full_state[l_]
+                                                 for l_ in plan_j):
+        target = min(STOP_COV_TARGET, strong)
+        nmax = max([strong_state[l_] + 1 for l_ in plan_j] or [1])
+        for l_, p_ in plan_j.items():
+            p_['levels'] = p_['levels'][:strong_state[l_] + 1]
+        full_state, full_used = strong_state, strong
+    else:
+        target = min(STOP_COV_TARGET, full)
+        full_used = full
     state, bound = None, None
     for k in range(nmax):
         check_deadline()
         st_ = dict((lab, min(k, len(p['levels']) - 1)) for lab, p in plan_j.items())
-        b_ = kin(st_) if k < nmax - 1 else full
+        b_ = kin(st_) if k < nmax - 1 else full_used
         if b_ >= target - 1e-12 or k == nmax - 1:
             state, bound = st_, b_
             break
@@ -3017,8 +3036,8 @@ def choose_stops(spec, joints, by_child, shift):
             if b_ < target - 1e-12:
                 break
             state, bound = trial, b_
-    rec = {'stop_only_full': full, 'target': target, 'stop_only': bound,
-           'safety': STOP_SAFETY, 'joints': []}
+    rec = {'stop_only_full': full, 'stop_only_strong': strong, 'target': target,
+           'stop_only': bound, 'safety': STOP_SAFETY, 'joints': []}
     windows, lanes = {}, {}
     for r in lim:
         lab = r['label']
