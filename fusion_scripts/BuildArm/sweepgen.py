@@ -2871,6 +2871,7 @@ def stop_strength(plan):
         bp, bv = _break_nm(STOP_BREAK_PLAIN, weak), _break_nm(STOP_BREAK_V2, weak)
         shape = st.get('stop_shape', 'plain')
         built = bv if shape == 'strong' else bp
+        refused_ = st.get('strong_refused')
         out.append({'joint': j['label'], 'name': j.get('name'), 'shape': shape,
                     'r_out': st.get('stop_r_out'), 'sf_built': [built[0] / demand,
                                                               built[1] / demand],
@@ -2879,7 +2880,8 @@ def stop_strength(plan):
                     'demand_nm': demand, 'break_plain_nm': list(bp), 'break_v2_nm': list(bv),
                     'sf_plain': [bp[0] / demand, bp[1] / demand],
                     'sf_v2': [bv[0] / demand, bv[1] / demand],
-                    'needs_v2': bp[0] / demand < STOP_SAFETY})
+                    'needs_v2': bp[0] / demand < STOP_SAFETY,
+                    'strong_refused': refused_})
     return out
 
 
@@ -4433,7 +4435,8 @@ def plan_data(plan):
                         'frame': 'module a'},
                    stop_block=None if not st else {
                        'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
-                       'r_in': st.get('stop_r_in', g.STOP_R_IN), 'r_out': st.get('stop_r_out', r['pad_r']),
+                       'r_in': st.get('stop_r_in', g.STOP_R_IN),
+                       'r_out': st.get('stop_r_out') or r['pad_r'],
                        'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
                        'frame': 'module a at q = 0'},
                    plate={'R': plate_R, 'origin': w_pt(r['numbers']['t_ab']),
@@ -4543,6 +4546,26 @@ def plan_at(spec, combo, slides, gate=False):
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
+    # EXO-672: a strong stop (STOP_STRONG_R) whose lug touches anything at the reference pose
+    # falls back to the plain block for that joint, and says so (the routes never see the lug)
+    if any(v.get('stop_shape') == 'strong' for v in stops.values()):
+        import rangegate
+        home, _tool = rangegate.rest_contacts(plan)
+        bad = {}
+        for pr in home:
+            for nm in pr:
+                lab_, _sep, part = nm.partition('.')
+                if part in ('jointstop', 'stop') and stops.get(lab_, {}).get('stop_shape') \
+                        == 'strong':
+                    bad.setdefault(lab_, ' x '.join(pr))
+        for lab_, why in sorted(bad.items()):
+            stops[lab_].update(stop_shape='plain', stop_r_out=None, joint_stop_r_out=g.MODULE_R,
+                               strong_refused='its r %.0f lug touches %s at the reference pose'
+                               % (g.STOP_STRONG_R, why))
+            E_ = plan.get('end_link')
+            if E_ is not None and E_.get('a') == lab_ and E_.get('stop'):
+                E_['stop'].update(stop_shape='plain', stop_r_out=None,
+                                  joint_stop_r_out=g.MODULE_R)
     # EXO-672: the tool box no longer refuses the end link (EXO-608 did, and on Panda that
     # refused every placement: no plan was complete, coverage was 0 for all and the search
     # lost its signal). What it meets at the reference pose is ranked (`plan_rank`), repaired
