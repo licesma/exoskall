@@ -78,6 +78,25 @@ class Sampling(unittest.TestCase):
         self.assertEqual(a, [r.uniform(0, 1), r.uniform(2, 3)])
         self.assertEqual(sampling.SCORER3_SEEDS['coverage_targets'], 5354)
 
+    def test_scipy_wilson_is_scorer3s(self):
+        # EXO-885: scipy's Wilson interval in place of scorer-3's own formula (kept here as the
+        # reference): the same endpoints within 1e-15 for every k at the batch sizes rule 4 uses
+        import math
+
+        def scorer3(k, n, z=1.96):
+            p = k / float(n)
+            den = 1.0 + z * z / n
+            c = (p + z * z / (2.0 * n)) / den
+            h = z * math.sqrt(p * (1.0 - p) / n + z * z / (4.0 * n * n)) / den
+            return max(0.0, c - h), min(1.0, c + h)
+        for n in (1, 24, 100, 500, 4000):
+            for k in range(0, n + 1, max(1, n // 50)):
+                got, want = sampling.wilson(k, n), scorer3(k, n)
+                self.assertLess(max(abs(a - b) for a, b in zip(got, want)), 1e-15, (k, n))
+        # numpy's grid: a + k step, b appended, nothing within 1e-9 below b
+        self.assertEqual(sampling.grid(-120.5, 119.5, 5.0)[-2:], [114.5, 119.5])
+        self.assertEqual(sampling.grid(1.0, 1.0, 5.0), [1.0])
+
 
 if __name__ == '__main__':
     unittest.main()

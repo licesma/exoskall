@@ -22,19 +22,22 @@ the measure is a lower bound.
 The device sample: `device_samples` shapes uniform in the box, hashed by flange position in
 cells of `hash_mm`, the seeds of steps 2 and 3.
 
-Ported from scorer-3 (tools/score_arm.py at df7949b: solve_linear, Workspace.ik, prepare,
+The damped least squares system is solved by numpy.linalg.solve (LAPACK, EXO-885; scorer-3's
+own Gaussian elimination is gone). Ported from scorer-3 (tools/score_arm.py at df7949b:
+solve_linear, Workspace.ik, prepare,
 nearest and the witness part of pose_test), the same draws in the same order; the box is new
 (scorer-3 searched the travel, so a free joint gave witnesses beyond the robot's limits: Fable
 EXO-718, YAM gen-v0 0.625 against 0.583).
 """
 import math
 
+import numpy as np
+
 from ..common.sampling import rng as stream, uniform_vector
 from ..common.transforms import cross, mm, mt, mul, mv, norm, rot_log, sub, xf
 from .device import pose_error, wrapped_distance
 from .intervals import fits, nearest
 
-SINGULAR = 1e-18              # a pivot under this: the linear system has no solution
 HASH_RINGS = 10               # nearest(): rings of hash cells searched at most
 SEED_POOL = 200               # step 3 draws half its seeds from this many nearest samples
 NEAREST_OVERSAMPLE = 3        # nearest(): gather this many candidates per seed wanted
@@ -43,23 +46,11 @@ DRAWS_PER_SAMPLE = 4          # the device sample gives up after this many draws
 
 
 def solve_linear(A, b):
-    """x with A x = b by Gaussian elimination with partial pivoting; None when singular."""
-    n = len(b)
-    M = [list(A[i]) + [b[i]] for i in range(n)]
-    for c in range(n):
-        p = max(range(c, n), key=lambda r: abs(M[r][c]))
-        if abs(M[p][c]) < SINGULAR:
-            return None
-        M[c], M[p] = M[p], M[c]
-        for r in range(c + 1, n):
-            f = M[r][c] / M[c][c]
-            if f:
-                for k in range(c, n + 1):
-                    M[r][k] -= f * M[c][k]
-    x = [0.0] * n
-    for r in range(n - 1, -1, -1):
-        x[r] = (M[r][n] - sum(M[r][k] * x[k] for k in range(r + 1, n))) / M[r][r]
-    return x
+    """x with A x = b (numpy.linalg.solve: LU with partial pivoting); None when singular."""
+    try:
+        return [float(v) for v in np.linalg.solve(np.asarray(A, float), np.asarray(b, float))]
+    except np.linalg.LinAlgError:
+        return None
 
 
 def solve_ik(device, T, q0, box, s, iters, orientation=True, tol_mm=None):
