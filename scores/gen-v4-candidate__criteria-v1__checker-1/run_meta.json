@@ -1,0 +1,136 @@
+{
+ "planner_tag": "gen-v4",
+ "planner_root": "/tmp/exo535/gen-v4-cand-0ba3bd8",
+ "budget_s": 2700.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "plan",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 19:55:57"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 20:05:08"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 20:09:17"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 20:19:25"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "yam"
+   ],
+   "started": "2026-12-01 20:19:25"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 20:22:05"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-01 20:23:34"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_panda"
+   ],
+   "started": "2026-12-01 20:33:17"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 20:36:45"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur5e"
+   ],
+   "started": "2026-12-01 20:54:33"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-01 20:57:20"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa14"
+   ],
+   "started": "2026-12-01 21:00:49"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "vx300s"
+   ],
+   "started": "2026-12-01 21:04:14"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "so101"
+   ],
+   "started": "2026-12-01 21:05:04"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-01 21:07:55"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "vx300s"
+   ],
+   "started": "2026-12-01 21:35:20"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "wx250s"
+   ],
+   "started": "2026-12-01 21:39:05"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 21:41:34"
+  }
+ ]
+}
