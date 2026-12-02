@@ -8,9 +8,13 @@ fewer samples (scorer-3's tests lowered C_POSE_SAMPLES, C_DEVICE_SAMPLES and the
 pass them as parameters rather than editing module constants). Write one test per line.
 
 Tests: `tests/test_check.py`, one per line, named `test_R4_NN_...`, at `check.CHEAP` or on one
-step alone. R4-26 and R4-29 cannot be reproduced from the repository (README "Checklist lines
-not tested"); R4-30 is planted (Codex's fold was on an older plan); R4-16 checks that rule 4's
-named contacts equal the shared collision test (the solids are not in the repository).
+step alone; the fix round's findings (Codex EXO-673, Fable EXO-674 to 722) as `test_FR_NN_...`.
+R4-26 and R4-29 cannot be reproduced from the repository (README "Checklist lines not tested");
+R4-30 is planted (Codex's fold was on an older plan); R4-16 checks that rule 4's named contacts
+equal the shared collision test (the solids are not in the repository). Changed by the fix
+round's decisions: R4-02, R4-04 and R4-22 (a contact at the URDF zero moves home to the nearest
+free shape, decision 9; R4-02 now passes: the strut sits at the end of joint 2's range), R4-08
+(every target a give-up: NOT CHECKED by decision 7, README "Open"), R4-32 (its own code, value 0).
 
 Folders: C579 = /tmp/codex_exo/scratch_scorer, F580 = /tmp/exo580/work,
 C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out.
@@ -59,9 +63,9 @@ C596 = /tmp/codex_exo/scratch_review3, F597 = /tmp/exo597_review/scratch and out
 
 ## Open (owner)
 
-- Task region as a co-headline (Fable EXO-592; C_task is not ported, README).
+- Task region as a co-headline (Fable EXO-592); C_task is information, tagged on the drawn targets.
 - YAM's meshes are vendored in checker/common/robot_models/yam (EXO-638); rule 4 filters its
-  targets with them when the arm is loaded with them (`--robot-meshes`, parity reads the stored
+  targets with them (load_arm uses them by default; parity reads the stored
   card's directory).
-- `R4 not evaluated` (a joint with an empty stop interval): FAIL as in scorer-3 (kept by the
-  builder), or NOT CHECKED.
+- A joint with no travel: FAIL with value 0, `R4 a joint cannot move` (decided in the fix round).
+- Decision 7's reading (README "Open").

@@ -1,0 +1,5 @@
+compare_scorer3.py on the fix-round code (EXO-639), exact mode, against scorer-3 at df7949b:
+yam gen-v0 60 targets (vendored meshes): scorer-3 covered 40 blocked 20; checker covered 35 blocked 25; 5 differences, all "scorer-3 witness outside the URDF limits" (decision 2); 0 unexplained
+so101 gen-v2 40 targets: covered 40 both; 0 differences
+ur5e gen-v0 40 targets: covered 30 blocked 6 unresolved 4, both; 0 differences
+franka_panda gen-v0 30 targets: covered 17 / 18, blocked 13 / 12; 1 difference, "device sample in the narrower witness box (other IK seeds)" (joint7 has no stop: the box is its URDF limits); 0 unexplained

@@ -1,0 +1,14 @@
+  (gen-v0 so101 rule 4 took 76 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | so101 | VERDICT |
+
+cells: VERDICT 1
+
+differences:
+  gen-v0 so101 rule 4: verdict: checker not checked, scorer-3 fail
+  gen-v0 so101 rule 4: codes: checker only ['R4 not checked: no robot model to tell the poses the robot cannot take']; scorer-3 only ['R4 C_pose (collision-free) under 95 percent']
+
+real	1m16.651s
+user	1m15.776s
+sys	0m0.240s

@@ -1,0 +1,16 @@
+  (gen-v0 yam rule 4 took 148 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | yam | numbers |
+
+cells: numbers 1
+
+differences:
+  gen-v0 yam rule 4: number ci95_high: checker 0.6459190467056583, scorer-3 0.6963077483879331
+  gen-v0 yam rule 4: number ci95_low: checker 0.5604950326399137, scorer-3 0.6133133706304251
+  gen-v0 yam rule 4: number covered_share: checker 0.604, scorer-3 0.656
+  gen-v0 yam rule 4: number unresolved_share: checker 0.0, scorer-3 0.344
+
+real	2m28.135s
+user	2m15.373s
+sys	0m0.777s

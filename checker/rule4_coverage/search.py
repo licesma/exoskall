@@ -1,12 +1,14 @@
-"""Steps 2 and 3: for one target, find device shapes that reach it, each one CONFIRMED by the
-device's own forward kinematics (its flange within the pose tolerance of the target).
+"""Step 3b: for one target, find device shapes that reach it, each one CONFIRMED by the device's
+own forward kinematics (its flange within the pose tolerance of the target), each inside the
+witness box (reach.witness_box: the travel from home inside the robot's URDF limits, so a
+witness is a shape the robot itself can take; fix round, decision 2).
 
 `WitnessSearch.witnesses(target, rng)` yields confirmed, distinct witnesses, in this order:
-  1. the robot's own shape, every angle moved by whole turns into the device's intervals (a
-     full-turn joint matches modulo a turn), when the device's flange there confirms. Same
+  1. the robot's own shape, every angle moved by whole turns into the box (a full-turn joint
+     matches modulo a turn), when the device's flange there confirms. Same
      joint angles are NOT taken on trust: a chain that could not move its tip scored 2,000 of
      2,000 that way (Codex EXO-579);
-  2. damped least squares on the device's own axes, every step clamped into the intervals, from
+  2. damped least squares on the device's own axes, every step clamped into the box, from
      the clamped robot shape and the `ik_seeds - 1` device samples nearest the target (by
      position plus `rot_scale_mm` per rad of rotation), `ik_iters` steps each; other inverse
      kinematics branches are found this way;
@@ -17,23 +19,27 @@ A solution within `dedupe_deg` (every joint) of one already yielded is skipped; 
 `cf_tries` witnesses are yielded. A target the search gives up on is not covered (unresolved):
 the measure is a lower bound.
 
-The device sample: `device_samples` shapes uniform in the intervals and inside the URDF limits,
-hashed by flange position in cells of `hash_mm`, the seeds of steps 2 and 3.
+The device sample: `device_samples` shapes uniform in the box, hashed by flange position in
+cells of `hash_mm`, the seeds of steps 2 and 3.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b: solve_linear, Workspace.ik, prepare,
-nearest and the witness part of pose_test), the same draws in the same order.
+nearest and the witness part of pose_test), the same draws in the same order; the box is new
+(scorer-3 searched the travel, so a free joint gave witnesses beyond the robot's limits: Fable
+EXO-718, YAM gen-v0 0.625 against 0.583).
 """
 import math
 
 from ..common.sampling import rng as stream, uniform_vector
 from ..common.transforms import cross, mm, mt, mul, mv, norm, rot_log, sub, xf
 from .device import pose_error, wrapped_distance
+from .intervals import fits, nearest
 
 SINGULAR = 1e-18              # a pivot under this: the linear system has no solution
 HASH_RINGS = 10               # nearest(): rings of hash cells searched at most
 SEED_POOL = 200               # step 3 draws half its seeds from this many nearest samples
 NEAREST_OVERSAMPLE = 3        # nearest(): gather this many candidates per seed wanted
 DEEP_ARM_JOINTS = 7           # arms with this many joints get twice the step-3 seeds
+DRAWS_PER_SAMPLE = 4          # the device sample gives up after this many draws per shape
 
 
 def solve_linear(A, b):
@@ -56,9 +62,9 @@ def solve_linear(A, b):
     return x
 
 
-def solve_ik(device, T, q0, intervals, s, iters, orientation=True, tol_mm=None):
+def solve_ik(device, T, q0, box, s, iters, orientation=True, tol_mm=None):
     """Damped least squares from q0 towards the flange frame T, each step clamped into the
-    intervals. Returns (q, position error mm, rotation error deg) by device FK. With
+    box. Returns (q, position error mm, rotation error deg) by device FK. With
     `orientation` False only the position is solved (C_pos, information), to tol_mm."""
     tol_mm = s.pose_tol_mm if tol_mm is None else tol_mm
     model = device.model
@@ -89,23 +95,24 @@ def solve_ik(device, T, q0, intervals, s, iters, orientation=True, tol_mm=None):
         step = max(abs(v) for v in dq)
         if step > s.ik_max_step_rad:
             dq = [v * s.ik_max_step_rad / step for v in dq]
-        q = device.clamp([q[k] + math.degrees(dq[k]) for k in range(device.n)], intervals)
+        q = nearest([q[k] + math.degrees(dq[k]) for k in range(device.n)], box)
     e_mm, e_deg = pose_error(T, device.flange_pose(q)[1])
     return q, e_mm, e_deg
 
 
 class DeviceSample(object):
-    """`shapes`: [(q, flange frame)] uniform in the intervals and inside the URDF limits;
+    """`shapes`: [(q, flange frame)] uniform in the box and inside the URDF limits;
     `nearest(T, k)` the indices of the k shapes whose flange lies nearest T."""
 
-    def __init__(self, device, intervals, in_limits, s):
+    def __init__(self, device, box, in_limits, s):
         rnd = stream(s.seed_device)
         self.hash_mm, self.rot_scale_mm = s.hash_mm, s.rot_scale_mm
         self.shapes, self.grid = [], {}
         tries = 0
-        while len(self.shapes) < s.device_samples and tries < 4 * s.device_samples:
+        while len(self.shapes) < s.device_samples and tries < DRAWS_PER_SAMPLE * \
+                s.device_samples:
             tries += 1
-            q = uniform_vector(rnd, [(iv.lo, iv.hi) for iv in intervals])
+            q = uniform_vector(rnd, [(iv.lo, iv.hi) for iv in box])
             if not in_limits(q):
                 continue
             T = device.flange_pose(q)[1]
@@ -137,16 +144,17 @@ class DeviceSample(object):
 
 
 class WitnessSearch(object):
-    """Confirmed witnesses for targets (module docstring), inside `intervals`."""
+    """Confirmed witnesses for targets (module docstring), inside the witness `box` and the
+    robot's URDF limits (`in_limits`)."""
 
-    def __init__(self, device, intervals, in_limits, s):
-        self.device, self.intervals, self.s = device, intervals, s
-        self.sample = DeviceSample(device, intervals, in_limits, s)
+    def __init__(self, device, box, in_limits, s):
+        self.device, self.box, self.in_limits, self.s = device, box, in_limits, s
+        self.sample = DeviceSample(device, box, in_limits, s)
 
     def _seed_rounds(self, target, rng):
         """The seeds of steps 2 and 3 with their step counts (step 3 drawn from rng)."""
         s, smp = self.s, self.sample
-        first = [self.device.clamp(target.q, self.intervals)] + \
+        first = [nearest(target.q, self.box)] + \
             [smp.shapes[i][0] for i in smp.nearest(target.T, s.ik_seeds - 1)]
         pool = smp.nearest(target.T, 0, pool=SEED_POOL)
         n2 = s.ik_seeds2 * (2 if self.device.n >= DEEP_ARM_JOINTS else 1)
@@ -160,7 +168,7 @@ class WitnessSearch(object):
         """Confirmed, distinct witnesses of the target (a generator; module docstring)."""
         s, dev = self.s, self.device
         found = []
-        q = dev.same_shape(target.q, self.intervals)
+        q = fits(target.q, self.box)
         if q is not None and dev.confirms(q, target.T, s.pose_tol_mm, s.pose_tol_deg)[0]:
             found.append(q)
             yield q
@@ -168,8 +176,9 @@ class WitnessSearch(object):
             for seed in seeds:
                 if len(found) >= s.cf_tries:
                     return
-                q, e_mm, e_deg = solve_ik(dev, target.T, seed, self.intervals, s, iters)
+                q, e_mm, e_deg = solve_ik(dev, target.T, seed, self.box, s, iters)
                 if e_mm <= s.pose_tol_mm and e_deg <= s.pose_tol_deg and \
+                        self.in_limits(q) and \
                         all(wrapped_distance(q, c) > s.dedupe_deg for c in found):
                     found.append(q)
                     yield q

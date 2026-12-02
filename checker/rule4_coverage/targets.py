@@ -1,20 +1,22 @@
-"""Step 1, the robot's target poses: robot shapes drawn uniformly in its URDF joint box, the
-target being the robot's flange frame at each.
+"""Step 3a, the robot and its target poses: robot shapes drawn uniformly in its URDF joint box,
+the target being the robot's flange frame at each.
 
 THE DISTRIBUTION. Each arm joint is drawn uniformly over its URDF limits; a joint of more than
 one turn over one turn from its lower limit (angles a turn apart give the same pose, so the
 wider range would count those poses twice); a joint without limits (continuous) over one turn.
-Where a robot collision model exists (`arm.robot_collision()`: the robot's meshes, or the URDF's
-own primitive collision geometry), shapes where the robot hits itself are drawn again: only poses
-the robot itself can take are targets. Without a model they are kept (stated on the result).
+Where a robot collision model exists (`arm.robot_collision()`: the robot's meshes, YAM's vendored
+in checker/common/robot_models, or the URDF's own primitive collision geometry, Sawyer), shapes
+where the robot hits itself are drawn again: only poses the robot itself can take are targets.
+Without a model they are kept, and the decision says so (check.py step 4); a partial model
+(YAM's vendored meshes leave its gripper out) is used, and its gap reported.
 
 What this over-weights: a pose counts once per robot shape that reaches it and in proportion to
-how densely the shapes crowd there, so poses near the robot's singular shapes (stretched arm,
-wrist axes aligned) and poses reached by several inverse kinematics branches weigh more than in
-a uniform measure on poses; poses near the workspace boundary weigh less. A stated choice
-(EXO-549), not a uniform measure on positions and orientations.
+how densely the shapes crowd there (1 / |det J|), so poses near the robot's singular shapes
+(stretched arm, wrist axes aligned) and poses reached by several inverse kinematics branches
+weigh more than in a uniform measure on poses; poses near the workspace boundary weigh less. A
+stated choice (EXO-549), not a uniform measure on positions and orientations.
 
-The flange frame is the corpus `flange_link` (null: the tip link), by the checker's own URDF
+The flange frame is the corpus `flange_link` (null: the tip link) by the checker's own URDF
 forward kinematics (checker.common.kinematics.link_frame), the same frame the device carries.
 Ported from scorer-3 (tools/score_arm.py at df7949b, Workspace: robot_iv, target_iv, in_robot,
 robot_fk, draw_targets).
@@ -23,14 +25,12 @@ import collections
 import math
 
 from ..common.flange import flange_link
-from ..common.kinematics import link_frame
+from ..common.kinematics import joint_frame, link_frame
 from ..common.sampling import uniform_vector
+from .intervals import NO_LIMIT_DEG, TURN_DEG, Interval
 
-from .device import ANGLE_EPS_DEG, TURN_DEG, TURN_ROUND_EPS
-
-NO_LIMIT_DEG = (-180.0, 180.0)    # a joint without limits is drawn over this turn
-DRAWS_PER_TARGET = 4              # a batch gives up after this many draws per target asked
-                                  # (scorer-3's: a robot that hits itself everywhere ends)
+DRAWS_PER_TARGET = 4          # a batch gives up after this many draws per target asked (a robot
+                              # that hits itself almost everywhere ends; scorer-3's)
 
 Target = collections.namedtuple('Target', 'q T')     # robot shape (deg), its flange frame
 Batch = collections.namedtuple('Batch', 'targets rejected draws')
@@ -42,10 +42,12 @@ DISTRIBUTION = ('robot shapes uniform in the URDF joint box (one turn per joint 
                 'kinematics branches; under-weights the workspace boundary.')
 
 
-class RobotTargets(object):
-    """The robot side of rule 4: `limits` (URDF interval per arm joint, deg), `draw_box` (the
-    box targets are drawn from), `collision` (the robot's own collision model or None) and
-    `collision_source` (what it is, or why there is none)."""
+class Robot(object):
+    """The robot side of rule 4: `names` (its arm joints), `limits` (one Interval per joint, its
+    URDF limits; free for a joint of a turn or more), `draw_box` (the box targets are drawn
+    from), `collision` (its own collision model or None), `collision_source` (what it is, or why
+    there is none), `has_model` (a model exists: complete, or `partial` when its mesh set
+    leaves a chain link out, YAM's gripper; the gap is reported)."""
 
     def __init__(self, arm):
         self.urdf = arm.urdf
@@ -56,28 +58,32 @@ class RobotTargets(object):
         for jn in self.names:
             j = arm.urdf.joints[jn]
             if j['lower'] is None:
-                self.limits.append(NO_LIMIT_DEG)
-                self.draw_box.append(NO_LIMIT_DEG)
+                lo, hi = NO_LIMIT_DEG
+                self.limits.append(Interval(lo, hi, True))
+                self.draw_box.append((lo, hi))
             else:
                 lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
-                self.limits.append((lo, hi))
+                self.limits.append(Interval.of(lo, hi))
                 self.draw_box.append((lo, min(hi, lo + TURN_DEG)))
         self.collision, self.collision_source = arm.robot_collision()
+        self.has_model = self.collision is not None
+        self.partial_model = self.has_model and bool(getattr(self.collision, 'partial', False))
 
     def flange_pose(self, q):
         """The robot's flange frame at shape q (deg)."""
-        return link_frame(self.urdf, self.flange,
-                          dict(zip(self.names, [math.radians(v) for v in q])))
+        return link_frame(self.urdf, self.flange, self._radians(q))
+
+    def tool_axis(self, q):
+        """The last arm joint's axis in the world at shape q (the tool axis of EXO-549's task
+        region)."""
+        return joint_frame(self.urdf, self.names[-1], self._radians(q))[1]
+
+    def _radians(self, q):
+        return dict(zip(self.names, [math.radians(v) for v in q]))
 
     def in_limits(self, q):
         """Is shape q inside the URDF limits (whole turns allowed on a joint under one turn)?"""
-        for v, (a, b) in zip(q, self.limits):
-            if b - a >= TURN_DEG - ANGLE_EPS_DEG:
-                continue
-            k = math.ceil((a - v) / TURN_DEG - TURN_ROUND_EPS)
-            if v + TURN_DEG * k > b + ANGLE_EPS_DEG:
-                return False
-        return True
+        return all(lim.fit(v) is not None for v, lim in zip(q, self.limits))
 
     def draw(self, rnd, n):
         """Up to n targets from the stream rnd: a Batch of Targets, the draws rejected because

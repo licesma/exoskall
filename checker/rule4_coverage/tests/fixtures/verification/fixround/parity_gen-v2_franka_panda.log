@@ -1,0 +1,10 @@
+  (gen-v2 franka_panda rule 4 took 65 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v2 | franka_panda | same |
+
+cells: same 1
+
+real	1m5.248s
+user	1m4.364s
+sys	0m0.269s

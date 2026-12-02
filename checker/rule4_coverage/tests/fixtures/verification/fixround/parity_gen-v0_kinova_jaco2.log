@@ -1,0 +1,9 @@
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | kinova_jaco2 | same |
+
+cells: same 1
+
+real	0m35.630s
+user	0m34.539s
+sys	0m0.174s

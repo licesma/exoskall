@@ -1,0 +1,10 @@
+  (gen-v0 ur5e rule 4 took 101 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | ur5e | same |
+
+cells: same 1
+
+real	1m41.153s
+user	1m39.115s
+sys	0m0.420s

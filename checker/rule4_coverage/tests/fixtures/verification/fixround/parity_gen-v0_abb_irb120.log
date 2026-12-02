@@ -1,0 +1,10 @@
+  (gen-v0 abb_irb120 rule 4 took 73 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | abb_irb120 | same |
+
+cells: same 1
+
+real	1m13.054s
+user	1m7.180s
+sys	0m0.411s

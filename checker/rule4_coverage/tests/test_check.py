@@ -1,53 +1,60 @@
 """Rule 4 tests: one per CHECKLIST.md line (test_R4_NN_...), each a planted fault caught by its
-reason code or by the number moving the right way, or a valid arm that must pass; then the
-interface. Rule 4 samples and searches, so every test runs the CHEAP settings
-(checker/rule4_coverage/check.py) or one step alone; the slowest (R4-10, one Panda target at the
-stored device sample) takes about 15 s. Lines that cannot be reproduced here say why
-(CHECKLIST.md, README "Checklist lines not tested").
+reason code or by the number moving the right way, or a valid arm that must pass; then one test
+per finding of the fix round's reviews (Codex EXO-673, Fable EXO-674, test_FR_...), and the
+interface. Rule 4 samples and searches, so every test runs the CHEAP settings (check.py) or
+one step alone. Lines that cannot be reproduced here say why (README "Checklist lines not
+tested").
 """
 import itertools
 import json
 import math
 import os
 import random
+import sys
+import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 from checker.common.arm import DEFAULT_CORPUS, urdf_path_of
 from checker.common.collision import Prim
-from checker.common.flange import flange_link
+from checker.common.flange import flange_link, tool_direction
 from checker.common.model import collides, envelope_hits
 from checker.common.proxies import Part, face_point
-from checker.common.robot_models import mesh_dir
 from checker.common.results import FAIL, NOT_CHECKED, PASS, RuleResult, VERDICTS
-from checker.common.testing import (arm_of, forget_urdf_hash, load_fixture, patched_dump,
+from checker.common.robot_models import mesh_dir
+from checker.common.testing import (arm_of, judged_against, load_fixture, patched_dump,
                                     stored_arm, stored_dump, urdf_with_limits)
-from checker.common.transforms import (I3, add, compose, cross, from_cols, mul, mv,
+from checker.common.transforms import (I3, add, compose, cross, dot, from_cols, mul, mv,
                                        rot_about_line, sub, unit, xf)
 from checker.common.urdf import Urdf
 from checker.rule4_coverage import RULE, TITLE, check
-from checker.rule4_coverage.check import CHEAP, RULE4_PASS, STORED
-from checker.rule4_coverage.contacts import NO_CONTACTS, Contacts, pair_name
+from checker.rule4_coverage.check import (CHEAP, GAVE_UP, JAMMED, NO_FREE_HOME, NO_MODULE,
+                                          NO_PLAN, NO_ROBOT_MODEL, NO_TARGET, NOT_THIS_URDF,
+                                          OUTSIDE_LIMITS, PASS_MARK, PLACEHOLDER, STORED, UNDER,
+                                          EXTRA_MODULE, decide)
+from checker.rule4_coverage.contacts import Contacts, pair_name
+from checker.rule4_coverage.covered import (BLOCKED, COLLIDING, COVERED, PROVEN, UNRESOLVED,
+                                            Covered, Outcome)
 from checker.rule4_coverage.device import Device, pose_error
-from checker.rule4_coverage.estimate import (BLOCKED, COLLIDING, COVERED, UNRESOLVED, Judge,
-                                             Outcome, coverage, estimate)
-from checker.rule4_coverage.reach import Roadmap, travel_from_home, valid_home
+from checker.rule4_coverage.estimate import Tally, estimate
+from checker.rule4_coverage.information import tool_box
+from checker.rule4_coverage.intervals import Interval
+from checker.rule4_coverage.reach import (NEAREST_FREE, URDF_ZERO, Roadmap, find_home,
+                                          travel_from_home, witness_box)
 from checker.rule4_coverage.search import WitnessSearch
-from checker.rule4_coverage.targets import DISTRIBUTION, Batch, RobotTargets, Target
+from checker.rule4_coverage.targets import DISTRIBUTION, Batch, Robot, Target
 
 RULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HOME_CODE = 'R4 the device collides with itself at home'
-UNDER_CODE = 'R4 C_pose (collision-free) under 95 percent'
-YAM_MESHES = mesh_dir('yam')
-
-
+CHECK = sys.modules['checker.rule4_coverage.check']
 _CHEAP = {}
 
 
-def cheap_check(key, gen='gen-v0'):
+def cheap_check(key, gen='gen-v0', meshes=False):
     """check(stored arm, CHEAP), computed once per arm for the tests that only read it."""
-    if (key, gen) not in _CHEAP:
-        _CHEAP[(key, gen)] = check(stored_arm(key, gen), CHEAP)
-    return _CHEAP[(key, gen)]
+    if (key, gen, meshes) not in _CHEAP:
+        kw = {'robot_meshes': mesh_dir(key)} if meshes else {}
+        _CHEAP[(key, gen, meshes)] = check(stored_arm(key, gen, **kw), CHEAP)
+    return _CHEAP[(key, gen, meshes)]
 
 
 def fixture_arm(name):
@@ -56,12 +63,20 @@ def fixture_arm(name):
 
 
 def steps(arm, s=CHEAP):
-    """The rule's first steps on one arm: device, targets, home, contacts."""
-    device = Device(arm)
-    targets = RobotTargets(arm)
-    home = valid_home(device, targets.limits)
-    return device, targets, home, Contacts(arm.model, s.path_step_deg, s.reach_step_deg,
-                                           s.reach_resolution_mm)
+    """Steps 1 and 2 on one arm: device, robot, home, contacts."""
+    device, robot = Device(arm), Robot(arm)
+    contacts = Contacts(arm.model, s.resolution_mm, s.coarse_mm)
+    return device, robot, find_home(device, robot, contacts, s), contacts
+
+
+def measure(arm, s=CHEAP):
+    """Step 3's parts on one arm: (device, robot, home, contacts, travel, search, Covered)."""
+    device, robot, home, contacts = steps(arm, s)
+    travel = travel_from_home(device, contacts, home)
+    search = WitnessSearch(device, witness_box(travel, robot, home), robot.in_limits, s)
+    roadmap = Roadmap(contacts, home, search.box, s.roadmap_tries)
+    return device, robot, home, contacts, travel, search, Covered(device, search, contacts,
+                                                                   roadmap, travel, s)
 
 
 def add_strut(arm, q0_deg):
@@ -82,6 +97,36 @@ def add_strut(arm, q0_deg):
     return arm
 
 
+def plant_wall(arm, pin_body, fin_half_width=0.25, phi=20.0):
+    """Fable EXO-716: a pin (cylinder r 1, 30 mm) on module A3's axis, 5 mm clear of every
+    part, booked on `pin_body`, and a fin on body 1 where the pin passes at joint 2 = phi: with
+    joint 2 alone they meet near phi at any joint 3."""
+    m = arm.model
+    a2, p2, a3, p3 = unit(m.axis[1]), m.points[1], unit(m.axis[2]), m.points[2]
+    z0 = max(dot(sub(p.c, p3), a3) + p.r for p in m.parts) + 5.0
+    u = unit(cross(a3, (0.3, 0.5, 0.8)))
+    pin = Part('pin', pin_body, [Prim('cyl', (1.0, z0, z0 + 30.0), from_cols(u, cross(a3, u),
+                                                                            a3), p3)], 2, 'strut')
+    pin.sym_axis = 2
+    c = xf(rot_about_line(m.axis[1], p2, math.radians(phi)), add(p3, mul(a3, z0 + 15.0)))
+    rad = sub(c, p2)
+    rad = unit(sub(rad, mul(a2, dot(rad, a2))))
+    tang = unit(cross(a2, rad))
+    m.add_part(pin)
+    m.add_part(Part('fin', 1, [Prim('box', (6.0, fin_half_width, 8.0),
+                                    from_cols(rad, tang, cross(rad, tang)), c)], 1, 'strut'))
+    return arm
+
+
+def urdf_edit(base, edit, name):
+    """A scratch copy of a URDF with `edit(root)` applied; its path."""
+    tree = ET.parse(base)
+    edit(tree.getroot())
+    path = os.path.join(tempfile.mkdtemp(prefix='checker_r4_'), name)
+    tree.write(path)
+    return path
+
+
 def cut_of(travel, joint):
     return [c for c in travel.cuts if c['joint'] == joint]
 
@@ -90,51 +135,54 @@ class PlantedFaults(unittest.TestCase):
     """CHECKLIST "Planted faults and reproductions"."""
 
     def test_R4_01_link_through_its_stator_at_every_angle(self):
+        # no collision-free shape near zero: the rule fails with the value 0
         d = stored_dump('piper')
         [L for L in d['links'] if L['name'] == 'link_34'][0]['section']['thickness'] = 40.0
         r = check(arm_of(d, 'piper'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
-        self.assertEqual(r.numbers['C_pose_cf'], 0.0)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [NO_FREE_HOME]))
+        self.assertEqual(r.numbers['covered_share'], 0.0)
         self.assertTrue(r.numbers['home_in_collision'])
-        self.assertIn('link_34', r.information['met_at_home'])
+        self.assertIn('link_34', r.information['met_at_urdf_zero'])
 
-    def test_R4_02_strut_through_a_link_at_home(self):
+    def test_R4_02_strut_through_a_link_at_zero_moves_home(self):
+        # decision 9: home is the nearest collision-free shape; the strut pierces link_23 at
+        # joint 2 = 0, the end of joint 2's range, so moving off it costs a sliver only
         r = check(add_strut(stored_arm('piper'), 0.0), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
-        self.assertIn('strut', r.information['met_at_home'])
+        i = r.information
+        self.assertEqual(i['home_source'], NEAREST_FREE)
+        self.assertIn('strut', i['met_at_urdf_zero'])
+        self.assertGreater(i['home_moved_deg'], 0.0)
+        self.assertEqual(r.verdict, PASS)
 
     def test_R4_03_strut_behind_a_blockage(self):
         arm = add_strut(stored_arm('piper'), 20.0)
-        device, targets, home, contacts = steps(arm)
-        self.assertIsNone(contacts.at(home.q))                 # home is free ...
-        travel = travel_from_home(device, contacts, home)
-        j2 = cut_of(travel, 'joint2')
-        self.assertTrue(j2 and 'strut' in j2[0]['blocked_above'], travel.cuts)
-        self.assertLess(j2[0]['reach_deg'][1], 20.0)           # ... joint 2 stops at the strut
+        device, robot, home, contacts = steps(arm)
+        self.assertEqual(home.source, URDF_ZERO)
+        j2 = cut_of(travel_from_home(device, contacts, home), 'joint2')
+        self.assertTrue(j2 and 'strut' in j2[0]['blocked_above'], j2)
+        self.assertLess(j2[0]['reach_deg'][1], 20.0)
         r = check(arm, CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER_CODE]))
-        self.assertLess(r.numbers['C_pose_cf'], 0.3)           # Fable: real 0.077, not 0.962
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
+        self.assertLess(r.numbers['covered_share'], 0.3)        # Fable: real 0.077, not 0.962
         self.assertTrue(any('strut' in k for k in r.information['lost_to_pairs']))
 
     def test_R4_04_plate_moved_into_a_link_at_home(self):
         r = check(fixture_arm('codex_plate_into_link_at_home.patch.json'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
+        self.assertEqual(r.information['home_source'], NEAREST_FREE)
+        self.assertIn('link_23.plate', r.information['met_at_urdf_zero'])
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
 
     def test_R4_05_contact_between_sampling_angles_is_found(self):
         arm = fixture_arm('codex_contact_off_grid.patch.json')
-        device, targets, home, contacts = steps(arm)
-        # the plates touch only near 4.132102 deg: the old 0.25 deg grid steps over them
-        for x in (4.0, 4.25):
+        device, robot, home, contacts = steps(arm)
+        for x in (4.0, 4.25):                           # scorer-3's 0.25 deg grid misses it
             self.assertIsNone(contacts.at([0.0, x, 0.0, 0.0, 0.0, 0.0]))
         self.assertIsNotNone(contacts.at([0.0, 4.132102, 0.0, 0.0, 0.0, 0.0]))
-        travel = travel_from_home(device, contacts, home)
-        j2 = cut_of(travel, 'joint2')
-        self.assertTrue(j2, travel.cuts)
+        j2 = cut_of(travel_from_home(device, contacts, home), 'joint2')
         self.assertEqual(j2[0]['blocked_above'], 'link_12.plate x link_23.plate')
         self.assertTrue(4.0 < j2[0]['reach_deg'][1] < 4.132102, j2)
-        # the contact blocks joint 2 beyond 4.1 deg: the number moves down
         r = check(arm, CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER_CODE]))
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
 
     def test_R4_06_clear_bore_is_no_contact(self):
         arm = fixture_arm('codex_clear_bore.patch.json')
@@ -144,7 +192,7 @@ class PlantedFaults(unittest.TestCase):
                 for a, b, _h in m.pair_hits(i, j, Ts)
                 if 'link_12' in a.name + b.name and 'link_34.ribbon' in a.name + b.name]
         self.assertEqual(hits, [])
-        pair = Contacts(m, 5.0, 5.0, 0.01).at([0.0] * m.n)
+        pair = Contacts(m, 0.01, 60.0).at([0.0] * m.n)
         self.assertFalse(pair and 'link_12' in pair and 'link_34.ribbon' in pair, pair)
 
     def test_R4_07_cube_inside_the_plate_opening_is_no_contact(self):
@@ -161,117 +209,117 @@ class PlantedFaults(unittest.TestCase):
         cube = Prim('box', (0.5, 0.5, 0.5), PR, xf((PR, PO), (xy[0], xy[1], zm)), erode=False)
         Ts = m.body_T([0.0] * m.n)
         self.assertNotIn('link_23.plate', envelope_hits(m, cube, Ts[0], skip=set(), Ts=Ts))
-        # the same cube on the plate's material is a hit (the probe works)
         pc = [p for p in m.parts if p.name == 'link_23.plate'][0].prims[0]
-        solid = Prim('box', (0.5, 0.5, 0.5), PR, pc.c, erode=False)
+        solid = Prim('box', (0.5, 0.5, 0.5), PR, pc.c, erode=False)        # the probe works
         self.assertIn('link_23.plate', envelope_hits(m, solid, Ts[0], skip=set(), Ts=Ts))
 
     def test_R4_08_chain_that_cannot_move_its_tip(self):
         arm = fixture_arm('codex_empty_vertical_chain.patch.json')
-        device, targets, home, _c = steps(arm)
-        s = CHEAP._replace(batch=12, max_targets=12, device_samples=500)
-        cov = coverage(device, targets, NO_CONTACTS, home, s, RULE4_PASS)
-        self.assertEqual(cov.tally.n, 12)
-        self.assertLessEqual(cov.tally.counts[COVERED], 1)    # scorer-2: 2000 of 2000
+        device, robot, home, _c = steps(arm)
+        s = CHEAP._replace(device_samples=500)
+        search = WitnessSearch(device, [iv.within(lim, h) for iv, lim, h in zip(
+            device.stops, robot.limits, home.q)], robot.in_limits, s)
+        b = robot.draw(random.Random(STORED.seed_targets), 12)
+        found = sum(next(search.witnesses(t, random.Random(1)), None) is not None
+                    for t in b.targets)
+        self.assertLessEqual(found, 1)                      # scorer-2: 2000 of 2000
+        # no target is covered; with no proof of unreachability for this chain the search's
+        # give-ups decide it, so decision 7 makes it NOT CHECKED, never a PASS (README "Open")
         r = check(arm, CHEAP)
-        self.assertEqual(r.verdict, FAIL)
-        self.assertLess(r.numbers['C_pose_cf'], 0.1)
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [GAVE_UP]))
+        self.assertEqual(r.numbers['targets_covered'], 0)
 
     def test_R4_09_same_angles_confirmed_by_forward_kinematics(self):
         arm = fixture_arm('codex_piper_axis_1000mm.patch.json')
-        device, targets, home, _c = steps(arm)
+        device, robot, home, _c = steps(arm)
         q = [90.0, 45.0, -80.0, 0.0, 0.0, 0.0]
-        T = targets.flange_pose(q)
-        same = device.same_shape(q, device.stops)
-        self.assertIsNotNone(same)                            # the angles fit the stops ...
+        T = robot.flange_pose(q)
+        same = [iv.fit(v) for v, iv in zip(q, device.stops)]
+        self.assertNotIn(None, same)                           # the angles fit the stops ...
         self.assertFalse(device.confirms(same, T, 1.0, 0.5)[0])   # ... the pose does not
-        search = WitnessSearch(device, device.stops, targets.in_limits,
-                               CHEAP._replace(device_samples=300))
+        box = [iv.within(lim, h) for iv, lim, h in zip(device.stops, robot.limits, home.q)]
+        search = WitnessSearch(device, box, robot.in_limits, CHEAP._replace(device_samples=300))
         for w in search.witnesses(Target(q, T), random.Random(1)):
-            self.assertNotEqual([round(v, 6) for v in w], [round(v, 6) for v in same])
             self.assertTrue(device.confirms(w, T, 1.0, 0.5)[0])
 
     def test_R4_10_panda_target_ten_is_covered(self):
         arm = stored_arm('franka_panda')
-        device, targets, home, contacts = steps(arm, STORED)
+        covered = measure(arm, STORED)[-1]
+        robot = Robot(arm)
         rnd = random.Random(STORED.seed_targets)
         for _ in range(10):
-            q = [rnd.uniform(a, b) for a, b in targets.limits]
-        o = Judge(device, targets, contacts, home, STORED)(Target(q, targets.flange_pose(q)))
+            q = [rnd.uniform(lim.lo, lim.hi) for lim in robot.limits]
+        o = covered(Target(q, robot.flange_pose(q)))
         self.assertEqual(o.status, COVERED, o)
 
     def test_R4_11_seven_joint_arms_search_deeper(self):
         arm = stored_arm('franka_panda')
-        device, targets, home, _c = steps(arm)
-        search = WitnessSearch(device, device.stops, targets.in_limits, CHEAP)
+        device, robot, home, _c = steps(arm)
+        search = WitnessSearch(device, device.stops, robot.in_limits, CHEAP)
         q = [10.0, 20.0, 30.0, -60.0, 40.0, 90.0, 0.0]
-        rounds = search._seed_rounds(Target(q, targets.flange_pose(q)), random.Random(1))
+        rounds = search._seed_rounds(Target(q, robot.flange_pose(q)), random.Random(1))
         self.assertEqual([len(s) for s, _i in rounds], [CHEAP.ik_seeds, 2 * CHEAP.ik_seeds2])
         self.assertEqual([i for _s, i in rounds], [CHEAP.ik_iters, CHEAP.ik_iters2])
 
     def test_R4_12_arx_joint2_behind_a_blocked_band(self):
         arm = stored_arm('arx_l5')
-        device, targets, home, contacts = steps(arm)
+        device, robot, home, contacts = steps(arm)
         j2 = cut_of(travel_from_home(device, contacts, home), 'joint2')
-        self.assertTrue(j2)
-        self.assertTrue(-16.0 < j2[0]['reach_deg'][0] < -14.0, j2)   # Fable: band -139..-15
+        self.assertTrue(j2 and -16.0 < j2[0]['reach_deg'][0] < -14.0, j2)  # Fable: -139..-15
         self.assertIsNotNone(j2[0]['blocked_below'])
 
     def test_R4_13_placeholder_limits_are_not_checked(self):
-        r = check(stored_arm('koch_v11'), CHEAP)
-        self.assertEqual((r.verdict, r.codes),
-                         (NOT_CHECKED, ['R4 not scoreable: placeholder URDF limits']))
-        self.assertIsNotNone(r.numbers['C_pose_cf'])               # the value is shown
+        r = cheap_check('koch_v11')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [PLACEHOLDER]))
+        self.assertIsNotNone(r.numbers['covered_share'])          # the value is shown
 
     def test_R4_14_share_of_robot_shapes_inside_the_stops(self):
-        d = forget_urdf_hash(stored_dump('yam'))
         base = stored_arm('yam').urdf_path
-        arm = arm_of(d, 'yam', urdf_path=urdf_with_limits({'joint5': (-2.5, 2.5)}, base))
-        device, targets, _h, _c = steps(arm)
+        path = urdf_with_limits({'joint5': (-2.5, 2.5)}, base)
+        arm = arm_of(judged_against(stored_dump('yam'), path), 'yam', urdf_path=path)
+        device, robot = Device(arm), Robot(arm)
         rnd = random.Random(1)
         n = 4000
-        inside = sum(device.same_shape([rnd.uniform(a, b) for a, b in targets.limits],
-                                       device.stops) is not None for _ in range(n))
+        inside = sum(None not in [iv.fit(rnd.uniform(lim.lo, lim.hi))
+                                  for iv, lim in zip(device.stops, robot.limits)]
+                     for _ in range(n))
         self.assertAlmostEqual(inside / float(n), 180.0 / math.degrees(5.0), delta=0.03)
 
     def test_R4_15_contacts_inside_a_joint_range_lower_the_number(self):
         base = stored_arm('yam').urdf_path
         narrow = dict(('joint%d' % k, (-math.radians(5), math.radians(5))) for k in (1, 4, 5, 6))
         narrow.update({'joint2': (0.0, math.radians(5)), 'joint3': (0.0, math.radians(5))})
-        arm = arm_of(forget_urdf_hash(stored_dump('yam')), 'yam',
-                     urdf_path=urdf_with_limits(narrow, base, 'narrow.urdf'))
-        r = check(arm, CHEAP)
-        self.assertEqual((r.verdict, r.numbers['C_pose_cf']), (PASS, 1.0))
-        opened = dict(narrow, joint5=(-math.radians(30), math.radians(5)))
-        arm = arm_of(forget_urdf_hash(stored_dump('yam')), 'yam',
-                     urdf_path=urdf_with_limits(opened, base, 'j5.urdf'))
-        r = check(arm, CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER_CODE]))
+        path = urdf_with_limits(narrow, base, 'narrow.urdf')
+        r = check(arm_of(judged_against(stored_dump('yam'), path), 'yam', urdf_path=path), CHEAP)
+        self.assertEqual((r.verdict, r.numbers['covered_share']), (PASS, 1.0))
+        path = urdf_with_limits(dict(narrow, joint5=(-math.radians(30), math.radians(5))), base,
+                                'j5.urdf')
+        r = check(arm_of(judged_against(stored_dump('yam'), path), 'yam', urdf_path=path), CHEAP)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
         j5 = [c for c in r.information['joints_cut_off_from_home'] if c['joint'] == 'joint5']
         self.assertTrue(j5 and -30.0 <= j5[0]['reach_deg'][0] <= -10.0, j5)
         self.assertIn('link_45', j5[0]['blocked_below'])
         self.assertIn('link_56', j5[0]['blocked_below'])
-        # module A2 pushed 30 mm toward A1: collisions at home
-        d = forget_urdf_hash(stored_dump('yam'))
+        # module A2 pushed 30 mm toward A1: the stators meet at every shape
+        d = stored_dump('yam')
         a1, a2 = [[m for m in d['modules'] if m['label'] == k][0] for k in ('A1', 'A2')]
         dv = [a1['t'][i] - a2['t'][i] for i in range(3)]
         n = math.sqrt(sum(c * c for c in dv))
         a2['t'] = [a2['t'][i] + dv[i] * 30.0 / n for i in range(3)]
-        r = check(arm_of(d, 'yam', urdf_path=urdf_with_limits(narrow, base, 'n2.urdf')), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
+        path = urdf_with_limits(narrow, base, 'n2.urdf')
+        r = check(arm_of(judged_against(d, path), 'yam', urdf_path=path), CHEAP)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [NO_FREE_HOME]))
 
 
 class Validation(unittest.TestCase):
     """CHECKLIST "Validation numbers"."""
 
     def test_R4_16_named_contacts_agree_with_the_shared_collision_test(self):
-        # the proxies themselves were checked against exact solids by Fable (519 of 520, solids
-        # not in the repository); rule 4 adds no proxy of its own: its named contacts must agree
-        # with checker.common.model.collides shape by shape
+        # the proxies were checked against exact solids by Fable (519 of 520; the solids are not
+        # in the repository); rule 4 adds no proxy: its named contacts equal the shared test
         for key in ('koch_v11', 'franka_panda', 'ur5e'):
-            arm = stored_arm(key)
-            m = arm.model
-            c = Contacts(m, 5.0, 5.0, 0.01)
+            m = stored_arm(key).model
+            c = Contacts(m, 0.01, 60.0)
             rnd = random.Random(16)
             for _ in range(15):
                 q = [rnd.uniform(-170.0, 170.0) for _j in range(m.n)]
@@ -279,50 +327,46 @@ class Validation(unittest.TestCase):
 
     def test_R4_17_yam_joint_blockages_where_the_solids_put_them(self):
         arm = stored_arm('yam')
-        device, targets, home, contacts = steps(arm)
+        device, robot, home, contacts = steps(arm)
         travel = travel_from_home(device, contacts, home)
-        # joint5 against its own neighbour: a cut of its travel (solids -11.25, Fable -11 to -12)
-        j5 = cut_of(travel, 'joint5')
+        j5 = cut_of(travel, 'joint5')                     # solids -11.25, Fable -11 to -12
         self.assertTrue(j5 and -11.5 < j5[0]['reach_deg'][0] < -11.0, travel.cuts)
         self.assertEqual(j5[0]['blocked_below'], 'link_45.plate x link_56.plate')
         # joint4 at zero meets a body two joints away at -17.0 (solids -17.0): not a cut of its
-        # travel (joint 3 can take link_23 out of the way) but a blocked move from home
+        # travel (joint 3 can take link_23 away) but a move from home certified blocked
         self.assertFalse(cut_of(travel, 'joint4'))
         self.assertIsNone(contacts.at([0.0, 0.0, 0.0, -16.5, 0.0, 0.0]))
         self.assertEqual(contacts.at([0.0, 0.0, 0.0, -17.0, 0.0, 0.0]),
                          'link_23.pad x link_45.ribbon')
-        roadmap = Roadmap(device, contacts, home, travel.intervals, CHEAP.roadmap_tries)
+        box = witness_box(travel, robot, home)
+        roadmap = Roadmap(contacts, home, box, CHEAP.roadmap_tries)
         self.assertEqual(roadmap.connect([0.0, 0.0, 0.0, -40.0, 0.0, 0.0]),
                          (False, 'link_23.pad x link_45.ribbon'))
 
-    @unittest.skipUnless(YAM_MESHES, 'YAM robot meshes not present')
     def test_R4_18_robot_self_collision_removes_targets(self):
-        arm = stored_arm('yam', robot_meshes=YAM_MESHES)
-        targets = RobotTargets(arm)
-        self.assertIsNotNone(targets.collision)
-        b = targets.draw(random.Random(18), 300)
-        share = b.rejected / float(b.draws)
-        self.assertTrue(0.04 < share < 0.14, share)                 # Fable: 8.5 percent
+        robot = Robot(stored_arm('yam', robot_meshes=mesh_dir('yam')))
+        self.assertTrue(robot.has_model)
+        self.assertTrue(robot.partial_model)                   # the gripper mesh is not vendored
+        b = robot.draw(random.Random(18), 300)
+        self.assertTrue(0.04 < b.rejected / float(b.draws) < 0.14)   # Fable: 8.5 percent
 
     def test_R4_19_estimate_stops_when_the_interval_clears_the_mark(self):
         class Fake(object):
-            def __init__(self, p):
-                self.p, self.k = p, 0
-
             def draw(self, rnd, n):
                 return Batch([Target([rnd.random()], None) for _ in range(n)], 0, n)
         s = CHEAP._replace(batch=500, max_targets=4000)
-        far = estimate(Fake(0.5), lambda t: judge_p(t, 0.5), s, RULE4_PASS)
-        self.assertEqual(far.n, 500)                              # clear after one batch
-        near = estimate(Fake(0.95), lambda t: judge_p(t, 0.951), s, RULE4_PASS)
-        self.assertEqual(near.n, 4000)                            # too close: every batch
+        far = estimate(Fake(), lambda t: judge_p(t, 0.5), s, PASS_MARK)
+        self.assertEqual(far.n, 500)                          # clear after one batch
+        near = estimate(Fake(), lambda t: judge_p(t, 0.951), s, PASS_MARK)
+        self.assertEqual(near.n, 4000)                        # too close: every batch
         lo, hi = near.interval(s.z)
         self.assertTrue(lo < near.share < hi and hi - lo < 0.02)
 
     def test_R4_20_gen_v2_plans_pass(self):
         r = cheap_check('franka_panda', 'gen-v2')
-        self.assertEqual(r.verdict, PASS, (r.numbers, r.information.get('lost_to_pairs')))
-        self.assertEqual(r.numbers['C_pose_cf'], 1.0)
+        self.assertEqual((r.verdict, r.numbers['covered_share']), (PASS, 1.0))
+        r = cheap_check('yam', 'gen-v2', meshes=True)           # with YAM's own meshes
+        self.assertEqual((r.verdict, r.numbers['covered_share']), (PASS, 1.0))
 
 
 def judge_p(target, p):
@@ -332,98 +376,104 @@ def judge_p(target, p):
 class Findings(unittest.TestCase):
     """CHECKLIST "Findings the rule must hold to"."""
 
-    def test_R4_21_every_witness_is_confirmed(self):
-        arm = stored_arm('piper')
-        device, targets, home, _c = steps(arm)
-        search = WitnessSearch(device, device.stops, targets.in_limits, CHEAP)
-        b = targets.draw(random.Random(21), 6)
+    def test_R4_21_every_witness_is_confirmed_and_inside_the_limits(self):
+        arm = stored_arm('yam')                     # joint6 has no stop: the free last joint
+        device, robot, home, contacts, travel, search, _cov = measure(arm)
+        b = robot.draw(random.Random(21), 8)
         n = 0
         for t in b.targets:
             for w in search.witnesses(t, random.Random(2)):
                 self.assertTrue(device.confirms(w, t.T, 1.0, 0.5)[0])
+                self.assertTrue(robot.in_limits(w), w)      # Fable EXO-718
                 n += 1
-        self.assertGreater(n, 6)
+        self.assertGreater(n, 0)
 
-    def test_R4_22_a_home_in_collision_scores_zero(self):
-        r = check(stored_arm('unitree_z1'), CHEAP)     # Z1: 10 clashes at URDF zero
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
-        self.assertEqual(r.numbers['C_pose_cf'], 0.0)
+    def test_R4_22_a_home_in_collision_moves_to_the_nearest_free_shape(self):
+        r = cheap_check('unitree_z1')                       # Z1: clashes at URDF zero
+        i = r.information
+        self.assertEqual(i['home_source'], NEAREST_FREE)
+        self.assertIsNotNone(i['met_at_urdf_zero'])
+        self.assertTrue(0.0 < i['home_moved_deg'] <= CHEAP.home_max_deg)
+        self.assertGreater(r.numbers['covered_share'], 0.5)      # Fable: 0.875 from there
 
     def test_R4_23_the_target_population_is_stated(self):
-        targets = RobotTargets(stored_arm('sawyer'))
-        self.assertIn('primitive', targets.collision_source)
-        b = targets.draw(random.Random(23), 150)
-        self.assertGreater(b.rejected, 0)                          # Sawyer: 214 of 2000
+        robot = Robot(stored_arm('sawyer'))
+        self.assertIn('primitive', robot.collision_source)
+        self.assertGreater(robot.draw(random.Random(23), 150).rejected, 0)   # Sawyer: 214/2000
         r = cheap_check('piper')
         self.assertEqual(r.information['target_distribution'], DISTRIBUTION)
         self.assertIn('needs robot meshes', r.information['robot_collision_model'])
 
     def test_R4_24_full_turn_joints_and_other_branches(self):
         arm = stored_arm('ur5e')
-        device, targets, home, _c = steps(arm)
-        lo, hi = device.stops[0].lo, device.stops[0].hi
-        q = [hi - 30.0 - 360.0, -90.0, 60.0, -60.0, 90.0, 20.0]     # a turn away: same pose
-        same = device.same_shape(q, device.stops)
-        self.assertAlmostEqual(same[0], hi - 30.0)
-        self.assertTrue(device.confirms(same, targets.flange_pose(q), 1.0, 0.5)[0])
-        q = [hi + 10.0, -90.0, 60.0, -60.0, 90.0, 20.0]             # in the dead wedge
-        self.assertIsNone(device.same_shape(q, device.stops))
-        t = Target(q, targets.flange_pose(q))
-        search = WitnessSearch(device, device.stops, targets.in_limits, CHEAP)
-        w = next(search.witnesses(t, random.Random(3)), None)
+        device, robot, home, _c = steps(arm)
+        iv = device.stops[0]
+        q = [iv.hi - 30.0 - 360.0, -90.0, 60.0, -60.0, 90.0, 20.0]      # a turn away
+        same = [s.fit(v) for v, s in zip(q, device.stops)]
+        self.assertAlmostEqual(same[0], iv.hi - 30.0)
+        self.assertTrue(device.confirms(same, robot.flange_pose(q), 1.0, 0.5)[0])
+        q = [iv.hi + 10.0, -90.0, 60.0, -60.0, 90.0, 20.0]              # in the dead wedge
+        self.assertIsNone(iv.fit(q[0]))
+        box = [s.within(lim, h) for s, lim, h in zip(device.stops, robot.limits, home.q)]
+        search = WitnessSearch(device, box, robot.in_limits, CHEAP)
+        w = next(search.witnesses(Target(q, robot.flange_pose(q)), random.Random(3)), None)
         self.assertIsNotNone(w, 'another branch reaches it')
-        self.assertTrue(lo <= w[0] <= hi)
+        self.assertTrue(iv.lo <= w[0] <= iv.hi)
 
     def test_R4_25_tool_box_share_is_information(self):
         r = cheap_check('franka_panda', 'gen-v2')
         tb = r.information['C_pose_cf_tool_box']
-        self.assertIsNotNone(tb)
-        self.assertLessEqual(tb, r.numbers['C_pose_cf'])
+        self.assertTrue(0.0 < tb <= r.numbers['covered_share'])    # Fable: not always 0
         self.assertNotIn('C_pose_cf_tool_box', r.numbers)
 
-    def test_R4_27_pads_overlapping_at_rest_fail(self):
+    def test_R4_27_pads_grown_into_the_arm_at_rest_fail(self):
         d = stored_dump('ur5e')
         for L in d['links'][:2]:
-            L['pad']['r'] = 100.0                     # pads 1 and 2 grown into the arm at rest
+            L['pad']['r'] = 100.0
         r = check(arm_of(d, 'ur5e'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
-        self.assertIn('link_23.pad', r.information['met_at_home'])
+        self.assertEqual((r.verdict, r.codes), (FAIL, [NO_FREE_HOME]))
+        self.assertIn('link_23.pad', r.information['met_at_urdf_zero'])
 
-    def test_R4_28_contact_at_rest_fails_whatever_the_pose_coverage(self):
+    def test_R4_28_contact_at_rest_everywhere_fails_with_zero(self):
         d = stored_dump('franka_panda', 'gen-v2')
         d['links'][4]['section']['thickness'] = 60.0
         r = check(arm_of(d, 'franka_panda'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, [HOME_CODE]))
-        self.assertGreaterEqual(r.information['stop_only_bound']['value'], RULE4_PASS)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [NO_FREE_HOME]))
+        self.assertEqual(r.numbers['covered_share'], 0.0)
 
     def test_R4_30_whole_arm_shapes_are_tested(self):
-        # a 4 mm probe on the base where a box of link_45's ribbon passes only with
-        # joints 2, 3 and 4 moved together: the whole-arm shape meets it, no part of the move does
+        # a 4 mm probe on the base where a box of link_45's ribbon passes only with joints 2,
+        # 3 and 4 moved together: the whole-arm shape meets it, no part of the move does, and
+        # the target at that shape is not covered by it (Fable EXO-719 M09)
         arm = stored_arm('yam')
         m = arm.model
         q = [0.0, 60.0, 60.0, 30.0, 0.0, 0.0]
-        part = [p for p in m.parts if p.name == 'link_45.ribbon'][0]     # on body 4
+        part = [p for p in m.parts if p.name == 'link_45.ribbon'][0]
         Ts = m.body_T([math.radians(v) for v in q])
         at = xf(Ts[part.body], part.prims[len(part.prims) // 2].c)
         m.add_part(Part('probe', 0, [Prim('box', (2.0, 2.0, 2.0), I3, at)], 0, 'probe'))
-        c = Contacts(m, 5.0, 5.0, 0.01)
+        c = Contacts(m, 0.01, 60.0)
         self.assertEqual(c.at(q), pair_name(part, Part('probe', 0, [])))
         for r in (0, 1, 2):
             for sub_ in itertools.combinations((1, 2, 3), r):
                 self.assertIsNone(c.at([q[k] if k in sub_ else 0.0 for k in range(6)]), sub_)
+        robot = Robot(arm)
+        o = measure(arm)[-1](Target(q, robot.flange_pose(q)))
+        self.assertEqual((o.status, o.lost_to), (COLLIDING, 'link_45.ribbon x probe'))
 
-    def test_R4_31_stop_only_bound_is_reported(self):
-        r = cheap_check('piper')
+    def test_R4_31_stop_only_bound_on_the_measures_targets(self):
+        r = cheap_check('yam')
         b = r.information['stop_only_bound']
-        self.assertGreaterEqual(b['value'], r.numbers['C_pose_cf'])
-        self.assertEqual(b['outcomes'][BLOCKED] + b['outcomes'][COLLIDING], 0)
         self.assertEqual(b['targets'], r.numbers['targets'])
+        self.assertGreaterEqual(b['value'], r.numbers['covered_share'])
+        self.assertGreater(b['value'], r.numbers['covered_share'])   # YAM loses to contacts
 
-    def test_R4_32_a_joint_without_travel_is_not_called_under_95(self):
+    def test_R4_32_a_joint_without_travel_fails_with_zero(self):
         d = stored_dump('piper')
         [L for L in d['links'] if L['name'] == 'link_23'][0]['stop_block']['half_deg'] = 179.0
         r = check(arm_of(d, 'piper'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (FAIL, ['R4 not evaluated']))
+        self.assertEqual((r.verdict, r.codes), (FAIL, [JAMMED]))
+        self.assertEqual(r.numbers['covered_share'], 0.0)
         self.assertNotIn('95', r.reasons[0].text)
 
     def test_R4_33_planner_claims_and_rule_1_are_not_read(self):
@@ -436,6 +486,252 @@ class Findings(unittest.TestCase):
         self.assertEqual((a.verdict, a.numbers), (b.verdict, b.numbers))
 
 
+class FixRound(unittest.TestCase):
+    """Every finding of the fix round's reviews (Codex EXO-673, Fable EXO-674 to 722)."""
+
+    def test_FR_01_thin_wall_between_bodies_that_are_not_neighbours(self):
+        # Fable EXO-716: the pin booked on body 3 (not body 1's neighbour) was stepped over by
+        # the 5 deg move sampling: PASS 0.979; booked on body 2, FAIL 0.125. Both FAIL now.
+        for body in (3, 2):
+            r = check(plant_wall(stored_arm('piper'), body), CHEAP)
+            self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]), body)
+            self.assertLess(r.numbers['covered_share'], 0.3, body)
+            self.assertIn('fin x pin', r.information['lost_to_pairs'], body)
+
+    def test_FR_02_moves_from_home_are_tested(self):
+        # Fable EXO-719 M06: a thick wall (30 mm fin) on non-neighbour bodies; if moves from
+        # home were not tested every target behind it would count
+        arm = plant_wall(stored_arm('piper'), 3, fin_half_width=15.0)
+        covered = measure(arm)[-1]
+        covered.roadmap.connect = lambda q: (True, None)        # the mutant
+        robot = Robot(arm)
+        q = [0.0, 60.0, 0.0, 0.0, 0.0, 0.0]
+        t = Target(q, robot.flange_pose(q))
+        self.assertEqual(covered(t).status, COVERED)
+        self.assertEqual(measure(arm)[-1](t).status, BLOCKED)    # the rule
+
+    def test_FR_03_two_spheres_meeting_at_one_angle(self):
+        # Codex EXO-673 #1: 0.2 mm spheres on bodies 1 and 3 meeting only at joint 2 =
+        # 1.234567 deg, every other joint held: PASS 24/24 at a92bce6; at most 1 reachable
+        deg = 0.01
+        lim = dict(('joint%d' % i, (math.radians(-deg), math.radians(deg))) for i in range(1, 7))
+        lim['joint2'] = (0.0, math.radians(20.0))
+
+        def limits(root):
+            for e in root.findall('joint'):
+                if e.get('name') in lim:
+                    e.find('limit').attrib.update(lower=repr(lim[e.get('name')][0]),
+                                                  upper=repr(lim[e.get('name')][1]))
+        path = urdf_edit(stored_arm('piper').urdf_path, limits, 'thin.urdf')
+        d = judged_against(stored_dump('piper'), path)
+        for i in (0, 2, 3, 4):
+            d['links'][i]['stop_block'].update(centre_deg=348.00225, half_deg=172.5 - deg)
+        arm = arm_of(d, 'piper', urdf_path=path)
+        m = arm.model
+        moving = add(m.points[2], mul(m.axis[2], 1500.0))
+        fixed = xf(rot_about_line(m.axis[1], m.points[1], math.radians(1.234567)), moving)
+        for name, body, pt in (('fixed', 1, fixed), ('moving', 3, moving)):
+            m.add_part(Part(name, body, [Prim('sphere', (0.2,), I3, pt)], role='probe'))
+        c = Contacts(m, 0.01, 60.0)
+        self.assertEqual(c.on_path([0.0] * 6, [0.0, 10.0, 0.0, 0.0, 0.0, 0.0]),
+                         'fixed x moving')
+        r = check(arm, CHEAP)
+        self.assertEqual((r.verdict, r.codes), (FAIL, [UNDER]))
+        self.assertLessEqual(r.numbers['targets_covered'], 1)
+
+    def test_FR_04_the_arc_sag_is_in_the_swept_volume(self):
+        # Fable EXO-719 M20 (sag.py): plates on bodies 1 and 2, 500 mm from joint 2's axis, the
+        # fixed one 0.05 mm outside the mover's radius at 2.5 deg: only the arc meets it
+        arm = stored_arm('piper')
+        m = arm.model
+        a2, p2 = unit(m.axis[1]), m.points[1]
+        z = max(dot(sub(p.c, p2), a2) + p.r for p in m.parts) + 20.0
+        e0 = sub(m.points[2], p2)
+        e0 = unit(sub(e0, mul(a2, dot(e0, a2))))
+        o = add(p2, mul(a2, z))
+
+        def at(theta, r):
+            T = rot_about_line(m.axis[1], p2, math.radians(theta))
+            er = unit(sub(xf(T, add(o, e0)), o))
+            return add(o, mul(er, r)), er
+        c, er = at(0.0, 500.0)
+        m.add_part(Part('mover', 2, [Prim('box', (0.25, 0.25, 5.0),
+                                          from_cols(er, cross(a2, er), a2), c)], 1, 'strut'))
+        c, er = at(2.5, 500.55)
+        m.add_part(Part('lip', 1, [Prim('box', (0.5, 0.25, 5.0),
+                                        from_cols(er, cross(a2, er), a2), c)], 1, 'strut'))
+        contacts = Contacts(m, 0.01, 60.0)
+        self.assertIsNone(contacts.at([0.0] * 6))
+        for x in (2.0, 3.0):
+            self.assertIsNone(contacts.at([0.0, x, 0.0, 0.0, 0.0, 0.0]))
+        hit = contacts.turning(1, [0.0] * 6, 10.0)
+        self.assertTrue(hit and 2.3 < hit[1] < 2.6 and hit[2] == 'lip x mover', hit)
+
+    def test_FR_05_home_inside_the_urdf_limits(self):
+        # Fable EXO-719 M19: Panda joint 4 [-176, -4] and FR3 joints 4 and 6 exclude zero
+        for key, joints in (('franka_panda', (3,)), ('franka_fr3', (3, 5))):
+            device, robot, home, _c = steps(stored_arm(key))
+            for k in joints:
+                self.assertIsNotNone(robot.limits[k].fit(home.q[k]), (key, k, home.q))
+                self.assertTrue(any(m['joint'] == robot.names[k] for m in home.moved))
+        # the stop wider than the limits near zero: Panda joint 4's URDF limit moved to -10 deg
+        # while its stop still turns to -4: home is -10, not the stop's -4
+        path = urdf_with_limits({'panda_joint4': (math.radians(-176.0), math.radians(-10.0))},
+                                stored_arm('franka_panda').urdf_path, 'j4.urdf')
+        arm = arm_of(judged_against(stored_dump('franka_panda'), path), 'franka_panda',
+                     urdf_path=path)
+        home = steps(arm)[2]
+        self.assertAlmostEqual(home.q[3], -10.0, places=6)
+
+    def test_FR_06_targets_over_one_turn_and_the_device_sample_inside_the_limits(self):
+        # Fable EXO-719 M13 and M26: a joint over a turn is drawn over one turn; the device
+        # sample (the IK seeds) lies inside the URDF limits (YAM joint6 has no stop)
+        robot = Robot(stored_arm('ur5e'))
+        self.assertTrue(all(b - a <= 360.0 + 1e-9 for a, b in robot.draw_box))
+        self.assertTrue(any(lim.hi - lim.lo > 360.0 for lim in robot.limits))
+        search = measure(stored_arm('yam'))[5]
+        robot = Robot(stored_arm('yam'))
+        self.assertTrue(all(robot.in_limits(q) for q, _T in search.sample.shapes))
+
+    def test_FR_07_one_measured_axis_sign(self):
+        # Codex EXO-673 #2: the declared axis_sign negated, geometry unchanged: still PASS;
+        # the stop then reflected to match the false sign: its travel misses the limits
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['modules'][3]['axis_sign'] *= -1
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual(r.verdict, PASS)
+        arm0 = arm_of(stored_dump('franka_panda', 'gen-v2'), 'franka_panda')
+        js = arm0.model.M['joint_stop']
+        st = d['links'][3]['stop_block']
+        st['centre_deg'] = (js['hi_deg'] + js['lo_deg'] - st['centre_deg']) % 360.0
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual((r.verdict, r.codes, r.numbers['covered_share']),
+                         (FAIL, [OUTSIDE_LIMITS], 0.0))
+
+    def test_FR_08_no_false_jam(self):
+        # Codex EXO-673 #3: a stop block 3 m along the axis holds nothing (the joint turns,
+        # its solid kept); a narrow stop's travel is found without a planner window
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['end_link']['stop_block'].update(half_deg=179.0, z=[3000.0, 3002.0])
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual(r.verdict, PASS)
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['end_link']['stop_block'].update(centre_deg=168.00225, half_deg=0.5)
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual(r.verdict, PASS)                   # turning the long way round
+
+    def test_FR_09_an_empty_target_population_is_not_checked(self):
+        # Codex EXO-673 #4: every draw rejected by a robot model of 10 m spheres
+        def spheres(root):
+            for link in root.findall('link'):
+                for node in link.findall('collision'):
+                    link.remove(node)
+                g = ET.SubElement(ET.SubElement(link, 'collision'), 'geometry')
+                ET.SubElement(g, 'sphere', radius='10')
+        path = urdf_edit(stored_arm('franka_panda', 'gen-v2').urdf_path, spheres, 'big.urdf')
+        arm = arm_of(judged_against(stored_dump('franka_panda', 'gen-v2'), path),
+                     'franka_panda', urdf_path=path)
+        r = check(arm, CHEAP)
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NO_TARGET]))
+
+    def test_FR_10_information_never_blocks_the_verdict(self):
+        # Codex EXO-673 #5: a zero-width URDF limit raised in C_conf's closed form
+        path = urdf_with_limits({'panda_joint1': (0.0, 0.0)},
+                                stored_arm('franka_panda', 'gen-v2').urdf_path, 'zero.urdf')
+        arm = arm_of(judged_against(stored_dump('franka_panda', 'gen-v2'), path),
+                     'franka_panda', urdf_path=path)
+        r = check(arm, CHEAP)
+        self.assertEqual(r.verdict, PASS)
+        self.assertNotIn('information_error', r.information)
+        self.assertEqual(Interval(-10.0, 10.0, False).share_of(0.0, 0.0), 1.0)
+        # an information step that raises is reported, the verdict kept
+        saved = CHECK.report
+        CHECK.report = lambda *a: 1 / 0
+        try:
+            r2 = check(arm, CHEAP)
+        finally:
+            CHECK.report = saved
+        self.assertEqual((r2.verdict, r2.numbers), (r.verdict, r.numbers))
+        self.assertIn('ZeroDivisionError', r2.information['information_error'])
+
+    def test_FR_11_placeholder_from_the_corpus_flag_only(self):
+        # Codex EXO-673 #5: the word in a note changed PASS into NOT CHECKED
+        arm = arm_of(stored_dump('franka_panda', 'gen-v2'), 'franka_panda')
+        arm.entry['notes'] = ['The prior placeholder mesh has been replaced. All joint limits '
+                              'are measured.']
+        self.assertEqual(check(arm, CHEAP).verdict, PASS)
+
+    def test_FR_12_module_counts_are_named_states(self):
+        # Codex EXO-673, Fable EXO-674: a missing module raised IndexError
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['modules'].pop()
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual((r.verdict, r.codes, r.numbers['covered_share']),
+                         (FAIL, [NO_MODULE], 0.0))
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['modules'].append(dict(d['modules'][-1]))
+        r = check(arm_of(d, 'franka_panda'), CHEAP)
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [EXTRA_MODULE]))
+
+    def test_FR_13_give_ups_and_a_missing_robot_model_do_not_fail(self):
+        # decision 7: FAIL only when the losses with a named cause alone keep it under 0.95
+        class R(object):
+            def __init__(self, has):
+                self.has_model, self.collision_source = has, 'test'
+        arm = stored_arm('piper')
+        arm.entry = dict(arm.entry, limits_placeholder=False)
+
+        def tally(**k):
+            t = Tally()
+            for status, n in k.items():
+                for _ in range(n):
+                    t.add(Target([0.0], None), Outcome(status, None, None))
+            return t
+        cases = ((dict(covered=90, unresolved=10), True, NOT_CHECKED, [GAVE_UP]),
+                 (dict(covered=90, blocked=6, unresolved=4), True, FAIL, [UNDER]),
+                 (dict(covered=90, colliding=10), False, NOT_CHECKED, [NO_ROBOT_MODEL]),
+                 (dict(covered=90, colliding=10), True, FAIL, [UNDER]),
+                 (dict(covered=90, proven=10), False, FAIL, [UNDER]),
+                 (dict(covered=19, blocked=1), True, PASS, []),          # 19 of 20: the mark
+                 (dict(covered=18, blocked=1, unresolved=1), True, NOT_CHECKED, [GAVE_UP]))
+        for counts, has, verdict, codes in cases:
+            r = decide(arm, R(has), tally(**counts), CHEAP)
+            self.assertEqual((r.verdict, r.codes), (verdict, codes), (counts, has))
+
+    def test_FR_14_the_tool_box_is_its_stated_size(self):
+        # Codex EXO-673: a 1 x 1 x 1 mm tool box survived the tests; a probe in the outer part
+        # of the 60 x 80 x 100 box is met by it and missed by a 1 mm box
+        arm = stored_arm('franka_panda', 'gen-v2')
+        m, device = arm.model, Device(arm)
+        td, _d = tool_direction(arm.urdf, arm.entry, m)
+        out = add(device.T_flange_home[1], mul(td, 95.0))
+        m.add_part(Part('probe', 0, [Prim('sphere', (1.0,), I3, out)], 0, 'probe'))
+        Ts = m.body_T([0.0] * m.n)
+        big = tool_box(arm, device, CHEAP)
+        small = tool_box(arm, device, CHEAP._replace(tool_box_mm=(1.0, 1.0, 1.0)))
+        self.assertIn('probe', envelope_hits(m, big, Ts[-1], skip=set(), Ts=Ts))
+        self.assertNotIn('probe', envelope_hits(m, small, Ts[-1], skip=set(), Ts=Ts))
+
+    def test_FR_15_task_region_is_tagged_information(self):
+        # decision 10: C_task from the targets already drawn, no new search
+        r = cheap_check('franka_panda', 'gen-v2')
+        i = r.information
+        self.assertLessEqual(i['C_task_targets'], r.numbers['targets'])
+        self.assertTrue(i['C_task'] is None or 0.0 <= i['C_task'] <= 1.0)
+        self.assertNotIn('C_task', r.numbers)
+
+    def test_FR_16_attribution_names_the_cut_the_shape_lies_beyond(self):
+        # Codex EXO-673: a shape below a cut got the upper pair when both ends were blocked
+        from checker.rule4_coverage.reach import Travel, beyond_a_cut
+        from types import SimpleNamespace
+        iv = Interval(-10.0, 10.0, False)
+        dev = SimpleNamespace(names=['j'], stops=[Interval(-90.0, 90.0, False)],
+                              confirms=lambda q, T, a, b: (True, 0.0, 0.0))
+        travel = Travel([iv], [{'joint': 'j', 'blocked_above': 'up', 'blocked_below': 'down'}])
+        t = Target([-40.0], None)
+        self.assertEqual(beyond_a_cut(dev, travel, [iv], t, 1.0, 0.5), 'down')
+        self.assertEqual(beyond_a_cut(dev, travel, [iv], Target([40.0], None), 1.0, 0.5), 'up')
+
 
 class Interface(unittest.TestCase):
 
@@ -445,12 +741,24 @@ class Interface(unittest.TestCase):
             self.assertIsInstance(r, RuleResult)
             self.assertEqual((r.rule, r.title), (RULE, TITLE))
             self.assertIn(r.verdict, VERDICTS)
+            self.assertEqual(sorted(r.numbers), sorted(CHECK.NUMBERS))
 
-    def test_no_plan_is_not_checked(self):
+    def test_no_plan_and_another_urdf_are_not_checked(self):
         d = stored_dump('yam')
         d['urdf_sha256'] = '0' * 64
         r = check(arm_of(d, 'yam'), CHEAP)
-        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R4 no plan']))
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NOT_THIS_URDF]))
+        d = stored_dump('yam')
+        d['modules'] = []
+        r = check(arm_of(d, 'yam'), CHEAP)
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [NO_PLAN]))
+
+    def test_settings_built_by_name(self):
+        self.assertEqual(STORED.batch, CHECK.BATCH_TARGETS)
+        self.assertEqual(STORED.max_targets, CHECK.MAX_TARGETS)
+        self.assertEqual(STORED.ik_seeds2, CHECK.IK_SEEDS_DEEP)
+        self.assertEqual(STORED.cf_tries, CHECK.WITNESS_TRIES)
+        self.assertEqual(STORED.seed_targets, CHECK.SEED_TARGETS)
 
     def test_one_flange_for_robot_and_device(self):
         # the corpus flange_from_tip is the URDF's own fixed transform from the tip link to

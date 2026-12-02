@@ -1,0 +1,19 @@
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | unitree_z1 | VERDICT |
+
+cells: VERDICT 1
+
+differences:
+  gen-v0 unitree_z1 rule 4: verdict: checker not checked, scorer-3 fail
+  gen-v0 unitree_z1 rule 4: number ci95_high: checker 0.9475422739464601, scorer-3 0.0
+  gen-v0 unitree_z1 rule 4: number ci95_low: checker 0.9019310525910869, scorer-3 0.0
+  gen-v0 unitree_z1 rule 4: number covered_share: checker 0.928, scorer-3 0.0
+  gen-v0 unitree_z1 rule 4: number home_in_collision: checker false, scorer-3 true
+  gen-v0 unitree_z1 rule 4: number targets: checker 500, scorer-3 null
+  gen-v0 unitree_z1 rule 4: number unresolved_share: checker 0.0, scorer-3 null
+  gen-v0 unitree_z1 rule 4: codes: checker only ['R4 not checked: no robot model to tell the poses the robot cannot take']; scorer-3 only ['R4 the device collides with itself at home']
+
+real	0m51.621s
+user	0m49.275s
+sys	0m0.259s

@@ -1,0 +1,10 @@
+  (gen-v2 yam rule 4 took 102 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v2 | yam | same |
+
+cells: same 1
+
+real	1m41.895s
+user	1m29.567s
+sys	0m0.622s
