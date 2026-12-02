@@ -12,11 +12,13 @@ from checker.common.testing import load_fixture, patched_dump, stored_arm, store
 from checker.rule2_matches_robot import RULE, TITLE, check, scorer3
 from checker.rule2_matches_robot.check import NUMBERS, REASONS, verdict_of
 from checker.rule2_matches_robot.finding import Finding
-from checker.rule2_matches_robot.tests.planted import RULE_DIR, arm_of, checked, codes
+from checker.rule2_matches_robot.tests.planted import (RULE_DIR, arm_of, checked, codes,
+                                                        without_interface)
 
 NOT_IN_SCORER3 = ('R2 URDF not verified', 'R2 module is not the documented module',
-                  'R2c flange outward sense unknown', 'R2c flange pattern unknown')
-MODULES = ('check.py', 'axes.py', 'encoder_zero.py', 'gripper_mount.py', 'iso9409.py',
+                  'R2c flange outward sense unknown', 'R2c tool interface part not known',
+                  'R2c corpus records disagree')
+MODULES = ('check.py', 'axes.py', 'encoder_zero.py', 'gripper_mount.py', 'tool_interface.py',
            'geometry.py', 'finding.py')
 
 
@@ -118,7 +120,7 @@ class Verdict(unittest.TestCase):
     def test_a_plan_without_its_urdf_hash_is_not_checked(self):
         d = stored_dump('yam', 'gen-v2')
         del d['urdf_sha256']
-        r = checked(d)
+        r = check(without_interface(d, 'yam'))
         self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R2 URDF not verified']))
 
     def test_a_plan_for_another_module_fails(self):
@@ -129,7 +131,7 @@ class Verdict(unittest.TestCase):
             for k in field[:-1]:
                 rec = rec[k]
             rec[field[-1]] = value
-            r = checked(d)
+            r = check(without_interface(d, 'yam'))
             self.assertEqual(r.codes, ['R2 module is not the documented module'], field)
 
     def test_gen_v0_baseline(self):
@@ -139,7 +141,8 @@ class Verdict(unittest.TestCase):
         self.assertEqual(codes(r), ['R2b no zero reference', 'R2c no end link'])
         self.assertFalse(r.information['pass_without_gripper_mount'])
         self.assertIn('four M3 positions', r.information['encoder_zero']['four_rotor_positions'])
-        self.assertEqual(check(arm_of(stored_dump('yam', 'gen-v2'))).verdict, PASS)
+        self.assertEqual(check(without_interface(stored_dump('yam', 'gen-v2'), 'yam')).verdict,
+                         PASS)
 
 
 if __name__ == '__main__':

@@ -19,6 +19,9 @@ pinned in checker/requirements.txt, EXO-885; this file and results.py stay stand
                      width of its thinnest join
     stops            the stops, measured: carrier, solid, attachment, free arc, contacts;
                      the pad ear carrying a block's overhang (EXO-965)
+    mount            the end link's mount: its kind, solid, declared inner loop, register
+                     boss and second body (a cup), on Shapely (EXO-965)
+    fasteners        heat-set inserts (bore, length, wall) and ISO 4032 nut heights
     flange           the robot's flange link and tool direction
     joint_ranges     URDF joint classes, swept intervals and reference poses
     robot_collision  the robot's own collision geometry (URDF primitives or meshes)

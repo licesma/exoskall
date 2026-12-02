@@ -10,7 +10,8 @@ import unittest
 from checker.common.testing import arm_of, judged_against, stored_arm
 from checker.rule2_matches_robot import check
 from checker.rule2_matches_robot.tests.planted import (
-    checked, codes, codes_of, fixture_arm, link, panda_with_end_link, stored_dump, texts)
+    checked, codes, codes_of, fixture_arm, link, panda_with_end_link, stored_dump, texts,
+    without_interface)
 
 NO_ENGAGE = 'R2b stop does not engage'
 NO_REFERENCE = 'R2b no zero reference'
@@ -242,7 +243,7 @@ class Notch(unittest.TestCase):
         d = stored_dump('yam', 'gen-v2')
         d['end_link']['index'] = dict(PAD_NOTCH)
         d['end_link']['stop_block']['r_out'] = 20.5
-        r = checked(d)
+        r = check(without_interface(d, 'yam'))
         self.assertEqual(r.verdict, 'pass', codes(r))
         self.assertIn('index notch of end_A6', joint_row(r, 'A6')['zero_reference'])
 

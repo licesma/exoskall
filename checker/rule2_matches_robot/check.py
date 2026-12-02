@@ -6,8 +6,8 @@ the robot's URDF.
         documented_module(arm)      ... and for the documented module
         axes(arm)               2a  every module turns about its URDF joint's axis (axes.py)
         encoder_zero(arm)       2b  every joint has a physical zero reference (encoder_zero.py)
-        gripper_mount(arm)      2c  a real body on the last rotor holds the robot's flange
-                                    (gripper_mount.py)
+        gripper_mount(arm)      2c  a real body on the last rotor reproduces the robot's tool
+                                    interface at its face (gripper_mount.py, tool_interface.py)
 
 Each part returns a Finding (finding.py): the named reasons it fails or cannot be judged, its
 numbers, its information. The rule FAILS when a part fails, is NOT CHECKED when none fails and
@@ -85,34 +85,53 @@ REASONS = {
     'R2c no mount block': 'the end link has no mount block of solid pieces',
     'R2c mount not attached to its pad': 'the mount block is not one body with the end link\'s '
         'pad (an air gap, a piece apart)',
-    'R2c mount runs into its module': 'the mount block enters the stator, actuator or joint '
-        'stop of the module it turns on',
-    'R2c flange off the mount face': 'the robot flange origin is more than '
-        'FLANGE_ON_FACE_TOL_MM off the top face\'s plane',
-    'R2c flange outside the mount face': 'the robot flange origin lies beyond the face\'s '
+    'R2c mount runs into its module': 'the mount block enters the stator, actuator, joint '
+        'stop or buttress of the module it turns on',
+    'R2c flange off the mount face': 'the robot\'s tool face origin (the corpus tool_interface '
+        'face; the flange where the corpus records none) is more than FLANGE_ON_FACE_TOL_MM off '
+        'the top face\'s plane',
+    'R2c flange outside the mount face': 'the robot\'s tool face origin lies beyond the face\'s '
         'material (its convex hull)',
     'R2c mount face not along the flange': 'the face\'s outward normal is more than '
-        'FACE_ALONG_FLANGE_TOL_RAD off the robot\'s outward flange normal (askew, or back into '
-        'the arm)',
+        'FACE_ALONG_FLANGE_TOL_RAD off the robot\'s tool face normal (askew, or back into the '
+        'arm)',
     'R2c tool side not free': 'a device part is in the TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder '
         'out of the face at home',
-    'R2c flange pattern not drilled': 'the corpus names the robot\'s flange pattern and the '
-        'mount face is blank',
-    'R2c flange holes not at the pattern': 'the corpus count of threaded holes is not drilled, '
-        'or one is more than FLANGE_PATTERN_TOL_MM off its place (measured from the pin)',
-    'R2c flange hole not the thread\'s size': 'a threaded hole\'s bore is more than '
-        'THREAD_HOLE_TOL_MM off the one its corpus thread\'s insert needs (THREAD_HOLE_D_MM)',
-    'R2c flange hole not in material': 'a drilled flange hole (or the pin hole) is not wholly '
-        'inside the face\'s material',
-    'R2c pin hole not at its place': 'the corpus gives the robot\'s locating pin direction and '
-        'the pin hole is missing or more than FLANGE_PATTERN_TOL_MM off its place',
-    'R2c pin hole not the pin\'s size': 'the pin hole is narrower than the robot\'s pin or more '
-        'than PIN_HOLE_CLEARANCE_MM wider',
+    'R2c flange pattern not drilled': 'the corpus tool interface records holes (of high or '
+        'medium confidence) and the mount face is blank',
+    'R2c flange holes not at the pattern': 'a recorded hole is not drilled within '
+        'FLANGE_PATTERN_TOL_MM of its place on the tool face, or a hole is drilled where the '
+        'robot has none, or a drilled hole is unreadable',
+    'R2c flange hole not the thread\'s size': 'a drilled hole is not its recorded size: a '
+        'threaded hole more than THREAD_HOLE_TOL_MM off its thread\'s insert bore '
+        '(common.fasteners.INSERTS), a plain one outside its diameter and fit with '
+        'PRINT_ALLOWANCE_MM',
+    'R2c hole shallower than the robot\'s': 'a drilled hole is shallower than the robot\'s '
+        'recorded depth (the tool\'s bolts are sized for it)',
+    'R2c radial hole not drilled': 'a radial hole the corpus records (into the side of a hub) is '
+        'not drilled at its place and height',
+    'R2c flange hole not in material': 'a drilled hole (or the pin hole) is not wholly inside '
+        'the face\'s material',
+    'R2c pin hole not at its place': 'the corpus records the robot\'s locating pin hole and the '
+        'pin hole is missing or more than FLANGE_PATTERN_TOL_MM off its place',
+    'R2c pin hole not the pin\'s size': 'the pin hole is outside the recorded diameter and fit '
+        'with PRINT_ALLOWANCE_MM over it',
+    'R2c pin hole shallower than the robot\'s': 'the pin hole is shallower than the robot\'s '
+        'recorded depth',
+    'R2c pin not drawn': 'the robot\'s interface has a pin standing in it: no field of the dump '
+        'draws one',
+    'R2c register not reproduced': 'the recorded register is not drawn: no recess of its '
+        'diameter (fit and PRINT_ALLOWANCE_MM) and depth round the face\'s centre, no boss of '
+        'its shape, size and height on the face, or a face that is not the boss it must be',
+    'R2c face smaller than the robot\'s': 'the mount face reaches less than the robot\'s face '
+        'diameter round the tool face\'s centre',
     'R2c flange outward sense unknown': 'NOT CHECKED: the robot flange lies in the previous '
         'joint\'s plane, so which way the tool points cannot be read',
-    'R2c flange pattern unknown': 'NOT CHECKED: the corpus pattern\'s pitch circle, bolt count '
-        'or pin direction is not one the checker can place, or its thread not one it sizes '
-        '(iso9409)',
+    'R2c tool interface part not known': 'NOT CHECKED: a part of the corpus tool interface '
+        '(holes, register, pin, face diameter, frame) is of low or no confidence or unknown: '
+        'that part is not judged',
+    'R2c corpus records disagree': 'NOT CHECKED: the corpus flange_* fields disagree with its '
+        'tool_interface (tool_interface.corpus_disagreements)',
 }
 
 # ---- numbers this rule reports (README "Numbers") ----
@@ -121,7 +140,7 @@ NUMBERS = ('same_urdf_pass', 'documented_module_pass', 'axes_pass', 'encoder_zer
            'fk_worst_angle_rad', 'fk_worst_off_line_mm', 'joints_with_zero_reference',
            'joints', 'mount_face_off_mm', 'mount_face_to_flange_deg',
            'flange_hole_worst_off_mm', 'flange_hole_d_off_mm', 'pin_hole_off_mm',
-           'pin_hole_d_mm')
+           'pin_hole_d_mm', 'register_d_mm', 'face_reach_mm')
 
 # What every PASS leaves out (README "Not checked"); each part adds its own.
 NOT_COVERED = (

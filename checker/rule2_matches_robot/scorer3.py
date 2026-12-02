@@ -39,6 +39,13 @@ CODE_MAP = {
     'R2c pin hole not at its place': 'R2 no end mount',
     'R2c pin hole not the pin\'s size': 'R2 no end mount',
     'R2c flange hole not the thread\'s size': 'R2 no end mount',
+    # EXO-965: the tool interface's parts (scorer-3 judged none of them)
+    'R2c hole shallower than the robot\'s': 'R2 no end mount',
+    'R2c radial hole not drilled': 'R2 no end mount',
+    'R2c pin hole shallower than the robot\'s': 'R2 no end mount',
+    'R2c pin not drawn': 'R2 no end mount',
+    'R2c register not reproduced': 'R2 no end mount',
+    'R2c face smaller than the robot\'s': 'R2 no end mount',
 }
 
 # scorer-3 read angles as acos(a . b), which cannot resolve an angle under a few ulps of 1:

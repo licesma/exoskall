@@ -44,14 +44,15 @@ check(arm)                      no plan geometry: NOT CHECKED (R2 not checked: n
     documented_module(arm)      ... and for the documented module
     axes(arm)               2a  axes.py           every module turns about its URDF joint's axis
     encoder_zero(arm)       2b  encoder_zero.py   every joint has a physical zero reference
-    gripper_mount(arm)      2c  gripper_mount.py  a real body on the last rotor holds the flange
+    gripper_mount(arm)      2c  gripper_mount.py  a real body on the last rotor reproduces the
+                                                  robot's tool interface at its face
 ```
 
 Each part returns a `Finding` (finding.py): failures, what it could not judge, numbers,
 information, what its pass leaves out. The rule FAILS when a part fails, is NOT CHECKED when
 none fails and one could not be judged, and PASSES otherwise. Each part's module opens with its
 own sub-steps and tolerances; `geometry.py` holds the angle, distance and hull it shares;
-`iso9409.py` reads the flange pattern.
+`tool_interface.py` reads the corpus `tool_interface` (EXO-917, EXO-965).
 
 ## Exact definition
 
@@ -108,45 +109,67 @@ solid`); its angles are compared modulo a turn, every angular number present mus
 shape other than plain is refused (its tapered flanks are not in the dump), and once one module
 carries a record every module must (EXO-845).
 
-**2c, gripper mount** (gripper_mount.py). With F the robot's flange at home from the URDF
-(`checker.common.flange.flange_frame`; the corpus `flange_from_tip` gives the same frame on all
-29 arms, tested; its normal `flange_normal`: the flange frame axis most nearly along the last
-joint axis, turned from the previous joint out to the flange):
+**2c, gripper mount** (gripper_mount.py, tool_interface.py). The robot's tool face T at home:
+the corpus `tool_interface` face frame (EXO-917: `frame` {link, outward normal, x axis in the
+face, origin on the face plane} in a URDF link, read when its confidence is high or medium;
+on WidowX, ViperX and Z1 it is 43, 42.8 and 44 mm from the flange link's origin); for an arm
+whose corpus records no interface (the extended set), the robot's flange F at home from the
+URDF (`checker.common.flange.flange_frame`, its normal `flange_normal`: the flange frame axis
+most nearly along the last joint axis, turned from the previous joint out to the flange):
 - the plan's `end_link` exists, is planned, is readable, is placed by its measured frame on the
   LAST corpus joint's rotor and has a mount block of solid pieces (`pieces_xy`,
-  `checker.common.boundary.mount_pieces`). `end_mount` and `mount_link` are claims: recorded,
-  never judged; a declared frame is not a mount;
+  `checker.common.boundary.mount_pieces`). `end_mount`, `mount_link` and the mount's
+  `face_frame` are claims: recorded (the face frame's distance from T), never judged;
 - the block is one body with the end link's pad (`checker.common.material.one_connected_body`
-  with MOUNT_JOIN_OVERLAP_MM: every component holding mount material holds the pad) and does not
-  enter the stator, actuator or joint stop of the module it turns on;
-- position: F's origin lies on the top face's plane (z = max of `mount.z` in the module frame)
+  with MOUNT_JOIN_OVERLAP_MM: every component holding mount material holds the pad); the
+  block does not enter the stator, actuator, joint stop or buttress of the module it turns on;
+- position: T's origin lies on the top face's plane (z = max of `mount.z` in the module frame)
   within FLANGE_ON_FACE_TOL_MM, either side, and within the face's material (the convex hull of
   its pieces: a central opening is allowed);
-- orientation: the face's outward normal (module +z) is the robot's outward flange normal within
-  FACE_ALONG_FLANGE_TOL_RAD (askew or back into the arm fails). Where the outward sense cannot
-  be read, the line is still judged and the sense is NOT CHECKED;
-- tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from F along its outward normal,
+- orientation: the face's outward normal (module +z) is T's outward normal within
+  FACE_ALONG_FLANGE_TOL_RAD (askew or back into the arm fails). A corpus face states its
+  outward normal; at a flange whose outward sense cannot be read, the line is still judged and
+  the sense is NOT CHECKED;
+- tool side: a TOOL_PROBE_R_MM x TOOL_PROBE_MM cylinder from T along its outward normal,
   starting TOOL_PROBE_OFFSET_MM off the face, meets no device part at home;
-- pattern: where the corpus names a `flange_pattern` (`iso9409.corpus_pattern`: pitch circle
-  `flange_bolt_circle_mm`, hole count `flange_bolt_count`, pin direction `flange_pin_direction`
-  in the flange link's frame), the plan drills it: a blank face fails; exactly
-  `flange_bolt_count` threaded holes, each place within FLANGE_PATTERN_TOL_MM of a hole; the
-  places on the pitch circle round F's origin on the face, measured from the pin as the maker
-  drawings are (HOLE_ANGLES_FROM_PIN_DEG: 4 holes at 45 and 135 deg either side, UR and Franka;
-  7 holes every 45 deg with the pin in the eighth place, KUKA iiwa); every threaded hole the
-  bore the heat-set insert of the corpus `flange_thread` needs (THREAD_HOLE_D_MM, M6 8.1 mm)
-  within THREAD_HOLE_TOL_MM; the pin hole at the pin's
-  place within FLANGE_PATTERN_TOL_MM, its diameter from the pin's (PIN_D_MM, 6 mm) to
-  PIN_HOLE_CLEARANCE_MM over it; every hole, the pin hole included, wholly in the face's
-  material (centre in a piece, at least its radius from the union's boundary). The pitch
-  circle, count and thread are the corpus numbers alone; the designation text is a label,
-  never parsed (a pattern without them is NOT CHECKED). Where the corpus
-  gives no pin direction, 4 holes are placed from a flange axis in the face's plane (the same
-  four places for any of them) and the pin is stated; other counts are NOT CHECKED. Where the
-  corpus names no pattern, holes are stated, not judged.
-  The plan fields read: `end_link.mount.holes` [{x, y, r}] and `end_link.mount.pin` {x, y, r}
-  (mm, r the radius, in the frame the mount is drawn in: its `pieces_xy` frame, the end link's
-  frame_a), on the face `max(end_link.mount.z)`.
+- the interface, where the corpus records one, each part judged when its confidence is high or
+  medium (CONFIDENT; low or null, or a record of unknowns as Jaco2's, is `R2c tool interface
+  part not known`, NOT CHECKED for that part, never a pass), at T's frame mapped into the
+  mount's (`MountFace.local`):
+  - holes: every recorded hole along the normal drilled within FLANGE_PATTERN_TOL_MM of its
+    place (`mount.holes` and `mount.pin_holes`: holes on one circle, two circles (xArm) or a
+    rectangle (Gen3) alike, each by its own x, y); no drilled hole where the robot has none,
+    none unreadable; a threaded hole the bore of its thread's heat-set insert
+    (`checker.common.fasteners.INSERTS`: M2 3.2, M3 4.0, M4 5.6, M5 6.4, M6 8.1 mm) within
+    THREAD_HOLE_TOL_MM, a plain hole its recorded diameter and fit
+    (`tool_interface.fit_range_mm`); no shallower than the robot's recorded depth where the
+    dump gives the drilled depth; a radial hole (into the side of a hub, YAM) drilled at its
+    place and height (a drilled hole of `axis` 'radial' with its `z`). A face with no hole and
+    no pin hole where holes are recorded is blank: `R2c flange pattern not drilled`;
+  - the pin: a recorded pin hole ({kind hole}) drilled at its place, of its diameter and fit
+    with PRINT_ALLOWANCE_MM over it (6 H7: 6.000 to 6.212 mm), no shallower than recorded
+    (`mount.pin_depth`); a pin standing in the arm (kind pin) is drawn by no dump field;
+  - the register: a recess (the hole the block leaves round T's origin, a bored mount's bore,
+    or the pocket the mount's `register` record cuts, inside the block) of the recorded
+    diameter and fit with the allowance, at least the recorded depth; a boss standing proud of
+    the face (the corpus face diameter larger than the boss: Z1, the Interbotix horns) drawn by
+    the mount's `register` record (`checker.common.mount.register_boss`: shape, size, height,
+    on the face's extent); a boss whose top is the face (the face diameter is the boss's own:
+    SO-101's horn, YAM's hex hub) is the block itself: its outline that round or hex boss
+    within the fit and allowance (a hexagon's turn searched), its height at least the boss's;
+  - the face diameter: the block reaches at least half of it round T's origin (the distance to
+    its convex hull's boundary, `mount.reach_mm`);
+  - every drilled hole and the pin hole wholly in the face's material (in the union of the
+    pieces, Shapely, at least its radius from the boundary).
+  Where the corpus also states ISO 9409-1 fields (`flange_pattern`, `flange_bolt_count`,
+  `flange_thread`, `flange_bolt_circle_mm`, `flange_pin_direction`), they must agree with the
+  interface (count, thread, pitch circle, pin direction, the pin's ISO diameter where
+  ISO_PIN_D_MM holds the size) within ISO_AGREE_MM, else `R2c corpus records disagree` (NOT
+  CHECKED). Where the corpus records no interface, holes are stated, not judged.
+  The plan fields read: `end_link.mount` holes [{x, y, r, depth, axis, z}], pin_holes [{x, y,
+  r, depth}], pin {x, y, r}, pin_depth, register {kind, shape, x, y, d or r, depth, stands},
+  bore {x, y, r, inner_xy}, kind, second_body (mm, r the radius, in the frame the mount is drawn
+  in: its `pieces_xy` frame, the end link's frame_a), on the face `max(end_link.mount.z)`.
 
 ## Constants (every module of the rule)
 
@@ -168,11 +191,14 @@ joint axis, turned from the previous joint out to the flange):
 | TOOL_PROBE_MM | gripper_mount | 20 mm | same, out of the face |
 | TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |
 | FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); the makers hold 0.04 to 0.1 mm (EXO-842); 0.1 mm is the face tolerance, under an M6 clearance |
-| PIN_HOLE_CLEARANCE_MM | gripper_mount | 0.2 mm | the pin hole is 6.0 to 6.2 mm across: it takes the robot's 6 mm pin (H7 on the robot); the fit is rule 5's (EXO-842) |
-| THREAD_HOLE_TOL_MM | gripper_mount | 0.2 mm | a threaded hole's bore within this of THREAD_HOLE_D_MM, either side: the pin hole's band; provisional with the bore (EXO-880: 0.02 mm bores passed all five rules) |
-| HOLE_ANGLES_FROM_PIN_DEG | iso9409 | 4: 45, 135, 225, 315; 7: 45 to 315 every 45 | the maker drawings: UR manual 9.2 and Franka handbook p. 45 (45 deg from the pin, 90 between holes), KUKA Fig. 4-1 (7 x M6 at 45 deg steps, the pin in the eighth place) (EXO-839 to EXO-841) |
-| PIN_D_MM | iso9409 | 50: 6 mm | the locating pin of every 50 mm flange in the corpus (6 H7 on all three makers' drawings); another pitch circle is unknown, never guessed |
-| THREAD_HOLE_D_MM | iso9409 | M6: 8.1 mm | the bore of the heat-set insert the gripper's bolt screws into, by corpus `flange_thread`: the bore the generators drill for an M6 insert (gen-v3 and round 4: r 4.05); provisional until a printed test piece; another thread is unknown, never guessed |
+| THREAD_HOLE_TOL_MM | gripper_mount | 0.2 mm (common.fasteners INSERT_BORE_TOL_MM) | a threaded hole's bore within this of its thread's insert bore, either side; provisional with the bore (EXO-880: 0.02 mm bores passed all five rules) |
+| DEPTH_TOL_MM | gripper_mount | 1e-3 mm | a drilled depth this close under the robot's (holes, pin, recess, boss) is as deep |
+| CONFIDENT | tool_interface | high, medium | a corpus part is judged at these confidences, the ones the generator builds at; low or null: NOT CHECKED (owner, EXO-965) |
+| PRINT_ALLOWANCE_MM | tool_interface | 0.2 mm | a printed hole may be drawn this much over its fit, a boss this much under (a print closes holes and swells bosses about this much); the pin hole's 6.0 to 6.2 mm of before (EXO-842) |
+| FRAME_UNIT_TOL | tool_interface | 1e-6 | the corpus face normal and x axis are unit and square within this, else the frame is not read |
+| FIT_DEVIATIONS_MM | tool_interface | H7: 3-6 +0.012, 6-10 +0.015, 10-18 +0.018, 18-30 +0.021, 30-50 +0.025, 50-80 +0.030; h8: 30-50 -0.039, 50-80 -0.046 | ISO 286-2 deviations of the fits the corpus records; the makers print the same (Rethink 'dia 6 +0.012/0 (H7)', 'dia 25 +0.021/0 (H7)'; UFACTORY 'dia 31.50 +0.025/0'); another fit is the nominal size with the allowance |
+| ISO_PIN_D_MM | tool_interface | 40: 6 mm, 50: 6 mm | the ISO 9409-1 flange's locating pin by size, to keep the corpus ISO fields consistent with tool_interface: 50 from the UR, Franka and KUKA drawings, 40 from Rethink's tool plate designed to ISO 9409-1-40-4-M6 (EXO-949); the standard's own table was not read (no public copy), so other sizes are not held |
+| ISO_AGREE_MM | tool_interface | 0.01 mm | the corpus ISO fields and tool_interface agree this closely (the corpus rounds to 0.001) |
 | NOT_COVERED | check | sentences | what every PASS leaves out |
 | NO_PLAN | check | `R2 not checked: no plan` | the code of a dump with no plan geometry (NOT CHECKED) |
 | ACOS_RESOLUTION_RAD | scorer3 | 1e-7 rad | parity only: scorer-3's stored angles under this are its acos floor (1.49e-8 to 3.94e-8 rad), compared as 0 |
@@ -200,7 +226,13 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2b zero | the lower contact, reported (information) | the URDF limits are rule 3's |
 | 2b notch | a dict whose `kind` begins with INDEX_FEATURE, drawn (NOTCH_FIELDS) across its pad's rim, on the planned part on that rotor; one valid reference suffices | `{'made_up': True}`, `'yes'`, "no notch on the pad rim is cut", a notch on another rotor or a refused part fail; a notch beside a missing stop passes |
 | 2b no limits | a revolute joint without URDF limits: NOT CHECKED | none in the corpus |
-| 2c record | only `end_link`; `end_mount`, `mount_link` recorded as claims, a malformed claim stated | a declared frame or a legacy body record under `end_mount` fails `R2c no end link` |
+| 2c record | only `end_link`; `end_mount`, `mount_link`, the mount's `face_frame`, `tool_kind`, `tool_notes` recorded as claims, a malformed claim stated | a declared frame or a legacy body record under `end_mount` fails `R2c no end link` |
+| 2c face | the corpus tool_interface face (EXO-917, EXO-965), else the flange | WidowX, ViperX, Z1 are judged 43, 42.8, 44 mm off their flange links; gen-v4 mounts built at the flange link now fail there |
+| 2c confidence | a part of low or null confidence, an unknown record (Jaco2), a frame that cannot be read: NOT CHECKED for that part | WidowX (holes, register low) and ViperX (register low) are NOT CHECKED at best; Jaco2 NOT CHECKED on every part |
+| 2c holes | each recorded hole by its own place (no pattern rule), extra and unreadable holes fail; size by the thread's insert (fasteners, cited table) or the recorded diameter; depth where the dump gives it | a blank face FAILS where holes are recorded (gen-v2 to gen-v4 blank faces of YAM, SO-101, Panda and others); a gen-v3 or gen-v4 hole without a depth is stated |
+| 2c register | recess: the hole round the face centre or the declared pocket; boss proud: drawn by the record; boss as the face: the block's outline | gen-v4 and gen-v3 faces without the 31.5 mm recess fail; SO-101 and YAM generator v5 faces (a 52 mm disc where the robot has a 19.95 mm horn boss, a 35.54 mm hex) fail |
+| 2c face size | the convex hull's distance from the face centre | channels cut through the rim count as cut: Gen3 generator v5 reaches 37.40 mm against the robot's 75 mm face |
+| 2c ISO fields | kept, compared with the interface; a disagreement NOT CHECKED | every corpus arm agrees (tested); the hole places from the pin direction (HOLE_ANGLES_FROM_PIN_DEG) and the ISO reading of iso9409.py are gone, replaced by the interface's own places |
 | 2c placement | the end link's frame_a must coincide with the last corpus joint's module frame (1e-3 mm, 1e-9 per axis), turned about its z by one of the rotor's four positions (0, 90, 180, 270 deg; `common.model.pad_place`) | an end link drawn in another of the four rotor positions sits on its rotor, its mount measured in its own frame (`Model.record_frame`, EXO-733); a frame turned 45 deg is on no rotor |
 | 2c material | the pieces (`pieces_xy`) are the solid; `outline_xy` is not read (rule 5 measures the two against each other) | a declared outline cannot stand in for material |
 | 2c attached | every component holding mount material holds the pad (0.5 mm shared or a stacked face, the pad's face measured after its screw holes and summed across pieces: `common.material`) | a 12 mm air gap fails; a block over an empty counterbore fails (EXO-880); other loose pieces are rule 1's |
@@ -208,9 +240,9 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2c position | the flange origin within 0.1 mm of the top face's plane either side, and within the convex hull of the pieces | a central opening passes; material off to one side fails; a C-shaped face whose mouth holds the flange would pass |
 | 2c orientation | the face normal against the ROBOT's outward flange normal (URDF: the flange axis most along the last joint, signed from the previous joint) | a flange turned 30 deg fails; OpenMANIPULATOR-X: the line judged, the sense NOT CHECKED |
 | 2c tool side | a 20 x 20 mm cylinder from 0.1 mm off the flange along its outward normal, at HOME, against every part of every body | a face turned back fails; Fable proposes the last body's own parts only (open) |
-| 2c pattern | named pattern and blank face FAIL; count from `flange_bolt_count` (not from the designation: A50 is 4 holes on Franka, 7 on the iiwa); each place within 0.1 mm; places measured from the corpus pin direction (HOLE_ANGLES_FROM_PIN_DEG); each hole wholly in material | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; the gen-v3 iiwa 14's four holes fail (seven needed) |
-| 2c pin | where the corpus gives `flange_pin_direction`: a pin hole at the flange origin + 25 mm along it, within 0.1 mm, 6.0 to 6.2 mm across, in material (owner via the coordinator, EXO-842); where it is null: stated, not judged | gen-v3 drilled the pin 22.5 deg off its own guessed axis: 9.755 mm off on Panda, 41.573 mm on UR5e and 49.039 mm on the iiwa 14, all FAIL; the pin's true place lies in a planned channel over a rotor screw (in air) |
-| 2c sizes | only the 50 mm pitch circle is known (pin 6 mm) and the M6 insert bore (8.1 mm, within 0.2 mm); the corpus numbers only, the designation text never parsed | another size, thread, or a count other than 4 and 7, is NOT CHECKED; 0.02 mm bores at the right places FAIL (EXO-880); the material round each bore is rule 5's |
+| 2c pattern | blank face FAILS where holes are recorded; each recorded hole's place within 0.1 mm; extra holes fail; each hole wholly in material (the Shapely union: a hole on a seam between pieces is in material) | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; the gen-v3 iiwa 14's four holes fail (seven recorded) |
+| 2c pin | the interface's pin hole at its place within 0.1 mm, its diameter and fit with the allowance, its depth where given | gen-v3 drilled the pin 22.5 deg off its own guessed axis: 9.755 mm off on Panda, 41.573 mm on UR5e and 49.039 mm on the iiwa 14, all FAIL; the pin's true place lies in a planned channel over a rotor screw (in air) |
+| 2c sizes | the insert bores of M2, M3, M4, M5, M6 (within 0.2 mm); the corpus numbers only, no designation text parsed | an M8 hole is not sized (stated); 0.02 mm bores at the right places FAIL (EXO-880); the material round each bore is rule 5's |
 
 ## Failure reasons
 
@@ -229,16 +261,22 @@ counted under.
   axial_mm, need_mm), `R2b stop has no contact angle`.
 - 2c: `R2c no end link`, `R2c end link refused`, `R2c end link malformed`,
   `R2c end link not on the last rotor`, `R2c no mount block`,
-  `R2c mount not attached to its pad` (components), `R2c mount runs into its module` (parts),
-  `R2c flange off the mount face` (off_mm, tol_mm), `R2c flange outside the mount face`
-  (off_axis_mm), `R2c mount face not along the flange` (angle_deg, tol_deg),
-  `R2c tool side not free` (parts, probe_r_mm, probe_mm), `R2c flange pattern not drilled`,
-  `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
-  `R2c flange hole not the thread's size` (holes, d_mm, need_d_mm, tol_mm),
-  `R2c flange hole not in material` (holes), `R2c pin hole not at its place` (off_mm,
-  tol_mm; missing: None), `R2c pin hole not the pin's size` (d_mm, pin_d_mm, clearance_mm),
-  `R2c flange outward sense unknown` (NOT CHECKED),
-  `R2c flange pattern unknown` (NOT CHECKED).
+  `R2c mount not attached to its pad` (components),
+  `R2c mount runs into its module` (parts), `R2c flange off the mount face` (off_mm, tol_mm),
+  `R2c flange outside the mount face` (off_axis_mm),
+  `R2c mount face not along the flange` (angle_deg, tol_deg),
+  `R2c tool side not free` (parts, probe_r_mm, probe_mm), `R2c flange pattern not drilled`
+  (holes), `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
+  `R2c flange hole not the thread's size` (holes, d_mm, tol_mm),
+  `R2c hole shallower than the robot's` (holes, depth_mm, need_mm),
+  `R2c radial hole not drilled` (holes),
+  `R2c flange hole not in material` (holes), `R2c pin hole not at its place` (off_mm, tol_mm;
+  missing: None), `R2c pin hole not the pin's size` (d_mm, pin_d_mm, lo_mm, hi_mm),
+  `R2c pin hole shallower than the robot's` (depth_mm, need_mm), `R2c pin not drawn`,
+  `R2c register not reproduced` (d_mm, depth_mm), `R2c face smaller than the robot's`
+  (reach_mm, need_mm), `R2c flange outward sense unknown` (NOT CHECKED),
+  `R2c tool interface part not known` (part; NOT CHECKED), `R2c corpus records disagree` (NOT
+  CHECKED).
 
 ## Numbers reported
 
@@ -247,9 +285,11 @@ counted under.
 `fk_worst_angle_rad`, `fk_worst_off_line_mm` (posed); `joints_with_zero_reference` of
 `joints` (corpus joints); when an end link is judged `mount_face_off_mm` (flange above the
 face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
-`flange_hole_worst_off_mm` (None: a place without a hole), `flange_hole_d_off_mm` (the threaded
-bore furthest from its thread's, signed), and where the corpus gives the pin
-`pin_hole_off_mm` (None: no pin hole) and `pin_hole_d_mm`.
+`flange_hole_worst_off_mm` (each recorded place to its nearest drilled hole; None: no hole),
+`flange_hole_d_off_mm` (the drilled bore furthest from the size its record needs, signed), and
+where the corpus gives the pin `pin_hole_off_mm` (None: no pin hole) and `pin_hole_d_mm`;
+`register_d_mm` (the recess or boss drawn), `face_reach_mm` (the face's reach round the tool
+face's centre).
 
 ## Information only (never the verdict)
 
@@ -259,31 +299,37 @@ bore furthest from its thread's, signed), and where the corpus gives the pin
 - 2b per joint: the zero reference or why there is none, the travel state, the measured and
   declared sign, the engagement and attachment; `four_rotor_positions`.
 - 2c: the flange link and its source, the flange axis and outward normal, the flange's distance
-  beyond the previous joint, the corpus `flange_from_tip` against the URDF, the flange in the
-  module frame and off the axis, the face height, the number of pieces, the end link's body
-  components, the tool probe's hits, the planner's claims.
+  beyond the previous joint, the corpus `flange_from_tip` against the URDF, the tool face
+  (link, kind, origin, normal, its distance from the flange origin, the planner's face_frame
+  claim off it), the face in the module frame and off the axis, the face height, the mount's
+  kind and number of pieces, the end link's body components, the tool probe's hits, the
+  planner's claims.
 
 ## Not checked (what a PASS does not cover)
 
 - Plan level: whether the Fusion path builds the end link.
 - The encoder offset itself: 2b asks for a physical reference; the offset is read on the built
   arm. An index notch is declared, not measured, and its stator mark is not in exo-joint.md.
-- The pin's place where the corpus gives no direction; a blank face's clocking where the
-  corpus names no pattern.
-- The insert itself (the bore is judged, not the insert's hold), the pin's fit and the
-  material round the holes (rule 5); the pin hole's depth, the 31.5 H7 centring bore and the
-  63 h8 collar (on the drawings only, EXO-842).
+- A part of the interface the corpus gives at low confidence or not at all; a blank face's
+  clocking where the corpus records no interface; the size of a hole whose thread the table
+  does not hold (M8) or that has neither thread nor diameter (YAM's radial holes); a drilled
+  depth the dump does not give (gen-v3, gen-v4); a hole's start behind the face (xArm's two
+  shoulder holes, `z_mm`); a hex boss's turn (the record gives none).
+- The insert itself (the bore is judged, not the insert's hold), the material round the holes
+  and the inserts' depth and walls (rule 5).
 - The tool side at any pose but home; the posed axes are a sample of 25 poses.
 
 ## Inputs
 
 `arm.model` (frames, measured axis signs, body_T, parts, end_link, end_attach, placement,
 module_parts), `arm.stops()`, `arm.urdf`, `arm.urdf_verified`, `arm.entry` (arm_joints,
-flange_link, flange_pattern, flange_bolt_circle_mm, flange_bolt_count, flange_thread,
-flange_pin_direction), `arm.dump` (module, modules' joint and axis_sign, end_link;
-end_mount as a claim). Shared code: checker.common.stops (rows, stop_carrier), flange
-(flange_frame, flange_axis, flange_normal, flange_record_offsets), material
-(one_connected_body), boundary (mount_pieces, union_boundary, boundary_dist), validate
+flange_link, tool_interface, and to keep them consistent flange_pattern,
+flange_bolt_circle_mm, flange_bolt_count, flange_thread, flange_pin_direction), `arm.dump`
+(module, modules' joint and axis_sign, end_link; end_mount as a claim). Shared code:
+checker.common.stops (rows, stop_carrier), flange (flange_frame, flange_axis, flange_normal,
+flange_record_offsets), material (one_connected_body), mount (solid, kind, register_boss,
+reach_mm, hole_at, hex_deviation_mm),
+fasteners (INSERTS), boundary (mount_pieces, union_boundary, outline_polygon), validate
 (frame_problem, finite), model (envelope_hits), collision (Prim, prims_overlap), module
 (module_differences), joint_ranges, sampling, urdf (joint_motion). Nothing from another rule.
 

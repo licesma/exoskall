@@ -49,16 +49,34 @@ def planned_drilled(key):
     return d
 
 
+def bored_block(R, rb, n=24):
+    """A mount block bored through as generator v5 draws one (EXO-916 4): n convex ring
+    sectors from rb (each inner edge a chord of the bore circle pushed out to touch it) to R,
+    its outer outline and its bore record."""
+    pieces = []
+    for k in range(n):
+        a0, a1 = 2.0 * math.pi * k / n, 2.0 * math.pi * (k + 1) / n
+        rr = rb / math.cos((a1 - a0) / 2.0)
+        pieces.append([[R * math.cos(a0 + (a1 - a0) * i / 3.0),
+                        R * math.sin(a0 + (a1 - a0) * i / 3.0)] for i in range(4)] +
+                      [[rr * math.cos(a1), rr * math.sin(a1)], [rr * math.cos(a0),
+                                                                 rr * math.sin(a0)]])
+    ring = [[R * math.cos(math.radians(a)), R * math.sin(math.radians(a))]
+            for a in range(0, 360, 5)]
+    bore = {'x': 0.0, 'y': 0.0, 'r': rb, 'inner_xy': [
+        [rb * math.cos(2.0 * math.pi * k / 72.0), rb * math.sin(2.0 * math.pi * k / 72.0)]
+        for k in range(72)]}
+    return {'pieces_xy': pieces, 'outline_xy': ring, 'bore': bore, 'kind': 'bore'}
+
+
 def drilled(key):
     """The same plan drilled right for rule 2: the pin hole (6 mm) at its corpus place, for
-    the iiwa the seven bores at the pin plus 45 k deg, on a solid block of the pad's radius
-    (the planned channels run through the pin's place; where they should turn is rule 5's)."""
+    the iiwa the seven bores at the pin plus 45 k deg, on a block bored for the 31.5 mm H7
+    recess and as wide as the robot's 63 mm face (the planned channels run through the pin's
+    place; where they should turn is rule 5's)."""
     d = planned_drilled(key)
     E = d['end_link']
-    r = float(E['pad']['r'])
-    disc = [[r * math.cos(math.radians(a)), r * math.sin(math.radians(a))]
-            for a in range(0, 360, 5)]
-    E['mount'].update(outline_xy=disc, pieces_xy=[disc])
+    E['mount'].update(bored_block(31.6, 15.75))
     px, py = PIN_PLACE[key]
     E['mount']['pin'] = {'x': px, 'y': py, 'r': 3.0}
     if key == 'kuka_iiwa14':
@@ -102,6 +120,41 @@ def with_entry(dump, key, **fields):
     """An arm of `dump` judged with the corpus entry of `key` changed (a test's corpus)."""
     base = arm_of(dump, key)
     return LoadedArm(dump, base.urdf, dict(base.entry, **fields))
+
+
+def with_interface(dump, key, **parts):
+    """An arm of `dump` judged with its corpus tool_interface changed part by part (None for
+    the whole record: the arm is then judged at its flange, as one the corpus records none
+    for)."""
+    base = arm_of(dump, key)
+    if parts.get('record', 1) is None:
+        ti = None
+    else:
+        ti = copy.deepcopy(base.entry.get('tool_interface'))
+        ti.update(dict((k, v) for k, v in parts.items() if k != 'confidence'))
+        ti['confidence'] = dict(ti.get('confidence') or {}, **(parts.get('confidence') or {}))
+    return LoadedArm(dump, base.urdf, dict(base.entry, tool_interface=ti))
+
+
+def without_interface(dump, key):
+    """An arm of `dump` judged as if the corpus recorded no tool interface for it."""
+    return with_interface(dump, key, record=None)
+
+
+def gen_v5_dump(key):
+    """A fresh copy of the stored generator v5 plan of `key` (checker.common.testing)."""
+    return stored_dump(key, 'gen-v5')
+
+
+HOLE_CODES = ('R2c flange pattern not drilled', 'R2c flange holes not at the pattern',
+              'R2c flange hole not the thread\'s size', 'R2c flange hole not in material',
+              'R2c pin hole not at its place', 'R2c pin hole not the pin\'s size',
+              'R2c radial hole not drilled', 'R2c plain hole not its size')
+
+
+def hole_codes(result):
+    """The codes of a result about the interface's holes and pin only."""
+    return [r.code for r in result.reasons if r.code in HOLE_CODES]
 
 
 def with_urdf_edit(dump, key, edit):
