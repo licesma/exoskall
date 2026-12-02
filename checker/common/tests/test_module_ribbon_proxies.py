@@ -4,8 +4,9 @@ import copy
 import math
 import unittest
 
+from shapely.geometry import Polygon
+
 from checker.common import module, proxies, ribbon
-from checker.common.geometry2d import poly_area
 from checker.common.testing import stored_dump
 from checker.common.transforms import cross, dot, sub, unit
 
@@ -76,20 +77,22 @@ class Proxies(unittest.TestCase):
     def test_sector_and_annulus_pieces(self):
         sec = proxies.sector_pieces(168.0, 7.5, 21.05, 27.0, -4.0, -0.4)
         self.assertEqual(len(sec), 2)                              # 15 deg in pieces of <= 10
-        area = sum(poly_area(p) for p, _a, _b in sec)
+        area = sum(Polygon(p).area for p, _a, _b in sec)
+        self.assertTrue(all(Polygon(p).exterior.is_ccw for p, _a, _b in sec))
         exact = math.radians(15.0) / 2.0 * (27.0 ** 2 - 21.05 ** 2)
         self.assertLess(abs(area - exact), 0.01 * exact)           # chords, not arcs
         ann = proxies.annulus_pieces(6.9, 26.0, 0.0, 8.0)
         self.assertEqual(len(ann), 24)
-        cut = proxies.annulus_pieces(6.9, 26.0, 0.0, 8.0, clip=(1.0, 0.0, 0.0))  # keep x >= 0
-        self.assertEqual(len(cut), 12)
 
     def test_plate_pieces_cut_the_opening(self):
         outline = [(-40.0, -40.0), (40.0, -40.0), (40.0, 40.0), (-40.0, 40.0)]
         quad = [(-10.1, -9.6), (10.1, -9.6), (10.1, 24.6), (-10.1, 24.6)]
         pieces, ok = proxies.plate_pieces(outline, quad)
         self.assertTrue(ok)
-        self.assertAlmostEqual(sum(poly_area(p) for p in pieces), 6400.0 - 20.2 * 34.2, places=6)
+        self.assertAlmostEqual(sum(Polygon(p).area for p in pieces), 6400.0 - 20.2 * 34.2,
+                               places=6)
+        self.assertTrue(all(Polygon(p).exterior.is_ccw and Polygon(p).convex_hull.area -
+                            Polygon(p).area < 1e-9 for p in pieces))
 
 
 if __name__ == '__main__':

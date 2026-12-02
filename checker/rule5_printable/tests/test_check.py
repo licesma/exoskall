@@ -15,8 +15,9 @@ import math
 import os
 import unittest
 
+from shapely.geometry import Point, Polygon
+
 from checker.common.collision import Prim
-from checker.common.geometry2d import point_in_poly, seg_dist
 from checker.common.proxies import OUTLINE_TOL_MM, Part
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
 from checker.common.ribbon import arc_info, seg_tangent
@@ -734,9 +735,10 @@ class ScrewHeads(unittest.TestCase):
         for part in printed_parts(arm.model):
             if part.plate is None:
                 continue
-            pieces = [p.dims[0] for px in part.proxies_of('plate') for p in px.prims]
-            quad = arm.model.opening_quad(part.plate.module_frame, part.plate.R,
-                                          part.plate.origin, sum(part.plate.record['z']) / 2.0)
+            pieces = [Polygon(p.dims[0]) for px in part.proxies_of('plate') for p in px.prims]
+            quad = Polygon(arm.model.opening_quad(part.plate.module_frame, part.plate.R,
+                                                  part.plate.origin,
+                                                  sum(part.plate.record['z']) / 2.0))
             poly = part.plate.outline.polygon
             x = min(p[0] for p in poly)
             while x < max(p[0] for p in poly):
@@ -744,16 +746,15 @@ class ScrewHeads(unittest.TestCase):
                 while y < max(p[1] for p in poly):
                     p = (x, y)
                     if part.plate.outline.signed_distance(p) > OUTLINE_TOL_MM + 0.01 and \
-                            not point_in_poly(p, quad) and \
-                            min(seg_dist(p, quad[k], quad[(k + 1) % 4]) for k in range(4)) > 0.06:
-                        self.assertTrue(any(point_in_poly(p, pc) for pc in pieces),
+                            not quad.covers(Point(p)) and quad.exterior.distance(Point(p)) > 0.06:
+                        self.assertTrue(any(pc.covers(Point(p)) for pc in pieces),
                                         (part.name, p))
                     y += 2.0
                 x += 2.0
             if part.name == 'link_A56':
                 p = (19.97537161343161, -16.64285218660884)
                 self.assertAlmostEqual(part.plate.outline.signed_distance(p), 1.0, delta=0.002)
-                self.assertTrue(any(point_in_poly(p, pc) for pc in pieces))
+                self.assertTrue(any(pc.covers(Point(p)) for pc in pieces))
 
     def test_R5_35_contact_at_the_head_radius(self):
         # Codex EXO-651: a solid 2.90 mm from a head's axis is 0.15 mm clear of the r 2.75 head

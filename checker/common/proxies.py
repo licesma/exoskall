@@ -3,17 +3,20 @@
 A `Part` is one named piece of the arm (a stator, an actuator, a link's pad, ribbon, plate,
 stop, screw heads) made of convex `Prim`s, fixed to one rigid body of the device (body 0 is the
 base, body i + 1 turns with module i). The helpers here cut the round and outlined shapes of the
-module and the links into convex prisms that GJK can test: annular sectors (stop blocks),
+module and the links into convex prisms that coal can test: annular sectors (stop blocks),
 annuli (rotor pad, fused top), plate outlines less the actuator opening.
 
-Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): Part, sector_pieces,
-annulus_pieces, plate_pieces, face_point and the proxy constants SECTOR_PIECE_DEG,
-PAD_PIECE_DEG, OUTLINE_TOL_MM. (Two statements of scorer-3's plate_pieces that compute nothing
-used, an empty loop and an unused variable, are left out.)
+Ported from scorer-3 (tools/score_arm.py at df7949b): Part, sector_pieces, annulus_pieces,
+face_point and the proxy constants SECTOR_PIECE_DEG, PAD_PIECE_DEG, OUTLINE_TOL_MM.
+`plate_pieces` cuts the opening and the convex pieces with Shapely since EXO-885 S6
+(checker.common.geometry2d.convex_pieces; scorer-3 clipped four regions by half-planes and
+ear-clipped them).
 """
 import math
 
-from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, poly_area
+from shapely.geometry import Polygon
+
+from .geometry2d import ccw_points, convex_pieces, polygon
 from .transforms import add, col, dot, mtv, mul, norm, sub, xf
 
 SECTOR_PIECE_DEG = 10.0       # proxy: stop blocks are convex pieces of at most this arc
@@ -59,14 +62,13 @@ def sector_pieces(ang_c, half, r_in, r_out, z0, z1, piece_deg=SECTOR_PIECE_DEG):
                 (r_out * math.cos(am), r_out * math.sin(am)),
                 (r_out * math.cos(a1), r_out * math.sin(a1)),
                 (r_in * math.cos(a1), r_in * math.sin(a1))]
-        out.append((ensure_ccw(poly), z0, z1))
+        out.append((ccw_points(poly), z0, z1))
     return out
 
 
-def annulus_pieces(r_in, r_out, z0, z1, clip=None, piece_deg=PAD_PIECE_DEG):
-    """Convex pieces (poly, z0, z1) of an annulus r_in..r_out (a disk with a through hole),
-    optionally cut by one chord: keep n . p >= c for clip = (nx, ny, c).
-    Source: score_arm.annulus_pieces."""
+def annulus_pieces(r_in, r_out, z0, z1, piece_deg=PAD_PIECE_DEG):
+    """Convex pieces (poly, z0, z1) of an annulus r_in..r_out (a disk with a through hole).
+    Source: score_arm.annulus_pieces (its chord cut, which no caller used, left out)."""
     out = []
     n = int(round(360.0 / piece_deg))
     for k in range(n):
@@ -76,45 +78,20 @@ def annulus_pieces(r_in, r_out, z0, z1, clip=None, piece_deg=PAD_PIECE_DEG):
         poly += [(r_out * math.cos(a0 + (a1 - a0) * s / m_),
                   r_out * math.sin(a0 + (a1 - a0) * s / m_)) for s in range(m_ + 1)]
         poly.append((r_in * math.cos(a1), r_in * math.sin(a1)))
-        poly = ensure_ccw(poly)
-        if clip is not None:
-            nn = math.hypot(clip[0], clip[1])
-            poly = clip_halfplane(poly, clip[0] / nn, clip[1] / nn, clip[2])
-            if not poly:
-                continue
-        out.append((ensure_ccw(poly), z0, z1))
+        out.append((ccw_points(poly), z0, z1))
     return out
 
 
 def plate_pieces(outline, quad):
-    """Convex pieces of a plate outline less the actuator opening `quad` (convex, plate
-    frame): the outline is cut into the four regions outside the quad's edges, each by
-    half-planes, then each region into convex pieces. Returns (pieces, area check: the pieces'
-    area equals the outline's less the opening's within 1e-3 of it).
-    Source: score_arm.plate_pieces."""
-    q = ensure_ccw(list(quad))
-    lines = []
-    for k in range(4):
-        a, b = q[k], q[(k + 1) % 4]
-        nx, ny = -(b[1] - a[1]), b[0] - a[0]          # inward normal of a CCW quad
-        lines.append((nx, ny, nx * a[0] + ny * a[1]))
-    pieces = []
-    for k in range(4):
-        reg = list(outline)
-        for m in range(k):                             # inside the earlier edges
-            reg = clip_halfplane(reg, *lines[m]) if reg else []
-        if reg:                                        # outside edge k
-            nx, ny, c = lines[k]
-            reg = clip_halfplane(reg, -nx, -ny, -c)
-        if reg:
-            pieces.extend(convex_pieces(reg))
-    a_out = abs(poly_area(outline))
-    a_cut = sum(abs(poly_area(pc)) for pc in pieces)
-    hole = outline
-    for (nx, ny, c) in lines:
-        hole = clip_halfplane(hole, nx, ny, c) if hole else []
-    a_q = abs(poly_area(hole)) if hole else 0.0
-    return pieces, abs(a_cut - (a_out - a_q)) <= 1e-3 * max(1.0, a_out)
+    """Convex pieces of a plate outline less the actuator opening `quad` (both plate frame):
+    Shapely's difference, cut into convex pieces (checker.common.geometry2d.convex_pieces).
+    Returns (pieces, area check: the pieces' area equals the outline's less the opening's
+    within 1e-3 of it)."""
+    plate = polygon(outline)
+    region = plate.difference(polygon(quad))
+    pieces = convex_pieces(region)
+    area = sum(Polygon(pc).area for pc in pieces)
+    return pieces, abs(area - region.area) <= 1e-3 * max(1.0, plate.area)
 
 
 def face_point(FB, PR, PO, xy_b, fz):

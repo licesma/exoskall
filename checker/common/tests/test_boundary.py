@@ -4,15 +4,17 @@ fixtures/audit_scripts/codex_exo651_rule5/reproduce_rule5.py).
 """
 import unittest
 
+from shapely.geometry import Polygon
+
 from checker.common import boundary as B
-from checker.common.geometry2d import poly_area
+from checker.common import mount
 from checker.common.ribbon import arc_defects, arc_info, declared_arc
 from checker.common.testing import arm_of, stored_dump
 
 
 def plate_area(model, L):
     """Area of the plate the model collides with (its convex pieces)."""
-    return sum(abs(poly_area(p.dims[0])) for part in model.link_parts[id(L)]
+    return sum(Polygon(p.dims[0]).area for part in model.link_parts[id(L)]
                if part.role == 'plate' for p in part.prims)
 
 
@@ -31,15 +33,13 @@ class OneBoundary(unittest.TestCase):
         d = stored_dump('yam', 'gen-v2')
         mo = d['end_link']['mount']
         self.assertLess(B.mount_outline_deviation_mm(mo), 1e-6)
-        bound = B.union_boundary(B.mount_pieces(mo))
+        bound = mount.solid(mo).boundary
         del mo['outline_xy']                               # EXO-651: 1.9 mm became 7.4 mm
         self.assertIsNone(B.mount_outline_deviation_mm(mo))
-        self.assertEqual(B.union_boundary(B.mount_pieces(mo)), bound)
+        self.assertTrue(mount.solid(mo).boundary.equals(bound))
         # a seam between two pieces is no boundary: a square cut in two has four sides' worth
-        halves = [[(0, 0), (1, 0), (1, 2), (0, 2)], [(1, 0), (2, 0), (2, 2), (1, 2)]]
-        length = sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
-                     for a, b in B.union_boundary(halves))
-        self.assertAlmostEqual(length, 8.0, places=9)
+        halves = {'pieces_xy': [[(0, 0), (1, 0), (1, 2), (0, 2)], [(1, 0), (2, 0), (2, 2), (1, 2)]]}
+        self.assertAlmostEqual(mount.solid(halves).boundary.length, 8.0, places=9)
 
     def test_a_shortcut_through_an_exact_arc_is_measured_along_the_arc(self):
         d = stored_dump('piper')

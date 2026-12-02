@@ -39,12 +39,11 @@ from collections import namedtuple
 from shapely.geometry import Point, Polygon
 
 from ..common import mount as M
-from ..common.boundary import mount_pieces, union_boundary
+from ..common.boundary import mount_pieces
 from ..common.collision import Prim
 from ..common.fasteners import INSERT_BORE_TOL_MM, insert_of
 from ..common.flange import (flange_axis, flange_frame, flange_link, flange_normal,
                              flange_record_offsets, flange_source)
-from ..common.geometry2d import point_in_poly, poly_area
 from ..common.collision import prims_overlap
 from ..common.material import CONTACT_MIN_MM2, one_connected_body
 from ..common.model import MALFORMED, envelope_hits
@@ -52,7 +51,7 @@ from ..common.transforms import IDENTITY, col, frame_along, mtv, norm, sub
 from ..common.validate import SAME_DIRECTION_TOL_RAD, finite, vector_problem
 from . import tool_interface as ti
 from .finding import Finding
-from .geometry import convex_hull, line_angle
+from .geometry import line_angle
 
 MOUNT_JOIN_OVERLAP_MM = 0.5    # the block and the pad share this much material, or a face
                                # (checker.common.material; rule 1's CONNECT_OVERLAP_MM)
@@ -167,16 +166,15 @@ class MountFace(object):
     """The end link's mount block, in the frame it is drawn in (the module it turns on, turned
     to the rotor position its frame_a sits in: checker.common.model.Model.record_frame, the
     module frame itself in position 0): its convex pieces
-    (`pieces`, checker.common.boundary.mount_pieces: the model's solid), their union's
-    boundary (and as one Shapely `solid`, checker.common.mount), the top face height `z`, the
-    block's foot `z0` and its outward normal (module +z)."""
+    (`pieces`, checker.common.boundary.mount_pieces: the model's solid), their union as one
+    Shapely `solid` (checker.common.mount), the top face height `z`, the block's foot `z0` and
+    its outward normal (module +z)."""
 
     def __init__(self, record, frame):
         self.record = record
         self.mount = record['mount']
         self.R, self.o = frame
         self.pieces = mount_pieces(self.mount)
-        self.boundary = union_boundary(self.pieces)
         self.solid = M.solid(self.mount)
         self.z = max(float(v) for v in self.mount['z'])
         self.z0 = min(float(v) for v in self.mount['z'])
@@ -195,7 +193,7 @@ class MountFace(object):
 
     def surrounds(self, x, y):
         """Is (x, y) within the face's outer extent (the convex hull of its material)?"""
-        return point_in_poly((x, y), convex_hull([p for pc in self.pieces for p in pc]))
+        return self.solid.convex_hull.covers(Point(x, y))
 
 
 def mount_face(arm, found):
@@ -236,7 +234,7 @@ def block_problem(mount):
     positive height), else what it lacks."""
     if not isinstance(mount, dict):
         return 'no mount record'
-    if not any(abs(poly_area(pc)) > 0.0 for pc in mount_pieces(mount)):
+    if not any(Polygon(pc).area > 0.0 for pc in mount_pieces(mount)):
         return 'no piece of positive area'
     z = mount.get('z')
     if vector_problem(z, 2) or not max(z) > min(z):

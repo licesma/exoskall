@@ -55,7 +55,7 @@ placement and poses in `parts.py`.
 
 1. **Outlines.** A plate outline, a pad chord and an end link's mount block are each dumped
    twice (exact segments and polygon; pieces and outline). Each is measured as the solid the
-   proxy model builds (`boundary.outline_polygon`, `mount_pieces` and their `union_boundary`).
+   proxy model builds (`boundary.outline_polygon`, `mount_pieces` and their union `mount.solid`).
    Their two descriptions more than OUTLINE_AGREE_TOL_MM apart (`outline_deviation_mm`,
    `mount_outline_deviation_mm`: every edge and arc walked): the part is NOT CHECKED.
 2. **Section.** The ribbon's thinner side at least SECTION_SIDE_MIN_MM (sides compared as
@@ -66,8 +66,8 @@ placement and poses in `parts.py`.
 4. **Web.** On both plate faces (free: the plate's lowest z; mating: its highest), the actuator
    opening (the checker's XL330 box plus margin, projected along the landing module's axis
    onto the face, `model.opening_quad`) lies inside the plate's outline at least WEB_MIN_MM
-   from it (its edges walked every WEB_SAMPLE_MM); and at least WEB_MIN_MM from where the
-   ribbon's swept volume crosses that face inside the plate (`footprint.ribbon_slices`: slabs
+   from it (the exact distance between its edges and the outline, Shapely's); and at least
+   WEB_MIN_MM from where the ribbon's swept volume crosses that face inside the plate (`footprint.ribbon_slices`: slabs
    between consecutive sections, one exact slab per straight, every FOOTPRINT_STEP_MM along an
    arc, sliced by the face; a slab within FLUSH_TOL_MM of it lies in it).
 5. **Screw rings** (`rings.py`), each the smallest of its bounds, at least RING_MIN_MM from the
@@ -121,7 +121,6 @@ never read.
 | MEAS_TOL_MM | 1e-3 mm | lengths only: Lite 6, xArm 6, xArm 7 webs are 0.00012 mm short |
 | FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane: common.material's, the one flush tolerance (no longer defined twice, EXO-880) |
 | OUTLINE_AGREE_TOL_MM | 0.05 mm | the proxies simplify outlines to 0.05 mm; stored plates deviate 0.0005 mm at most |
-| WEB_SAMPLE_MM | 0.1 mm | the opening's edges walked this finely (scorer-3's; the solids agree, R5-06) |
 | FOOTPRINT_STEP_MM | 0.25 mm | arc slabs this long: 0.0005 mm off the swept arc at r 15 |
 | HEAD_FREE_STEP_DEG | 5.0 deg | a cover by another body: the joints between sampled this finely |
 | INSERT_HEAD_CLEAR_MM | 0.25 mm | information: clearance asked round an insert head |
@@ -162,8 +161,8 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | No printed part, unverified URDF: NOT CHECKED | never a pass | Fable #4, EXO-653 |
 | Plate and pad thickness not judged | rule 1's (documented 8 mm) | decision |
 | Sharp corner not a bend | rule 1's (R5-13) | builder |
-| Webs sampled every 0.1 mm, faces at the plate's z extremes | scorer-3's, validated on YAM's solids | scorer-3 |
-| Deviation measured by common.boundary's `Nearest` (exact, EXO-762) | about 0.2 s per outline where every edge cost 2 to 6 s (128 stored outlines: the same numbers, 736 s to 28 s); the per-record memo removed | cost |
+| Webs exact (Shapely), faces at the plate's z extremes | scorer-3 sampled every 0.1 mm, validated on YAM's solids; exact since EXO-885 S6 (the stored webs moved by at most 3.6e-15 mm, EXO-897) | scorer-3, EXO-885 |
+| Deviation measured by Shapely (exact distances from points walked every 0.05 mm, arcs as chords within 1e-4 mm) | EXO-885 S6; before it the own grid `Nearest` (EXO-762: 128 stored outlines, 736 s to 28 s) | cost, EXO-885 |
 | Stop blocks as drawn | the link's block and the module's own joint stop (any arc, radii, height: `common.module.module_joint_stop`) are measured and collided as their records draw them; stator volume per module in the mass | EXO-736 |
 | Pad frame is the record's (`common.model.Model.record_frame`) | a link or end link drawn in another of the rotor's four positions is measured in its own frame | EXO-733 |
 | The stators are printed parts (`stop_roots.printed_stators`), judged on their joint stop's root only | stored stators carry the documented or their own blocks (chords 5.5 to 21.05 mm) | EXO-880 |
@@ -220,8 +219,9 @@ engagement is rules 2 and 3's.
 
 `arm.model` (placement, frames, proxies, `link_parts`, the end link, `opening_quad`, `body_T`),
 `arm.stops()` (held travel, for the joint sweeps), `arm.urdf` (reference pose),
-`arm.urdf_verified`. Shared code: checker.common.boundary, geometry2d, proxies (face_point),
-ribbon (arc_info, arc_defects, transported, seg_roll, centre_samples), collision (Prim, GJK),
+`arm.urdf_verified`. Shared code: checker.common.boundary, geometry2d (polygon,
+signed_distance), proxies (face_point), ribbon (arc_info, arc_defects, transported, seg_roll,
+centre_samples), collision (Prim),
 module, joint_ranges (sweep_interval), sampling (grid), model (MALFORMED).
 
 ## Source in scorer-3
@@ -266,8 +266,7 @@ round 4 iiwa fixture likewise. Every other rule 5 cell is unchanged.
 
 `tests/test_check.py`: one test per CHECKLIST line (R5-01 to R5-46) plus the interface, each
 asserting the verdict with the reason; faults isolated per face, bound and threshold. The
-outline deviations cost about 0.2 s per plate since common.boundary's `Nearest` (EXO-762; the
-file took about 7 minutes before, when each plate cost 2 to 6 s).
+outline deviations are Shapely's (EXO-885 S6; each plate cost 2 to 6 s before EXO-762's grid).
 
 Mutations (one at a time: a constant moved, a bound, face or check dropped, the verdict or the
 placement bypassed; scratch harness, not in the package): 42 of 42 caught after the fix round.

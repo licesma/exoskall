@@ -18,7 +18,6 @@ from checker.common import model as M
 from checker.common import stops
 from checker.common.arm import load_arm
 from checker.common.collision import Prim
-from checker.common.geometry2d import seg_dist, seg2d_dist
 from checker.common.material import join_width_mm, one_connected_body
 from checker.common.proxies import Part
 from checker.common.testing import (arm_of, documented_joint_stops, judged_against, stored_arm,
@@ -272,49 +271,69 @@ class RotorPositions(unittest.TestCase):
 
 
 def brute_outline_deviation(P, step):
-    """Every edge tested for every walked point (boundary.outline_deviation_mm before
-    EXO-762)."""
+    """Every walked point's distance to every edge, by hand: the polygon's edges and the exact
+    segments (an arc: its circle through its three points, or its nearer end) walked at `step`,
+    each point measured to every edge or segment of the other."""
     poly = B._points(P.get('outline_xy') or [])
     segs = P.get('outline') or []
-    worst = 0.0
-    for p in B._poly_points(poly, step):
-        worst = max(worst, min(seg2d_dist(p, sg) for sg in segs))
     n = len(poly)
+
+    def seg_dist(p, a, b):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        L2 = dx * dx + dy * dy
+        t = 0.0 if L2 < 1e-24 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy)
+                                                / L2))
+        return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+    def to_segment(p, sg):
+        arc = B.arc2d(sg) if sg['type'] != 'line' else None
+        if arc is None:
+            return seg_dist(p, sg['p0'], sg['p1'])
+        (ux, uy), r, a0, sweep = arc
+        off = (math.atan2(p[1] - uy, p[0] - ux) - a0) % (2 * math.pi)
+        if (off if sweep >= 0 else (2 * math.pi - off) % (2 * math.pi)) <= abs(sweep):
+            return abs(math.hypot(p[0] - ux, p[1] - uy) - r)
+        return min(math.hypot(p[0] - q[0], p[1] - q[1]) for q in (sg['p0'], sg['p1']))
+
+    def walk(a, b):
+        k = max(1, int(math.ceil(math.hypot(b[0] - a[0], b[1] - a[1]) / step)))
+        return [(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k) for j in range(k)]
+
+    worst = 0.0
+    for i in range(n):
+        for p in walk(poly[i], poly[(i + 1) % n]):
+            worst = max(worst, min(to_segment(p, sg) for sg in segs))
     for sg in segs:
-        for p in B.segment_points(sg, step):
-            worst = max(worst, min(seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n)))
+        pts = B.segment_points(sg, 1e-6)
+        for a, b in zip(pts, pts[1:]):
+            for p in walk(a, b):
+                worst = max(worst, min(seg_dist(p, poly[i], poly[(i + 1) % n])
+                                       for i in range(n)))
     return worst
 
 
 class OutlineDeviation(unittest.TestCase):
-    """Rule 5 (EXO-792): the deviation pruned, the same number, in milliseconds."""
-
-    def test_nearest_is_the_minimum_over_every_item(self):
-        rnd = random.Random(762)
-        poly = [(rnd.uniform(-60, 60), rnd.uniform(-40, 40)) for _ in range(400)]
-        near = B.polygon_nearest(poly)
-        n = len(poly)
-        for _ in range(300):
-            p = (rnd.uniform(-200, 200), rnd.uniform(-200, 200))
-            self.assertEqual(near.distance(p),
-                             min(seg_dist(p, poly[i], poly[(i + 1) % n]) for i in range(n)))
+    """Rule 5 (EXO-792, on Shapely since EXO-885 S6): the deviation is every walked point's
+    exact distance, arcs measured within boundary.MEASURE_SAGITTA_MM, in milliseconds."""
 
     def test_the_same_number_as_every_edge_on_stored_plates(self):
         d = stored_dump('franka_panda', 'gen-v2')
         for L in d['links'][:2]:
             P = L['plate']
-            self.assertEqual(B.outline_deviation_mm(P, step=0.5),
-                             brute_outline_deviation(P, 0.5))
+            self.assertAlmostEqual(B.outline_deviation_mm(P, step=0.5),
+                                   brute_outline_deviation(P, 0.5),
+                                   delta=B.MEASURE_SAGITTA_MM)
         P = dict(d['links'][0]['plate'])
         P['outline_xy'] = P['outline_xy'][::7]                   # a coarse polygon: far off
-        self.assertEqual(B.outline_deviation_mm(P, step=0.5), brute_outline_deviation(P, 0.5))
+        self.assertAlmostEqual(B.outline_deviation_mm(P, step=0.5),
+                               brute_outline_deviation(P, 0.5), delta=B.MEASURE_SAGITTA_MM)
 
     def test_fast(self):
         d = stored_dump('franka_panda', 'gen-v2')
         t = time.process_time()
         for L in d['links']:
             B.outline_deviation_mm(L['plate'])
-        self.assertLess(time.process_time() - t, 1.0 * len(d['links']))   # was 2 to 6 s each
+        self.assertLess(time.process_time() - t, 0.5 * len(d['links']))   # was 2 to 6 s each
 
 
 class ProbeByIdentity(unittest.TestCase):

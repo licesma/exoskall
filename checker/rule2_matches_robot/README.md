@@ -341,7 +341,7 @@ flange_bolt_circle_mm, flange_bolt_count, flange_thread, flange_pin_direction), 
 checker.common.stops (rows, stop_carrier), flange (flange_frame, flange_axis, flange_normal,
 flange_record_offsets), material (one_connected_body, CONTACT_MIN_MM2), mount (solid, kind,
 register_boss, cup, cup_seat_mm2, screw_reach, reach_mm, hole_at, hex_deviation_mm),
-fasteners (INSERTS), boundary (mount_pieces, union_boundary, outline_polygon), validate
+fasteners (INSERTS), boundary (mount_pieces, outline_polygon), validate
 (frame_problem, finite), model (envelope_hits), collision (Prim, prims_overlap), module
 (module_differences), joint_ranges, sampling, urdf (joint_motion). Nothing from another rule.
 

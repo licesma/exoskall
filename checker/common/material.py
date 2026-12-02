@@ -36,8 +36,10 @@ from collections import namedtuple
 
 import math
 
+import shapely
+from shapely.geometry import Polygon
+
 from .collision import Prim, erode_dims, offset_convex, overlap
-from .geometry2d import convex_intersection, convex_intersection_area, ensure_ccw, poly_area
 from .module import DOC_MODULE
 from .ribbon import bore_skip, ribbon_core
 from .transforms import IDENTITY, norm, sub
@@ -78,8 +80,13 @@ def stacked_contact(A, B, flush_mm=FLUSH_TOL_MM):
             g = axial_gap_mm(a, b)
             gap = g if gap is None else min(gap, g)
             if g <= flush_mm:
-                area += convex_intersection_area(a.dims[0], b.dims[0])
+                area += shared_mm2(a.dims[0], b.dims[0])
     return gap, area
+
+
+def shared_mm2(p, q):
+    """The area (mm2) two polygons share (Shapely)."""
+    return shapely.intersection(Polygon(p), Polygon(q)).area
 
 
 def stacked_join(A, B, flush_mm=FLUSH_TOL_MM, min_mm2=CONTACT_MIN_MM2):
@@ -108,8 +115,7 @@ def _grown(prim, d):
     elif k == 'cyl':
         nd = (dims[0] + d, dims[1] - d, dims[2] + d)
     elif k == 'prism':
-        poly = offset_convex(ensure_ccw(list(dims[0])), -d) if abs(poly_area(dims[0])) > 1e-12 \
-            else None
+        poly = offset_convex(dims[0], -d)
         if poly is None:
             return None
         nd = (poly, dims[1] - d, dims[2] + d)
@@ -202,9 +208,9 @@ def face_contact_mm2(a, b, flush_mm=FLUSH_TOL_MM):
         return 0.0
     for pad, other in ((a, b), (b, a)):
         if pad.role == 'pad':
-            shared = convex_intersection(pad.prim.dims[0], other.prim.dims[0])
-            if shared:
-                area -= sum(convex_intersection_area(shared, _hole_polygon(*h))
+            shared = shapely.intersection(Polygon(pad.prim.dims[0]), Polygon(other.prim.dims[0]))
+            if not shared.is_empty:
+                area -= sum(shared.intersection(Polygon(_hole_polygon(*h))).area
                             for h in pad_holes(pad.prim.dims, other.prim.dims))
     return max(0.0, area)
 

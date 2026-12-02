@@ -76,7 +76,7 @@ import pinocchio as pin
 from . import mount
 from .boundary import mount_pieces, outline_polygon
 from .collision import Prim, geometry, overlap, prims_overlap
-from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
+from .geometry2d import convex_pieces, polygon, simplified
 from .kinematics import DeviceModel, body_transforms
 from .module import (DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R,
                      module_joint_stops)
@@ -375,7 +375,7 @@ class Model(object):
         raw, _source = outline_polygon(P)
         if raw is None:
             raise ValueError('the plate has no outline (neither outline_xy nor outline)')
-        poly = ensure_ccw(simplify_ring(raw, OUTLINE_TOL_MM))
+        poly = simplified(raw, OUTLINE_TOL_MM)
         pieces = None
         if FB is not None:
             zm = (P['z'][0] + P['z'][1]) / 2.0
@@ -385,7 +385,7 @@ class Model(object):
                                   'outline; plate kept solid' % name)
                 pieces = None
         if pieces is None:
-            pieces = convex_pieces(poly)
+            pieces = convex_pieces(polygon(poly))
         self._add(Part('%s.plate' % name, body,
                        [Prim('prism', (pc, P['z'][0], P['z'][1]), PR, PO)
                         for pc in pieces], ib, 'plate'))
@@ -420,20 +420,16 @@ class Model(object):
         clip_poly = None
         raw, _source = outline_polygon(L['pad'])
         if raw is not None:
-            clip_poly = ensure_ccw(simplify_ring(raw, OUTLINE_TOL_MM))
+            clip_poly = polygon(simplified(raw, OUTLINE_TOL_MM))
+            clip_poly = None if clip_poly.is_empty else clip_poly
         pad = []
         for pc, z0, z1 in annulus_pieces(DOC_BORE_R, float(L['pad']['r']) + (
-                0.5 if clip_poly else 0.0), pz0, pz1):
-            if clip_poly:
-                for k in range(len(clip_poly)):
-                    a, b = clip_poly[k], clip_poly[(k + 1) % len(clip_poly)]
-                    nx, ny = -(b[1] - a[1]), b[0] - a[0]
-                    pc = clip_halfplane(pc, nx, ny, nx * a[0] + ny * a[1]) if pc else []
-                if not pc:
-                    continue
-            pad.append(Prim('prism', (ensure_ccw(pc), z0, z1), FA[0], FA[1]))
+                0.5 if clip_poly is not None else 0.0), pz0, pz1):
+            cut = [pc] if clip_poly is None else convex_pieces(
+                polygon(pc).intersection(clip_poly))       # the pad's chord cuts its pieces
+            pad += [Prim('prism', (piece, z0, z1), FA[0], FA[1]) for piece in cut]
         pp = self._add(Part('%s.pad' % name, body, pad, ia, 'pad'))
-        if not clip_poly:
+        if clip_poly is None:
             pp.sym_axis = ia
         top = [Prim('prism', pc, FA[0], FA[1]) for pc in
                annulus_pieces(DOC_BORE_R, ft['disk_r'], ft['disk_z'][0], ft['disk_z'][1])]

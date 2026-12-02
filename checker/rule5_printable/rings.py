@@ -26,13 +26,15 @@ sector's edges and read up to 0.001 mm long), the opening as the face's projecte
 """
 import math
 
+from shapely.geometry import LineString, Point, Polygon
+
 from ..common import mount
 from ..common import fasteners
-from ..common.geometry2d import point_in_poly, seg_dist
+from ..common.geometry2d import signed_distance
 from ..common.module import DOC_BORE_R, DOC_MODULE
 from ..common.proxies import face_point
 from ..common.validate import finite
-from .footprint import distance_to, ribbon_slices
+from .footprint import distance_to, ribbon_slices, vertices
 from .parts import CUP, PAD
 
 INSERTS = DOC_MODULE['inserts']
@@ -56,8 +58,7 @@ def rotor_holes():
 
 def _signed_to_convex(p, quad):
     """Distance from p to a convex polygon's boundary, negative inside it."""
-    d = min(seg_dist(p, quad[i], quad[(i + 1) % len(quad)]) for i in range(len(quad)))
-    return -d if point_in_poly(p, quad) else d
+    return -signed_distance(Polygon(quad), p)
 
 
 def insert_rings(part, faces):
@@ -87,8 +88,9 @@ def sector_distance(p, sb):
     off = (math.degrees(math.atan2(p[1], p[0])) - sb['centre_deg'] + 180.0) % 360.0 - 180.0
     if abs(off) <= sb['half_deg']:
         return max(0.0, sb['r_in'] - r, r - sb['r_out'])
-    return min(seg_dist(p, on_circle(sb['r_in'], e), on_circle(sb['r_out'], e))
-               for e in (sb['centre_deg'] - sb['half_deg'], sb['centre_deg'] + sb['half_deg']))
+    return min(LineString([on_circle(sb['r_in'], e), on_circle(sb['r_out'], e)]).distance(
+        Point(p[0], p[1])) for e in (sb['centre_deg'] - sb['half_deg'],
+                                     sb['centre_deg'] + sb['half_deg']))
 
 
 def ribbon_leaving_pad(part, step_mm, flush_mm):
@@ -98,7 +100,7 @@ def ribbon_leaving_pad(part, step_mm, flush_mm):
     R, origin = part.pad_frame
     face = max(part.record['pad']['z'])
     return [s for s in ribbon_slices(part.record, R, origin, face, step_mm, flush_mm)
-            if any(math.hypot(*v) > DOC_BORE_R for v in s)]
+            if any(math.hypot(*v) > DOC_BORE_R for v in vertices(s))]
 
 
 def rotor_pad_rings(part, step_mm, flush_mm):

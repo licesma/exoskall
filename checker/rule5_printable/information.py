@@ -16,7 +16,8 @@ block (checker.common.module.stator_cm3: a per-joint block of another size, EXO-
 """
 import math
 
-from ..common.geometry2d import point_in_poly, poly_area
+from shapely.geometry import Point, Polygon
+
 from ..common.module import BOTTOM_CM3, DOC_MODULE, stator_cm3
 from ..common.ribbon import centre_samples
 from ..common.transforms import add, col, cross, dot, mtv, mv, sub
@@ -124,7 +125,7 @@ def link_volume_mm3(part):
     pad_r = float(L['pad']['r'])
     v = _rotor_side_mm3(L)
     P, plate = L['plate'], part.plate
-    poly = plate.outline.polygon
+    shape = plate.outline.shape
     FA = part.pad_frame
     free = 0.0
     for p, ds in centre_samples(L, 1.0):
@@ -132,13 +133,13 @@ def link_volume_mm3(part):
         if math.hypot(a[0], a[1]) <= pad_r and pz0 <= a[2] <= pz1:
             continue
         b = mtv(plate.R, sub(p, plate.origin))
-        if P['z'][0] <= b[2] <= P['z'][1] and point_in_poly((b[0], b[1]), poly):
+        if P['z'][0] <= b[2] <= P['z'][1] and shape.covers(Point(b[0], b[1])):
             continue
         free += ds
     v += free * W * T
-    opening = abs(poly_area(part.model.opening_quad(plate.module_frame, plate.R, plate.origin,
-                                                    sum(P['z']) / 2.0)))
-    return v + max(0.0, abs(poly_area(poly)) - opening) * (P['z'][1] - P['z'][0])
+    opening = Polygon(part.model.opening_quad(plate.module_frame, plate.R, plate.origin,
+                                              sum(P['z']) / 2.0)).area
+    return v + max(0.0, shape.area - opening) * (P['z'][1] - P['z'][0])
 
 
 def end_link_volume_mm3(part):
@@ -147,8 +148,7 @@ def end_link_volume_mm3(part):
     v = _rotor_side_mm3(E) if part.piece != 'cup' else 0.0     # a cup: its own body (EXO-965)
     mount = E.get('mount') or {}
     if part.mount is not None and part.mount.pieces:
-        v += sum(abs(poly_area(pc)) for pc in part.mount.pieces) * (
-            max(mount['z']) - min(mount['z']))
+        v += part.mount.solid.area * (max(mount['z']) - min(mount['z']))
     return v
 
 

@@ -30,8 +30,9 @@ import math
 
 import coal
 import numpy as np
+from shapely.geometry import Polygon
 
-from .geometry2d import poly_area
+from .geometry2d import ccw
 from .transforms import add, cross, dot, mm, mtv, mul, mv, norm, sub, xf
 
 COLLISION_TOL_MM = 0.1        # overlaps shallower than this are not counted (scorer-3: rules 4
@@ -116,39 +117,19 @@ def erode_dims(kind, d, e):
     raise ValueError(kind)
 
 
+MITRE_LIMIT = 1e6             # an offset corner is mitred however sharp it is (every edge moved
+                              # parallel to itself, as scorer-3's offset)
+
+
 def offset_convex(poly, e):
-    """Inward offset of a convex CCW polygon by e; None if it collapses.
-    Source: score_arm.offset_convex."""
-    n = len(poly)
-    lines = []
-    for i in range(n):
-        p, q = poly[i], poly[(i + 1) % n]
-        dx, dy = q[0] - p[0], q[1] - p[1]
-        L = math.hypot(dx, dy)
-        if L < 1e-12:
-            continue
-        nx, ny = -dy / L, dx / L                  # inward normal of a CCW polygon
-        lines.append((nx, ny, nx * p[0] + ny * p[1] + e))
-    out = []
-    m = len(lines)
-    for i in range(m):
-        a1, b1, c1 = lines[i - 1]
-        a2, b2, c2 = lines[i]
-        det = a1 * b2 - a2 * b1
-        if abs(det) < 1e-12:
-            continue
-        out.append(((c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det))
-    if len(out) < 3:
+    """A convex polygon offset inward by e (outward for e < 0), every edge moved parallel to
+    itself (Shapely's mitred buffer), as a CCW list; None when nothing of area is left.
+    Source: score_arm.offset_convex, on Shapely since EXO-885 S6."""
+    g = Polygon(poly)
+    if not g.is_valid or g.area <= 1e-12:
         return None
-    # collapse test: every original constraint still satisfied and orientation kept
-    area = poly_area(out)
-    if area <= 1e-9:
-        return None
-    for (a, b, c) in lines:
-        for p in out:
-            if a * p[0] + b * p[1] < c - 1e-6:
-                return None
-    return out
+    g = g.buffer(-e, join_style='mitre', mitre_limit=MITRE_LIMIT)
+    return ccw(g) if g.geom_type == 'Polygon' and g.area > 1e-9 else None
 
 
 def local_support(kind, d, v):

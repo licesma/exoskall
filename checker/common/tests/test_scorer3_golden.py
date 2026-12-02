@@ -56,60 +56,72 @@ PIN_DEVICE = ('S3, the device posed by pinocchio instead of the own product of '
 COAL = ('S4, the primitives tested by coal: the overlap depth (no production caller) is gone, '
         'so the digest is of the two decisions per pair, pinned from scorer-3\'s own GJK '
         'before S4; coal decides all 400 pairs the same')
+SHAPELY = ('S6, plane geometry on Shapely: plate and pad outlines simplified by the '
+           'Douglas-Peucker of GEOS and cut into convex pieces from its constrained Delaunay '
+           'triangles (scorer-3 split, ear-clipped and merged them its own way), so the pieces, '
+           'the model built from them and its posed primitives differ; their union is the '
+           'simplified outline less the opening, within 0.05 mm of scorer-3, and the device '
+           'collisions at the twelve poses are still those of scorer-3')
+SHAPELY_OFFSET = ('S6, a convex polygon offset by the mitred buffer of Shapely: the offset of '
+                  'scorer-3 gave no eroded copy when an edge of the inset collapses (2 of the '
+                  '400 random prisms, quadrilaterals with a short edge), Shapely gives the true '
+                  'inset (a triangle), so those two eroded pairs now overlap; on every prism of '
+                  'the 68 stored plans the two offsets agree at the collision erosion')
+PRIMS_OVERLAPPING = 2         # eroded random pairs that overlap beyond scorer-3 (SHAPELY_OFFSET)
 # (arm or 'prims', digest key): (digest, reason)
 REPINNED = {
     ('gen-v0/yam', 'model'):
-        ('d0240eadf5b37a9a7c33fe7497f9b9169c647fd15771662f55655368b9e231e8', PY313),
+        ('b0c69720ef166379c5c614103c3e8dfb38e812ee888cc0ec1b2321a23eafbc7a', SHAPELY),
     ('gen-v0/yam', 'posed'):
-        ('bfe039ec0f76ff33bc2ef361871f5e675169388f0e189ef7a903cd9ff4b31a57', PIN_DEVICE),
+        ('bb7419d11644c080dea4b4c35dc7efac4291d56444128132b564339c853ed60d', SHAPELY),
     ('gen-v0/piper', 'model'):
-        ('6815ffea68ecb9ad4e40fd9962fa0f3adeb0160e5765e4671605fe661759f385', PY313),
+        ('f6d448be266c3bc2f3e4a7bbaa1d1c7c4334b706e1c7a04c2b8d100a55fa4e16', SHAPELY),
     ('gen-v0/piper', 'posed'):
-        ('4b258fc0825d2f7af2f9c027863ca018adfe39d7564de293b916f72a7c2e970d', PIN_DEVICE),
+        ('b94c9382782163a30bc5fe4f9d77d3bdfc303eae90ea80ecea625b3fa53a2e87', SHAPELY),
     ('gen-v0/franka_panda', 'model'):
-        ('a5280e1e32175c4360546fe161f50aa6a7414f49efe228bcd055283b58d09ce7', PY313),
+        ('baca78cdfc97b11ea4caf663232c391a699e9d291f5c9c879dcefcbe3fd3a756', SHAPELY),
     ('gen-v0/franka_panda', 'posed'):
-        ('154f0dd0421db826fba960dc53b86786c30597cf77477b45a4b47e648671f576', PIN_DEVICE),
+        ('f82d8ce5980bdecbf0095b5cd28fb48574967c846b4545d6f1087a4d017afacb', SHAPELY),
     ('gen-v0/ur5e', 'model'):
-        ('2be2b0cecbafec8ad40e59ed081b5eea337514d92a47b0cce76b514019bbcff9', PY313),
+        ('de59b2828a0e93ca07516b3ac364c1690bb8d9254b18f16c74415ea692c3f170', SHAPELY),
     ('gen-v0/ur5e', 'posed'):
-        ('4a949cde0a7564bddb2449455acbf0eb5493d7cbc2d21aba9ed90b175a2d0037', PIN_DEVICE),
+        ('c5f7975d54fda4578be906394bae8b85441eaf5ee9d820afe7c4d23ff44503be', SHAPELY),
     ('gen-v0/ur5e', 'urdf'):
         ('b8b0bfe43cef7e2995756f68c1e4aa074f3e32fd11faee82f5df97ffccf9b702', PIN_URDF),
     ('gen-v0/kinova_gen3', 'model'):
-        ('9414a4f7d572cc89c9dedc8e0dc9b554a4f975f8d1b0eaa8afeb800cf7d04e00', PY313),
+        ('9d9c7867948daf1b0b7e042566b4b78986acd58b4f18f3048aec3f07cca06d9e', SHAPELY),
     ('gen-v0/kinova_gen3', 'posed'):
-        ('dbc136457afcae9c3ad786e20c5aab4cbd7c296459275f2143efcc4eada4ebad', PIN_DEVICE),
+        ('ab06ae915ab560462658be2ca6861cc2d36ee79857b582cfcef21b8286c5c5bd', SHAPELY),
     ('gen-v0/kinova_gen3', 'urdf'):
         ('023ff46d163d365cc9b56e6586b187e40ac46a5c809d6a3698e4616f0128ba0a', PIN_URDF),
     ('gen-v0/sawyer', 'model'):
-        ('f898224cf5b307427806c96cffba1bf210e2723be285f1cd16a8479fa4968a2c', PY313),
+        ('2c6a27c9c88fd8fadb5c3e553ea512a7b2dd665e96a1aff3200e3b1b75a45612', SHAPELY),
     ('gen-v0/sawyer', 'posed'):
         ('5d34b496b619a4169dd02a232336bed42fa8e4c30d6ab521e1c0b8ca01242543', PIN_DEVICE),
     ('gen-v0/sawyer', 'ribbon_and_outlines'):
-        ('6b7b63824b70d08680429ffd124faaef80ac9399d46ead5f29141e28189ed391', PY313),
+        ('f6565da70446d2db64017182c2ac557a431918e884d17d6a7951a155d3961941', SHAPELY),
     ('gen-v0/sawyer', 'urdf'):
         ('6566c310c5477e711d922a67d07634011d57a6bcc5670f4cca41860224a2d629', PIN_URDF),
     ('gen-v0/xarm6', 'model'):
-        ('536cfe7248fb2781a2f49a9e2ae07ff196f0e9f00739c96feb664b7b57120dc4', PY313),
+        ('6a179c6f7257a85e9fe40ab1984783b850d86df6f77613c7429fea1bc17250bd', SHAPELY),
     ('gen-v0/xarm6', 'posed'):
-        ('e6e3968f22698e0c95d845de0954e21c519fc9d092ac0fff95cfae3e9ddbf9c3', PIN_DEVICE),
+        ('5eb9ef40d63275b1280ad103415d3aafbbb73f72dd908154e51ef727f8886c98', SHAPELY),
     ('gen-v2/yam', 'model'):
-        ('12e2abe38c6026b2180ce05d811542605a4e523539969fc49a62767818d12265', PY313),
+        ('b7617e95fb57cbd3ca0814d8a0ac67d4faa276e4a0b35b0b397b50e2003c5f10', SHAPELY),
     ('gen-v2/yam', 'posed'):
-        ('2b0544700c58b46d95a660f37172afaf87c354c35c147afc0488e20d4e2def5f', PIN_DEVICE),
+        ('2397d6634c6b4105327b42ef4e4f04ef884cc52057b4c1dc1ae09505962c6561', SHAPELY),
     ('gen-v2/so101', 'model'):
-        ('3bb58b8e1325b6d3d7a68facac6f493fbc3feb267712bc6bebf755e4096df82a', PY313),
+        ('3d45444f00482825e42d2b31aee4f09b6dea17cda1bbf28d1a27fb15f5d6cf84', SHAPELY),
     ('gen-v2/so101', 'posed'):
         ('dc6c9d4aba5bfb3e805bd4bde593b55c6134f9b076e5bc3ffcf334cb174cbe54', PIN_DEVICE),
     ('gen-v2/so101', 'urdf'):
         ('d4f85455229b6006c2789f0f87b0db399da713c107e6016ce761474fe43360cd', PIN_URDF),
     ('gen-v2/franka_panda', 'model'):
-        ('7bda20b8db00909aed80128a23c2e18b03ebe61548943ffd2e2fc94e06cd4daf', PY313),
+        ('071f576692fc5fc9a1b11550013171344950eab053051f56f07ff900ef26aec7', SHAPELY),
     ('gen-v2/franka_panda', 'posed'):
-        ('934c99a0e205522f96f42d7533ffbc45cc9f21711f90ad5340c0d66170f71c0c', PIN_DEVICE),
+        ('8affe35d20395b324cbf825c6898185379ec71955aed955ea238d95286493c41', SHAPELY),
     ('prims', 'digest'):
-        ('d5ecd10906dd809a2b79659cae98a3355b252410d2ade3a2d7ce0a3cbe2a7679', COAL),
+        ('5d02f2c9ee66ce2c80fd7506e4bae6b1690ed10dd58344bf2a492824690a9d9c', SHAPELY_OFFSET),
     ('gen-v0/yam', 'tool_direction'):
         ('2e44fd4c05352ffefe8369ed1bda94daa05d7f011d5e920c62f69f2bff46f7f1', PIN_URDF),
     ('gen-v0/yam', 'urdf'):
@@ -140,6 +152,24 @@ REPINNED = {
         ('89815befcf76871ee3b8efdda94e191d0986de938a353c3d680c8cea0eae3dc2', PIN_URDF),
     ('gen-v2/franka_panda', 'urdf'):
         ('45f70aef0b5f467956ee784548d4a2354dbc61b68e9310bfdb3fcf2734472239', PIN_URDF),
+    ('gen-v0/yam', 'ribbon_and_outlines'):
+        ('637a9df6305b0c89c261a6be7bae653948a48a44bfaaa60ee0d6df1cfdba1c77', SHAPELY),
+    ('gen-v0/piper', 'ribbon_and_outlines'):
+        ('a9bc5c0837f54cd36169345e2ecd8b10b5848e42b344f18fcb2c817ee2f102b0', SHAPELY),
+    ('gen-v0/franka_panda', 'ribbon_and_outlines'):
+        ('e4b665f9de3128bee72f4c54c8648a99b3e6800c39d800b31df44dadb06b7cee', SHAPELY),
+    ('gen-v0/ur5e', 'ribbon_and_outlines'):
+        ('52b7da953e4022283903a0a1c853114132b26b1f4e83c33867917b7a59814753', SHAPELY),
+    ('gen-v0/kinova_gen3', 'ribbon_and_outlines'):
+        ('5a64725cf34ef0c9888f5200c10bc5c1c9132a2300bf3e18bd9f78a2771e88e7', SHAPELY),
+    ('gen-v0/xarm6', 'ribbon_and_outlines'):
+        ('7b7a6ae5238045ef654c36a18875968862f2d2b5f88b6b9e54dae3d1f8121a8e', SHAPELY),
+    ('gen-v2/yam', 'ribbon_and_outlines'):
+        ('020ea83ccbb01ac9c7aa1118525213999560dfcc36caeb07c7444945509c68f3', SHAPELY),
+    ('gen-v2/so101', 'ribbon_and_outlines'):
+        ('b4cfa440f72a7bbb03144545c6eaaade8a3f168aa04e6c819e2a6b226b3504c8', SHAPELY),
+    ('gen-v2/franka_panda', 'ribbon_and_outlines'):
+        ('ac387b24982aed16ce77153b663515d350ddb28a33b92d1bd91db9622323e9c4', SHAPELY),
 }
 
 
@@ -207,9 +237,8 @@ def digests(arm, label):
         rib.append((ribbon.transported(L),
                     ribbon.ribbon_pieces(L, skip_start=ribbon.bore_skip(L, FA)),
                     ribbon.section_walk(L, 5.0), ribbon.centre_samples(L, 1.0)))
-        poly = g2.ensure_ccw(g2.simplify_ring(
-            [tuple(p) for p in L['plate']['outline_xy']], 0.05))
-        rib.append((poly, g2.convex_pieces(poly)))
+        poly = g2.simplified([tuple(p) for p in L['plate']['outline_xy']], 0.05)
+        rib.append((poly, g2.convex_pieces(g2.polygon(poly))))
     return {'urdf': G.digest(G.urdf_form(u, e)), 'model': G.digest(G.model_form(m, d)),
             'posed': G.digest(G.posed_form(m)), 'stops': G.digest(G.stops_form(put_back)),
             'tool_direction': G.digest(flange.tool_direction(u, e, m)),
@@ -321,7 +350,8 @@ class Scorer3Golden(unittest.TestCase):
 
     def test_primitive_pairs(self):
         res = primitive_pairs()
-        self.assertEqual(sum(1 for r in res if r[0]), GOLD['prims']['overlapping'])
+        self.assertEqual(sum(1 for r in res if r[0]),
+                         GOLD['prims']['overlapping'] + PRIMS_OVERLAPPING)
         self.assertEqual(G.digest(res), wanted('prims', 'digest'))
 
     def test_engaged_is_scorer3_engagement(self):

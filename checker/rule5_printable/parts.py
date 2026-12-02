@@ -134,7 +134,7 @@ class Plate(object):
             z = pick(self.record['z'])
             opening = model.opening_quad(self.module_frame, self.R, self.origin, z)
             ribbon = [s for s in ribbon_slices(link, self.R, self.origin, z, step_mm, flush_mm)
-                      if meets(s, self.outline.polygon)]
+                      if meets(s, self.outline.shape)]
             out.append(PlateFace(name, z, opening, ribbon))
         return out
 

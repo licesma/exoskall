@@ -60,7 +60,6 @@ MEAS_TOL_MM = 1e-3            # a length this close under its threshold passes (
 OUTLINE_AGREE_TOL_MM = 0.05   # an outline's two descriptions may differ this much (the proxies
                               # simplify outlines to 0.05 mm; stored plates: 0.0005 at most)
 # ---- sampling ----
-WEB_SAMPLE_MM = 0.1           # the opening's edges are walked this finely (corners included)
 FOOTPRINT_STEP_MM = 0.25      # an arc of the ribbon is sliced in slabs this long (chord off the
                               # swept arc by 0.0005 mm at r 15); a straight is one exact slab
 HEAD_FREE_STEP_DEG = 5.0      # a head covered by another body: each joint between the two is
@@ -263,7 +262,7 @@ def web(part, faces):
     plate's outline, and to where the ribbon crosses the face."""
     if part.plate is None:
         return Finding()
-    webs = plate_webs(part.plate, faces, WEB_SAMPLE_MM)
+    webs = plate_webs(part.plate, faces)
     least = min(v for w in webs.values() for v in w.values() if v is not None)
     return Finding({'web_min_mm': least},
                    [why.web_under(part, least, webs, WEB_MIN_MM)]

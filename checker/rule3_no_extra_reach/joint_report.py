@@ -11,8 +11,10 @@ builder joins the stop block whole).
 """
 import math
 
+from shapely.geometry import Point
+
 from ..common import stops
-from ..common.geometry2d import point_in_poly, poly_boundary_dist
+from ..common.geometry2d import polygon
 from ..common.proxies import sector_pieces
 from ..common.transforms import wrap180
 from ..common.urdf import CONTINUOUS, REVOLUTE, joint_motion
@@ -127,10 +129,9 @@ def stop_block_cut_by_pad_chord(model, row):
     poly = link['pad'].get('outline_xy')
     if not poly:
         return None
-    poly = [tuple(p) for p in poly]
+    pad = polygon(poly)
     for corners, _z0, _z1 in sector_pieces(float(sb['centre_deg']), float(sb['half_deg']),
                                            float(sb['r_in']), float(sb['r_out']), 0, 1):
-        if not all(point_in_poly(p, poly) or poly_boundary_dist(p, poly) < PAD_EDGE_TOL_MM
-                   for p in corners):
+        if not all(pad.distance(Point(p[0], p[1])) < PAD_EDGE_TOL_MM for p in corners):
             return True
     return False

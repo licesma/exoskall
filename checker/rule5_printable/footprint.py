@@ -12,11 +12,15 @@ then parallel to it (Codex EXO-651: a ribbon entering a free face 1.99974 mm fro
 passed). A slab within `flush_mm` of the plane lies in it: that is the plate or the pad, not a
 crossing.
 
-Slices are convex polygons, 2D in the plane's frame, millimetres.
+Slices are convex Shapely geometries (the hull of fewer than three points is a point or a
+segment), 2D in the plane's frame, millimetres; distances to them and whether they meet a
+polygon are Shapely's (EXO-885 S6).
 """
 import math
 
-from ..common.geometry2d import point_in_poly, seg_dist
+import shapely
+from shapely.geometry import MultiPoint, Point
+
 from ..common.ribbon import arc_info, seg_roll, transported
 from ..common.transforms import add, cross, mtv, mul, mv, norm, rod, sub, unit
 
@@ -57,27 +61,6 @@ def _corners(station, W, T, R, origin):
             for sw, sn in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
-def convex_hull(points):
-    """The convex hull of 2D points, CCW (monotone chain); fewer than three points as they
-    are."""
-    pts = sorted(set(points))
-    if len(pts) < 3:
-        return pts
-
-    def turn(o, a, b):
-        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    lower, upper = [], []
-    for p in pts:
-        while len(lower) >= 2 and turn(lower[-2], lower[-1], p) <= 0:
-            lower.pop()
-        lower.append(p)
-    for p in reversed(pts):
-        while len(upper) >= 2 and turn(upper[-2], upper[-1], p) <= 0:
-            upper.pop()
-        upper.append(p)
-    return lower[:-1] + upper[:-1]
-
-
 def slab_slice(corners, z, flush_mm):
     """The slice of one slab (the hull of its 3D corners) by the plane z, or None when the slab
     does not reach more than `flush_mm` past the plane on both sides."""
@@ -91,12 +74,12 @@ def slab_slice(corners, z, flush_mm):
                 s = (z - a[2]) / (b[2] - a[2])
                 pts.append((a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s))
     pts += [(c[0], c[1]) for c in corners if c[2] == z]
-    return convex_hull(pts)
+    return MultiPoint(pts).convex_hull if pts else None
 
 
 def ribbon_slices(link, R, origin, z, step_mm, flush_mm):
     """Where the swept ribbon crosses the plane z of the frame (R, origin): its slices, convex
-    2D polygons in that frame."""
+    2D Shapely geometries in that frame."""
     W = float(link['section']['width'])
     T = float(link['section']['thickness'])
     reach = math.hypot(W, T)
@@ -110,59 +93,21 @@ def ribbon_slices(link, R, origin, z, step_mm, flush_mm):
                 continue                              # this slab is far from the plane
             piece = slab_slice(_corners(a, W, T, R, origin) + _corners(b, W, T, R, origin), z,
                                flush_mm)
-            if piece:
+            if piece is not None and not piece.is_empty:
                 out.append(piece)
     return out
 
 
-def distance_to_slice(p, piece):
-    """Distance from p to a convex slice (0 inside it)."""
-    if len(piece) >= 3 and point_in_poly(p, piece):
-        return 0.0
-    if len(piece) == 1:
-        return math.hypot(p[0] - piece[0][0], p[1] - piece[0][1])
-    return min(seg_dist(p, piece[i], piece[(i + 1) % len(piece)]) for i in range(len(piece)))
-
-
-def _box_gap(p, piece):
-    """A lower bound of the distance from p to a slice: the gap to its bounding box."""
-    xs, ys = [v[0] for v in piece], [v[1] for v in piece]
-    return math.hypot(max(min(xs) - p[0], 0.0, p[0] - max(xs)),
-                      max(min(ys) - p[1], 0.0, p[1] - max(ys)))
-
-
 def distance_to(p, slices):
-    """Distance from p to the nearest slice (0 inside one)."""
-    best = float('inf')
-    for piece in slices:
-        if _box_gap(p, piece) < best:
-            best = min(best, distance_to_slice(p, piece))
-    return best
+    """Distance from p to the nearest slice (0 inside one; infinity without slices)."""
+    return float(shapely.distance(Point(p[0], p[1]), slices).min()) if slices else float('inf')
 
 
-def crosses(a, b, c, d):
-    """The segments ab and cd cross or touch."""
-    def side(p, q, r):
-        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
-    return (side(a, b, c) * side(a, b, d) <= 0.0 and side(c, d, a) * side(c, d, b) <= 0.0)
+def vertices(piece):
+    """The corners of a slice, [(x, y)]."""
+    return [tuple(c) for c in shapely.get_coordinates(piece)]
 
 
-def meets(piece, polygon):
-    """A convex slice and a polygon share area or touch: a vertex of one inside the other, or
-    two edges crossing."""
-    if any(point_in_poly(v, polygon) for v in piece):
-        return True
-    if len(piece) >= 3 and any(point_in_poly(v, piece) for v in polygon):
-        return True
-    edges = list(zip(piece, piece[1:] + piece[:1]))
-    lo_x, hi_x = min(v[0] for v in piece), max(v[0] for v in piece)
-    lo_y, hi_y = min(v[1] for v in piece), max(v[1] for v in piece)
-    n = len(polygon)
-    for i in range(n):
-        c, d = polygon[i], polygon[(i + 1) % n]
-        if max(c[0], d[0]) < lo_x or min(c[0], d[0]) > hi_x or \
-                max(c[1], d[1]) < lo_y or min(c[1], d[1]) > hi_y:
-            continue
-        if any(crosses(a, b, c, d) for a, b in edges):
-            return True
-    return False
+def meets(piece, shape):
+    """A slice and a polygon (Shapely) share area or touch."""
+    return piece.intersects(shape)

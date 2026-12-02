@@ -202,7 +202,7 @@ model.
 checker.common.stops (rows, travel states, STOP_ENGAGE_MIN_MM, the row's joint_stop, stop_carrier),
 urdf (CONTINUOUS), model (collides), material
 (FLUSH_TOL_MM, CONTACT_MIN_MM2), sampling (rng, uniform_vector), proxies (sector_pieces),
-geometry2d (point_in_poly, poly_boundary_dist), transforms (wrap180), robot_models (the
+geometry2d (polygon; the pad chord asked of Shapely), transforms (wrap180), robot_models (the
 vendored meshes, `checker/common/robot_models/`: YAM since EXO-638; WidowX, ViperX, SO-101,
 UR5e, Panda and iiwa 14 since EXO-794, arm links only, a SOURCE.md each: 3b is a number on
 these arms).
