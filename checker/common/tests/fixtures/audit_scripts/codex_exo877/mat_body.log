@@ -1,0 +1,10 @@
+2026-12-01 20:00:56.650 xcodebuild[69172:40237621]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-01 20:00:56.930 xcodebuild[69172:40237620] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+over empty rotor counterbore BRep solids 2 mm3 [21584.8635, 69.4819]
+pad area across proxy seam BRep solids 1 mm3 [21613.2993]
+uncut square, one piece BRep solids 1 mm3 [21613.2993]
+same square, two pieces BRep solids 1 mm3 [21613.2993]
+over empty rotor counterbore area 3.610000 mm2, max single intersection 1.805000 mm2 pass [] expected FAIL R1 link not one connected body (zero pad material)
+pad area across proxy seam area 1.440000 mm2, max single intersection 0.720000 mm2 fail ['R1 link not one connected body'] expected PASS []
+uncut square, one piece area 1.440000 mm2, max single intersection 1.440000 mm2 pass [] expected PASS []
+same square, two pieces area 1.440000 mm2, max single intersection 0.720000 mm2 fail ['R1 link not one connected body'] expected PASS []

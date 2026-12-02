@@ -1,0 +1,20 @@
+stator.3mf shell rim: 330 planar triangles, innermost material 21.046028 mm, test block outer 21.04 mm
+same block, centre -360, endpoints identical
+actual 1 fail ['R1 plan record invalid'] expected PASS []
+actual 2 fail ['R2b stop is not a solid'] expected PASS []
+actual 3 fail ['R3a stop is not a solid'] expected PASS []
+block foot wholly inside r21.05 stator bore
+actual 2 pass [] expected FAIL detached stator stop
+actual 3 pass [] expected FAIL detached stator stop
+bearing-seat radius 21.05, foot outside bearing seat 0 mm2; radial/axial engagement {'radial': 1.0399999999999991, 'axial': 3.2}
+ordinary link with a textual non-notch and no stop
+actual 2 pass [] expected FAIL R2b no zero reference
+remove sourced locating pin
+actual 2 pass [] expected FAIL missing locating pin
+corpus flange_pin_direction [-1.0, 0.0, 0.0]
+real independent 240.00, checker 240.0 held planner agrees False
+strong independent 330.00, checker 330.0 held planner agrees False
+small independent 357.60, checker 357.6 held planner agrees False
+chord 1.8 mm at r20: block 5.1584 deg, 2-block travel 349.6833 deg
+chord 3.0 mm at r20: block 8.6024 deg, 2-block travel 342.7951 deg
+5 deg floor r required 20.6330 mm

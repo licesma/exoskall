@@ -1,0 +1,7 @@
+carrier radii 20.0 26.0
+chord 1.8 arc_deg 5.15836 sector base mm2 12.4242
+chord 3.0 arc_deg 8.60244 sector base mm2 20.71946
+stator radii 21.05 27.0
+chord 1.8 arc_deg 4.9009 sector base mm2 12.22737
+chord 3.0 arc_deg 8.1726 sector base mm2 20.39002
+overlap {'radial': 4.949999999999999, 'axial': 3.2} nominal radial-face contact area mm2 15.84

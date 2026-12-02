@@ -38,6 +38,7 @@ CODE_MAP = {
     'R2c flange hole not in material': 'R2 no end mount',
     'R2c pin hole not at its place': 'R2 no end mount',
     'R2c pin hole not the pin\'s size': 'R2 no end mount',
+    'R2c flange hole not the thread\'s size': 'R2 no end mount',
 }
 
 # scorer-3 read angles as acos(a . b), which cannot resolve an angle under a few ulps of 1:

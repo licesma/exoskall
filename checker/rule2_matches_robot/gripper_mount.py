@@ -15,7 +15,8 @@
         tool_side_free             no device part in front of the face along the flange normal
         flange_pattern             where the corpus names a bolt pattern (ISO 9409-1): the
                                    threaded holes and the locating pin hole drilled at their
-                                   places (measured from the corpus pin direction) and in
+                                   places (measured from the corpus pin direction), each
+                                   threaded hole the bore its thread's insert needs, all in
                                    material; a blank face fails
 
 Only the plan's geometry is judged: the end link's pad and mount pieces (`pieces_xy`, the solid
@@ -50,6 +51,9 @@ TOOL_PROBE_MM = 20.0           # ... and this long out of the face along the fla
 TOOL_PROBE_OFFSET_MM = 0.1     # ... from this far off it, meets no device part at home
 FLANGE_PATTERN_TOL_MM = 0.1    # each drilled hole and the pin hole at its place
 PIN_HOLE_CLEARANCE_MM = 0.2    # the pin hole is the pin's diameter to this much over it
+THREAD_HOLE_TOL_MM = 0.2       # a threaded hole's bore within this of the one its thread's
+                               # insert needs (iso9409.THREAD_HOLE_D_MM), either side
+                               # (provisional, as the bore)
 
 Flange = namedtuple('Flange', 'link source R origin axis_name axis normal beyond_previous_mm')
 
@@ -280,8 +284,8 @@ def flange_pattern(arm, face, flange, found):
     """Where the corpus names the robot's flange pattern (iso9409.corpus_pattern), the plan
     drills it: the corpus's number of threaded holes and the locating pin hole, each within
     FLANGE_PATTERN_TOL_MM of its place round the flange origin (measured from the pin, as the
-    maker drawings are), the pin hole of the pin's size, every hole wholly in the face's
-    material. A blank face fails; a pin direction the corpus does not give is stated, not
+    maker drawings are), each threaded hole the bore its thread's insert needs, the pin hole of
+    the pin's size, every hole wholly in the face's material. A blank face fails; a pin direction the corpus does not give is stated, not
     judged; holes where the corpus names no pattern are stated, not judged."""
     pat = iso9409.corpus_pattern(arm.entry)
     holes, pin = face.mount.get('holes') or [], face.mount.get('pin')
@@ -302,6 +306,7 @@ def flange_pattern(arm, face, flange, found):
     x, y, _z = face.local(flange.origin)
     want_holes, want_pin = iso9409.places(pat, (x, y), pin_angle_deg(face, flange, pat))
     holes_at_pattern(want_holes, holes, pat, found)
+    holes_sized(holes, pat, found)
     if pat['pin_direction'] is None:
         found.not_covered.append('the locating pin hole: the corpus gives no pin direction for '
                                  'this robot')
@@ -338,6 +343,26 @@ def holes_at_pattern(want, holes, pat, found):
                        else '%.3f mm from one' % worst),
                    holes=len(holes), need=pat['n'], worst_off_mm=worst,
                    tol_mm=FLANGE_PATTERN_TOL_MM)
+
+
+def holes_sized(holes, pat, found):
+    """Every readable threaded hole is the bore its corpus thread's insert needs
+    (iso9409.THREAD_HOLE_D_MM) within THREAD_HOLE_TOL_MM: a 0.02 mm bore at the right place
+    takes no insert, and the gripper cannot be bolted on."""
+    got = [h for h in (hole_xyr(h) for h in holes) if h is not None]
+    if not got:
+        return
+    offs = [2.0 * h[2] - pat['hole_d'] for h in got]
+    worst = max(offs, key=abs)
+    found.numbers['flange_hole_d_off_mm'] = worst
+    bad = [d for d in offs if abs(d) > THREAD_HOLE_TOL_MM]
+    if bad:
+        found.fail('R2c flange hole not the thread\'s size', '%d of %d threaded holes are not '
+                   'the %.2f mm bore an %s insert needs (within %.2f): the worst is %.3f mm '
+                   'across' % (len(bad), len(got), pat['hole_d'], pat['thread'],
+                               THREAD_HOLE_TOL_MM, pat['hole_d'] + max(bad, key=abs)),
+                   holes=len(bad), d_mm=pat['hole_d'] + worst, need_d_mm=pat['hole_d'],
+                   tol_mm=THREAD_HOLE_TOL_MM)
 
 
 def pin_hole_at_its_place(want, pin, pat, found):

@@ -1,0 +1,9 @@
+neutral record BRep stator and rotor (arc,inner,outer,z0,z1) (60.0, 21.05, 27.0, -4.0, -0.4) (350.0, 20.0, 22.04, -3.6, 1.0)
+neutral record all-angle minimum: 50.000 deg, 0.990 mm radial, 3.200 mm axial, 59.563340 mm3
+neutral record direct Boolean at 0 deg: 59.56334 mm3
+neutral record direct Boolean at 90 deg: 71.476008 mm3
+headless built BRep stator and rotor (arc,inner,outer,z0,z1) (15.0, 21.05, 27.0, -4.0, -0.4) (350.0, 20.0, 22.04, -3.6, 1.0)
+headless built all-angle minimum: 5.000 deg, 0.990 mm radial, 3.200 mm axial, 5.956334 mm3
+headless built direct Boolean at 0 deg: 5.956334 mm3
+headless built direct Boolean at 90 deg: 17.869002 mm3
+shared A2 travel state not engaged expected jammed

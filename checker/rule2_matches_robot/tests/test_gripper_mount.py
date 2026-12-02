@@ -12,6 +12,7 @@ from checker.common.flange import flange_normal
 from checker.common.transforms import col, compose, dot, frame_of, norm, sub
 from checker.rule2_matches_robot import check, iso9409
 from checker.rule2_matches_robot.gripper_mount import gripper_mount
+from checker.common.testing import load_fixture, patched_dump
 from checker.rule2_matches_robot.tests.planted import (
     RULE_DIR, arm_of, checked, codes, codes_of, drilled, drilled_panda, fixture_arm,
     flange_point, frame_record, gen_v3_dump, module, panda_with_end_link, planned_drilled,
@@ -19,11 +20,13 @@ from checker.rule2_matches_robot.tests.planted import (
     with_urdf_edit)
 
 NO_END_LINK = 'R2c no end link'
+SEVEN_HOLES = 'codex_exo877_iiwa_seven_holes.patch.json'
 NOT_DRILLED = 'R2c flange pattern not drilled'
 HOLES = 'R2c flange holes not at the pattern'
 IN_AIR = 'R2c flange hole not in material'
 PIN = 'R2c pin hole not at its place'
 SIZE = 'R2c pin hole not the pin\'s size'
+BORE = 'R2c flange hole not the thread\'s size'
 OFF_FACE = 'R2c flange off the mount face'
 NOT_ALONG = 'R2c mount face not along the flange'
 NOT_FREE = 'R2c tool side not free'
@@ -289,8 +292,8 @@ class Position(unittest.TestCase):
         d['end_link']['mount'].update(outline_xy=sq, pieces_xy=[sq])
         self.assertEqual(mount_codes(checked(d)), [IN_AIR])
         d = drilled_panda()                       # the block ends 6.15 mm beyond the circle:
-        d['end_link']['mount']['holes'][0]['r'] = 7.0    # a 7 mm bore's edge is in air
-        self.assertEqual(mount_codes(checked(d)), [IN_AIR])
+        d['end_link']['mount']['holes'][0]['r'] = 7.0    # a 7 mm bore's edge is in air (and
+        self.assertEqual(mount_codes(checked(d)), [BORE, IN_AIR])   # 14 mm takes no insert)
         d = drilled_panda()
         del d['end_link']['mount']['outline_xy']
         d['end_link']['mount']['pieces_xy'] = [rect(-32, -32, 32, -4), rect(-32, 4, 32, 32),
@@ -369,7 +372,7 @@ class Pattern(unittest.TestCase):
         for h in d['end_link']['mount']['holes']:
             h['r'] = 2.0
         r = checked(d)
-        self.assertEqual(mount_codes(r), [IN_AIR])
+        self.assertEqual(mount_codes(r), [BORE, IN_AIR])      # 4 mm bores take no M6 insert
         self.assertIn('1 of 5', texts(r, IN_AIR)[0])
 
     def test_R2_47_without_a_corpus_pin_direction(self):
@@ -395,12 +398,48 @@ class Pattern(unittest.TestCase):
                               pat['unknown']), (50.0, n, 6.0, pin, None), key)
         self.assertIsNone(iso9409.corpus_pattern(stored_arm('yam').entry))
 
+    def test_R2_49_the_threaded_holes_take_their_inserts(self):
+        # Codex EXO-877 item 1: the round 4 iiwa's M6 insert bores cut to 0.02 mm passed all
+        # five rules; here on the seven-hole mount Codex drilled right (fixture) and on gen-v3
+        def bores(r, d=None):
+            d = d or patched_dump(load_fixture(RULE_DIR, SEVEN_HOLES))
+            for h in d['end_link']['mount']['holes']:
+                h['r'] = r
+            return checked(d)
+        self.assertEqual(bores(4.05).verdict, 'pass')
+        r = bores(0.01)
+        self.assertEqual(mount_codes(r), [BORE])
+        self.assertIn('7 of 7 threaded holes', texts(r, BORE)[0])
+        self.assertAlmostEqual(r.numbers['flange_hole_d_off_mm'], 0.02 - 8.1, places=9)
+        self.assertEqual(mount_codes(bores(0.01, drilled('kuka_iiwa14'))), [BORE])
+        for r_mm, ok in ((3.955, True), (4.145, True), (3.945, False), (4.155, False)):
+            self.assertEqual(BORE not in codes(bores(r_mm)), ok, r_mm)   # 8.1 +- 0.2 mm
+        r = check(with_entry(drilled_panda(), 'franka_panda', flange_thread='M5'))
+        self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c flange pattern unknown']))
+        self.assertEqual(iso9409.THREAD_HOLE_D_MM, {'M6': 8.1})
+
+    def test_R2_50_codex_seven_hole_iiwa_mount(self):
+        # Codex EXO-877 item 2 (st_good.py): the maker's seven holes failed at 3bf5042 (the
+        # count read from 'A50' as 4); since 5c3e1c3 the count is the corpus's
+        d = patched_dump(load_fixture(RULE_DIR, SEVEN_HOLES))
+        self.assertEqual(len(d['end_link']['mount']['holes']), 7)
+        r = checked(d)
+        self.assertEqual((r.verdict, r.codes), ('pass', []))
+        self.assertLess(r.numbers['flange_hole_worst_off_mm'], 1e-9)
+        r = checked(stored_dump('kuka_iiwa14', 'round-4'))          # as stored: four holes
+        self.assertIn(HOLES, mount_codes(r))
+        self.assertIn('calls for 7 threaded holes: 4 drilled', texts(r, HOLES)[0])
+        # the designation is a label: no pitch circle in the corpus is not read from its text
+        r = check(with_entry(d, 'kuka_iiwa14', flange_bolt_circle_mm=None))
+        self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c flange pattern unknown']))
+        self.assertNotIn('re', vars(iso9409))
+
     def test_R2_26_holes_off_the_pattern_fail(self):
         def edit(f):
             d = drilled_panda()
             f(d['end_link']['mount'])
             return mount_codes(checked(d))
-        self.assertEqual(edit(lambda m: m['holes'].append({'x': 12.0, 'y': 12.0, 'r': 2.0})),
+        self.assertEqual(edit(lambda m: m['holes'].append({'x': 12.0, 'y': 12.0, 'r': 4.05})),
                          [HOLES])                                  # a fifth hole
         self.assertEqual(edit(lambda m: m['holes'].pop()), [HOLES])  # three
         for h in (lambda m: [x.update(x=x['x'] * 0.8, y=x['y'] * 0.8) for x in m['holes']],
@@ -465,7 +504,7 @@ class Unreadable(unittest.TestCase):
                                    'holes': [{'x': 17.678, 'y': 17.678, 'r': 4.05}]}}
         slide_last_module(d, col(F[0], 2), -16.0)
         arm = with_entry(d, 'open_manipulator_x', flange_pattern='ISO 9409-1-50-4-M6',
-                         flange_bolt_circle_mm=50.0, flange_bolt_count=4)
+                         flange_bolt_circle_mm=50.0, flange_bolt_count=4, flange_thread='M6')
         found = gripper_mount(arm)
         self.assertEqual([x.code for x in found.unjudged], ['R2c flange outward sense unknown'])
         self.assertEqual([x.code for x in found.failures], [HOLES])

@@ -1,0 +1,1 @@
+R4 pass [] {'covered_share': 1.0, 'ci95_low': 0.8620194241710247, 'ci95_high': 1.0, 'targets': 24, 'home_in_collision': False, 'home_moved_deg': 0.0, 'home_moved_max_deg': 0.0, 'unresolved_share': 0.0, 'targets_covered': 24, 'targets_lost_to_a_cause': 0, 'targets_proven_not_covered': 0, 'targets_search_gave_up': 0, 'undecided_value': 1.0} expected FAIL jam, zero coverage

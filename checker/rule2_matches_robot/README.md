@@ -123,10 +123,14 @@ joint axis, turned from the previous joint out to the flange):
   `flange_bolt_count` threaded holes, each place within FLANGE_PATTERN_TOL_MM of a hole; the
   places on the pitch circle round F's origin on the face, measured from the pin as the maker
   drawings are (HOLE_ANGLES_FROM_PIN_DEG: 4 holes at 45 and 135 deg either side, UR and Franka;
-  7 holes every 45 deg with the pin in the eighth place, KUKA iiwa); the pin hole at the pin's
+  7 holes every 45 deg with the pin in the eighth place, KUKA iiwa); every threaded hole the
+  bore the heat-set insert of the corpus `flange_thread` needs (THREAD_HOLE_D_MM, M6 8.1 mm)
+  within THREAD_HOLE_TOL_MM; the pin hole at the pin's
   place within FLANGE_PATTERN_TOL_MM, its diameter from the pin's (PIN_D_MM, 6 mm) to
   PIN_HOLE_CLEARANCE_MM over it; every hole, the pin hole included, wholly in the face's
-  material (centre in a piece, at least its radius from the union's boundary). Where the corpus
+  material (centre in a piece, at least its radius from the union's boundary). The pitch
+  circle, count and thread are the corpus numbers alone; the designation text is a label,
+  never parsed (a pattern without them is NOT CHECKED). Where the corpus
   gives no pin direction, 4 holes are placed from a flange axis in the face's plane (the same
   four places for any of them) and the pin is stated; other counts are NOT CHECKED. Where the
   corpus names no pattern, holes are stated, not judged.
@@ -154,8 +158,10 @@ joint axis, turned from the previous joint out to the flange):
 | TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |
 | FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); the makers hold 0.04 to 0.1 mm (EXO-842); 0.1 mm is the face tolerance, under an M6 clearance |
 | PIN_HOLE_CLEARANCE_MM | gripper_mount | 0.2 mm | the pin hole is 6.0 to 6.2 mm across: it takes the robot's 6 mm pin (H7 on the robot); the fit is rule 5's (EXO-842) |
+| THREAD_HOLE_TOL_MM | gripper_mount | 0.2 mm | a threaded hole's bore within this of THREAD_HOLE_D_MM, either side: the pin hole's band; provisional with the bore (EXO-880: 0.02 mm bores passed all five rules) |
 | HOLE_ANGLES_FROM_PIN_DEG | iso9409 | 4: 45, 135, 225, 315; 7: 45 to 315 every 45 | the maker drawings: UR manual 9.2 and Franka handbook p. 45 (45 deg from the pin, 90 between holes), KUKA Fig. 4-1 (7 x M6 at 45 deg steps, the pin in the eighth place) (EXO-839 to EXO-841) |
 | PIN_D_MM | iso9409 | 50: 6 mm | the locating pin of every 50 mm flange in the corpus (6 H7 on all three makers' drawings); another pitch circle is unknown, never guessed |
+| THREAD_HOLE_D_MM | iso9409 | M6: 8.1 mm | the bore of the heat-set insert the gripper's bolt screws into, by corpus `flange_thread`: the bore the generators drill for an M6 insert (gen-v3 and round 4: r 4.05); provisional until a printed test piece; another thread is unknown, never guessed |
 | NOT_COVERED | check | sentences | what every PASS leaves out |
 | NO_PLAN | check | `R2 not checked: no plan` | the code of a dump with no plan geometry (NOT CHECKED) |
 | ACOS_RESOLUTION_RAD | scorer3 | 1e-7 rad | parity only: scorer-3's stored angles under this are its acos floor (1.49e-8 to 3.94e-8 rad), compared as 0 |
@@ -193,7 +199,7 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2c tool side | a 20 x 20 mm cylinder from 0.1 mm off the flange along its outward normal, at HOME, against every part of every body | a face turned back fails; Fable proposes the last body's own parts only (open) |
 | 2c pattern | named pattern and blank face FAIL; count from `flange_bolt_count` (not from the designation: A50 is 4 holes on Franka, 7 on the iiwa); each place within 0.1 mm; places measured from the corpus pin direction (HOLE_ANGLES_FROM_PIN_DEG); each hole wholly in material | five holes, three, a 40 mm circle, a 10 deg clocking, bores in air fail; the gen-v3 iiwa 14's four holes fail (seven needed) |
 | 2c pin | where the corpus gives `flange_pin_direction`: a pin hole at the flange origin + 25 mm along it, within 0.1 mm, 6.0 to 6.2 mm across, in material (owner via the coordinator, EXO-842); where it is null: stated, not judged | gen-v3 drilled the pin 22.5 deg off its own guessed axis: 9.755 mm off on Panda, 41.573 mm on UR5e and 49.039 mm on the iiwa 14, all FAIL; the pin's true place lies in a planned channel over a rotor screw (in air) |
-| 2c sizes | only the 50 mm pitch circle is known (pin 6 mm); threaded hole sizes are not judged (rule 5 measures their rings) | another size, or a count other than 4 and 7, is NOT CHECKED |
+| 2c sizes | only the 50 mm pitch circle is known (pin 6 mm) and the M6 insert bore (8.1 mm, within 0.2 mm); the corpus numbers only, the designation text never parsed | another size, thread, or a count other than 4 and 7, is NOT CHECKED; 0.02 mm bores at the right places FAIL (EXO-880); the material round each bore is rule 5's |
 
 ## Failure reasons
 
@@ -217,6 +223,7 @@ counted under.
   (off_axis_mm), `R2c mount face not along the flange` (angle_deg, tol_deg),
   `R2c tool side not free` (parts, probe_r_mm, probe_mm), `R2c flange pattern not drilled`,
   `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
+  `R2c flange hole not the thread's size` (holes, d_mm, need_d_mm, tol_mm),
   `R2c flange hole not in material` (holes), `R2c pin hole not at its place` (off_mm,
   tol_mm; missing: None), `R2c pin hole not the pin's size` (d_mm, pin_d_mm, clearance_mm),
   `R2c flange outward sense unknown` (NOT CHECKED),
@@ -229,7 +236,8 @@ counted under.
 `fk_worst_angle_rad`, `fk_worst_off_line_mm` (posed); `joints_with_zero_reference` of
 `joints` (corpus joints); when an end link is judged `mount_face_off_mm` (flange above the
 face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
-`flange_hole_worst_off_mm` (None: a place without a hole), and where the corpus gives the pin
+`flange_hole_worst_off_mm` (None: a place without a hole), `flange_hole_d_off_mm` (the threaded
+bore furthest from its thread's, signed), and where the corpus gives the pin
 `pin_hole_off_mm` (None: no pin hole) and `pin_hole_d_mm`.
 
 ## Information only (never the verdict)
@@ -251,8 +259,9 @@ face: positive) and `mount_face_to_flange_deg`; when a pattern is drilled
   arm. An index notch is declared, not measured, and its stator mark is not in exo-joint.md.
 - The pin's place where the corpus gives no direction; a blank face's clocking where the
   corpus names no pattern.
-- Threaded hole sizes, the pin's fit and the material round them (rule 5); the pin hole's
-  depth, the 31.5 H7 centring bore and the 63 h8 collar (on the drawings only, EXO-842).
+- The insert itself (the bore is judged, not the insert's hold), the pin's fit and the
+  material round the holes (rule 5); the pin hole's depth, the 31.5 H7 centring bore and the
+  63 h8 collar (on the drawings only, EXO-842).
 - The tool side at any pose but home; the posed axes are a sample of 25 poses.
 
 ## Inputs

@@ -1,0 +1,12 @@
+| set | arm | R1 |
+|---|---|---|
+| gen-v3 | kuka_iiwa14 | n/i |
+
+cells: n/i 1
+stub strict exit 0 expected nonzero
+| set | arm | R1 |
+|---|---|---|
+| gen-v3 | kuka_iiwa14 | dump is not the one scored (solve.combos_tried 1, card 2) |
+
+cells: 
+mismatch strict exit 0 expected nonzero

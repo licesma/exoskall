@@ -1,0 +1,3 @@
+partial robot meshes in /private/tmp/codex_exo/final/scratch/_review/tmp/tmprei5nhyz (convex pieces by k-means, hull extreme points in 162 directions); links without a mesh there: upper_arm_link, lower_arm_link, wrist_link, gripper_link; PARTIAL: files absent: none pairs 0
+R4 pass [] {'covered_share': 1.0, 'ci95_low': 0.8620194241710247, 'ci95_high': 1.0, 'targets': 24, 'home_in_collision': False, 'home_moved_deg': 0.0, 'home_moved_max_deg': 0.0, 'unresolved_share': 0.0, 'targets_covered': 24, 'targets_lost_to_a_cause': 0, 'targets_proven_not_covered': 0, 'targets_search_gave_up': 0, 'undecided_value': 1.0}
+same 90 covered 10 colliding controlled tally fail ['R4 covered share under 95 percent'] expected NOT CHECKED

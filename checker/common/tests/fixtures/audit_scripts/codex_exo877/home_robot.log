@@ -1,0 +1,2 @@
+pass [] covered 24 of 24
+selected [-9.712129, 9.758009, 9.295908, -3.999245, -15.915161, 17.552023, -25.935941] HOME MOVED 38.86 deg (largest joint 25.94 deg) from the URDF zero to the nearest collision-free shape; at the URDF zero these parts touch: A5.joint_stop x link_A67.ribbon; link_A56.pad x link_A67.ribbon; link_A56.rotor_heads x link_A67.ribbon robot collides True expected robot collision False; nearest shared free home

@@ -1,0 +1,5 @@
+4 M6 insert holes, expected nominal bore diameter 8.10 mm, actual diameter 0.02 mm
+R1 pass [] expected PASS, unchanged criteria
+R2 pass [] expected FAIL, flange bore incompatible with M6 insert
+R3 pass [] expected PASS, unchanged criteria
+R5 pass [] expected PASS, unchanged criteria

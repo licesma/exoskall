@@ -1,0 +1,5 @@
+case missing identity no hash in the dump placeholder False
+R 1 not checked ['R1 URDF not verified'] covered None of None expected not checked
+R 2 not checked ['R2 URDF not verified'] covered None of None expected not checked
+R 3 not checked ['R3a not checked: the plan is not shown to be for this URDF'] covered None of None expected not checked
+R 5 not checked ['R5 URDF not verified'] covered None of None expected not checked

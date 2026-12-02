@@ -1,0 +1,7 @@
+base pass {'screw': 'insert M3 270 deg', 'under': ['link_23.ribbon'], 'own_body': [], 'freed': {'link_23.ribbon': ('joint3', -9.5)}}
+modified R5 pass [] expected FAIL R5 plate or wall on a screw head
+reported freeing angles [{'screw': 'insert M3 270 deg', 'under': ['link_23.ribbon'], 'own_body': [], 'freed': {'link_23.ribbon': ('joint3', -9.5)}}]
+joint 3 held [-0.5000499999999874, -0.49995000000001255] sampled range [-164.5, -0.5]
+joint 4 held [-4.999999998744897e-05, 4.999999998744897e-05] sampled range [-86.5, 86.5]
+physical box corners, midpoints, and face centres with this obstacle 9 of 9
+RAN conservative maximum motion from reference mm 0.0019762482440370704 intersects head shrunk 0.01 mm True continuous obstruction proven True

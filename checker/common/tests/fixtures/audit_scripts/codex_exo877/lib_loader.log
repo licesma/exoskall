@@ -1,0 +1,14 @@
+S6 Sawyer shapes per folded body [2, 2, 2] collisions 5 disagreements/12 0
+S6 YAM ('PARTIAL', 2, 1, ['link1', 'link2', 'link3', 'link5', 'gripper'], ['link1.stl', 'link2.stl', 'link3.stl', 'link5.stl', 'gripper.stl'], 0) witness collision True expected 1 pair TRUE
+mechanical pass [] 3b partial 1.0 samples 4
+missing ('UNAVAILABLE', 'not computed, needs robot meshes') expected UNAVAILABLE
+broken JSON ('UNAVAILABLE', 'robot model unavailable: links.json: not JSON (Expecting value: line 1 column 2 (char 1))') expected UNAVAILABLE
+mechanical pass [] 3b unavailable None samples None
+no file map ('PARTIAL', 8, 20, [], ['hand.stl'], 1) expected PARTIAL
+mechanical pass [] 3b partial 1.0 samples 4
+same geometry, file map ('COMPLETE', 8, 20, [], [], 1) expected PARTIAL (the fixed hand geometry is still absent)
+mechanical pass [] 3b complete 1.0 samples 4
+unknown map link ('COMPLETE', 8, 20, [], [], 1) expected UNAVAILABLE
+mechanical pass [] 3b complete 1.0 samples 4
+JSON null disabled-pairs file ('PARTIAL', 8, 21, [], ['hand.stl'], 0) expected UNAVAILABLE
+mechanical pass [] 3b partial 1.0 samples 4

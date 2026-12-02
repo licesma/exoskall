@@ -1,0 +1,5 @@
+case yam_missing identity no hash in the dump placeholder False
+R 1 not checked ['R1 URDF not verified'] covered None of None expected identity unverified
+R 2 fail ['R2 URDF not verified', 'R2b no zero reference', 'R2c no end link'] covered None of None expected identity unverified
+R 3 not checked ['R3a not checked: the plan is not shown to be for this URDF'] covered None of None expected identity unverified
+R 5 fail ['R5 plate or wall on a screw head'] covered None of None expected identity unverified

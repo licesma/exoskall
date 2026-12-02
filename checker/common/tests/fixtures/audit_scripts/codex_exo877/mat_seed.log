@@ -1,0 +1,4 @@
+original fail ['R1 rescued by the adapter seed'] expected FAIL R1 rescued by the adapter seed or at least NOT CHECKED R1 run record missing
+retained adapter evidence [{'kind': 'crash', 'message': 'sweepgen.first_hint seeds [0.0, 0.0, 1.0] for joint1, parallel to its axis (0.000, 0.000, 1.000): armgen.module_frame raises ValueError (EXO-524)', 'where': 'first module seed'}]
+no fields pass [] expected FAIL R1 rescued by the adapter seed or at least NOT CHECKED R1 run record missing
+retained adapter evidence [{'kind': 'crash', 'message': 'sweepgen.first_hint seeds [0.0, 0.0, 1.0] for joint1, parallel to its axis (0.000, 0.000, 1.000): armgen.module_frame raises ValueError (EXO-524)', 'where': 'first module seed'}]

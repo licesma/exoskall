@@ -1,0 +1,5 @@
+case malformed identity matches placeholder False
+R 1 fail ['R1 plan record invalid'] covered None of None expected fail
+R 2 fail ['R2b stop is not a solid'] covered None of None expected fail
+R 3 fail ['R3a stop is not a solid'] covered None of None expected fail
+R 5 pass [] covered None of None expected unaffected/other printed parts

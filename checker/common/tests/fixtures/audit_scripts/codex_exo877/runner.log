@@ -1,0 +1,19 @@
+all REPRODUCED [] expected REPRODUCED
+subset NOT CHECKED [3, 4] expected NOT CHECKED
+fail FAILED [4] expected FAILED
+stub NOT CHECKED [1] expected NOT CHECKED
+bad_result AttributeError 'NoneType' object has no attribute 'to_dict' expected ERROR
+swapped_id REPRODUCED [] expected ERROR
+raises ERROR expected ERROR
+bad planner on stored dump AttributeError 'str' object has no attribute 'get' expected structured input error
+arm_verdict(iterator) failed-first ('REPRODUCED', []) expected ('FAILED', [])
+arm_verdict(iterator) uncertain-first ('REPRODUCED', []) expected ('NOT CHECKED', [1])
+| set | arm | R1 | R2 | R3 | R5 |
+|---|---|---|---|---|---|
+
+cells: 
+parity strict empty selection exit 0
+parity not implemented ('n/i', []) expected unjudged
+malformed constructor 1 maybe ValueError expected ValueError
+malformed constructor 1 fail ValueError expected ValueError
+malformed constructor 6 pass ValueError expected ValueError

@@ -1,0 +1,5 @@
+case koch identity matches placeholder True
+R 1 fail ['R1 rescued by the adapter seed'] covered None of None expected judge applicable features
+R 2 fail ['R2b no zero reference', 'R2c no end link'] covered None of None expected judge applicable features
+R 3 fail ['R3a not checked: placeholder URDF limits', 'R3a no stop: the device passes a URDF limit (last joint)'] covered None of None expected judge applicable features
+R 5 fail ['R5 plate or wall on a screw head'] covered None of None expected judge applicable features

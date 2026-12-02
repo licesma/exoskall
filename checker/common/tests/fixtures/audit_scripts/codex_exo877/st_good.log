@@ -1,0 +1,6 @@
+A2/4/6 contacts [[-119.99999999981692, 119.99999999981692], [-119.99999999981696, 119.99999999981691], [-119.99999999981692, 119.99999999981692]]
+R 1 pass [] expected PASS []
+R 2 fail ['R2c flange holes not at the pattern'] expected PASS []
+['DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) calls for 4 holes: 7 drilled (7 readable), the worst place 0.000 mm from one']
+R 3 pass [] expected PASS []
+R 5 pass [] expected PASS []

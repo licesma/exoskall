@@ -1,0 +1,2 @@
+case koch identity matches placeholder True
+R 4 not checked ['R4 not checked: placeholder URDF limits'] covered 7 of 24 expected judge applicable features

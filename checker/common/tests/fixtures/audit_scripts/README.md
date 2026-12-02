@@ -21,3 +21,8 @@ planner export, and read /tmp paths that will disappear. They show how each plan
 built and what number the audit measured; the `.log` and `judge_*.json` files hold those numbers.
 The edited dumps they wrote are kept one directory up as `*.patch.json` (a stored dump plus the
 fields the audit changed; `checker.common.testing.patched_dump` rebuilds them exactly).
+Added by EXO-880 (the fix round after the final Codex check of the whole package, EXO-844,
+findings EXO-877): `codex_exo877/` from /tmp/codex_exo/final/scratch/_review, the scripts behind
+the tests of that round with their logs and the review text (`review.md`). The seven-hole iiwa
+mount Codex built (st_good.py) is kept as
+checker/rule2_matches_robot/tests/fixtures/codex_exo877_iiwa_seven_holes.patch.json.

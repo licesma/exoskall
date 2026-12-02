@@ -73,6 +73,8 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - **R2-46** the pin hole at its edges: 0.09 mm off passes, 0.12 fails; 6.0 and 6.2 mm across pass, 5.9 and 6.3 fail `R2c pin hole not the pin's size`; no pin hole FAILS (missing); a pin hole whose edge is past the block FAILS `R2c flange hole not in material`. Pattern.test_R2_46_the_pin_hole_at_its_edges.
 - **R2-47** no corpus pin direction: four holes placed from a flange axis, the pin stated (PASS with the planned pin); seven holes cannot be placed: NOT CHECKED `R2c flange pattern unknown`. Pattern.test_R2_47_without_a_corpus_pin_direction.
 - **R2-48** the hole count is the corpus `flange_bolt_count`, not the designation (A50 read as 4 holes was wrong for the iiwa): Panda with a count of 7 FAILS its four holes; no count: NOT CHECKED. Pattern.test_R2_48_the_hole_count_comes_from_the_corpus.
+- **R2-49** (Codex EXO-877 item 1) the threaded holes' size: the round 4 iiwa 14 with its seven M6 bores drilled right passes; the same bores 0.02 mm across FAIL `R2c flange hole not the thread's size` (before: all five rules passed); 7.91 and 8.29 mm pass, 7.89 and 8.31 fail; an unknown thread is NOT CHECKED. Pattern.test_R2_49_the_threaded_holes_take_their_inserts.
+- **R2-50** (Codex EXO-877 item 2, fixed in 5c3e1c3) the count from the corpus, on Codex's reproduction: the round 4 iiwa 14 mount with all seven maker holes (st_good.py) PASSES rule 2, its stored four holes FAIL `R2c flange holes not at the pattern`; the designation text is never parsed (a pattern without a pitch circle in the corpus is NOT CHECKED, whatever its text says). Pattern.test_R2_50_codex_seven_hole_iiwa_mount.
 
 ## Open (owner or builder decision)
 

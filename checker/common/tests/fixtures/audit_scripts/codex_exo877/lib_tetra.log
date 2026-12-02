@@ -1,0 +1,3 @@
+two inscribed ball radii sum mm 2309.401 centre separation bound mm 360.0
+links 8 partial False pieces 32 nonempty after erosion 0 baseline skips 0 home collides False expected True
+R3 pass [] expected mechanical PASS {'joints_passing': 7, 'joints_total': 7, 'overtravel_deg': [0.0, 0.0, 0.0, 4.263256414560601e-14, 0.0, 0.0, 0.0], 'robot_also_reaches_share': 1.0} expected share_robot_also_reaches 0

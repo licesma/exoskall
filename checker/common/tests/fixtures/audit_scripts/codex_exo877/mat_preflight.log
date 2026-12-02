@@ -1,0 +1,4 @@
+unchanged R1 pass [] builder preflight accepted expected PASS []
+units R1 pass [] builder preflight refused: units 'metres and radians': the builder reads 'mm and deg unless a key says _rad, _m or _s' expected FAIL (builder cannot build this dump)
+duplicate label R1 pass [] builder preflight refused: module label A2 twice; planner_reference_pose_deg names 'A3', not a module; planner_stop_windows_deg names 'A3', not a module; link link_A23: b = 'A3' is not a module; link link_A34: a = 'A3' is not a module; the link records (planned or refused) do not chain the modules ['A1', 'A2', 'A2', 'A4', 'A5', 'A6', 'A7'] expected FAIL (builder cannot build this dump)
+unknown link endpoint R1 pass [] builder preflight refused: link link_A12: b = 'unknown' is not a module; the link records (planned or refused) do not chain the modules ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'] expected FAIL (builder cannot build this dump)

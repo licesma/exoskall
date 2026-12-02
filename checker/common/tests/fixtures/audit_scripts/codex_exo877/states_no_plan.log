@@ -1,0 +1,5 @@
+case no_plan identity matches placeholder False
+R 1 fail ['R1 no plan'] covered None of None expected fail
+R 2 not checked ['R2 not checked: no plan'] covered None of None expected not checked
+R 3 not checked ['R3a not checked: no plan'] covered None of None expected not checked
+R 5 not checked ['R5 no plan'] covered None of None expected not checked
