@@ -1,0 +1,324 @@
+{
+ "about": "Frozen corpus entries for rule 4 tests (EXO-639): arx_l5 as it was before 557a573 (placeholder +-10 rad limits, EXO-848 replaced them) and koch_v11 as of 3bf5042, so the tests judge the stored gen-v0 plans against the URDFs they were made for. Data only.",
+ "arms": [
+  {
+   "key": "arx_l5",
+   "name": "L5",
+   "maker": "ARX",
+   "family": "6R desktop, 3 parallel pitch",
+   "dof": 6,
+   "set": "test",
+   "popularity_rank": 19,
+   "popularity_basis": "ARX arms behind several 2024-2025 data collection rigs (UMI on ARX5, Galaxea and AgileX style setups).",
+   "in_scope": true,
+   "in_scope_reason": "serial revolute arm (joints over 330 deg or continuous are flagged, not excluded)",
+   "headline": true,
+   "arm_joints": [
+    "joint1",
+    "joint2",
+    "joint3",
+    "joint4",
+    "joint5",
+    "joint6"
+   ],
+   "gripper_joints": [],
+   "other_joints": [],
+   "base_link": "base_link",
+   "tip_link": "link6",
+   "joints": [
+    {
+     "name": "joint1",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "joint2",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "joint3",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "joint4",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "joint5",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "joint6",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -572.9578,
+     "upper": 572.9578,
+     "range": 1145.9156,
+     "flags": [
+      ">330"
+     ]
+    }
+   ],
+   "flags": {
+    "range_over_330": [
+     "joint1",
+     "joint2",
+     "joint3",
+     "joint4",
+     "joint5",
+     "joint6"
+    ],
+    "continuous": [],
+    "prismatic": [],
+    "mimic": [],
+    "excludes_zero": []
+   },
+   "urdf": "arms/arx_l5/L5.urdf",
+   "vendored": true,
+   "source": {
+    "repository": "https://github.com/real-stanford/arx5-sdk",
+    "commit": "36eabcb618c2668dfdff228b18b30507fde71784",
+    "commit_date": "2026-11-22",
+    "branch": "main",
+    "path": "models/L5.urdf",
+    "method": "plain",
+    "xacro_args": null,
+    "fetched": "2026-11-30"
+   },
+   "licence": "MIT (Yihuai Gao)",
+   "collision_geometry": "the URDF names package://meshes/L5/*.STL, but the repository only has models/meshes/X5 (no L5 meshes upstream)",
+   "notes": [
+    "THIRD PARTY: no maker URDF found; arx5-sdk (Stanford REAL lab) is the SDK the community uses for ARX X5 / L5.",
+    "Every limit is a placeholder +-10 rad, so all six joints read as over 330 deg. mujoco_menagerie arx_l5/arx_l5.xml (79a68d4) gives joint1 +-3.14, joint2 0..3.14, joint3 0..3.14, joint4 +-1.7, joint5 +-1.7, joint6 +-3.14 rad (not used here)."
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "eef_link is the gripper TCP 155 mm out, not a flange; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null,
+   "limits_placeholder": true,
+   "limits_basis": "placeholder: every joint is +-10 rad in arx5-sdk L5.urdf; mujoco_menagerie arx_l5 gives real ranges (see SOURCE.md)",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
+  },
+  {
+   "key": "koch_v11",
+   "name": "Koch v1.1 (follower)",
+   "maker": "Alexander Koch / Jess Moss (open source)",
+   "family": "5R hobby arm",
+   "dof": 5,
+   "set": "test",
+   "popularity_rank": 13,
+   "popularity_basis": "The original LeRobot arm (v1.1); many early LeRobot datasets.",
+   "in_scope": true,
+   "in_scope_reason": "serial revolute arm (joints over 330 deg or continuous are flagged, not excluded)",
+   "headline": true,
+   "arm_joints": [
+    "follower_joint1",
+    "follower_joint2",
+    "follower_joint3",
+    "follower_joint4",
+    "follower_joint5"
+   ],
+   "gripper_joints": [
+    "follower_joint_gripper"
+   ],
+   "other_joints": [],
+   "base_link": "base_link",
+   "tip_link": "follower_gripper_static_1",
+   "joints": [
+    {
+     "name": "follower_joint1",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -180.0,
+     "upper": 180.0,
+     "range": 360.0,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "follower_joint2",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -180.0,
+     "upper": 180.0,
+     "range": 360.0,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "follower_joint3",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -180.0,
+     "upper": 180.0,
+     "range": 360.0,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "follower_joint4",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -180.0,
+     "upper": 180.0,
+     "range": 360.0,
+     "flags": [
+      ">330"
+     ]
+    },
+    {
+     "name": "follower_joint5",
+     "type": "revolute",
+     "unit": "deg",
+     "lower": -180.0,
+     "upper": 180.0,
+     "range": 360.0,
+     "flags": [
+      ">330"
+     ]
+    }
+   ],
+   "flags": {
+    "range_over_330": [
+     "follower_joint1",
+     "follower_joint2",
+     "follower_joint3",
+     "follower_joint4",
+     "follower_joint5"
+    ],
+    "continuous": [],
+    "prismatic": [],
+    "mimic": [],
+    "excludes_zero": []
+   },
+   "urdf": "arms/koch_v11/koch_follower.urdf",
+   "vendored": true,
+   "source": {
+    "repository": "https://github.com/Maverobot/koch_ros",
+    "commit": "5414987056900efbdd2c7059f9ea413bc24742e2",
+    "commit_date": "2026-10-30",
+    "branch": "main",
+    "path": "koch_description/urdf/koch_follower_standalone.xacro",
+    "method": "xacro",
+    "xacro_args": "(none)",
+    "fetched": "2026-11-30"
+   },
+   "licence": "MIT (Zheng Qu)",
+   "collision_geometry": "meshes in https://github.com/Maverobot/koch_ros/tree/5414987: koch_description/meshes",
+   "notes": [
+    "THIRD PARTY: the Koch v1.1 repository (jess-moss/koch-v1-1) ships no URDF; this is Maverobot/koch_ros, a community ROS 2 description whose README says the forearm axis spacing was set from a ruler measurement (100.5 mm, about +-1 mm).",
+    "Every limit is a placeholder +-pi, so all five arm joints read as over 330 deg; the real servo limits are not in the file."
+   ],
+   "flange_link": null,
+   "flange_from_tip": {
+    "translation_mm": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rotation": [
+     [
+      1.0,
+      0.0,
+      0.0
+     ],
+     [
+      0.0,
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "rpy": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "flange_basis": "no link past the last arm link; the fixed jaw is part of it; read from the URDF only, not checked against a maker drawing",
+   "flange_pattern": null,
+   "limits_placeholder": true,
+   "limits_basis": "placeholder: every joint is +-180 deg in this community URDF; the real servo limits are not in the file",
+   "flange_pin_direction": null,
+   "flange_pin_basis": null,
+   "flange_bolt_circle_mm": null,
+   "flange_bolt_count": null,
+   "flange_thread": null,
+   "flange_bolt_basis": null
+  }
+ ]
+}

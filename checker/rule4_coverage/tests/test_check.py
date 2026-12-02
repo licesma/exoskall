@@ -57,6 +57,18 @@ def cheap_check(key, gen='gen-v0', meshes=False):
     return _CHEAP[(key, gen, meshes)]
 
 
+FROZEN = os.path.join(RULE_DIR, 'tests', 'fixtures', 'frozen_inputs')
+FROZEN_URDF = {'arx_l5': 'arx_l5_L5.urdf', 'koch_v11': 'koch_v11_koch_follower.urdf'}
+
+
+def frozen_arm(key):
+    """The stored gen-v0 plan of `key` judged against the URDF and corpus entry it was made
+    for, frozen in fixtures/frozen_inputs (ARX L5's placeholder limits were replaced in
+    557a573, Koch v1.1's are next: the live corpus must not move these tests)."""
+    return arm_of(stored_dump(key), key, urdf_path=os.path.join(FROZEN, FROZEN_URDF[key]),
+                  corpus_path=os.path.join(FROZEN, 'corpus.json'))
+
+
 def fixture_arm(name):
     fx = load_fixture(RULE_DIR, name)
     return arm_of(patched_dump(fx), fx['base']['arm'])
@@ -263,14 +275,14 @@ class PlantedFaults(unittest.TestCase):
         self.assertEqual([i for _s, i in rounds], [CHEAP.ik_iters, CHEAP.ik_iters2])
 
     def test_R4_12_arx_joint2_behind_a_blocked_band(self):
-        arm = stored_arm('arx_l5')
+        arm = frozen_arm('arx_l5')
         device, robot, home, contacts = steps(arm)
         j2 = cut_of(travel_from_home(device, contacts, home), 'joint2')
         self.assertTrue(j2 and -16.0 < j2[0]['reach_deg'][0] < -14.0, j2)  # Fable: -139..-15
         self.assertIsNotNone(j2[0]['blocked_below'])
 
     def test_R4_13_placeholder_limits_are_not_checked(self):
-        r = cheap_check('koch_v11')
+        r = check(frozen_arm('koch_v11'), CHEAP)
         self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [PLACEHOLDER]))
         self.assertIsNotNone(r.numbers['covered_share'])          # the value is shown
 
@@ -318,8 +330,8 @@ class Validation(unittest.TestCase):
     def test_R4_16_named_contacts_agree_with_the_shared_collision_test(self):
         # the proxies were checked against exact solids by Fable (519 of 520; the solids are not
         # in the repository); rule 4 adds no proxy: its named contacts equal the shared test
-        for key in ('koch_v11', 'franka_panda', 'ur5e'):
-            m = stored_arm(key).model
+        for arm in (frozen_arm('koch_v11'), stored_arm('franka_panda'), stored_arm('ur5e')):
+            key, m = arm.key, arm.model
             c = Contacts(m, 0.01, 60.0)
             rnd = random.Random(16)
             for _ in range(15):
@@ -815,6 +827,12 @@ class Interface(unittest.TestCase):
             e_mm, e_deg = pose_error(T, u.link_frame(flange_link(u, e), {}))
             self.assertLess(e_mm, 1e-6, e['key'])
             self.assertLess(e_deg, 1e-6, e['key'])
+
+    def test_frozen_inputs_are_the_ones_the_plans_were_made_for(self):
+        for key in FROZEN_URDF:
+            arm = frozen_arm(key)
+            self.assertEqual(arm.urdf_identity, 'matches', key)
+            self.assertTrue(arm.entry['limits_placeholder'], key)
 
     def test_fixtures_rebuild(self):
         for f in sorted(os.listdir(os.path.join(RULE_DIR, 'tests', 'fixtures'))):
