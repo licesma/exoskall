@@ -3998,7 +3998,9 @@ def choose_travels(spec, joints, by_child, shift):
     if not over:
         return spec, None
     tip = spec.get('mount_link') or spec.get('tip_link')
-    pseudo = {'joints': rows, 'shift': shift, 'end_link': None}
+    pseudo = {'joints': rows, 'shift': shift, 'end_link': None, 'key': spec.get('key'),
+              'urdf': spec['urdf'], 'order': [r['label'] for r in rows],
+              'names': dict((r['label'], r['name']) for r in rows)}
     if tip:
         _R, t_tip = link_world_frame(tip, joints, by_child)
         pseudo['end_link'] = {'end_mount': {'t': [v * 1000.0 for v in t_tip]}}
@@ -4054,7 +4056,9 @@ def place_windows(spec, joints, by_child, shift):
     if not capped:
         return spec, None
     tip = spec.get('mount_link') or spec.get('tip_link')
-    pseudo = {'joints': rows, 'shift': shift, 'end_link': None}
+    pseudo = {'joints': rows, 'shift': shift, 'end_link': None, 'key': spec.get('key'),
+              'urdf': spec['urdf'], 'order': [r['label'] for r in rows],
+              'names': dict((r['label'], r['name']) for r in rows)}
     if tip:
         _R, t_tip = link_world_frame(tip, joints, by_child)
         pseudo['end_link'] = {'end_mount': {'t': [v * 1000.0 for v in t_tip]}}
@@ -4205,6 +4209,7 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     _ROUTE_MEMO.clear()
     _pairgen()._MEMO.clear()
     rangegate._IK_CACHE.clear()
+    rangegate._TARGETS.clear()
     c0, w0 = time.process_time(), WORK[0]
     counts0 = dict(WORK_COUNTS)
     deadline = None if budget_s is None else w0 + budget_s
@@ -4353,6 +4358,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         plan['home_contacts'], plan['tool_contacts'] = home, tool
         plan['face_blocked'] = rangegate.face_blocked(plan)
         plan['ledger'] = rangegate.ledger(plan) if rangegate.plan_complete(plan) else None
+        if plan['ledger'] is not None:
+            plan['ledger']['robot_self_share'] = rangegate.robot_self_share(plan)
         plan['stop_strength'] = stop_strength(plan)
         cov, st = rangegate.coverage(plan)
         plan['coverage'] = {'share': cov, 'stats': st,

@@ -1212,22 +1212,50 @@ def _in_windows(qv, J, windows):
     return out
 
 
+_TARGETS = {}
+
+
 def coverage_targets(plan, n=COV_SAMPLES, seed=COV_SEED):
     """The robot configurations `coverage` draws (lists along plan['joints']): uniform inside
-    the URDF limits, a joint without limits over a full turn. The first COV_SCREEN of the
-    stream are the screening set."""
+    the URDF limits, a joint without limits over a full turn. EXO-672: where the robot's own
+    meshes are available (`robotself`), a configuration in which the ROBOT hits itself is not
+    a target (rule 4 counts only poses the robot can take) and is drawn again, as the scorer
+    does. The first COV_SCREEN of the stream are the screening set."""
     import random
+    import robotself
+    rm = robotself.model_for(plan) if plan.get('urdf') and plan.get('names') else None
+    key = (plan.get('urdf'), tuple(round(v, 9) for v in plan.get('shift') or ()),
+           tuple((j.get('lower'), j.get('upper')) for j in plan['joints']), n, seed,
+           rm is not None)
+    if key in _TARGETS:
+        return _TARGETS[key]
     rnd = random.Random(seed)
-    out = []
-    for _ in range(n):
+    out, drawn = [], 0
+    while len(out) < n and drawn < 20 * n:
         qv = []
         for j in plan['joints']:
             if j.get('lower') is None:
                 qv.append(rnd.uniform(-math.pi, math.pi))
             else:
                 qv.append(rnd.uniform(j['lower'], j['upper']))
+        drawn += 1
+        if rm is not None and rm.collides(qv):
+            continue
         out.append(qv)
+    _TARGETS[key] = out
+    _TARGETS[('drawn',) + key] = drawn
     return out
+
+
+def robot_self_share(plan, n=COV_SAMPLES, seed=COV_SEED):
+    """The share of drawn configurations the robot itself could not take (None: no model)."""
+    out = coverage_targets(plan, n, seed)
+    for k, v in _TARGETS.items():
+        if v is out:
+            if not k[-1]:
+                return None
+            return 1.0 - len(out) / float(_TARGETS[('drawn',) + k])
+    return None
 
 
 def kinematic_coverage(plan, windows, n=COV_SAMPLES, seed=COV_SEED, branches=True):
@@ -1240,7 +1268,8 @@ def kinematic_coverage(plan, windows, n=COV_SAMPLES, seed=COV_SEED, branches=Tru
         if _in_windows(qv, J, windows) is not None:
             got += 1
         elif branches and any(_in_windows(s, J, windows) is not None
-                              for s in ik_alternatives(plan, (seed, i), qv)[1:]):
+                              for s in ik_alternatives(plan, tuple(round(v, 9) for v in qv),
+                                                       qv)[1:]):
             got += 1
     return got / float(n)
 
@@ -1289,7 +1318,7 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
                 if alts is not None or not branches or tried >= COV_CF_TRIES:
                     break
                 alts = []
-                for s_ in ik_alternatives(plan, (seed, i), qv)[1:]:
+                for s_ in ik_alternatives(plan, tuple(round(v, 9) for v in qv), qv)[1:]:
                     w_ = _in_windows(s_, J, windows)
                     if w_ is not None:
                         alts.append(w_)

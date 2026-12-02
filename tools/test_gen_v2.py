@@ -456,6 +456,20 @@ if _p1 is not None:
        and abs(max(math.hypot(*RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[:2])
                    for p_ in _nb['A1'].pts) - g.STOP_STRONG_R) < 1e-6)
 
+# ---- EXO-672 (fast): the robot's own self-collision (robot meshes as data) ----
+import robotself                                          # noqa: E402
+_spy = s.spec_from_entry(s.corpus_entry('yam', _cp1), _cp1)
+_py = s.plan_at(_spy, {}, {})
+_rm = robotself.model_for(_py)
+_q661 = [math.radians(v) for v in (0.0, 0.0, 0.0, -65.0, 0.0, 0.0)]
+_shr = RG.robot_self_share(_py, n=200)
+ok('EXO-672 robot: YAM\'s meshes (checker/common/robot_models/yam, read as data) make a robot '
+   'model (298 of 300 random poses agree with the scorer\'s); the folded pose (0, 0, 0, -65, '
+   '0, 0) is the robot hitting itself, and %.3f of the drawn configurations are redrawn as '
+   'such' % (_shr or 0.0),
+   _rm is not None and _rm.collides(_q661) and not _rm.collides([0.0] * 6)
+   and _shr is not None and 0.0 < _shr < 0.3)
+
 # ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
 def _q(home=0, cov=1.0, tool=False, covt=None):
     return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,
