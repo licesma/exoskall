@@ -96,7 +96,7 @@ tip_link stays at the last moving link; the flange is where a gripper bolts on. 
 | so101 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | vx300s | vx300s/ee_arm_link | 42.8 0.0 0.0 | 42.8 | no | - | - |
 | kuka_iiwa14 | iiwa_link_ee_kuka | 0.0 0.0 45.0 | 45.0 | no | DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6) | -1.000 0.000 0.000 |
-| sawyer | right_hand | 0.0 0.0 24.5 | 24.5 | no | - | - |
+| sawyer | right_hand | 0.0 0.0 24.5 | 24.5 | no | ISO 9409-1-40-4-M6 (Rethink Robotics, Sawyer standard tool plate) | -1.000 0.000 0.000 |
 | xarm7 | link_eef | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | kinova_gen3 | end_effector_link | 0.0 0.0 -61.5 | 61.5 | no | - | - |
 | franka_fr3 | fr3_link8 | 0.0 0.0 107.0 | 107.0 | yes | DIN ISO 9409-1-A50 (Franka Research 3 datasheet) | 1.000 0.000 0.000 |
@@ -125,16 +125,23 @@ Placeholder joint limits (limits_placeholder true): none. Limits checked against
 
 ## Tool interface (tool_interface: where the real gripper or tool bolts on)
 
-In the flange link (the tip link where flange_link is null), on a face frame: x, y in the face, z its outward normal; mm. Confidence: holes / register / pin / face / frame (h, m, l; - unknown).
+In the flange link (the tip link where flange_link is null), on a face frame: x, y in the face, z its outward normal; mm. Face origin: the face centre in the flange link (not 0: the mount face is not the flange link origin plane). Confidence: holes / register / pin / face / frame (h, m, l; - unknown).
 
-| arm | kind | holes | register | pin | face mm | confidence |
-|---|---|---|---|---|---:|---|
-| franka_panda | iso9409_flange | 4 x M6 8.5 deep tapped blind on dia 50 | recess dia 31.5 H7 8 deep | hole dia 6 H7 at (25, 0) | 63 | m/m/m/h/m |
-| wx250s | servo_horn | 4 x M2 3.5 deep tapped blind on dia 16; 4 x dia 1.7 3.5 deep other on dia 16 | boss dia 8 1.9 high | none | 40 | l/l/m/m/m |
-| ur5e | iso9409_flange | 4 x M6 8 deep tapped blind on dia 50 | recess dia 31.5 H7 6.2 deep | hole dia 6 H7 at (0, -25) | 63 | h/h/h/h/h |
-| so101 | integral_gripper | 4 x M3 2.5 deep tapped through on dia 14 | boss dia 19.95 2.5 high | none | 19.95 | h/m/h/m/h |
-| vx300s | servo_horn | 8 x M2 2 deep tapped blind on dia 16 | boss dia 8 2.2 high | none | 40 | m/l/m/m/m |
-| kuka_iiwa14 | iso9409_flange | 7 x M6 6 deep tapped blind on dia 50 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (-25, 0) | 63 | h/m/h/h/m |
-| yam | maker_flange | 6 x thread unknown other radial on dia 35.54 | boss hex, across flats 35.54 9.8 high | none | 37.9 | m/h/m/m/h |
+| arm | kind | holes | register | pin | face mm | face origin mm | confidence |
+|---|---|---|---|---|---:|---|---|
+| franka_panda | iso9409_flange | 4 x M6 8.5 deep tapped blind on dia 50 | recess dia 31.5 H7 8 deep | hole dia 6 H7 at (25, 0) | 63 | 0 | m/m/m/h/m |
+| wx250s | servo_horn | 4 x M2 3.5 deep tapped blind on dia 16; 4 x dia 1.7 3.5 deep other on dia 16 | boss dia 8 1.9 high | none | 40 | -43 0 0 | l/l/m/m/m |
+| ur5e | iso9409_flange | 4 x M6 8 deep tapped blind on dia 50 | recess dia 31.5 H7 6.2 deep | hole dia 6 H7 at (0, -25) | 63 | 0 | h/h/h/h/h |
+| so101 | integral_gripper | 4 x M3 2.5 deep tapped through on dia 14 | boss dia 19.95 2.5 high | none | 19.95 | 0 | h/m/h/m/h |
+| vx300s | servo_horn | 8 x M2 2 deep tapped blind on dia 16 | boss dia 8 2.2 high | none | 40 | -42.825 0 0 | m/l/m/m/m |
+| kuka_iiwa14 | iso9409_flange | 7 x M6 6 deep tapped blind on dia 50 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (-25, 0) | 63 | 0 | h/m/h/h/m |
+| sawyer | iso9409_flange | 4 x M6 6 deep tapped blind on dia 40 | recess dia 25 H7 6 deep | hole dia 6 H7 at (-20, 0) | 50 | 0 | h/h/h/h/m |
+| xarm7 | maker_flange | 4 x M6 10 deep tapped blind on dia 50; 2 x M6 10 deep tapped blind on dia 63 | recess dia 31.5 H7 6 deep | hole dia 6 H7 at (0, -25) | 63 | 0 | h/h/h/h/m |
+| kinova_gen3 | maker_flange | 4 x M5 other on dia 62.77 | recess dia 71.05 2.9 deep | hole dia 4 at (-30.5, 0) | 75 | 0 | h/m/m/h/m |
+| franka_fr3 | iso9409_flange | 4 x M6 8.5 deep tapped blind on dia 50 | recess dia 31.5 H7 8 deep | hole dia 6 H7 at (25, 0) | 63 | 0 | h/m/h/h/h |
+| piper | maker_flange | 6 x M3 5 deep tapped blind on dia 27; 3 x dia 4 4 deep pin hole on dia 24.3 | none | none | 35 | 0 | h/m/m/h/h |
+| kinova_jaco2 | integral_gripper | unknown | unknown | unknown | - | 0 | -/-/-/-/m |
+| koch_v11 | integral_gripper | 4 x M2 3 deep other on dia 12 | none | none | 16 | 0 | h/h/h/h/h |
+| yam | maker_flange | 6 x thread unknown other radial on dia 35.54 | boss hex, across flats 35.54 9.8 high | none | 37.9 | 0 | m/h/m/m/h |
 
 Per arm tables: `python3 tools/corpus_stats.py`.

@@ -77,7 +77,7 @@ CLASSES = ('square', 'parallel', 'coaxial', 'int-obl', 'skew-obl', 'prismatic')
 # tool_interface (EXO-917): the arm side of the interface the robot's real gripper or tool bolts on
 TOOL_KINDS = ('iso9409_flange', 'maker_flange', 'servo_horn', 'bracket', 'integral_gripper')
 HOLE_KINDS = ('tapped_blind', 'tapped_through', 'clearance_through', 'counterbored',
-              'heat_set_insert', 'other')
+              'heat_set_insert', 'pin_hole', 'other')
 REGISTER_KINDS = ('recess', 'boss', 'none')
 REGISTER_SHAPES = ('round', 'hex')      # hex: diameter_mm is across flats
 HOLE_AXES = ('normal', 'radial')        # radial: into a hub's side, x, y on it, at z_mm
@@ -87,7 +87,8 @@ TOOL_PARTS = ('holes', 'register', 'pin', 'face', 'frame')
 # EXO-917 lands in batches, the seven focus arms first: these arms must carry a record (in the
 # end every headline arm and YAM)
 TOOL_INTERFACE_REQUIRED = ('franka_panda', 'wx250s', 'ur5e', 'so101', 'vx300s', 'kuka_iiwa14',
-                           'yam')
+                           'yam', 'sawyer', 'xarm7', 'kinova_gen3', 'franka_fr3', 'piper',
+                           'kinova_jaco2', 'koch_v11')
 UNIT_TOL = 1e-6          # unit and square axes
 PATTERN_TOL_MM = 0.05    # tool_interface holes against the flange_bolt_* pattern
 PIN_DIR_TOL = 1e-6       # tool_interface pin against flange_pin_direction
@@ -635,7 +636,10 @@ def check_tool_interface(entry, model):
             probs.append('tool_interface hole %d: thread %r is not a metric size like M6' % (i, t))
         if h['kind'] in ('tapped_blind', 'tapped_through', 'heat_set_insert') and t is None:
             probs.append('tool_interface hole %d: a %s hole needs its thread' % (i, h['kind']))
-        if h['kind'] in ('clearance_through', 'counterbored') and not _pos(h['diameter_mm']):
+        if h['kind'] == 'pin_hole' and t is not None:
+            probs.append('tool_interface hole %d: a pin_hole has no thread' % i)
+        if h['kind'] in ('clearance_through', 'counterbored', 'pin_hole') and \
+                not _pos(h['diameter_mm']):
             probs.append('tool_interface hole %d: a %s hole needs its diameter_mm'
                          % (i, h['kind']))
         for k in ('diameter_mm', 'depth_mm'):
@@ -953,12 +957,13 @@ def holes_text(holes):
         return 'none'
     groups = {}
     for h in holes:
-        what = h['thread'] or ('dia %s' % fmt(h['diameter_mm']) if h['diameter_mm'] else
+        what = h['thread'] or ('dia %g' % h['diameter_mm'] if h['diameter_mm'] else
                                'thread unknown')
-        key = (what, h['depth_mm'], h['kind'], h.get('axis', 'normal'))
-        groups.setdefault(key, []).append(2.0 * math.hypot(h['x'], h['y']))
+        d = 2.0 * math.hypot(h['x'], h['y'])
+        key = (what, h['depth_mm'], h['kind'], h.get('axis', 'normal'), round(d, 1))
+        groups.setdefault(key, []).append(d)
     out = []
-    for (what, depth, kind, axis), ds in sorted(groups.items(), key=lambda kv: str(kv[0])):
+    for (what, depth, kind, axis, _d), ds in sorted(groups.items(), key=lambda kv: str(kv[0])):
         circ = (' on dia %g' % round(ds[0], 2) if max(ds) - min(ds) < 0.1 else
                 ' at dia %g..%g' % (round(min(ds), 2), round(max(ds), 2)))
         out.append('%d x %s%s %s%s%s' % (len(ds), what, '' if depth is None else
@@ -971,10 +976,11 @@ def tool_lines(arms):
     """The arm side of the tool interface per arm (tool_interface, EXO-917)."""
     out = ['## Tool interface (tool_interface: where the real gripper or tool bolts on)', '',
            'In the flange link (the tip link where flange_link is null), on a face frame: x, y in '
-           'the face, z its outward normal; mm. Confidence: holes / register / pin / face / '
-           'frame (h, m, l; - unknown).', '',
-           '| arm | kind | holes | register | pin | face mm | confidence |',
-           '|---|---|---|---|---|---:|---|']
+           'the face, z its outward normal; mm. Face origin: the face centre in the flange link '
+           '(not 0: the mount face is not the flange link origin plane). Confidence: holes / '
+           'register / pin / face / frame (h, m, l; - unknown).', '',
+           '| arm | kind | holes | register | pin | face mm | face origin mm | confidence |',
+           '|---|---|---|---|---|---:|---|---|']
     for e in arms:
         ti = e.get('tool_interface')
         if ti is None:
@@ -991,9 +997,11 @@ def tool_lines(arms):
             '%s dia %g%s at (%g, %g)' % (pin['kind'], pin['diameter_mm'],
                                         ' ' + pin['fit'] if pin['fit'] else '', pin['x'], pin['y'])
         conf = '/'.join((ti['confidence'][k] or '-')[0] for k in TOOL_PARTS)
-        out.append('| %s | %s | %s | %s | %s | %s | %s |' % (
+        o = ti['frame']['origin_mm']
+        out.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
             e['key'], ti['kind'], holes_text(ti['holes']), reg_t, pin_t,
-            '-' if ti['face_diameter_mm'] is None else '%g' % ti['face_diameter_mm'], conf))
+            '-' if ti['face_diameter_mm'] is None else '%g' % ti['face_diameter_mm'],
+            '0' if not any(o) else ' '.join('%g' % c for c in o), conf))
     out.append('')
     return out
 

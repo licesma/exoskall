@@ -19,7 +19,8 @@
   "flange_pin_direction": "unit vector of the locating dowel pin in the flange_link frame, only when sourced from the maker's own drawing (document and page in flange_pin_basis), else null",
   "flange_bolt_circle_mm / flange_bolt_count / flange_thread": "the bolt pattern as stated by the document behind flange_pattern (flange_bolt_basis), null where that document does not state it; set exactly where tool_interface is an ISO 9409-1 flange, and then the same holes, thread and pin as tool_interface (corpus_stats --check)",
   "headline": "the 20 best ranked in-scope test arms (the baseline's headline set); the other test arms are the extended set",
-  "tool_interface": "EXO-917: the arm side of the interface the robot's real gripper or tool bolts on, from the maker's own drawing, manual or CAD (null on extended-set arms not looked up; a record on every headline arm and YAM). kind: iso9409_flange (an ISO 9409-1 pattern, which the flange_* fields then repeat), maker_flange (the maker's own flange pattern), servo_horn (the last servo's output horn), bracket (a bracket on the last servo), integral_gripper (the gripper is part of the arm: the record is how its body is fixed to the last arm link). Lengths in mm. frame: link = the flange link (the tip link where flange_link is null); normal = the face's outward unit normal (from the arm toward the tool), x_axis = a unit axis in the face, origin_mm = the face centre on the face plane, all in that link's frame; face y = normal x x_axis. holes: [{x, y (face frame), thread (M6 ...) or null, diameter_mm (clearance or drilled diameter) or null, depth_mm (thread or hole depth; null where not stated), kind: tapped_blind, tapped_through, clearance_through, counterbored, heat_set_insert or other, note; axis normal (the default: drilled along the normal into the face) or radial (into the side of a hub: x, y where its axis meets that side, z_mm its place along the normal, negative behind the face)}], [] when there are none, null when unknown. register: {kind recess or boss, diameter_mm, fit (ISO, e.g. H7), depth_mm (recess depth or boss height), shape round (the default) or hex (diameter_mm across flats)}, {kind none} when the maker shows none, null when unknown. pin: {kind hole (a pin hole in the arm, the tool carries the pin) or pin (a pin standing in the arm), x, y, diameter_mm, fit, depth_mm}, {kind none}, or null. face_diameter_mm: the outer diameter of the mounting face (null when unknown or not round; face_note says). protrusions: what stands out near the face (connectors, grips). basis: documents, pages, figures and the dimension text as printed, and the mesh cross-check. confidence: high, medium or low per part (holes, register, pin, face, frame), null for a part that is unknown. unknown: what stays unknown and why (null when nothing does)."
+  "tool_interface": "EXO-917: the arm side of the interface the robot's real gripper or tool bolts on, from the maker's own drawing, manual or CAD (null on extended-set arms not looked up; a record on every headline arm and YAM). kind: iso9409_flange (an ISO 9409-1 pattern, which the flange_* fields then repeat), maker_flange (the maker's own flange pattern), servo_horn (the last servo's output horn), bracket (a bracket on the last servo), integral_gripper (the gripper is part of the arm: the record is how its body is fixed to the last arm link). Lengths in mm. frame: link = the flange link (the tip link where flange_link is null); normal = the face's outward unit normal (from the arm toward the tool), x_axis = a unit axis in the face, origin_mm = the face centre on the face plane, all in that link's frame; face y = normal x x_axis. holes: [{x, y (face frame), thread (M6 ...) or null, diameter_mm (clearance or drilled diameter) or null, depth_mm (thread or hole depth; null where not stated), kind: tapped_blind, tapped_through, clearance_through, counterbored, heat_set_insert, pin_hole (a plain locating hole for a dowel, not the one that clocks the tool) or other, note; axis normal (the default: drilled along the normal into the face) or radial (into the side of a hub: x, y where its axis meets that side, z_mm its place along the normal, negative behind the face)}], [] when there are none, null when unknown. register: {kind recess or boss, diameter_mm, fit (ISO, e.g. H7), depth_mm (recess depth or boss height), shape round (the default) or hex (diameter_mm across flats)}, {kind none} when the maker shows none, null when unknown. pin: the one locating pin that clocks the tool, {kind hole (a pin hole in the arm, the tool carries the pin) or pin (a pin standing in the arm), x, y, diameter_mm, fit, depth_mm}, {kind none} where the tool is not clocked by a pin, or null. face_diameter_mm: the outer diameter of the mounting face (null when unknown or not round; face_note says). protrusions: what stands out near the face (connectors, grips). basis: documents, pages, figures and the dimension text as printed, and the mesh cross-check. confidence: high, medium or low per part (holes, register, pin, face, frame), null for a part that is unknown. unknown: what stays unknown and why (null when nothing does).",
+  "tool_interface face against flange_link": "flange_link stays the frame the coverage targets are measured at. The tool_interface face frame is where the real gripper or tool bolts on; where it is not the flange link's origin plane (wx250s and vx300s: 43.0 and 42.825 mm BEHIND ee_arm_link, at the wrist rotate horn, gripper_link x = 0; unitree_z1: 44 mm out along link06 x, the shoulder round the end boss) the generator builds the mount at the tool interface's face, and rule 2c is to be changed to judge it there (today it judges the face at flange_link). On every other recorded arm the face is the flange link's origin plane and its normal the flange normal rule 2c reads (SO-101, Koch v1.1, Jaco2: the tip link's -z)."
  },
  "arms": [
   {
@@ -549,7 +550,7 @@
      "kind": "none"
     },
     "face_diameter_mm": 40.0,
-    "face_note": "the arm ends in a dia 40 x 2 disc (Trossen CAD, meshes, photos) round the dia 20.5 horn; the gripper plate is a dia 40 disc with a 28.5 wide rectangle toward +y, 3.0 thick",
+    "face_note": "the mount face is 43.000 mm BEHIND the flange link ee_arm_link (at gripper_link x = 0, the wrist rotate horn), not at ee_arm_link: the arm ends in a dia 40 x 2 disc (Trossen CAD, meshes, photos) round the dia 20.5 horn; the gripper plate is a dia 40 disc with a 28.5 wide rectangle toward face +y, 3.0 thick",
     "protrusions": [
      "the horn hub (dia 8, 1.9 proud) and its centre screw",
      "the servo daisy-chain cable loops across the joint (photos)"
@@ -1296,7 +1297,7 @@
      "kind": "none"
     },
     "face_diameter_mm": 40.0,
-    "face_note": "the arm ends in a dia 40 x 2 disc (Trossen CAD, meshes, photos) round the dia 19.5 horn; the gripper plate is a dia 40 disc with a 28.5 wide rectangle toward +y, 3.0 thick",
+    "face_note": "the mount face is 42.825 mm BEHIND the flange link ee_arm_link (at gripper_link x = 0, the wrist rotate horn), not at ee_arm_link: the arm ends in a dia 40 x 2 disc (Trossen CAD, meshes, photos) round the dia 19.5 horn; the gripper plate is a dia 40 disc with a 28.5 wide rectangle toward face +y, 3.0 thick",
     "protrusions": [
      "the horn hub (dia 8, 2.2 proud) and its centre screw",
      "the servo daisy-chain cable loops across the joint (photos)"
@@ -1761,16 +1762,102 @@
     ]
    },
    "flange_basis": "Rethink's right_hand frame, the tool plate where grippers mount (24.5 mm past right_l6); read from the URDF only, not checked against a maker drawing",
-   "flange_pattern": null,
+   "flange_pattern": "ISO 9409-1-40-4-M6 (Rethink Robotics, Sawyer standard tool plate)",
    "limits_placeholder": false,
    "limits_basis": "URDF only: limits not checked against maker data",
-   "flange_pin_direction": null,
-   "flange_pin_basis": null,
-   "flange_bolt_circle_mm": null,
-   "flange_bolt_count": null,
-   "flange_thread": null,
-   "flange_bolt_basis": null,
-   "tool_interface": null
+   "flange_pin_direction": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "flange_pin_basis": "maker drawing: Rethink 'Standard Tool Plate Dimensions': 'dia 6 +0.012/0 (H7) depth 6.0' on the 'BC dia 40' circle, 45 deg from the nearest of the 'M6x1.0 depth 6.0 (X4)'. Frame: the drawing has no axes; Rethink's own l6.DAE (sawyer_robot d1ef3d0) has the 6 mm hole at right_l6 (0, -20, 24.5), and right_hand is right_l6 turned +90 deg about z, so the pin is on right_hand -x. Confidence: pattern high, direction medium (maker mesh, no maker statement of the axes).",
+   "flange_bolt_circle_mm": 40.0,
+   "flange_bolt_count": 4,
+   "flange_thread": "M6",
+   "flange_bolt_basis": "maker drawing: Rethink 'Standard Tool Plate Dimensions' (support article 'Grippers and End of Arm Tooling', Wayback 20250422): 'M6x1.0 depth 6.0 (X4)' on 'BC dia 40' (pitch circle 40 mm, 4 holes, M6, 6 deep)",
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "Rethink standard tool plate, ISO 9409-1-40-4-M6: 4 x M6 6 deep on a 40 mm circle at 45 deg from a 6 H7 pin hole, 25 H7 recess 6 deep, 50 h8 boss 6 high",
+    "frame": {
+     "link": "right_hand",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "right_hand is right_l6 turned +90 deg about z and 24.5 mm out: the face (Rethink's l6.DAE, sawyer_robot d1ef3d0, tops out at right_l6 z 24.500 with the dia 50 boss centred). The drawing has no axes: Rethink's own l6 mesh puts the 6 mm hole at right_l6 (0, -20), which is right_hand (-20, 0), the M6 holes 45 deg from it, and the housing's lobe on the far side, as the plate photo shows."
+    },
+    "holes": [
+     {
+      "x": 14.142,
+      "y": 14.142,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -14.142,
+      "y": 14.142,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -14.142,
+      "y": -14.142,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 14.142,
+      "y": -14.142,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 6.0,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 25.0,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": -20.0,
+     "y": 0.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "face_diameter_mm": 50.0,
+    "face_note": "50 h8 boss standing '6' proud of the l6 housing; a 2 x 5 pogo-pin connector sits in the recess, its face '4.3' below the tool face, '12.7' wide along face y",
+    "protrusions": [],
+    "basis": "maker drawing: Rethink Robotics support article 'Grippers and End of Arm Tooling' (Wayback 20250422; the same image on the 2019 mfg.rethinkrobotics.com wiki), 'Standard Tool Plate Dimensions' (no title block): 'M6x1.0 depth 6.0 (X4)', 'BC dia 40', '45 deg', '90 deg (X4)', 'dia 6 +0.012/0 (H7) depth 6.0' on the circle between two M6, 'dia 25 +0.021/0 (H7)', 'dia 50 0/-0.039 (h8)', SECTION A-A '6' (recess), '6' (boss), '5.1', '4.3'; text: 'designed per the ISO 9409-1-40-4-M6 standard bolt pattern'. Mesh (Rethink's l6.DAE): recess dia 24.95 6.0 deep, boss dia 50.00, pin hole dia 6.000 6.00 deep, M6 holes at (+-14.142, +-14.142) (drawn dia 6.25, 10 deep: the drawing's 6.0 thread depth is recorded). The ClickSmart plate (PN 70070) is an adapter on this flange, not the arm.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "the drawing gives no axes: the pin's side in right_hand rests on Rethink's mesh; connector pinout; the screws holding the plate to the wrist"
+   }
   },
   {
    "key": "xarm7",
@@ -1937,7 +2024,111 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "xArm 1305 flange: 4 x M6 10 deep on 50 mm at 45 deg from a 6 H7 pin hole (the ISO 9409-1-50-4-M6 places), 2 x M6 10 deep on 63 mm square to the pin, 31.5 H7 recess 6 deep, 63 mm boss 6 high",
+    "frame": {
+     "link": "link_eef",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link_eef is the maker's default TCP frame: UFACTORY Studio User Manual v2.8.2, p. 15 (xArm User Manual V2.0.0, 1.5.3.2): 'defined at the centre point of the end flange ... rotating (180 deg, 0 deg, 0 deg) around the X/Y/Z-axis of the base coordinate system', and this URDF's zero pose gives link_eef x = base X, z = -base Z. No document ties x, y to the pin: UFACTORY's pre-1300, 1300 and 1305 meshes all put the connector and pin at -y."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind",
+      "z_mm": -6.0,
+      "note": "opens on the shoulder 6 mm behind the face, notched into the boss"
+     },
+     {
+      "x": -31.5,
+      "y": 0.0,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 10.0,
+      "kind": "tapped_blind",
+      "z_mm": -6.0,
+      "note": "opens on the shoulder 6 mm behind the face, notched into the boss"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 0.0,
+     "y": -25.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 6.0
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "dia 63 boss, 6 high, C1, on a dia 78 body with a lobe toward -y (R44.75); a flush 2 x 6 contact array (dia 2, 1.2 deep, pitch 2.54) centred (0, 23)",
+    "protrusions": [
+     "12-pin tool connector socket on the lobe, radial along -y, its axis about 18 mm behind the face"
+    ],
+    "basis": "maker drawing: xArm Hardware Manual (1305) v2.7.1 (2026-11-17), 4.1 End Flange, p. 36: '4xM6 depth 10mm PCD dia 50', '45 deg', '2xM6 depth 10mm PCD dia 63', 'dia 6 +0.012/0 depth 6mm', 'dia 31.50 +0.025/0 depth 6mm', 'dia 63', 'dia 78', 'R44.75', '43.50', '25', '23', SECTION E-E '6' and 'C1'. Cross-check: UFACTORY's xarm7_1305 link7.stl (xarm_ros2 ac736c9, the same file for xArm 6) and the XS1305 and XI1305 STEP: holes at these places, pin dia 5.97 at (0, -25) 6 deep, recess dia 31.44, contacts at y 21.7 to 24.3. The corpus URDF, expanded with default xacro arguments, carries the pre-1300 meshes: that flange (xArm User Manual 2020-09-17, p. 27) has '14xM6-6H' on dia 50 (4, on the axes) and dia 63 (10), a dia 5 H7 pin at 45 deg and a dia 40 H7 recess 0.6 deep; the 1300 flange (User Manual V2.0.0, p. 33) has the 1305 holes and pin on a flat dia 75 face. Recorded: the 1305 flange, sold today.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "which flange generation an arm has (pre-1300, 1300 and 1305 differ; the M6 holes at (+-31.5, 0) and the frame are common to all); the x, y axes against the pin rest on UFACTORY's meshes, not a document"
+   }
   },
   {
    "key": "kinova_gen3",
@@ -2104,7 +2295,97 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "Gen3 interface module: 4 x M5 on a 54 x 32 rectangle, a dia 4 key hole for the tool's dowel, a dia 71 recess (O-ring), a 10-pin pogo connector; Kinova's adapter KR13890 turns it into ISO 9409-1-50-4-M6",
+    "frame": {
+     "link": "end_effector_link",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "end_effector_link is Kinova's interface module frame: Gen3 User Guide R07, Fig. 31 (z out of the face, y toward the vision module), DH row 'to interface' 0.0615 m (this URDF 61.525 mm, rpy (pi, 0, 0)); the contact lands are at z 0 in the bracelet mesh. +x: Fig. 86 (printed p. 197), seen from the tool, dimensions the depth imager '27.50' to the right and Table 93 gives '0.02750'; the positioning key hole and the 10-pin connector are on the left (Figs. 13, 86), so at -x; Kinova's arm STEP files agree. The ros2_kortex bracelet_no_vision_link mesh (b2aa46b) has every face feature turned 180 deg about z (key hole at +x): taken as a mesh error."
+    },
+    "holes": [
+     {
+      "x": 27.0,
+      "y": 16.0,
+      "thread": "M5",
+      "diameter_mm": null,
+      "depth_mm": null,
+      "kind": "other",
+      "note": "tapped M5 (Kinova supplies M5 SHCS); blind or through not published"
+     },
+     {
+      "x": -27.0,
+      "y": 16.0,
+      "thread": "M5",
+      "diameter_mm": null,
+      "depth_mm": null,
+      "kind": "other",
+      "note": "tapped M5 (Kinova supplies M5 SHCS); blind or through not published"
+     },
+     {
+      "x": -27.0,
+      "y": -16.0,
+      "thread": "M5",
+      "diameter_mm": null,
+      "depth_mm": null,
+      "kind": "other",
+      "note": "tapped M5 (Kinova supplies M5 SHCS); blind or through not published"
+     },
+     {
+      "x": 27.0,
+      "y": -16.0,
+      "thread": "M5",
+      "diameter_mm": null,
+      "depth_mm": null,
+      "kind": "other",
+      "note": "tapped M5 (Kinova supplies M5 SHCS); blind or through not published"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 71.05,
+     "fit": null,
+     "depth_mm": 2.9
+    },
+    "pin": {
+     "kind": "hole",
+     "x": -30.5,
+     "y": 0.0,
+     "diameter_mm": 4.0,
+     "fit": null,
+     "depth_mm": null
+    },
+    "face_diameter_mm": 75.0,
+    "face_note": "the tool bears on lands at z 0 on the +-x sides (with dia 8 bosses round the M5 holes and a dia 6.5 key pad); the +-y sectors are 2.73 lower; a dia 75 rim stands 2.9 proud round the recess, its 45 deg chamfer the O-ring gland",
+    "protrusions": [
+     "10-pin spring-loaded connector (2 x 5, 0.1 inch pitch), 13 x 6 at (-12.7, 0), pads mating '1.9 +- 0.26 mm' above the face",
+     "the rim of the recess, dia 75, 2.9 proud of the face",
+     "vision module (option, not in this URDF) toward +y"
+    ],
+    "basis": "maker drawing: Kinova Gen3 User Guide R07, Fig. 38 (printed p. 86; R12 Fig. 35, p. 94): '54', '32', '4X M5 CLEARANCE HOLE' (in the tool), 'dia 4.00 DOWEL PIN', '12.7', '13', '6', 'dia 71.00 h8' tool spigot, '2 X 5 PIN ARRAY, 0.100 INCH PITCH', 'CONTACT PAD MATING DEPTH 1.9 +- 0.26 mm FROM DATUM B'; p. 70 'four supplied M5 Socket Head Cap Screws'. Kinova's reference adapter KR13890-A (End_Effector_Reference_Design.zip, drawing and STEP): 'dia 71,000 h8', '3.00 FOR O-RING SEALING', 'dia 4,000 M7 depth 5,00', dowel 'M4X8'. Positions not printed (key at 30.5, recess dia 71.05, rim dia 75) from Kinova's STEP (GEN3_STEP_ARM_V11, both 6DOF files) and KR13890-A.step; the ROS bracelet mesh agrees up to the 180 deg turn. M5 bore dia 4.2 (the tap drill) 17.6 deep in the simplified CAD; the tool's dowel protrudes 4.0 ('4.0 RECOMMENDED DOWEL PROTRUSION').",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "medium",
+     "face": "high",
+     "frame": "medium"
+    },
+    "unknown": "M5 thread length and blind or through; the bore and key hole tolerances; the O-ring size; the key hole depth in the real part"
+   }
   },
   {
    "key": "franka_fr3",
@@ -2281,7 +2562,92 @@
    "flange_bolt_count": 4,
    "flange_thread": "M6",
    "flange_bolt_basis": "maker drawing: Hardware Manual Franka Research 3 R02210/1.3/EN, Figure 5.14, p. 42: '4 x M6 x 8.5' on 'TK dia 50' (pitch circle 50 mm, 4 holes, M6, 8.5 deep); the datasheet's designation DIN ISO 9409-1-A50 gives the size 50 only",
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "iso9409_flange",
+    "summary": "DIN ISO 9409-1-A50: 4 x M6 8.5 deep on a 50 mm circle at 45 deg from a 6 H7 pin hole, 31.5 H7 recess 8 deep, 63 h8 boss on an 88 mm body",
+    "frame": {
+     "link": "fr3_link8",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link8 axes: normal +z (107 mm along joint 7, the face; Franka DH 'Flange d 0.107'), x = link8 +x. Datasheet Franka Research 3 R02212 2.6, p. 4 'Alignment axis 7 without end effector' (Z into the page, X right, Y down) draws the Pilot grip between +X and +Y, and the drawing puts the pin 45 deg from the grip, so the pin is on +x (EXO-840); confirmed on the fr3 link7.dae (pin hole at (25, 0), grip at +45 deg, connector at -135 deg)."
+    },
+    "holes": [
+     {
+      "x": 17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.5,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": 17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.5,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.5,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 17.678,
+      "y": -17.678,
+      "thread": "M6",
+      "diameter_mm": null,
+      "depth_mm": 8.5,
+      "kind": "tapped_blind"
+     }
+    ],
+    "register": {
+     "kind": "recess",
+     "diameter_mm": 31.5,
+     "fit": "H7",
+     "depth_mm": 8.0
+    },
+    "pin": {
+     "kind": "hole",
+     "x": 25.0,
+     "y": 0.0,
+     "diameter_mm": 6.0,
+     "fit": "H7",
+     "depth_mm": 8.0
+    },
+    "face_diameter_mm": 63.0,
+    "face_note": "63 h8 boss, its face 9 mm in front of the 88 mm body; two kidney openings and a third below the centre inside the bolt circle, and 8 body screws on the 88 mm ring (not for the tool)",
+    "protrusions": [
+     "X6 end effector connector on the 88 mm body at -135 deg (face frame), behind the face",
+     "Pilot grip at +45 deg, behind the face (\"the pilot grip has a 45 deg twist to the end effector flange\", FR3 manual p. 66)"
+    ],
+    "basis": "maker drawing: Hardware Manual Franka Research 3 (Arm v2.1), R02210/1.3/EN (June 2026), Figure 5.14 'End effector flange', p. 42 (Arm v1 manual Fig. 5.11, p. 39, identical): '4 x M6 x 8.5' on 'TK dia 50', '45 deg' from the 'dia 6 H7 x 8' hole; section A-A: 'dia 31,50 H7', 'dia 63h8', 'dia 88', the 63 boss '8' long and its face '9' in front of the 88 body; the recess floor lies on the '8' line (not dimensioned on its own). Mesh: franka_description 7aeeddc fr3 link7.dae in link8: recess 31.5 mm with its floor 8.0 mm behind the face, pin hole 6 mm 8.0 deep at (25, 0), boss 63 mm, the 88 body face 9.0 mm behind the face.",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "high",
+     "face": "high",
+     "frame": "high"
+    },
+    "unknown": "the recess depth is not dimensioned on its own: 8.0 is where the drawing puts the floor and the maker mesh measures it"
+   }
   },
   {
    "key": "piper",
@@ -2428,7 +2794,124 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "maker_flange",
+    "summary": "the turning J6 output disc (dia 35): 6 x M3 5 deep on a 27 mm circle at 0, 60, ... deg and 3 x dia 4 locating holes on 24.3 mm; the stock gripper bolts on through AgileX's flange adapter with 6 M3",
+    "frame": {
+     "link": "link6",
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link6's origin is on the joint 6 axis at the disc face (the link6 mesh, Piper_ros ac41fcb, centres the pattern at (-0.09, 0), the joint origin's 8.8e-05 m offset). Drawing right = link6 +x, up = +y, seen from +z: the asymmetric pair of dia 3 holes on the fixed ring is at 75 and 255 deg in the drawing and at 75.2 and -105.2 deg in link5's mesh (a mirror would give 105 and 285)."
+    },
+    "holes": [
+     {
+      "x": 13.5,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 6.75,
+      "y": 11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -6.75,
+      "y": 11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -13.5,
+      "y": 0.0,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": -6.75,
+      "y": -11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 6.75,
+      "y": -11.691,
+      "thread": "M3",
+      "diameter_mm": null,
+      "depth_mm": 5.0,
+      "kind": "tapped_blind"
+     },
+     {
+      "x": 10.522,
+      "y": 6.075,
+      "thread": null,
+      "diameter_mm": 4.0,
+      "depth_mm": 4.0,
+      "kind": "pin_hole",
+      "note": "dia 4 +0.02/+0.04; not used by AgileX's gripper adapter"
+     },
+     {
+      "x": -10.522,
+      "y": 6.075,
+      "thread": null,
+      "diameter_mm": 4.0,
+      "depth_mm": 4.0,
+      "kind": "pin_hole",
+      "note": "dia 4 +0.02/+0.04; not used by AgileX's gripper adapter"
+     },
+     {
+      "x": 0.0,
+      "y": -12.15,
+      "thread": null,
+      "diameter_mm": 4.0,
+      "depth_mm": 4.0,
+      "kind": "pin_hole",
+      "note": "dia 4 +0.02/+0.04; not used by AgileX's gripper adapter"
+     }
+    ],
+    "register": {
+     "kind": "none"
+    },
+    "pin": {
+     "kind": "none"
+    },
+    "face_diameter_mm": 35.0,
+    "face_note": "the dia 35 disc stands 1.0 proud of a fixed dia 57 housing ring on link5 (6 x M3 depth 5 on dia 50, 2 x dia 3 +0.02/+0.04 depth 5; it does not turn with joint 6); three kidney-shaped openings through the disc at 90, 210, 330 deg",
+    "protrusions": [],
+    "basis": "maker drawing: AgileX 'PiPER Robotic Arm Quick Start User Manual' V1.0 2024.09, 2.4 'End Part Installation Instructions', printed p. 8 (two copies): '6*M3 depth 5' twice (on 'dia 27' and 'dia 50'), '3*dia 4 +0.04/+0.02' on 'dia 24.3', '2*dia 3 +0.04/+0.02 depth 5', '15 deg', 'dia 57', 'dia 50', 'dia 35'; measured on a 600 dpi render: inner M3 at r 13.4-13.5, 0, 60, ... deg; dia 4 at r 12.0-12.2, 30, 150, 270 deg. Mesh (Piper_ros ac41fcb link6.STL): dia 2.5 (M3 tap drill) holes at r 13.4-13.7 and 0, 60, ... deg, dia 4.0 at r 12.1 and 30, 150, 270 deg. the same output face as DAMIAO's DM-J4310-2EC V1.1 manual, p. 4 ('6xM3 depth 5' on 'dia 27', '3-dia 4' on 'dia 24.30', 'dia 35'), the J6 motor YAM and ARX use too. AgileX's adapter (agx_arm_urdf flange.stl) and gripper_base.STL put their 6 dia 3.4 clearance holes at 45 + 60k deg, 15 deg off these: the URDF's gripper mount is not a boltable angle (unresolved).",
+    "confidence": {
+     "holes": "high",
+     "register": "medium",
+     "pin": "medium",
+     "face": "high",
+     "frame": "high"
+    },
+    "unknown": "thread class; how the gripper fastens to AgileX's adapter; the 15 deg disagreement between the adapter mesh and the disc; AgileX's full manual and STEP could not be fetched"
+   }
   },
   {
    "key": "kinova_jaco2",
@@ -2601,7 +3084,46 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "integral_gripper",
+    "summary": "no flange: the KG-3 hand's shell slides over the last actuator's output ring (about dia 63), held by six radial screws 60 deg apart and located by a pin in a notch; Kinova publishes no dimensions",
+    "frame": {
+     "link": "j2n6s300_link_6",
+     "normal": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "link_6's origin is Kinova's centre of actuator 6 (Gen2 User Guide Table 21: D5 0.0741 m, this URDF 74.06 mm); the hand lies toward link -z (fingers at z about -115), its mesh a dia 63 sleeve starting at z 0. x is link +x, chosen: no screw angle is known."
+    },
+    "holes": null,
+    "register": null,
+    "pin": null,
+    "face_diameter_mm": null,
+    "face_note": "a radial sleeve joint, not a face: the hand shell (about dia 63, mesh) over the actuator's output ring; a plastic cover ring dia 68.1 x 19.5 over the joint",
+    "protrusions": [
+     "the hand's flex cable to the actuator's 20-pin output connector"
+    ],
+    "basis": "maker document: 'KINOVA Gen2 Ultra lightweight robot User Guide' UG-009 R03 (2019-12-02), pp. 63 to 65: 'aluminum rings on either side of the actuator where the robot arm shell and gripper shell are attached ... two sets of six evenly-spaced screws'; 'Remove the six screws on the output side of the actuator on the gripper shell'; '2 mm hex key'; 'Line up the pin on the gripper shell with the notch on the actuator and slide the shell of the gripper over the actuator'; 'no more than 0.5 N.m'. Photos (p. 64) show the pin, the notch and a threaded radial hole. The meshes (kinova-ros 924781d) model plain dia 63 cylinders, no holes.",
+    "confidence": {
+     "holes": null,
+     "register": null,
+     "pin": null,
+     "face": null,
+     "frame": "medium"
+    },
+    "unknown": "every dimension: the six radial screws' angle, axial place and thread (a 2 mm hex key fits M3 countersunk or button heads or M2.5 cap screws), the ring's diameter and fit, the pin's place; Kinova publishes no Gen2 CAD of the hand interface"
+   }
   },
   {
    "key": "koch_v11",
@@ -2744,7 +3266,85 @@
    "flange_bolt_count": null,
    "flange_thread": null,
    "flange_bolt_basis": null,
-   "tool_interface": null
+   "tool_interface": {
+    "kind": "integral_gripper",
+    "summary": "no flange: the static jaw (Follower_Gripper_Static_Part) is screwed to the wrist roll XL330 horn by 4 M2 tapping screws into dia 1.6 holes on a 12 mm circle, on the link axes",
+    "frame": {
+     "link": "follower_gripper_static_1",
+     "normal": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "origin_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "basis": "the URDF mesh (koch_ros 5414987, Koch's v1 part) has the four holes at (+-6, 0), (0, +-6) and its face at z 0; the maker's v1.1 STEP (jess-moss/koch-v1-1 1a553e1) matches it by a pure shift (face plane, hole centre, the asymmetric outline, side holes). The jaw lies toward link -z: normal -z, face y = link -y. No maker tool frame exists."
+    },
+    "holes": [
+     {
+      "x": 6.0,
+      "y": 0.0,
+      "thread": "M2",
+      "diameter_mm": 1.6,
+      "depth_mm": 3.0,
+      "kind": "other",
+      "note": "dia 1.6 pilot hole, 3.0 deep at most, for an M2 tapping screw (ROBOTIS)"
+     },
+     {
+      "x": 0.0,
+      "y": 6.0,
+      "thread": "M2",
+      "diameter_mm": 1.6,
+      "depth_mm": 3.0,
+      "kind": "other",
+      "note": "dia 1.6 pilot hole, 3.0 deep at most, for an M2 tapping screw (ROBOTIS)"
+     },
+     {
+      "x": -6.0,
+      "y": 0.0,
+      "thread": "M2",
+      "diameter_mm": 1.6,
+      "depth_mm": 3.0,
+      "kind": "other",
+      "note": "dia 1.6 pilot hole, 3.0 deep at most, for an M2 tapping screw (ROBOTIS)"
+     },
+     {
+      "x": 0.0,
+      "y": -6.0,
+      "thread": "M2",
+      "diameter_mm": 1.6,
+      "depth_mm": 3.0,
+      "kind": "other",
+      "note": "dia 1.6 pilot hole, 3.0 deep at most, for an M2 tapping screw (ROBOTIS)"
+     }
+    ],
+    "register": {
+     "kind": "none"
+    },
+    "pin": {
+     "kind": "none"
+    },
+    "face_diameter_mm": 16.0,
+    "face_note": "the XL330 horn, dia 16, standing 3 proud of the case; the jaw's face is flat, 37.75 x 29.5 mm",
+    "protrusions": [],
+    "basis": "ROBOTIS drawing 'X330' (28-May-20, for reference only): '4-dia 1.6 HOLE DP3.0(Max.) / P.C.D dia 12 / Using M2 Tapping Screw', horn 'dia 16', '3' proud of the '23' case; the ROBOTIS XL330 STEP in the maker repository: dia 1.6 holes through a 2.9 mm horn. Maker assembly Follower_Arm.STEP (jess-moss/koch-v1-1 1a553e1): the wrist roll XL330 horn on the static part's face, concentric with its holes. Tool side: v1.1 dia 2.4 clearance, dia 5.0 counterbores, plate 3.0; v1 (the URDF mesh) dia 2.3, countersunk. Note: in this URDF the joint 5 axis passes through the jaw's hole centre but 3.06 mm from the wrist roll horn drawn in link4.",
+    "confidence": {
+     "holes": "high",
+     "register": "high",
+     "pin": "high",
+     "face": "high",
+     "frame": "high"
+    },
+    "unknown": "the screws are not specified by the maker (assembly by video): length at most 4.4 mm under the head on v1.1"
+   }
   },
   {
    "key": "flexiv_rizon4",
