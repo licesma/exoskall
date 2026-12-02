@@ -488,18 +488,70 @@ def _intended(a, b):
 
 
 # ---------------- kinematics ----------------
+def is_tool(name):
+    """EXO-672: is this proxy the tool box on the mount (the robot's gripper stand-in, not a
+    part of the device)?"""
+    return name.endswith('.tool')
+
+
+def split_contacts(hits):
+    """EXO-672: contact pairs -> (device pairs, the parts the tool box meets): the tool box is
+    the robot's gripper, so its contacts are kept apart from the device's own."""
+    dev, tool = [], []
+    for a_, b_ in hits:
+        if is_tool(a_):
+            tool.append(b_)
+        elif is_tool(b_):
+            tool.append(a_)
+        else:
+            dev.append((a_, b_))
+    return sorted(set(dev)), sorted(set(tool))
+
+
+def rest_contacts(plan, Bs=None):
+    """EXO-672: (device contact pairs, parts the tool box meets) at the reference pose, every
+    body pair. A device contact there fails rule 4 outright (the scorer's home pose); the
+    tool's is the gripper against the device, information and a placement preference."""
+    Bs = Bs or bodies(plan)
+    nb = len(Bs)
+    return split_contacts(contacts(Bs, motions(plan, {}),
+                                   [(i, k) for i in range(nb) for k in range(i + 1, nb)]))
+
+
 def tool_contacts_at_rest(plan):
     """EXO-608: what the end link's tool box touches at the reference pose (any body)."""
-    Bs = bodies(plan)
-    nb = len(Bs)
-    M = motions(plan, {})
-    hits = []
-    for a_, b_ in contacts(Bs, M, [(i, k) for i in range(nb) for k in range(i + 1, nb)]):
-        if a_.endswith('.tool'):
-            hits.append(b_)
-        elif b_.endswith('.tool'):
-            hits.append(a_)
-    return hits
+    return rest_contacts(plan)[1]
+
+
+FACE_PROBE_R = 20.0      # EXO-672: the tool side of the mount face that must be free at q = 0,
+FACE_PROBE_H = 20.0      # a cylinder this wide and this long out of the face (the scorer's
+                         # rule 2c probe, TOOL_PROBE_R_MM x TOOL_PROBE_MM)
+
+
+def face_blocked(plan, Bs=None):
+    """EXO-672: the device parts inside the FACE_PROBE_R x FACE_PROBE_H cylinder that stands on
+    the end link's mount face about the flange origin, along the face's outward normal, with
+    every joint at 0 (the URDF zero, as rule 2c reads it). [] when free or no end link."""
+    E = plan.get('end_link')
+    if E is None or E.get('refused'):
+        return []
+    Bs = Bs or bodies(plan)
+    k = plan['order'].index(E['a']) + 1
+    F = _frame_mm(plan, E['a'])
+    face = E['mount_z'][1]
+    tl = E['tip_local']
+    probe = Cyl('%s.probe' % E['name'], _to_world(F, (tl[0], tl[1], 0.0)),
+                (F[0][0][2], F[0][1][2], F[0][2][2]), face + 0.1, face + 0.1 + FACE_PROBE_H,
+                FACE_PROBE_R)
+    M = motions(plan, dict((j['label'], 0.0) for j in plan['joints']))
+    out = []
+    for i, body in enumerate(Bs):
+        for p in body:
+            if is_tool(p.name):
+                continue
+            if intersect(probe, M[k], p, M[i]):
+                out.append(p.name)
+    return sorted(set(out))
 
 
 def reference_pose(plan):
@@ -567,9 +619,11 @@ def contacts(Bs, M, pairs, home=None):
     whole body pair is rejected on bounding spheres, then each proxy pair on spheres and on
     its home box moved with its body, before GJK; the answer is the same."""
     import sweepgen as _s
-    _s.add_work(_s.WORK_POSE)
     hits = []
     moved = {}
+    # EXO-672: what this call costs, counted (sweepgen.WORK_*): bodies moved, proxy pairs
+    # walked, home boxes compared, GJK runs
+    n_mv, n_pp, n_box, n_gjk = 0, 0, 0, 0
 
     def centres(i):
         if i not in moved:
@@ -584,7 +638,9 @@ def contacts(Bs, M, pairs, home=None):
                       _add(_mv(M[j][0], sj[0]), M[j][1]))) > si[1] + sj[1]:
             continue
         cj = centres(j)
-        for a, ca, ba in centres(i):
+        ci = centres(i)
+        n_pp += len(ci) * len(cj)
+        for a, ca, ba in ci:
             for b, cb, bb in cj:
                 d0, d1, d2 = ca[0] - cb[0], ca[1] - cb[1], ca[2] - cb[2]
                 rr = a.r + b.r
@@ -594,10 +650,20 @@ def contacts(Bs, M, pairs, home=None):
                     continue
                 if home is not None and (a.name, b.name) in home:
                     continue
+                n_box += 1
                 if _box_apart(a, M[i], ba, b, M[j], bb):
                     continue
+                n_gjk += 1
                 if intersect(a, M[i], b, M[j]):
                     hits.append((a.name, b.name))
+    n_mv = sum(len(v) for v in moved.values())
+    _s.add_work(_s.WORK_POSE + _s.WORK_PROXY_MOVE * n_mv + _s.WORK_PROXY_PAIR * n_pp
+                + _s.WORK_BOX * n_box + _s.WORK_GJK * n_gjk)
+    _s.add_work(0.0, 'pose')
+    _s.add_work(0.0, 'proxy_move', n_mv)
+    _s.add_work(0.0, 'proxy_pair', n_pp)
+    _s.add_work(0.0, 'box', n_box)
+    _s.add_work(0.0, 'gjk', n_gjk)
     return hits
 
 
@@ -914,59 +980,329 @@ def plan_complete(plan):
             and not (E is not None and E.get('refused')))
 
 
-def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
+# ---------------- EXO-672: other inverse kinematics branches ----------------
+# The robot's flange pose is what rule 4 counts, not its joint angles: a configuration whose
+# joints do not all fit the device's stops (a 720 deg UR joint, a 360 deg Interbotix roll in
+# the 330 deg module) or whose device shape collides may be reached by ANOTHER configuration
+# with the same flange pose. The planner looks for those the way the scorer does, by damped
+# least squares from seeds near the target, and keeps every distinct solution it finds
+# (modulo whole turns) in a catalogue that depends on the URDF kinematics only, so it is
+# computed once per arm and reused for every plan, stop window and wedge placement.
+IK_POOL = 3000            # configurations over the joint box whose flange poses seed the search
+IK_SEEDS = 16             # the nearest of them by flange pose (8 found 0.937 of UR5e, 16 0.973)
+IK_ITERS = 40             # damped least squares steps per seed at most
+IK_DAMP = 5.0             # mm: the damping of the least squares step
+IK_ROT_MM = 100.0         # mm per radian: orientation error weighed against position
+IK_TOL_MM = 0.5           # a solution holds the target flange within this (the scorer: 1.0)
+IK_TOL_DEG = 0.25         # ... and this (the scorer: 0.5)
+IK_SAME_DEG = 0.5         # two solutions this close at every joint (modulo turns) are one
+IK_SEED = 672
+COV_CF_TRIES = 6          # in-window solutions checked for device contacts per configuration
+_IK_CACHE = {}            # kinematics key -> {'pool': [...], 'sols': {sample: [q, ...]}}
+
+
+def _fk(J, qv, pf):
+    """The last body's rotation, the flange point `pf` (mm, drawn pose) carried by it, and
+    every joint's current axis and axis point, at joint angles `qv` (a list along J): the same
+    product of exponentials as `motions`."""
+    R = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    t = (0.0, 0.0, 0.0)
+    ws, os_ = [], []
+    for j, a in zip(J, qv):
+        o, ax = j['origin'], j['axis']
+        ws.append(_mv(R, ax))
+        os_.append(_add(_mv(R, o), t))
+        Rj = _rot(ax, a)
+        t = _add(_mv(R, _sub(o, _mv(Rj, o))), t)
+        R = _mm(R, Rj)
+    return R, _add(_mv(R, pf), t), ws, os_
+
+
+def _rot_err(Rt, R):
+    """The rotation vector taking R to Rt (world frame): log(Rt R^T)."""
+    M = [[sum(Rt[i][k] * R[j][k] for k in range(3)) for j in range(3)] for i in range(3)]
+    c = max(-1.0, min(1.0, (M[0][0] + M[1][1] + M[2][2] - 1.0) / 2.0))
+    ang = math.acos(c)
+    v = (M[2][1] - M[1][2], M[0][2] - M[2][0], M[1][0] - M[0][1])
+    s = math.sin(ang)
+    if s > 1e-6:
+        k = ang / (2.0 * s)
+        return (v[0] * k, v[1] * k, v[2] * k), ang
+    if ang < 1e-3:
+        return (v[0] * 0.5, v[1] * 0.5, v[2] * 0.5), ang
+    # near a half turn: the axis from the diagonal
+    ax = [math.sqrt(max(0.0, (M[i][i] + 1.0) / 2.0)) for i in range(3)]
+    i0 = max(range(3), key=lambda i: ax[i])
+    for i in range(3):
+        if i != i0 and (M[i0][i] + M[i][i0]) < 0.0:
+            ax[i] = -ax[i]
+    return (ax[0] * ang, ax[1] * ang, ax[2] * ang), ang
+
+
+def _solve6(A, b):
+    """A x = b for a small symmetric positive definite A (Gaussian elimination)."""
+    n = len(b)
+    M = [list(A[i]) + [b[i]] for i in range(n)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(M[r][c]))
+        M[c], M[p] = M[p], M[c]
+        piv = M[c][c]
+        if abs(piv) < 1e-15:
+            return None
+        for r in range(c + 1, n):
+            f = M[r][c] / piv
+            if f:
+                Mr, Mc = M[r], M[c]
+                for k in range(c, n + 1):
+                    Mr[k] -= f * Mc[k]
+    x = [0.0] * n
+    for r in range(n - 1, -1, -1):
+        x[r] = (M[r][n] - sum(M[r][k] * x[k] for k in range(r + 1, n))) / M[r][r]
+    return x
+
+
+def ik_solve(J, pf, Rt, pt, q0, clamp=None):
+    """Damped least squares from `q0` to the flange pose (Rt, pt); `clamp` [(lo, hi) or None]
+    projects every step into those ranges. The solution (a list) or None."""
+    import sweepgen as _s
+    q = list(q0)
+    n = len(q)
+    W = IK_ROT_MM
+    tol_r = math.radians(IK_TOL_DEG)
+    for _it in range(IK_ITERS):
+        _s.add_work(_s.WORK_IK_STEP, 'ik_step')
+        R, p, ws, os_ = _fk(J, q, pf)
+        ep = _sub(pt, p)
+        er, ang = _rot_err(Rt, R)
+        if _norm(ep) < IK_TOL_MM and ang < tol_r:
+            return q
+        e = [ep[0], ep[1], ep[2], W * er[0], W * er[1], W * er[2]]
+        cols = []
+        for w, o in zip(ws, os_):
+            v = _cross(w, _sub(p, o))
+            cols.append((v[0], v[1], v[2], W * w[0], W * w[1], W * w[2]))
+        A = [[sum(c[r] * c[k] for c in cols) + (IK_DAMP * IK_DAMP if r == k else 0.0)
+              for k in range(6)] for r in range(6)]
+        y = _solve6(A, e)
+        if y is None:
+            return None
+        dq = [sum(c[r] * y[r] for r in range(6)) for c in cols]
+        big = max(abs(v) for v in dq)
+        if big > 0.5:
+            dq = [v * 0.5 / big for v in dq]
+        q = [q[i] + dq[i] for i in range(n)]
+        if clamp is not None:
+            q = [v if c is None else min(max(v, c[0]), c[1]) for v, c in zip(q, clamp)]
+    R, p, _w, _o = _fk(J, q, pf)
+    if _norm(_sub(pt, p)) < IK_TOL_MM and _rot_err(Rt, R)[1] < tol_r:
+        return q
+    return None
+
+
+def _wrap_pi(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def _same_q(a, b):
+    lim = math.radians(IK_SAME_DEG)
+    return all(abs(_wrap_pi(x - y)) < lim for x, y in zip(a, b))
+
+
+def flange_point(plan):
+    """The point whose pose rule 4 compares (mm, drawn pose, the plan's frame): the end
+    mount's origin when there is an end link, else the last joint's origin."""
+    E = plan.get('end_link')
+    if E is not None and E.get('end_mount'):
+        sh = plan['shift']
+        return tuple(E['end_mount']['t'][i] - sh[i] * 1000.0 for i in range(3))
+    return tuple(plan['joints'][-1]['origin'])
+
+
+def _ik_book(plan):
+    """The per-arm catalogue (see IK_POOL): the seed pool and the solutions found so far."""
+    import random
+    J = plan['joints']
+    pf = flange_point(plan)
+    key = (tuple((tuple(round(v, 6) for v in j['origin']), tuple(round(v, 9) for v in j['axis']),
+                  j.get('lower'), j.get('upper')) for j in J),
+           tuple(round(v, 6) for v in pf))
+    book = _IK_CACHE.get(key)
+    if book is None:
+        if len(_IK_CACHE) > 8:
+            _IK_CACHE.clear()
+        import sweepgen as _s
+        rnd = random.Random(IK_SEED)
+        pool = []
+        for _ in range(IK_POOL):
+            qv = []
+            for j in J:
+                lo, hi = j.get('lower'), j.get('upper')
+                if lo is None:
+                    qv.append(rnd.uniform(-math.pi, math.pi))
+                else:
+                    qv.append(rnd.uniform(lo, min(hi, lo + 2.0 * math.pi)))
+            _s.add_work(_s.WORK_IK_STEP, 'ik_step')
+            R, p, _w, _o = _fk(J, qv, pf)
+            pool.append((qv, p, R))
+        book = {'pool': pool, 'sols': {}, 'pf': pf}
+        _IK_CACHE[key] = book
+    return book
+
+
+def ik_alternatives(plan, idx, q):
+    """Every distinct configuration with the flange pose of robot configuration `q` (a list
+    along plan['joints']) that the search finds, `q` itself first; cached under `idx` (the
+    sample's (stream seed, index))."""
+    book = _ik_book(plan)
+    if idx in book['sols']:
+        return book['sols'][idx]
+    import heapq
+    import sweepgen as _s
+    J, pf = plan['joints'], book['pf']
+    Rt, pt, _w, _o = _fk(J, q, pf)
+    W = IK_ROT_MM
+
+    def dist(e):
+        _qv, p, R = e
+        d = _sub(p, pt)
+        tr = sum(R[i][k] * Rt[i][k] for i in range(3) for k in range(3))
+        return math.sqrt(_dot(d, d)) + W * math.sqrt(max(0.0, 3.0 - tr))
+    _s.add_work(_s.WORK_IK_SCAN, 'ik_scan')
+    seeds = [e[0] for e in heapq.nsmallest(IK_SEEDS, book['pool'], key=dist)]
+    sols = [list(q)]
+    for s0 in seeds:
+        qs = ik_solve(J, pf, Rt, pt, s0)
+        if qs is not None and not any(_same_q(qs, o) for o in sols):
+            sols.append([_wrap_pi(v) for v in qs])
+    book['sols'][idx] = sols
+    return sols
+
+
+def _in_windows(qv, J, windows):
+    """`qv` with every joint moved by whole turns into its window, or None."""
+    out = []
+    for a, j in zip(qv, J):
+        w = windows[j['label']]
+        b = a if w is None else _wrap_into(a, w)
+        if b is None:
+            return None
+        out.append(b)
+    return out
+
+
+def coverage_targets(plan, n=COV_SAMPLES, seed=COV_SEED):
+    """The robot configurations `coverage` draws (lists along plan['joints']): uniform inside
+    the URDF limits, a joint without limits over a full turn. The first COV_SCREEN of the
+    stream are the screening set."""
+    import random
+    rnd = random.Random(seed)
+    out = []
+    for _ in range(n):
+        qv = []
+        for j in plan['joints']:
+            if j.get('lower') is None:
+                qv.append(rnd.uniform(-math.pi, math.pi))
+            else:
+                qv.append(rnd.uniform(j['lower'], j['upper']))
+        out.append(qv)
+    return out
+
+
+def kinematic_coverage(plan, windows, n=COV_SAMPLES, seed=COV_SEED, branches=True):
+    """EXO-672: the share of the robot's flange poses (coverage's configurations) the device's
+    STOPS alone allow, no collisions: the stop-only bound of rule 4 for these windows
+    {label: (lo, hi) rad or None}, with other inverse kinematics branches when `branches`."""
+    J = plan['joints']
+    got = 0
+    for i, qv in enumerate(coverage_targets(plan, n, seed)):
+        if _in_windows(qv, J, windows) is not None:
+            got += 1
+        elif branches and any(_in_windows(s, J, windows) is not None
+                              for s in ik_alternatives(plan, (seed, i), qv)[1:]):
+            got += 1
+    return got / float(n)
+
+
+def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None, branches=True):
     """EXO-608: the share of ROBOT configurations, drawn uniformly inside the URDF limits (a
     joint without limits over a full turn), whose flange pose the device takes with NOTHING
     touching except the stops, all body pairs included (static interference counts at every
     pose). The device takes a pose when every joint, moved by whole turns (the same forward
     kinematics), lies inside its stops (`_device_range`: the URDF range or the module's
-    capped window); other inverse kinematics branches are not searched (a lower bound). An
+    capped window). EXO-672: when that configuration is outside the stops or its device shape
+    collides, the other inverse kinematics branches the search finds (`ik_alternatives`) are
+    tried, up to COV_CF_TRIES of them inside the stops (still a lower bound: the search can
+    miss a branch). Two shares: `share` (returned) with the tool box on the mount, and
+    stats['share_device'] with the device's own contacts only (what rule 4 counts). An
     INCOMPLETE plan (a refused link or end link) covers nothing: 0. A configuration-space
     estimate of rule 4 (EXO-528) on this module's proxies. Returns (share, stats)."""
-    import random
     stats = {'samples': n, 'free': 0, 'seed': seed, 'touching': [], 'modules': [],
-             'outside_stops': 0}
+             'outside_stops': 0, 'free_device': 0, 'share_device': 0.0, 'branch': 0}
     if not plan_complete(plan):
         stats['incomplete'] = 'a refused link or end link: the plan builds no arm'
         return 0.0, stats
     Bs = Bs or bodies(plan)
     nb = len(Bs)
     pairs = [(i, k) for i in range(nb) for k in range(i + 1, nb)]
-    rnd = random.Random(seed)
     J = plan['joints']
+    labs = [j['label'] for j in J]
     windows = dict((j['label'], _device_range(j, plan)) for j in J)
-    free, touch, mods, outside = 0, {}, {}, 0
+    free, free_dev, touch, mods, outside, branch = 0, 0, {}, {}, 0, 0
     link_ends = dict((L['name'], (L['a'], L['b'])) for L in plan['links'])
     E = plan.get('end_link')
     if E is not None:
         link_ends[E['name']] = (E['a'], E['a'])
-    for _ in range(n):
-        q, inside = {}, True
-        for j in J:
-            if j.get('lower') is None:
-                a = rnd.uniform(-math.pi, math.pi)
-            else:
-                a = rnd.uniform(j['lower'], j['upper'])
-            w = windows[j['label']]
-            b = a if w is None else _wrap_into(a, w)
-            if b is None:
-                inside = False
-            q[j['label']] = a if b is None else b
-        if not inside:
+    for i, qv in enumerate(coverage_targets(plan, n, seed)):
+        cands = []
+        same = _in_windows(qv, J, windows)
+        if same is not None:
+            cands.append(same)
+        first = None
+        got_dev = got_all = False
+        tried = 0
+        alts = None
+        k = 0
+        while not got_all:
+            if k >= len(cands):
+                if alts is not None or not branches or tried >= COV_CF_TRIES:
+                    break
+                alts = []
+                for s_ in ik_alternatives(plan, (seed, i), qv)[1:]:
+                    w_ = _in_windows(s_, J, windows)
+                    if w_ is not None:
+                        alts.append(w_)
+                cands += alts
+                continue
+            if tried >= COV_CF_TRIES:
+                break
+            hits = contacts(Bs, motions(plan, dict(zip(labs, cands[k]))), pairs)
+            tried += 1
+            dev, tool = split_contacts(hits)
+            if not dev:
+                if not got_dev and (same is None or k > 0):
+                    branch += 1       # reached by another branch than the robot's own
+                got_dev = True
+                if not tool:
+                    got_all = True
+            if first is None:
+                first = hits
+            k += 1
+        if not cands:
             outside += 1
             continue
-        hits = contacts(Bs, motions(plan, q), pairs)
-        if not hits:
-            free += 1
+        free += 1 if got_all else 0
+        free_dev += 1 if got_dev else 0
+        if got_all or not first:
             continue
-        for a_, b_ in set(hits):
+        for a_, b_ in set(first):
             touch[(a_, b_)] = touch.get((a_, b_), 0) + 1
             for nm in (a_, b_):
                 lab = nm.split('.', 1)[0]
                 for m in (link_ends.get(lab) or (lab,)):
                     if m in plan['order']:
                         mods[m] = mods.get(m, 0) + 1
-    stats.update(free=free, outside_stops=outside,
+    stats.update(free=free, outside_stops=outside, free_device=free_dev,
+                 share_device=free_dev / float(n), branch=branch,
                  touching=sorted(touch.items(), key=lambda kv: -kv[1])[:12],
                  modules=sorted(mods.items(), key=lambda kv: -kv[1]))
     return free / float(n), stats
@@ -974,54 +1310,63 @@ def coverage(plan, n=COV_SAMPLES, seed=COV_SEED, Bs=None):
 
 def coverage_repair(make, plan, rep=None, slide_max=None):
     """EXO-578 (item 4c; Fable EXO-582, Codex EXO-575): improve a plan's module slides by POSE
-    COVERAGE, once, on the chosen sign combination. Each round tries COV_SLIDES on each of
-    the COV_MODULES modules most often named in contacts over the COV_SCREEN screening
-    configurations, and takes the move that raises the screened coverage most (by
-    COV_GAIN_MIN at least), with no link or end link refused that planned before and no
-    module pair closer than before or than MIN_CLEARANCE + SLIDE_MARGIN; rounds repeat while
-    one helps. Same configurations for every candidate (common random numbers).
+    COVERAGE, once, on the chosen sign combination. EXO-672: by `quality` (contacts at the
+    reference pose, device coverage, tool box at rest, coverage with the tool, `better`).
+    Each round tries COV_SLIDES on the modules `repair_modules` names and on their parallel
+    runs (`repair_moves`), and takes the best move if it is `better`, with no link or end
+    link refused that planned before and no module pair closer than before or than
+    MIN_CLEARANCE + SLIDE_MARGIN; rounds repeat while one helps. Same configurations for every candidate (common random numbers).
     Deterministic. Stops at `sweepgen`'s deadline. `make(slides)` sizes the plan.
     Returns (plan, record)."""
     import sweepgen as s
     rep = rep or (lambda line: None)
     slide_max = slide_max or {}
     cur = plan
-    cov0, st0 = coverage(cur, n=COV_SCREEN)
-    rec = {'coverage_screen_before': cov0, 'rounds': [], 'rows': [], 'stopped': None}
+    q0 = quality(cur)
+    rec = {'coverage_screen_before': q0['cov_tool'],
+           'quality_before': quality_record(q0), 'rounds': [], 'rows': [], 'stopped': None}
 
     def refused(p):
         return (sum(L['route'] is None for L in p['links']),
                 int(bool(p.get('end_link') and p['end_link'].get('refused'))))
 
     def take(best):
-        """Accept the round's best move if it helps: (plan, coverage, stats) or None."""
-        if best is None or best[0] < cov0 + COV_GAIN_MIN:
+        """Accept the round's best move if it helps: (plan, quality) or None."""
+        if best is None or not better(best[0], q0):
             return None
+        qb = best[0]
         rec['rounds'].append({'module': best[1], 'slide': best[2],
-                              'coverage_screen_before': cov0,
-                              'coverage_screen_after': best[0]})
+                              'coverage_screen_before': q0['cov_tool'],
+                              'coverage_screen_after': qb['cov_tool'],
+                              'quality_after': quality_record(qb)})
         rec['rows'].append({'pair': (best[1], best[1]), 'gap0': None, 'why': '',
                             'candidates': [], 'taken': {'module': best[1], 'slide': best[2]},
-                            'trigger': ('EXO-578: sliding %s %+.1f mm more along its own '
-                                        'axis raises the pose coverage on %d screening '
-                                        'configurations from %.3f to %.3f'
-                                        % (best[1], best[2], COV_SCREEN, cov0, best[0]))})
+                            'trigger': ('EXO-672: sliding %s %+.1f mm more along its own '
+                                        'axis: contacts at the reference pose %d -> %d, device '
+                                        'coverage on %d screening configurations %.3f -> %.3f, '
+                                        'tool box free at rest %s -> %s, coverage with the tool '
+                                        '%.3f -> %.3f'
+                                        % (best[1], best[2], len(q0['home']), len(qb['home']),
+                                           COV_SCREEN, q0['cov_device'], qb['cov_device'],
+                                           not q0['tool'], not qb['tool'], q0['cov_tool'],
+                                           qb['cov_tool']))})
         rep(rec['rows'][-1]['trigger'])
-        return best[3], best[0], best[4]
+        return best[3], qb
     best = None
     try:
         for _r in range(COV_ROUNDS):
-            named = [m for m, _c in st0['modules'][:COV_MODULES]]
-            if not named or cov0 >= 1.0:
+            named = repair_modules(cur, q0)
+            if not named or perfect(q0):
                 break
             gaps0 = dict(((a, b), d) for a, b, d in s.module_pairs(cur['frames'], cur['order']))
             best = None
-            for lab in named:
+            for lab, grp in repair_moves(cur, named):
                 for ds in COV_SLIDES:
                     s.check_deadline()
                     sl = dict(cur['slides'])
-                    sl[lab] = sl.get(lab, 0.0) + ds
-                    if lab in slide_max and sl[lab] > slide_max[lab] + 1e-9:
+                    for m, sg in grp:
+                        sl[m] = sl.get(m, 0.0) + sg * ds
+                    if any(m in slide_max and sl[m] > slide_max[m] + 1e-9 for m, _sg in grp):
                         continue
                     trial = make(sl)
                     if refused(trial) > refused(cur):
@@ -1031,19 +1376,127 @@ def coverage_repair(make, plan, rep=None, slide_max=None):
                     if any(gaps[k] < min(gaps0[k], g.MIN_CLEARANCE + s.SLIDE_MARGIN) - 1e-9
                            for k in gaps):
                         continue
-                    cv, st = coverage(trial, n=COV_SCREEN)
-                    if best is None or (cv, -abs(ds)) > (best[0], -abs(best[2])):
-                        best = (cv, lab, ds, trial, st)
+                    qt = quality(trial)
+                    if best is None or (quality_key(qt), abs(ds)) < (quality_key(best[0]),
+                                                                     abs(best[2])):
+                        best = (qt, lab, ds, trial)
             got = take(best)
             best = None
             if got is None:
                 break
-            cur, cov0, st0 = got
+            cur, q0 = got
     except s.BudgetExceeded:
         # EXO-608 (Codex): a move already evaluated when the budget ends is kept
         rec['stopped'] = 'budget'
         got = take(best)
         if got is not None:
-            cur, cov0, st0 = got
-    rec['coverage_screen_after'] = cov0
+            cur, q0 = got
+    rec['coverage_screen_after'] = q0['cov_tool']
+    rec['quality_after'] = quality_record(q0)
     return cur, rec
+
+
+# ---------------- EXO-672: what complete plans are compared by ----------------
+def quality(plan, n=COV_SCREEN, Bs=None):
+    """EXO-672: the four things a plan is judged by once its parts are planned, in order:
+    `home` the device's own contacts at the reference pose (any one makes rule 4 zero), the
+    device coverage (`coverage`'s share_device: rule 4's quantity), `tool` what the tool box
+    meets at the reference pose, and the coverage with the tool box on (cov_tool)."""
+    Bs = Bs or bodies(plan)
+    home, tool = rest_contacts(plan, Bs)
+    # the mount face's tool side blocked at the URDF zero fails rule 2c outright: counted
+    # with the contacts at the reference pose
+    home = home + [('%s.probe' % plan['end_link']['name'], p) for p in face_blocked(plan, Bs)]
+    cov, st = coverage(plan, n=n, Bs=Bs)
+    return {'home': home, 'tool': tool, 'cov_device': st.get('share_device', 0.0),
+            'cov_tool': cov, 'stats': st, 'n': n}
+
+
+def quality_key(qd):
+    """Smallest wins (to 0.001 on the shares)."""
+    return (len(qd['home']), -round(qd['cov_device'], 3), 1 if qd['tool'] else 0,
+            -round(qd['cov_tool'], 3))
+
+
+def quality_record(qd):
+    return {'home': [list(p) for p in qd['home']], 'tool': list(qd['tool']),
+            'cov_device': qd['cov_device'], 'cov_tool': qd['cov_tool'], 'samples': qd['n']}
+
+
+def better(a, b):
+    """Is quality `a` a real improvement on `b`? Fewer device contacts at the reference pose;
+    else the device coverage up by COV_GAIN_MIN; else, the device coverage not lower, the
+    tool box freed at rest or the coverage with the tool up by COV_GAIN_MIN."""
+    if len(a['home']) != len(b['home']):
+        return len(a['home']) < len(b['home'])
+    if a['cov_device'] >= b['cov_device'] + COV_GAIN_MIN - 1e-12:
+        return True
+    if a['cov_device'] < b['cov_device'] - 1e-12:
+        return False
+    if b['tool'] and not a['tool']:
+        return True
+    if a['tool'] and not b['tool']:
+        return False
+    return a['cov_tool'] >= b['cov_tool'] + COV_GAIN_MIN - 1e-12
+
+
+def perfect(qd):
+    return (not qd['home'] and not qd['tool'] and qd['cov_device'] >= 1.0
+            and qd['cov_tool'] >= 1.0)
+
+
+def _modules_of(plan, name):
+    """The module labels a proxy name belongs to: its own label, or a link's two ends."""
+    lab = name.split('.', 1)[0]
+    if lab in plan['order']:
+        return [lab]
+    for L in plan['links']:
+        if L['name'] == lab:
+            return [L['a'], L['b']]
+    E = plan.get('end_link')
+    if E is not None and E['name'] == lab:
+        return [E['a']]
+    return []
+
+
+def repair_moves(plan, named):
+    """EXO-672: what a repair round slides: each named module alone, and with it every later
+    module of the run of PARALLEL axes it starts (moved together by the same distance along
+    their common axis, so the links inside the run keep their shape and only its two ends
+    re-route: a folding arm's forearm group stepped sideways past its upper arm). Returns
+    [(name, [(label, sign), ...])]; sign turns the common slide into each module's own +Z."""
+    order = plan['order']
+    z = dict((lab, (plan['frames'][lab][0][0][2], plan['frames'][lab][0][1][2],
+                    plan['frames'][lab][0][2][2])) for lab in order)
+    out = []
+    for lab in named:
+        out.append((lab, [(lab, 1.0)]))
+        grp = [(lab, 1.0)]
+        for nxt in order[order.index(lab) + 1:]:
+            c = _dot(z[lab], z[nxt])
+            if abs(c) < 1.0 - 1e-6:
+                break
+            grp.append((nxt, 1.0 if c > 0 else -1.0))
+        if len(grp) > 1:
+            out.append(('+'.join(m for m, _s in grp), grp))
+    return out
+
+
+def repair_modules(plan, qd):
+    """EXO-672: the modules a repair round slides: those named by a device contact at the
+    reference pose first, then by the tool box at rest, then the COV_MODULES most often named
+    in the coverage contacts."""
+    out = []
+    for a_, b_ in qd['home']:
+        for nm in (a_, b_):
+            for m in _modules_of(plan, nm):
+                if m not in out:
+                    out.append(m)
+    for nm in qd['tool']:
+        for m in _modules_of(plan, nm):
+            if m not in out:
+                out.append(m)
+    for m, _c in qd['stats'].get('modules', [])[:COV_MODULES]:
+        if m not in out:
+            out.append(m)
+    return out

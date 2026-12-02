@@ -20,6 +20,7 @@ import sweepgen as s               # noqa: E402
 import rangegate as RG             # noqa: E402
 
 FAST = '--fast' in sys.argv
+PANDA_BUDGET = 450.0      # EXO-672: work units (about CPU s) for the Panda regression plan
 fails = []
 
 
@@ -386,6 +387,115 @@ if not FAST:
        'answer), marked stopped by budget', quick['search']['stopped_by_budget']
        and len(quick['links']) == 5 and quick.get('end_link') is not None,
        '%.0f s CPU' % (time.process_time() - c0))
+
+# ---- EXO-672 (fast): ranking, inverse kinematics branches, window placement ----
+def _q(home=0, cov=1.0, tool=False, covt=None):
+    return {'home': [('a', 'b')] * home, 'tool': ['x'] if tool else [], 'cov_device': cov,
+            'cov_tool': cov if covt is None else covt, 'stats': {}, 'n': 200}
+
+
+ok('EXO-672 1: a plan with a device contact at the reference pose never ranks before one '
+   'without, whatever its coverage', RG.quality_key(_q(0, 0.40)) < RG.quality_key(_q(1, 1.0))
+   and RG.better(_q(0, 0.40), _q(1, 1.0)) and not RG.better(_q(1, 1.0), _q(0, 0.40)))
+ok('EXO-672 1: then the device coverage (rule 4\'s), then the tool box free at rest, then the '
+   'coverage with the tool', RG.better(_q(0, 0.95), _q(0, 0.94, tool=False))
+   and RG.better(_q(0, 0.94, tool=False), _q(0, 0.94, tool=True))
+   and not RG.better(_q(0, 0.93, tool=False), _q(0, 0.94, tool=True))
+   and RG.better(_q(0, 0.94, covt=0.90), _q(0, 0.94, covt=0.80)))
+cp_ = os.path.join(REPO, 'arms', 'corpus.json')
+
+
+def _pseudo(key):
+    sp_ = s.spec_from_entry(s.corpus_entry(key, cp_), cp_)
+    jj_, bc_ = g.parse_urdf(sp_['urdf'])
+    o_, _a = g.joint_world_pose(sp_['origin_at'], jj_, bc_)
+    rows_ = s._joint_rows(sp_, jj_, bc_, o_)
+    _R, t_ = s.link_world_frame(sp_['mount_link'], jj_, bc_)
+    return sp_, jj_, bc_, o_, {'joints': rows_, 'shift': o_,
+                               'end_link': {'end_mount': {'t': [v * 1000.0 for v in t_]}}}
+
+
+sp_u, jj_u, bc_u, o_u, ps_u = _pseudo('ur5e')
+RG._IK_CACHE.clear()
+book_ = RG._ik_book(ps_u)
+bad_, nsol_ = [], []
+for i_, qv_ in enumerate(RG.coverage_targets(ps_u, 20)):
+    Rt_, pt_, _w, _o = RG._fk(ps_u['joints'], qv_, book_['pf'])
+    sols_ = RG.ik_alternatives(ps_u, i_, qv_)
+    nsol_.append(len(sols_))
+    for sv_ in sols_:
+        R_, p_, _w, _o = RG._fk(ps_u['joints'], sv_, book_['pf'])
+        if (RG._norm(RG._sub(p_, pt_)) > RG.IK_TOL_MM + 1e-6
+                or RG._rot_err(Rt_, R_)[1] > math.radians(RG.IK_TOL_DEG) + 1e-9):
+            bad_.append(i_)
+ok('EXO-672 3: every inverse kinematics branch found holds the target flange pose (UR5e, 20 '
+   'configurations, %d solutions, up to %d for one)' % (sum(nsol_), max(nsol_)),
+   not bad_ and max(nsol_) >= 6, str(bad_[:3]))
+win_u = dict((r['label'], RG._device_range(r)) for r in ps_u['joints'])
+k_same = RG.kinematic_coverage(ps_u, win_u, n=100, branches=False)
+k_br = RG.kinematic_coverage(ps_u, win_u, n=100)
+ok('EXO-672 3: the 330 deg stops alone hold UR5e at %.2f by the same joints, %.2f with the '
+   'other branches (the scorer\'s stop-only column: 0.98)' % (k_same, k_br),
+   k_same < 0.75 and k_br >= 0.93)
+sp_w, jj_w, bc_w, o_w, ps_w = _pseudo('wx250s')
+spw2, wrec_ = s.place_windows(sp_w, jj_w, bc_w, o_w)
+ok('EXO-672 2: WidowX\'s three capped joints get windows placed where the stop-only bound is '
+   'highest (%.3f symmetric -> %.3f)' % (wrec_['stop_only_symmetric'],
+                                          wrec_['stop_only_placed']),
+   wrec_['stop_only_placed'] >= wrec_['stop_only_symmetric'] and len(wrec_['joints']) == 3)
+_t = math.pi
+try:
+    s.window_in_limits((math.radians(-120.0), math.radians(210.0)), -_t, _t, 'elbow_joint')
+    _raised = False
+except ValueError as e_:
+    _raised = 'on no turn' in str(e_)
+ok('EXO-672 2: gen-v3\'s UR5e elbow window -120 .. +210 deg against its +-180 limits is refused '
+   '(rule 3); a window a turn off a 720 deg joint is moved onto the turn inside its limits',
+   _raised and all(abs(a_ - b_) < 1e-12 for a_, b_ in zip(
+       s.window_in_limits((math.radians(200.0), math.radians(530.0)), -2 * _t, 2 * _t),
+       (math.radians(-160.0), math.radians(170.0)))))
+# the invariant on every capped focus arm: each placed window, and each stop's window, lies
+# inside the URDF limits (rule 3)
+outside_ = []
+for key_ in ('wx250s', 'vx300s', 'ur5e', 'franka_panda', 'kuka_iiwa14'):
+    spk, jjk, bck, ok_o, _ps = (sp_w, jj_w, bc_w, o_w, ps_w) if key_ == 'wx250s' \
+        else _pseudo(key_)
+    spk2, _rec = (spw2, wrec_) if key_ == 'wx250s' else s.place_windows(spk, jjk, bck, ok_o)
+    names_ = dict((j['label'], j['name']) for j in s.spec_joints(spk2))
+    sgn_ = dict((j['label'], 1) for j in s.spec_joints(spk2))
+    stops_ = s.joint_stops(spk2, jjk, s.spec_links(spk2), sgn_)
+    for lab_, st_ in stops_.items():
+        jd_ = jjk[names_[lab_]]
+        lo_w, hi_w = st_['window']
+        if not (jd_['lower'] - 1e-9 <= lo_w and hi_w <= jd_['upper'] + 1e-9):
+            outside_.append('%s %s %.1f..%.1f' % (key_, lab_, math.degrees(lo_w),
+                                                   math.degrees(hi_w)))
+ok('EXO-672 2: on WidowX, ViperX, UR5e, Panda and iiwa 14 every stop window lies inside its '
+   'joint\'s URDF limits (rule 3; the invariant gen-v3 broke on the UR5e elbow)', not outside_,
+   '; '.join(outside_[:3]))
+
+if not FAST:
+    # ---- EXO-672 1: Panda, the gen-v3 regression ----
+    sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', cp_), cp_)
+    v3 = s.plan_at(sp_p, {'A1': 1, 'A2': 1, 'A4': 1, 'A6': 1, 'A7': 1},
+                   {'A1': -38.0, 'A2': 0.0, 'A3': -3.1875, 'A4': 0.0, 'A5': -38.0, 'A6': 0.0,
+                    'A7': 91.0})
+    h3, t3 = RG.rest_contacts(v3)
+    ok('EXO-672 1: gen-v3\'s Panda answer keeps its end link (the tool box refuses nothing) '
+       'and its contacts at the reference pose are SEEN (%d device, tool meets %s)'
+       % (len(h3), t3[:2]), not v3['end_link']['refused'] and len(h3) > 0)
+    t0 = time.time()
+    c0 = time.process_time()
+    pp = s.plan_arm(sp_p, budget_s=PANDA_BUDGET, gate=False)
+    Ep = pp['end_link']
+    ok('EXO-672 1: Panda planned at %.0f units: complete, nothing touching at the reference '
+       'pose, the mount face free at q = 0, the end link planned with joint7\'s stop and the mount on panda_link8 (%.0f s '
+       'CPU; device coverage %.3f)' % (PANDA_BUDGET, time.process_time() - c0,
+                                        pp['coverage']['share_device']),
+       pp['status'] == 'complete' and not pp['home_contacts'] and not pp['face_blocked']
+       and Ep is not None
+       and not Ep['refused'] and Ep['stop'] is not None and Ep['mount_link'] == 'panda_link8'
+       and Ep['mount_ring'], '%s %s %s' % (pp['status'], pp['refused'], pp['home_contacts']))
 
 print()
 if fails:

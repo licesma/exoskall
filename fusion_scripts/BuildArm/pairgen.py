@@ -465,6 +465,7 @@ def screw_clash(num, pts_a, radius, height, base=0.0, plate_a=()):
     IS the stator insert screws' seat (their holes are cut through it in the true frame B), and
     a plate drawn square to a snapped axis stands up to 0.01 rad off that seat."""
     worst = (None, None, None)
+    s.add_work(s.WORK_SCREW * len(pts_a), 'screw', len(pts_a))
     axes = screw_axes(num)
     t, xb, yb, zb = num['t_ab'], num['x_b'], num['y_b'], num['z_b']
     rot_lo, rot_hi = g.ROTOR_PAD_T + base, g.ROTOR_PAD_T + height
@@ -1341,6 +1342,7 @@ def general_route(R_ab, t_ab, pad_r, width, thickness=None, web=None, stop_angle
                                                      spin_free=bool(spin_free)))
     hit = _MEMO.get(mk)
     if hit is None:
+        s.add_work(s.WORK_GENERAL_SOLVE, 'general_solve')     # EXO-672 (work units)
         hit = _solve(R_ab, t_ab, pad_r, sec, web, stop_kw, plate_check, attach,
                      fixed_spin=not spin_free)
         if len(_MEMO) >= MEMO_MAX:

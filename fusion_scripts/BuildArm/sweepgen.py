@@ -38,18 +38,41 @@ class BudgetExceeded(Exception):
 
 _DEADLINE = [None]        # WORK units (below), set by `plan_arm` for the length of one search
 # EXO-608: the budget is counted in WORK, not in clock time, so the same budget gives the same
-# plan on any machine and on a repeat: one unit is about one CPU second on the laptop this
-# was measured on (route sizings, coverage and gate poses are what costs). Stated weights:
+# plan on any machine and on a repeat. EXO-672: one unit is one CPU second of this laptop's
+# Python 3.9 (EXO-608's weights overcounted 0.45 to 2.4 times, by arm): every costly operation
+# is COUNTED where it runs (`add_work(units, kind, count)`, totals in WORK_COUNTS) and weighed
+# by a least squares fit of CPU on the counts over 44 pieces of planning (windows, quick
+# answers, full solves, plan_at, coverage, repair, gate) on Panda, SO-101, UR5e and YAM
+# (/tmp/exo672/calib.py and fit.py): whole-arm totals within -17 to +6 percent.
 WORK = [0.0]
-WORK_SQUARE_ROUTE = 0.5     # one square-solver sizing (a memo miss)
-WORK_GENERAL_ROUTE = 3.0    # one general-solver sizing
-WORK_POSE = 0.015           # one whole-arm contact test (coverage, gate)
-WORK_GAP = 0.01             # one module-to-module body gap (the slide scans)
-# (measured on YAM, EXO-608: plan_at 8.1 s CPU, coverage on 200 configurations 2.9 s)
+WORK_SQUARE_ROUTE = 0.0134    # one square-solver sizing (a memo miss), beyond what it counts
+WORK_GENERAL_ROUTE = 0.584    # one general-solver sizing (a memo miss of sweep_route)
+WORK_GENERAL_SOLVE = 0.440    # one general-solver solve (a memo miss of pairgen)
+WORK_POSE = 0.0               # one whole-arm contact test, beyond its proxies:
+WORK_PROXY_MOVE = 2.82e-6     # per proxy moved,
+WORK_PROXY_PAIR = 2.42e-7     # per proxy pair walked,
+WORK_BOX = 1.16e-6            # per home box compared,
+WORK_GJK = 4.02e-5            # per GJK run (rangegate.contacts)
+WORK_GAP = 0.00496            # one module-to-module body gap (module_gap)
+WORK_IK_STEP = 6.66e-5        # one damped least squares step or pool pose (rangegate.ik_solve)
+WORK_IK_SCAN = 0.0117         # one nearest-seed scan of the inverse kinematics pool
+WORK_MBC = 1.06e-5            # per ribbon point measured against module B
+WORK_SAMPLE = 0.0             # per link surface sample made (`link_samples`)
+WORK_ACT = 0.0                # per sample measured against the actuator (`actuator_check`)
+WORK_RJC = 0.0                # per rotor join point measured (`rotor_join_clearance`)
+WORK_ROUTE_HIT = 0.0          # per route asked for (memo hit or miss)
+WORK_SPINS = 0.00852          # per link walked by `solve_spins`
+WORK_SCREW = 6.84e-6          # per point tested against the screw heads (`pairgen.screw_clash`)
+# (counted at weight 0: the fit puts their cost on the counts they move with)
 
 
-def add_work(units):
+WORK_COUNTS = {}   # EXO-672: how many of each counted operation (calibration, the search record)
+
+
+def add_work(units, kind=None, count=1):
     WORK[0] += units
+    if kind is not None:
+        WORK_COUNTS[kind] = WORK_COUNTS.get(kind, 0) + count
 
 
 def out_of_budget():
@@ -479,8 +502,11 @@ def _module_b_clearance(segs, num, half_w, half_t, step=0.5, collar=0.0, s_near=
     u, w, t_ab, z_s = num['u'], num['w'], num['t_ab'], num['z_s']
     lo, hi = g.STATOR_UNDERSIDE_Z, 0.0
     best, at = None, None
+    n_pts = 0
     for sg in segs:
-        for p in _sample(sg, step):
+        pts_ = _sample(sg, step)
+        n_pts += len(pts_)
+        for p in pts_:
             d, n = _seg_frame(sg, p)
             wd = g.cross(d, n)
             grow = (collar if (collar > 0.0 and s_near is not None
@@ -498,6 +524,7 @@ def _module_b_clearance(segs, num, half_w, half_t, step=0.5, collar=0.0, s_near=
                     perp = math.sqrt(max(0.0, g.dot(dv, dv) - along ** 2))
                     if best is None or perp < best:
                         best, at = perp, q
+    add_work(WORK_MBC * n_pts, 'mbc', n_pts)
     return best, at
 
 
@@ -517,7 +544,9 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
            stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
     hit = _ROUTE_MEMO.get(key)
     if hit is None:
-        add_work(WORK_SQUARE_ROUTE if is_square(R_ab, t_ab) else WORK_GENERAL_ROUTE)
+        sq_ = is_square(R_ab, t_ab)
+        add_work(WORK_SQUARE_ROUTE if sq_ else WORK_GENERAL_ROUTE,
+                 'route_square' if sq_ else 'route_general')
         try:
             hit = (_sweep_route(R_ab, t_ab, pad_r, width, thickness, web, stop_angle,
                                 stop_half, stop_h, stop_why, landings, plate_check, share),
@@ -543,6 +572,7 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
         if len(_ROUTE_MEMO) >= ROUTE_MEMO_MAX:
             _ROUTE_MEMO.clear()
         _ROUTE_MEMO[key] = hit
+    add_work(WORK_ROUTE_HIT, 'route_call')
     if hit[0] is None:
         raise ValueError(hit[1])
     return dict(hit[0])
@@ -1263,6 +1293,8 @@ def rotor_join_clearance(num, pad_r, trim=None, z_lo=None, n_theta=ROTOR_JOIN_N_
     z_lo = -g.STOP_H if z_lo is None else z_lo
     z_star = max(z_lo, min(max(g.PAD_T, g.ROTOR_PAD_T), num['axial']))
     best, at = None, None
+    add_work(WORK_RJC * n_theta * (1 if trim is None else 2), 'rjc',
+             n_theta * (1 if trim is None else 2))
 
     def take(s_v, w_v):
         d, along, perp = _module_b_solid_dist(num, s_v, w_v, z_star)
@@ -1536,6 +1568,7 @@ def link_samples(route, step=ACT_STEP, collar=None):
         k = g.TOP_JOURNAL_R / g.TOP_DISK_R
         for z in (g.TOP_JOINT_Z, g.TOP_SHOULDER_Z):
             out.append(('fused rotor top', [x * k, y * k, z]))
+    add_work(WORK_SAMPLE * len(out), 'sample', len(out))
     return out
 
 
@@ -1574,7 +1607,9 @@ def actuator_check(route, m=None, step=ACT_STEP):
     best, at, part, gap = None, None, None, None
     collar_gap, gap_part = None, None
     cable, cable_part = None, None
-    for name, pa in link_samples(route, step):
+    samples_ = link_samples(route, step)
+    add_work(WORK_ACT * len(samples_), 'act', len(samples_))
+    for name, pa in samples_:
         q = _to_b(num, pa)
         blend = (name == COLLAR_PART)
         d = g.actuator_box_dist(q, 0.0 if blend else m)
@@ -2048,6 +2083,7 @@ def module_gap(R_ab, t_ab, prof=None, pts=None):
     arm's 23.000 mm slide) to 1e-2 mm."""
     prof = g.MODULE_PROFILE if prof is None else prof
     pts = module_samples(prof) if pts is None else pts
+    add_work(WORK_GAP, 'gap')
     r0 = (R_ab[0][0], R_ab[1][0], R_ab[2][0])
     r1 = (R_ab[0][1], R_ab[1][1], R_ab[2][1])
     r2 = (R_ab[0][2], R_ab[1][2], R_ab[2][2])
@@ -2115,7 +2151,6 @@ def clearing_slide(R_ab, t_ab, which, sign, target, base_a=0.0, base_b=0.0, fits
     def gp(s):
         sa = base_a + (sign * s if which == 'a' else 0.0)
         sb = base_b + (sign * s if which == 'b' else 0.0)
-        add_work(WORK_GAP)
         return module_gap(R_ab, slid_offset(R_ab, t_ab, sa, sb))
 
     def ok(s):
@@ -2149,7 +2184,6 @@ def clearing_slide(R_ab, t_ab, which, sign, target, base_a=0.0, base_b=0.0, fits
 
 def module_pairs(frames, order, slides=None):
     """Every module pair in the chain with its body-to-body gap, nearest first."""
-    add_work(WORK_GAP * len(order) * (len(order) - 1) / 2.0)
     slides = {} if slides is None else slides
     out = []
     for i in range(len(order)):
@@ -2490,6 +2524,7 @@ def solve_spins(frames, links, stops=None, **kw):
     Returns (frames, table). `table[label]` carries the spin AND the check numbers, so a
     caller that reports can report the check without sizing the route again; `refused` is
     the ValueError `sweep_route` raised, or None."""
+    add_work(WORK_SPINS * len(links), 'spins', len(links))
     frames = dict(frames)
     table, routes = {}, {}
     for name, a, b, pad_r, width in links:
@@ -2710,8 +2745,11 @@ def joint_stops(spec, joints, links, signs):
         jd = by_label[a]
         jw = dict(joints[jd['name']], name=jd['name'])
         if a in windows:
-            # EXO-608: the module's travel placed where it costs least (`place_wedges`)
-            jw['lower'], jw['upper'] = windows[a]
+            # EXO-608: the module's travel placed where it costs least (`place_windows`).
+            # EXO-672 (rule 3, gen-v3 UR5e elbow at -120 .. +210 against +-180): the window
+            # must lie inside the URDF limits on some turn; it is kept on that turn
+            jw['lower'], jw['upper'] = window_in_limits(windows[a], jw['lower'], jw['upper'],
+                                                        jd['name'])
         lj = g.limited_joint(jw, signs[a], pad_r)
         out[a] = {'stop_angle': lj['stop_angle'], 'stop_half': lj['stop_half'],
                   'stop_h': lj['stop_h'], 'window': (lj['lower'], lj['upper']),
@@ -2725,6 +2763,26 @@ def joint_stops(spec, joints, links, signs):
                                   math.degrees(lj['arc']), lj['stop_angle'],
                                   '' if not lj['capped'] else ' - RANGE CAPPED, see LIMITS'))}
     return out
+
+
+WINDOW_TOL = 1e-9     # rad
+
+
+def window_in_limits(window, lower, upper, name='?'):
+    """EXO-672: a stop window (lo, hi) rad moved by whole turns so that it lies INSIDE the URDF
+    limits [lower, upper] (rule 3: the device never passes a limit the robot has), or a
+    ValueError when no turn of it does. A joint without limits takes any window."""
+    lo, hi = window
+    if lower is None or upper is None:
+        return lo, hi
+    turn = 2.0 * math.pi
+    k = math.ceil((lower - WINDOW_TOL - lo) / turn)
+    if hi + k * turn <= upper + WINDOW_TOL:
+        return lo + k * turn, hi + k * turn
+    raise ValueError('%s: the stop window %.3f .. %.3f deg lies inside the URDF limits %.3f .. '
+                     '%.3f deg on no turn (rule 3)' % (name, math.degrees(lo), math.degrees(hi),
+                                                       math.degrees(lower),
+                                                       math.degrees(upper)))
 
 
 def axis_signs_of(spec, combo, table):
@@ -3762,18 +3820,22 @@ def quick_answer(spec, joints, by_child, shift, table, combo):
 
 
 def plan_rank(plan, k=0):
-    """EXO-578: how `plan_arm` ranks complete plans, smallest wins: most links (and the end
-    link) planned, then the HIGHEST pose coverage (`rangegate.coverage` on its screening
-    configurations, to 0.001), then the shortest total centre line, then the least total
-    slide, then the lowest combination. Single-joint range lost is information only."""
+    """EXO-578: how `plan_arm` ranks plans, smallest wins: most links (and the end link)
+    planned; EXO-672: then the FEWEST device contacts at the reference pose (one makes rule 4
+    zero, so a plan with one never wins over a plan without), the HIGHEST device pose
+    coverage, the tool box free at the reference pose, the highest coverage with the tool
+    (`rangegate.quality` on the screening configurations, shares to 0.001); then the shortest
+    total centre line, the least total slide, the lowest combination. Single-joint range lost
+    is information only."""
     import rangegate
     ok = sum(1 for L in plan['links'] if L['route'] is not None)
     E = plan.get('end_link')
     ok += 1 if (E is not None and not E.get('refused')) else 0
     total = sum(path_length(L['route']) for L in plan['links'] if L['route'] is not None)
-    cov, _st = rangegate.coverage(plan, n=rangegate.COV_SCREEN)
-    return (-ok, -round(cov, 3), round(total, 6),
-            round(sum(abs(v) for v in plan['slides'].values()), 6), k)
+    qd = rangegate.quality(plan)
+    plan['quality_screen'] = rangegate.quality_record(qd)
+    return ((-ok,) + rangegate.quality_key(qd)
+            + (round(total, 6), round(sum(abs(v) for v in plan['slides'].values()), 6), k))
 
 
 SETBACKS = (20.0, 40.0, 60.0, 80.0, 100.0)   # EXO-608: mm further back the last module is tried
@@ -3800,6 +3862,90 @@ def setback(spec, combo, slides, plan):
         if rangegate.plan_complete(p2):
             return p2
     return None
+
+
+WEDGE_STEP_DEG = 10.0        # EXO-672: a joint of a full turn or more: where its 330 deg window
+                             # may start, every this many degrees round the turn
+WEDGE_SLACK_STEP_DEG = 5.0   # ... a joint between 330 and 360 deg: its window slides inside the
+                             # URDF range in steps of at most this
+WEDGE_ROUNDS = 2             # coordinate rounds over the capped joints
+WORK_KIN_COV = 2e-6          # work per configuration of one stop-only coverage evaluation
+
+
+def place_windows(spec, joints, by_child, shift):
+    """EXO-672 (EXO-608 item 6, redone): where a joint's URDF range is over the 330 deg the
+    module can stop (the cap itself is an owner decision, EXO-530, left as it is), its window
+    of travel is PLACED, before the search, where the STOP-ONLY bound of rule 4 is highest:
+    the share of the robot's flange poses (`rangegate.kinematic_coverage`, the coverage
+    configurations) that some configuration inside every window reaches, other inverse
+    kinematics branches included. All capped joints together, by coordinate rounds from the
+    symmetric windows (the URDF midpoint, kept on a tie); a window always lies inside the
+    URDF range (rule 3), a joint of a full turn or more anywhere round the turn. The device's
+    own collisions do not enter (they depend on the links, solved after). Returns (spec with
+    'stop_windows', record) or (spec, None) when no joint is capped."""
+    import rangegate
+    rows = _joint_rows(spec, joints, by_child, shift)
+    capped = [r for r in rows if r['lower'] is not None and r['label'] in spec['limited']
+              and r['upper'] - r['lower'] > g.MAX_LIMITED_RANGE + 1e-9]
+    if not capped:
+        return spec, None
+    tip = spec.get('mount_link') or spec.get('tip_link')
+    pseudo = {'joints': rows, 'shift': shift, 'end_link': None}
+    if tip:
+        _R, t_tip = link_world_frame(tip, joints, by_child)
+        pseudo['end_link'] = {'end_mount': {'t': [v * 1000.0 for v in t_tip]}}
+    span = g.MAX_LIMITED_RANGE
+    turn = 2.0 * math.pi
+    windows = dict((r['label'], rangegate._device_range(r)) for r in rows)
+    sym = dict(windows)
+
+    def starts(r):
+        lo, hi = r['lower'], r['upper']
+        s_mid = (lo + hi - span) / 2.0
+        free = hi - lo - span
+        out = []
+        if free >= turn - 1e-9:
+            m = int(round(360.0 / WEDGE_STEP_DEG))
+            for i in range(m):
+                s0 = s_mid + turn * i / m
+                s0 -= turn * math.floor((s0 - lo) / turn + 1e-12)
+                if s0 <= hi - span + 1e-9:
+                    out.append(s0)
+        else:
+            k = max(1, int(math.ceil(math.degrees(free) / WEDGE_SLACK_STEP_DEG)))
+            out = [lo + free * i / k for i in range(k + 1)]
+        return [s for s in out if abs(s - s_mid) > 1e-9]
+
+    def kin(w):
+        add_work(WORK_KIN_COV * rangegate.COV_SAMPLES)
+        return rangegate.kinematic_coverage(pseudo, w)
+    base = kin(windows)
+    best = base
+    for _round in range(WEDGE_ROUNDS):
+        moved = False
+        for r in capped:
+            lab = r['label']
+            for s0 in starts(r):
+                check_deadline()
+                if abs(s0 - windows[lab][0]) < 1e-9:
+                    continue
+                trial = dict(windows)
+                trial[lab] = (s0, s0 + span)
+                cv = kin(trial)
+                if cv > best + 1e-9:
+                    best, windows, moved = cv, trial, True
+        if not moved:
+            break
+    rec = {'stop_only_symmetric': base, 'stop_only_placed': best,
+           'samples': rangegate.COV_SAMPLES,
+           'joints': [{'joint': r['label'],
+                       'window_deg': [math.degrees(windows[r['label']][0]),
+                                      math.degrees(windows[r['label']][1])],
+                       'symmetric_deg': [math.degrees(sym[r['label']][0]),
+                                         math.degrees(sym[r['label']][1])]} for r in capped]}
+    if best <= base + 1e-9:
+        return spec, rec
+    return dict(spec, stop_windows=dict((r['label'], windows[r['label']]) for r in capped)), rec
 
 
 def place_wedges(spec, combo, plan, steps=12):
@@ -3888,7 +4034,13 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
                          'BuildArmGen.build_arm), not by plan_arm' % spec.get('key'))
     import rangegate
     rep = rep or (lambda line: None)
+    # EXO-672: every memo starts empty, so a plan depends on its spec and budget only, not on
+    # what the process planned before (a memo hit costs no work units)
+    _ROUTE_MEMO.clear()
+    _pairgen()._MEMO.clear()
+    rangegate._IK_CACHE.clear()
     c0, w0 = time.process_time(), WORK[0]
+    counts0 = dict(WORK_COUNTS)
     deadline = None if budget_s is None else w0 + budget_s
     search_deadline = None if budget_s is None else w0 + budget_s * (1.0 - GATE_RESERVE)
     joints, by_child = g.parse_urdf(spec['urdf'])
@@ -3903,6 +4055,17 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     search = {'budget_s': budget_s, 'budget_unit': 'work (see sweepgen.WORK_*)',
               'combos_total': n, 'quick': [], 'full': [], 'improved': [],
               'stopped_by_budget': False, 'phase_cpu_s': {}, 'phase_work': {}}
+    # EXO-672: the capped joints' windows are placed first, on the stop-only bound (other
+    # inverse kinematics branches included), and every combination is solved with them
+    _DEADLINE[0] = search_deadline
+    try:
+        spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
+    except BudgetExceeded:
+        search['wedges'] = {'stopped': 'budget: the symmetric windows are kept'}
+    finally:
+        _DEADLINE[0] = None
+    search['phase_work']['windows'] = WORK[0] - w0
+    search['phase_cpu_s']['windows'] = time.process_time() - c0
     best = [None]          # (key, plan, rows, k, source)
 
     def combo_of(k):
@@ -3956,11 +4119,12 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
         return True
     # 1. the first combination in full - never nothing
     done = set()
+    w0f, c0f = WORK[0], time.process_time()
     if not full_and_improve(0, None, search_deadline):
         search['stopped_by_budget'] = True
     done.add(0)
-    search['phase_work']['first_full'] = WORK[0] - w0
-    search['phase_cpu_s']['first_full'] = time.process_time() - c0
+    search['phase_work']['first_full'] = WORK[0] - w0f
+    search['phase_cpu_s']['first_full'] = time.process_time() - c0f
     c1 = time.process_time()
     # 2. quick answers for every combination
     quick = []
@@ -3992,20 +4156,6 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             done.add(k)
     search['phase_work']['full'] = WORK[0] - w2
     search['phase_cpu_s']['full'] = time.process_time() - c2
-    # EXO-608 (item 6): the best plan's capped joints get their window placed by coverage
-    key, plan, rows, k, source = best[0]
-    if any(j.get('lower') is not None and j['upper'] - j['lower'] > g.MAX_LIMITED_RANGE + 1e-9
-           for j in plan['joints']) and not search['stopped_by_budget']:
-        _DEADLINE[0] = search_deadline
-        try:
-            spec_w, wrec = place_wedges(spec, plan['combo'], plan)
-            p2 = plan_at(spec_w, plan['combo'], plan['slides'])
-            search['wedges'] = wrec
-            consider(p2, rows, k, 'wedges')
-        except BudgetExceeded:
-            search['stopped_by_budget'] = True
-        finally:
-            _DEADLINE[0] = None
     search['finished'] = len(done) == n and not search['stopped_by_budget']
     key, plan, rows, k, source = best[0]
     search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
@@ -4014,12 +4164,18 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     w3, c3 = WORK[0], time.process_time()
     _DEADLINE[0] = deadline
     try:
+        home, tool = rangegate.rest_contacts(plan)
+        plan['home_contacts'], plan['tool_contacts'] = home, tool
+        plan['face_blocked'] = rangegate.face_blocked(plan)
         cov, st = rangegate.coverage(plan)
         plan['coverage'] = {'share': cov, 'stats': st,
-                            'what': 'robot configurations inside the URDF limits the device '
-                                    'takes - joints matched modulo a turn inside its stops - '
-                                    'with nothing touching but the stops '
-                                    '(rangegate.coverage); 0 for an incomplete plan'}
+                            'share_device': st.get('share_device', 0.0),
+                            'what': 'robot configurations inside the URDF limits whose flange '
+                                    'pose the device takes - the same joints modulo a turn, '
+                                    'else another inverse kinematics branch, inside its stops '
+                                    '- with nothing touching but the stops (rangegate.coverage);'
+                                    ' share with the tool box on the mount, share_device '
+                                    'without it; 0 for an incomplete plan'}
         if gate:
             plan['range'] = rangegate.range_gate(plan)
     finally:
@@ -4028,6 +4184,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     search['phase_cpu_s']['gate'] = time.process_time() - c3
     search['cpu_s'] = time.process_time() - c0
     search['work'] = WORK[0] - w0
+    search['work_counts'] = dict((k, v - counts0.get(k, 0)) for k, v in WORK_COUNTS.items()
+                                 if v != counts0.get(k, 0))
     plan['search'] = search
     plan['status'], plan['refused'], plan['joints_without_stop'] = plan_status(plan)
     return plan
@@ -4197,12 +4355,19 @@ def plan_data(plan):
                                 'carrier': E['name']}
     rg = plan.get('range')
     out['range'] = None if rg is None else _jf(rg)
-    out['interference'] = None if rg is None else _jf(rg.get('home'))
+    # EXO-672: the device's own contacts only; the tool box's are `tool_contacts`
+    out['interference'] = None if rg is None else _jf(
+        [p for p in rg.get('home') or [] if not any(x.endswith('.tool') for x in p)])
+    out['tool_contacts'] = _jf(plan.get('tool_contacts'))
+    out['face_blocked'] = _jf(plan.get('face_blocked'))
     out['reference_pose_deg'] = None if rg is None else _jf(rg.get('reference_deg'))
     cov = plan.get('coverage')
     out['coverage'] = None if cov is None else {
         'share': cov['share'], 'samples': cov['stats']['samples'],
-        'touching': _jf(cov['stats']['touching']), 'what': cov['what']}
+        'touching': _jf(cov['stats']['touching']), 'what': cov['what'],
+        'share_device': cov['stats'].get('share_device'),
+        'branch': cov['stats'].get('branch'),
+        'outside_stops': cov['stats'].get('outside_stops')}
     out['search'] = _jf(plan.get('search'))
     # EXO-608: the top-level verdict of the plan itself
     st, refused, nostop = plan_status(plan)
@@ -4249,14 +4414,10 @@ def plan_at(spec, combo, slides, gate=False):
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
-    E = plan['end_link']
-    if E is not None and not E.get('refused') and E.get('tool'):
-        import rangegate
-        hits = rangegate.tool_contacts_at_rest(plan)
-        if hits:
-            E['refused'] = ('the tool side is not free: the %s x %s x %s mm tool on the mount meets '
-                            '%s at the reference pose' % (tuple(E['tool']['size']) +
-                                                         (', '.join(sorted(set(hits))[:3]),)))
+    # EXO-672: the tool box no longer refuses the end link (EXO-608 did, and on Panda that
+    # refused every placement: no plan was complete, coverage was 0 for all and the search
+    # lost its signal). What it meets at the reference pose is ranked (`plan_rank`), repaired
+    # (`rangegate.coverage_repair`) and reported (`plan_arm`: plan['tool_contacts']).
     if gate:
         import rangegate
         plan['range'] = rangegate.range_gate(plan)
