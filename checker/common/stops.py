@@ -148,10 +148,15 @@ def stop_of(model, i):
 
 def stop_block_problem(sb):
     """None when the dumped stop block is a solid of positive volume (finite numbers, half
-    width over 0 and at most 180 deg, r_out > r_in >= 0, z[1] > z[0]), else what is wrong.
-    Measured from the record's numbers; nothing else is trusted."""
+    width over 0 and at most 180 deg, r_out > r_in >= 0, z[1] > z[0]) of plain sector shape,
+    else what is wrong. Measured from the record's numbers; nothing else is trusted. A
+    `shape` other than 'plain' (a strong stop's tapered flanks) is drawn by no number of the
+    dump: refused, never drawn as a sector (EXO-845 I)."""
     if not isinstance(sb, dict):
         return 'the stop block is not a record'
+    if sb.get('shape') not in (None, 'plain'):
+        return ('its shape %r: tapered flanks no number of the dump draws (only a plain sector '
+                'is measured)' % (sb.get('shape'),))
     vals = dict((k, _finite(sb.get(k))) for k in STOP_FIELDS)
     z = sb.get('z')
     if not isinstance(z, (list, tuple)) or len(z) != 2:

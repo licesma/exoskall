@@ -18,7 +18,8 @@ import unittest
 
 from checker.common.dump import CLAIM_FIELDS
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
-from checker.common.testing import arm_of, load_fixture, patched_dump, stored_arm, stored_dump
+from checker.common.testing import (arm_of, documented_joint_stops, load_fixture, patched_dump,
+                                    stored_arm, stored_dump)
 from checker.common.transforms import add, col, cross, frame_of, mm, mul, mv, rod, sub, unit
 from checker.rule1_builds import RULE, TITLE, check
 from checker.rule1_builds.check import (CONNECT_OVERLAP_MM, CONNECT_TOL_MM, DIMENSION_TOL_MM,
@@ -727,6 +728,7 @@ class SharedRequests(RuleOneTest):
         d['modules'][2]['joint_stop'] = {'centre_deg': 168.00225, 'arc_deg': 30.0,
                                          'lo_deg': 158.00225, 'hi_deg': 178.00225,
                                          'r_in': 21.05, 'r_out': 27.0, 'z': [-4.0, -0.4]}
+        documented_joint_stops(d)                   # the others carry theirs (EXO-845 W2)
         self.assertFailsWith(judge(d), INVALID, 'module 3 (A3) joint_stop', 'two blocks')
         d['modules'][2]['joint_stop']['arc_deg'] = 20.0
         self.assertPasses(judge(d))

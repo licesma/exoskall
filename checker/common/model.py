@@ -66,7 +66,7 @@ from .collision import Prim, Placed, gjk, prims_overlap
 from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
 from .kinematics import body_transforms
 from .module import (DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R,
-                     module_joint_stop)
+                     module_joint_stops)
 from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pieces,
                       sector_pieces)
 from .ribbon import bore_skip, ribbon_pieces
@@ -142,7 +142,7 @@ class Model(object):
         self.mod_names = module_names(self.mods)
         # each module's own joint stop (EXO-736; the documented block when the record has
         # none): (block or None, source, problem) per module, checker.common.module
-        js = [module_joint_stop(m) for m in self.mods]
+        js = module_joint_stops(self.mods)
         self.joint_stops = [b for b, _s, _p in js]
         self.joint_stop_sources = [s for _b, s, _p in js]
         self.joint_stop_problems = [p for _b, _s, p in js]

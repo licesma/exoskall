@@ -21,8 +21,8 @@ from checker.common.model import collides
 from checker.common.results import FAIL, NOT_CHECKED, PASS, RuleResult, VERDICTS
 from checker.common.robot_models import mesh_dir
 from checker.common.sampling import rng, uniform_vector
-from checker.common.testing import (arm_of, judged_against, load_fixture, patched_dump,
-                                    stored_arm, stored_dump, urdf_with_limits)
+from checker.common.testing import (arm_of, documented_joint_stops, judged_against, load_fixture,
+                                    patched_dump, stored_arm, stored_dump, urdf_with_limits)
 from checker.common.urdf import Urdf
 from checker.rule3_no_extra_reach import RULE, TITLE, check
 from checker.rule3_no_extra_reach import software
@@ -845,7 +845,7 @@ def own_joint_stop(d, i, a, b, sign, lower, carrier):
     sb = carrier['stop_block']
     sb['half_deg'] = b / 2.0
     sb['centre_deg'] = (m - sign * (lower - (a + b) / 2.0)) % 360.0
-    return d
+    return documented_joint_stops(d)            # once one module has a record, all must
 
 
 class PerJointStops(unittest.TestCase):
@@ -930,6 +930,20 @@ class PerJointStops(unittest.TestCase):
             software.draw = saved
         self.assertEqual((r.verdict, r.codes), (PASS, []))
         self.assertIn('ZeroDivisionError', r.information['3b']['why'])
+
+    def test_R3_53_one_module_without_its_record_is_no_stop(self):
+        # EXO-845 W2 (make_missing_record_dump.py): A1's stator block 3 deg wide holds the
+        # joint at -171 / +171 against the URDF's -170 / +170: FAIL; with that record deleted
+        # (six modules keep theirs) A1 was read as the documented 15 deg block, -165 / +165,
+        # and the arm was REPRODUCED
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        js = d['modules'][0]['joint_stop']
+        js.update(arc_deg=3.0, lo_deg=js['centre_deg'] - 1.5, hi_deg=js['centre_deg'] + 1.5)
+        self.assertEqual(failing(judge(arm_of(d, 'kuka_iiwa14'))), [('A1', OVERTRAVEL)])
+        del d['modules'][0]['joint_stop']
+        r = judge(arm_of(d, 'kuka_iiwa14'))
+        self.assertEqual(failing(r), [('A1', NOT_SOLID)])
+        self.assertIn('no joint_stop record while 6 other modules', reason(r, 'A1').text)
 
     def test_R3_51_a_joint_stop_in_the_bearing_seat_holds_nothing(self):
         # Codex EXO-877 item 3 (st_stops.py): A2's joint stop at r 19.5 to 21.04 stands in the

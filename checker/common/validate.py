@@ -25,7 +25,7 @@ sheared rotation, axis_sign 1.5 and "NaN" dimensions).
 """
 import math
 
-from .module import module_joint_stop
+from .module import module_joint_stops
 
 ROTATION_TOL = 1e-6          # largest entry of R R^T - I, and |det R - 1|, for a rotation (rule 1
                               # used the same 1e-6 for the plate frame, EXO-636)
@@ -128,7 +128,9 @@ def plan_problems(dump):
     module without one has the documented block), each planned link's frame_a and plate frame,
     the planned end link's frame_a."""
     out = []
-    for i, m in enumerate(dump.get('modules') or []):
+    mods = dump.get('modules') or []
+    stops = module_joint_stops(mods)
+    for i, m in enumerate(mods):
         name = '%d (%s)' % (i + 1, m.get('label') if isinstance(m, dict) else None)
         where = 'module ' + name
         p = frame_problem(m)
@@ -139,7 +141,7 @@ def plan_problems(dump):
         if p:
             out.append(Problem(where, p, MODULE, name, 'axis_sign'))
         if isinstance(m, dict):
-            _js, _source, p = module_joint_stop(m)
+            _js, _source, p = stops[i]
             if p:
                 out.append(Problem(where + ' joint_stop', p, MODULE, name, 'joint_stop'))
     for L in dump.get('links') or []:

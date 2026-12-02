@@ -21,8 +21,8 @@ from checker.common.collision import Prim
 from checker.common.geometry2d import seg_dist, seg2d_dist
 from checker.common.material import join_width_mm, one_connected_body
 from checker.common.proxies import Part
-from checker.common.testing import (arm_of, judged_against, stored_arm, stored_dump,
-                                    stored_dump_path)
+from checker.common.testing import (arm_of, documented_joint_stops, judged_against, stored_arm,
+                                    stored_dump, stored_dump_path)
 from checker.common.transforms import add, cross, mul, sub, unit, xf
 from checker.common.validate import (DUMP, END_LINK, INVALID, LINK, MISSING, MODULE,
                                      UNREADABLE, Problem)
@@ -119,6 +119,7 @@ class PlanProblemFields(unittest.TestCase):
         d['modules'][4]['joint_stop'] = {'centre_deg': 168.0, 'arc_deg': 30.0,
                                          'lo_deg': 158.0, 'hi_deg': 178.0, 'r_in': 21.05,
                                          'r_out': 27.0, 'z': [-4.0, -0.4]}
+        documented_joint_stops(d)                   # the others carry theirs (EXO-845 W2)
         return arm_of(d, 'yam')
 
     def test_fields(self):

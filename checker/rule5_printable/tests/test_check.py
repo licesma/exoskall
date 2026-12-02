@@ -20,7 +20,8 @@ from checker.common.geometry2d import point_in_poly, seg_dist
 from checker.common.proxies import OUTLINE_TOL_MM, Part
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
 from checker.common.ribbon import arc_info, seg_tangent
-from checker.common.testing import arm_of, load_fixture, patched_dump, stored_arm, stored_dump
+from checker.common.testing import (arm_of, documented_joint_stops, load_fixture, patched_dump,
+                                    stored_arm, stored_dump)
 from checker.common.transforms import add, col, cross, mm, mul, rod, sub, unit, xf
 from checker.rule5_printable import RULE, TITLE, check
 from checker.rule5_printable.check import (MEAS_TOL_MM, NOT_COVERED, OUTLINE_AGREE_TOL_MM,
@@ -827,13 +828,15 @@ class SharedCode(unittest.TestCase):
             self.assertAlmostEqual(r.numbers[k]['end_A7'], base.numbers[k]['end_A7'], places=9)
 
     def test_R5_48_the_modules_own_stop_blocks_as_drawn(self):
-        # EXO-736: a module's own strong stop (r 33) is a solid of the model and its stator
-        # volume is in the mass; the verdict is the same
+        # EXO-736: a module's own stop grown to r 33 is a solid of the model and its stator
+        # volume is in the mass; the verdict is the same (a `strong` shape's tapered flanks
+        # are refused, EXO-845: drawn as a plain sector here)
         d = stored_dump('franka_panda', 'gen-v2')
         d['modules'][1]['joint_stop'] = {'centre_deg': 168.00225, 'arc_deg': 15.0,
                                          'lo_deg': 160.50225, 'hi_deg': 175.50225,
                                          'r_in': 21.05, 'r_out': 33.0, 'z': [-4.0, -0.4],
-                                         'shape': 'strong'}
+                                         'shape': 'plain'}
+        documented_joint_stops(d)
         base = stored_result('franka_panda', 'gen-v2')
         r = dump_result(d, 'franka_panda')
         self.assertEqual((r.verdict, r.codes), (base.verdict, base.codes))

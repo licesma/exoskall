@@ -133,7 +133,14 @@ def module_joint_stop(m):
         ring between the bearing seat (DOC_SEAT_R) and the stator's radius. A block that
         floats, stands outside the stator or stands in the bearing bore holds nothing (EXO-880:
         a block at r 19.5 to 21.04 passed all five rules).
-    `shape` ('plain', 'strong', ...) is the planner's word: kept, never judged."""
+      * every angular number present agrees with the others (lo_deg and hi_deg against
+        centre_deg, arc_deg or both: EXO-845 W3, an arc_deg of 60 beside lo and hi 15 deg
+        apart was not flagged when centre_deg was absent);
+      * a plain block: a `shape` other than 'plain' (a strong stop's tapered flanks, EXO-736)
+        is drawn by no number of the dump, so it is refused, named, not drawn as a sector
+        (EXO-845 I; no stored or gen-v4 plan has one).
+    A module without a record has the documented block only when no module of the plan carries
+    one (`module_joint_stops`)."""
     rec = m.get('joint_stop') if isinstance(m, dict) else None
     if rec is None:
         return DOC_JOINT_STOP_BLOCK, DOCUMENTED, None
@@ -154,17 +161,19 @@ def module_joint_stop(m):
     else:
         lo, hi = v['centre_deg'] - v['arc_deg'] / 2.0, v['centre_deg'] + v['arc_deg'] / 2.0
     problems = []
-    if by_ends and by_arc:
-        off_c = abs(_wrap180((lo + hi) / 2.0 - v['centre_deg']))     # modulo a turn
-        off_a = abs((hi - lo) - v['arc_deg'])
-        if max(off_c, off_a) > JOINT_STOP_AGREE_DEG:
-            problems.append('centre_deg %.6g and arc_deg %.6g declare %.6g to %.6g deg, lo_deg '
-                            'and hi_deg %.6g to %.6g: two blocks' % (
-                                v['centre_deg'], v['arc_deg'],
-                                v['centre_deg'] - v['arc_deg'] / 2.0,
-                                v['centre_deg'] + v['arc_deg'] / 2.0, lo, hi))
-            lo = min(lo, v['centre_deg'] - v['arc_deg'] / 2.0)     # the widest reading
-            hi = max(hi, v['centre_deg'] + v['arc_deg'] / 2.0)
+    if by_ends and (v['centre_deg'] is not None or v['arc_deg'] is not None):
+        mid = (lo + hi) / 2.0                                         # what lo and hi say
+        c = mid if v['centre_deg'] is None else mid + _wrap180(v['centre_deg'] - mid)
+        a = hi - lo if v['arc_deg'] is None else v['arc_deg']        # (modulo a turn)
+        if max(abs(c - mid), abs(a - (hi - lo))) > JOINT_STOP_AGREE_DEG:
+            problems.append('%s declare %.6g to %.6g deg, lo_deg and hi_deg %.6g to %.6g: two '
+                            'blocks' % (' and '.join('%s %.6g' % (k, v[k]) for k in (
+                                'centre_deg', 'arc_deg') if v[k] is not None),
+                                        c - a / 2.0, c + a / 2.0, lo, hi))
+            lo, hi = min(lo, c - a / 2.0), max(hi, c + a / 2.0)    # the widest reading
+    if shape not in (None, 'plain'):
+        problems.append('its shape %r: tapered flanks no number of the dump draws (only a '
+                        'plain sector is measured)' % shape)
     drawable = 0.0 < hi - lo < 360.0
     if not drawable:
         problems.append('an arc of %.6g deg (need over 0 and under 360)' % (hi - lo))
@@ -190,6 +199,24 @@ def module_joint_stop(m):
             problems.append(bad)
     block = _block(lo, hi, r_in, r_out, z0, z1, shape, MODULE_RECORD) if drawable else None
     return block, MODULE_RECORD, '; '.join(problems) if problems else None
+
+
+def module_joint_stops(mods):
+    """[(block, source, problem)] of every module record (`module_joint_stop`), the plan read as
+    a whole: once any module carries its own `joint_stop`, every module must (EXO-845 W2:
+    deleting one record of the round 4 iiwa read that module as the documented 15 deg block
+    and turned a FAILED arm into REPRODUCED); one without is then no block, named."""
+    out = [module_joint_stop(m) for m in mods]
+    own = [i for i, m in enumerate(mods) if isinstance(m, dict) and
+           m.get('joint_stop') is not None]
+    if own:
+        for i, m in enumerate(mods):
+            if i not in own:
+                out[i] = (None, MODULE_RECORD, 'no joint_stop record while %d other modules of '
+                          'the plan carry their own: its stator block is not known (the '
+                          'documented 15 deg block is read only for a plan without records)'
+                          % len(own))
+    return out
 
 
 def _off_the_stator(lo, hi, r_in, r_out, z0, z1):

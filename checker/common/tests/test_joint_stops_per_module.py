@@ -32,11 +32,21 @@ def joint_stop(arc, r_out=27.0, r_in=21.05, z=(-4.0, -0.4), shape='plain', centr
             'shape': shape, 'frame': 'module (stator side), at q = 0'}
 
 
+def documented_records(d):
+    """Every module without its own joint_stop given the documented block as a record: once one
+    module carries a record, all must (EXO-845 W2)."""
+    for m in d['modules']:
+        if m.get('joint_stop') is None:
+            m['joint_stop'] = joint_stop(15.0)
+    return d
+
+
 def set_stops(d, i, a, b, sign, lower, **js):
     """Module i's own joint stop of arc a deg and its carrier's link stop of arc b deg, the link
     block placed so the lower contact is `lower` (closed form: c = m - s (lower - (a + b) / 2)).
-    The travel is then 360 - a - b."""
+    The travel is then 360 - a - b. The other modules carry the documented block as records."""
     d['modules'][i]['joint_stop'] = joint_stop(a, **js)
+    documented_records(d)
     sb = carrier(d, i)['stop_block']
     sb['half_deg'] = b / 2.0
     sb['centre_deg'] = (MID - sign * (lower - (a + b) / 2.0)) % 360.0
@@ -92,7 +102,7 @@ class AnyArc(unittest.TestCase):
         self.assertAlmostEqual(row['joint_stop']['arc_deg'], a, places=12)
         self.assertEqual(arm.plan_problems(), [])
         # read as the documented 15 deg block, the same link block stops the joint early
-        del d['modules'][0]['joint_stop']
+        d['modules'][0]['joint_stop'] = joint_stop(15.0)
         _arm, old = row_of(d, 0, 'franka_panda')
         early = (15.0 - a) / 2.0
         self.assertAlmostEqual(old['held_travel_deg'][0], lo + early, places=9)
@@ -144,15 +154,16 @@ class AnyArc(unittest.TestCase):
 
 
 class StrongStop(unittest.TestCase):
-    """A strong stop: both blocks grown to r 33 (the stator's block a lug out of the shell)."""
+    """A stop grown to r 33 (the stator's block a lug out of the shell), drawn as a plain sector
+    (a `strong` shape's tapered flanks are refused: AllOrNone)."""
 
     def strong(self):
         d = stored_dump('franka_panda', 'gen-v2')
         _arm, r0 = row_of(stored_dump('franka_panda', 'gen-v2'), 1, 'franka_panda')
         lo, hi = r0['urdf_lower_deg'], r0['urdf_upper_deg']
         a = (360.0 - (hi - lo)) / 2.0
-        set_stops(d, 1, a, a, r0['sign'], lo, r_out=33.0, shape='strong')
-        carrier(d, 1)['stop_block'].update(r_out=33.0, shape='strong')
+        set_stops(d, 1, a, a, r0['sign'], lo, r_out=33.0, shape='plain')
+        carrier(d, 1)['stop_block'].update(r_out=33.0, shape='plain')
         return d, lo, hi
 
     def test_engaged_and_held(self):
@@ -163,7 +174,7 @@ class StrongStop(unittest.TestCase):
         self.assertTrue(row['attached'])
         self.assertAlmostEqual(row['held_travel_deg'][0], lo, places=9)
         self.assertAlmostEqual(row['held_travel_deg'][1], hi, places=9)
-        self.assertEqual(row['joint_stop']['shape'], 'strong')
+        self.assertEqual(row['joint_stop']['shape'], 'plain')
         self.assertEqual(arm.plan_problems(), [])
 
     def test_the_lug_is_a_solid_of_the_model(self):
@@ -196,6 +207,9 @@ class Malformed(unittest.TestCase):
     def judged(self, js, i=2):
         d = stored_dump('franka_panda', 'gen-v2')
         d['modules'][i]['joint_stop'] = js
+        for k, m in enumerate(d['modules']):
+            if k != i:
+                m['joint_stop'] = joint_stop(15.0)
         arm = arm_of(d, 'franka_panda')
         probs = [p for p in arm.plan_problems() if p.record == MODULE and p.field == 'joint_stop']
         return arm, arm.stops()[i], probs
@@ -244,6 +258,7 @@ class Malformed(unittest.TestCase):
     def test_never_raises_and_a_free_joint_stays_free(self):
         d = stored_dump('franka_panda', 'gen-v2')
         d['links'][2]['stop_block'] = None                       # no link block on A3
+        documented_records(d)
         d['modules'][2]['joint_stop'] = {'centre_deg': 'x'}
         arm = arm_of(d, 'franka_panda')
         self.assertEqual(arm.stops()[2]['travel_state'], stops.FREE)
@@ -318,6 +333,57 @@ class TurnRound(unittest.TestCase):
         d['modules'][1]['joint_stop']['centre_deg'] += 180.0          # half a turn: two blocks
         probs = [p for p in arm_of(d, 'kuka_iiwa14').plan_problems() if p.field == 'joint_stop']
         self.assertIn('two blocks', probs[0].what)
+
+
+class AllOrNone(unittest.TestCase):
+    """EXO-845 (W2, W3, I): the records read as a whole and every number of a record checked."""
+
+    def test_one_record_missing_among_records(self):
+        # make_missing_record_dump.py: A1's stator block 3 deg (travel -171 to 171 against the
+        # URDF's -170 to 170, FAILED); its record deleted, A1 read as the documented 15 deg
+        # block, -165 to 165, and the arm REPRODUCED
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        js = d['modules'][0]['joint_stop']
+        js.update(arc_deg=3.0, lo_deg=js['centre_deg'] - 1.5, hi_deg=js['centre_deg'] + 1.5)
+        self.assertEqual(arm_of(d, 'kuka_iiwa14').stops()[0]['travel_state'], stops.HELD)
+        del d['modules'][0]['joint_stop']
+        arm = arm_of(d, 'kuka_iiwa14')
+        row = arm.stops()[0]
+        self.assertEqual(row['travel_state'], stops.NOT_SOLID)
+        self.assertIn('no joint_stop record while 6 other modules', row['stop_problem'])
+        self.assertIsNone(arm.model.joint_stops[0])
+        probs = [p for p in arm.plan_problems() if p.field == 'joint_stop']
+        self.assertEqual([p.where for p in probs], ['module 1 (A1) joint_stop'])
+        for m in d['modules']:                       # no record anywhere: the documented block
+            m.pop('joint_stop', None)
+        self.assertEqual(arm_of(d, 'kuka_iiwa14').stops()[0]['joint_stop_source'],
+                         MOD.DOCUMENTED)
+
+    def test_every_angular_number_agrees(self):
+        # W3 (probe partial_disagreement): no centre_deg, arc_deg 60 beside lo and hi 15 apart
+        for drop, field, value in (('centre_deg', 'arc_deg', 60.0),
+                                   ('arc_deg', 'centre_deg', MID + 20.0)):
+            d = stored_dump('kuka_iiwa14', 'round-4')
+            js = d['modules'][0]['joint_stop']
+            js.pop(drop)
+            js[field] = value
+            arm = arm_of(d, 'kuka_iiwa14')
+            probs = [p.what for p in arm.plan_problems() if p.field == 'joint_stop']
+            self.assertEqual(len(probs), 1, drop)
+            self.assertIn('two blocks', probs[0])
+            self.assertEqual(arm.stops()[0]['travel_state'], stops.NOT_SOLID)
+
+    def test_a_shape_the_dump_does_not_draw_is_refused(self):
+        # EXO-845 I: a strong stop's tapered flanks were drawn as plain sectors
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['shape'] = 'strong'
+        arm = arm_of(d, 'kuka_iiwa14')
+        self.assertIn("shape 'strong'", arm.stops()[1]['stop_problem'])
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['links'][1]['stop_block']['shape'] = 'strong'
+        row = arm_of(d, 'kuka_iiwa14').stops()[1]
+        self.assertEqual(row['travel_state'], stops.NOT_SOLID)
+        self.assertIn("shape 'strong'", row['stop_problem'])
 
 
 class RoundFour(unittest.TestCase):

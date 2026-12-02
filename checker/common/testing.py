@@ -71,6 +71,20 @@ def stored_arm(key, gen='gen-v0', **kw):
     return arm_of(stored_dump(key, gen), key, **kw)
 
 
+def documented_joint_stops(dump):
+    """Every module of the dump without its own `joint_stop` record given the documented 15 deg
+    block as one (checker.common.module.DOC_JOINT_STOP_BLOCK): a test that gives one module its
+    own record must give the others theirs, since once one module carries a record all must
+    (checker.common.module.module_joint_stops, EXO-845). Returns the dump."""
+    from .module import DOC_JOINT_STOP_BLOCK as B
+    for m in dump.get('modules') or []:
+        if isinstance(m, dict) and m.get('joint_stop') is None:
+            m['joint_stop'] = {'centre_deg': B['centre_deg'], 'arc_deg': B['arc_deg'],
+                               'lo_deg': B['lo_deg'], 'hi_deg': B['hi_deg'], 'r_in': B['r_in'],
+                               'r_out': B['r_out'], 'z': list(B['z']), 'shape': 'plain'}
+    return dump
+
+
 def urdf_with_limits(limits, base_urdf, name='t.urdf', directory=None):
     """A scratch copy of `base_urdf` with some joints' limits replaced, {joint: (lo, hi)} in
     rad; returns its path. Note: the copy's sha256 differs from the one the dump records, so

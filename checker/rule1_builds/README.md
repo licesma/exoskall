@@ -55,8 +55,9 @@ what it is (NOT_CHECKED_CODES); else PASS. A FAIL lists those not-checked reason
    final dump has it) (`R1 plan not returned`).
 5. `plan_records_valid`: every module frame, frame_a and plate frame a proper rotation, every
    axis sign +1 or -1, every module's own joint stop a block standing on its stator's
-   material, outside the bearing seat, its angles compared modulo a turn
-   (`checker.common.module.module_joint_stop`), every record readable
+   material, outside the bearing seat, its angles compared modulo a turn and all agreeing,
+   plain, and present on every module once one carries it
+   (`checker.common.module.module_joint_stops`), every record readable
    (`LoadedArm.plan_problems()`), except problems another step owns (`owned_elsewhere`, by
    the problem's fields: a missing top-level field, or a missing frame_a, label, joint name or
    link end, OWNED_FIELDS) (`R1 plan record invalid`).
