@@ -327,6 +327,25 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 23:53:39"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "arx_l5"
+   ],
+   "started": "2026-12-01 23:54:44"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "unitree_z1"
+   ],
+   "started": "2026-12-02 00:18:04"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-02 00:20:29"
   }
  ]
 }

@@ -44,6 +44,8 @@ Versions: gen-v3 checker-1: generator commit 9d0b5b1, judged by the checker at 2
 | ur3e | FAILED | - | pass pass pass FAIL pass | 0.886 [0.855, 0.911] (FAIL) (0.986) | - | 2 of 8 in full, 1843 s CPU, stopped by budget | no scorer-3 card |
 | xarm6 | REPRODUCED | - | pass pass pass pass pass | 0.976 [0.959, 0.986] (0.976) | - | 2 of 16 in full, 1696 s CPU, stopped by budget | no scorer-3 card |
 | kuka_iiwa7 | FAILED | - | pass FAIL pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 16 in full, 175 s CPU, stopped early on a passing plan | no scorer-3 card |
+| arx_l5 | REPRODUCED | - | pass pass pass pass pass | 0.958 [0.951, 0.963] (1.000) | - | 1 of 32 in full, 655 s CPU, stopped early on a passing plan | no scorer-3 card |
+| unitree_z1 | FAILED | - | FAIL FAIL FAIL pass pass | 1.000 [0.992, 1.000] (1.000) | - | 11 of 32 in full, 1806 s CPU, stopped by budget | no scorer-3 card |
 | yam | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 32 in full, 520 s CPU, stopped early on a passing plan | no scorer-3 card |
 
 ## Every FAIL and NOT CHECKED, by arm
@@ -63,4 +65,9 @@ Versions: gen-v3 checker-1: generator commit 9d0b5b1, judged by the checker at 2
   rule 4 FAIL, R4 covered share under 95 percent: covered share 0.886 (95 % interval 0.855 to 0.911) on 500 targets; at most 0.936 if every give-up were covered; pass mark 0.95
 - **kuka_iiwa7** (FAILED):
   rule 2 FAIL, R2c flange pattern not drilled: the mount face is blank: the robot's flange is DIN ISO 9409-1-A50 (KUKA LBR iiwa specification; media flange options use 50-7-M6), the gripper bolts on through 7 holes and locates on its pin
+- **unitree_z1** (FAILED):
+  rule 1 FAIL, R1 link refused: link_A56 refused: module B's axis passes 0.000 mm from the rotor pad axis, inside the 18.90 mm the pad must keep clear: a chord would take the whole pad
+  rule 1 FAIL, R1 link missing: no link between module 5 and module 6
+  rule 2 FAIL, R2b no zero reference: A5 (joint5): no stop on its rotor; link_A56, the part for its rotor, is not planned there
+  rule 3 FAIL, R3a no stop: the device passes a URDF limit: A5 (joint5): no stop, its stop carrier was refused: the device turns freely past the URDF limits -77.000 / +77.000 deg
 
