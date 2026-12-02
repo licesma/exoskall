@@ -19,6 +19,7 @@ from OCP.gp import gp_Pln, gp_Pnt, gp_Dir
 
 from build123d import Shape, Vector
 
+from . import constants as C
 from . import geom as G
 
 AXIS_TOL_DEG = 1e-6            # a module axis measured on the posed stator against the URDF
@@ -28,8 +29,7 @@ HOLE_R_TOL_MM = 1e-4
 HOLE_Z_TOL_MM = 1e-3
 SECTION_TOL_MM = 1e-3          # width and thickness of the ribbon section
 SECTION_TOL_DEG = 1e-3         # its orientation against the carried frame
-CLASH_MM3 = 1.0                # an overlap at least this big (beyond the method's band) is a CLASH
-REPORT_MM3 = 1e-3
+REPORT_MM3 = 1e-3              # a screw gauge meeting less material than this is clear
 
 
 # ---------------- validity ----------------
@@ -130,12 +130,31 @@ def coaxial_cylinders(shape, F, axis_tol_deg=0.01):
     return groups
 
 
-def match_holes(shape, F, want_xy, r_plan, z_plan, depth='exact'):
+GAUGE_CLEAR_MM = 0.05     # the screw gauge is this much smaller than the planned hole, ends inset as much
+
+
+def gauge_volume(mesh, F, x, y, r, z0, z1, frame=None):
+    """The part's material inside a gauge solid (a cylinder of r at (x, y) in frame F over z0..z1,
+    GAUGE_CLEAR_MM smaller in radius and at each end), by manifold3d on the part's mesh `mesh`
+    (expressed in `frame`, None: world). 0 for a clear bore."""
+    from . import meshes as MS
+    c = GAUGE_CLEAR_MM
+    if r - c <= 0 or z1 - z0 <= 2 * c:
+        return 0.0
+    g, st, _v = MS.manifold_of(G.place(G.cylinder(r - c, z0 + c, z1 - c, x, y), F), frame=frame)
+    if st != 'NoError':
+        raise ValueError('screw gauge mesh %s' % st)
+    return max(0.0, (mesh ^ g).volume())
+
+
+def match_holes(shape, F, want_xy, r_plan, z_plan, depth='exact', mesh=None, frame=None):
     """The plan's holes (x, y in F, radius r_plan, axial interval z_plan in F) against the
     solid's cylindrical faces parallel to F's z, ONE TO ONE: a found axis serves one hole.
     Radius and extent are measured. A hole is FOUND when an axis within HOLE_POS_TOL_MM carries
     a face of radius r_plan (HOLE_R_TOL_MM) with ONE run (no material across the bore) that
-    covers z_plan (HOLE_Z_TOL_MM). With
+    covers z_plan (HOLE_Z_TOL_MM), and a screw gauge over z_plan (`gauge_volume`, on the part's
+    manifold3d mesh `mesh` in `frame`; the shape is meshed here when none is given) meets no
+    material (EXO-876: an off-centre web, a web with a hole, a constriction read clear). With
     depth 'exact' a found hole whose face runs PAST z_plan is listed in `blocked`: other
     material of the same part reaches into the cut there (e.g. a plate over a counterbore, so
     the screw cannot go in): a finding about the plan, not a fault of the builder."""
@@ -160,6 +179,16 @@ def match_holes(shape, F, want_xy, r_plan, z_plan, depth='exact'):
                    'z_mm': zr, 'runs_mm': g['runs'], 'r_ok': abs(g['r'] - r_plan) <= HOLE_R_TOL_MM, 'covers': covers,
                    'longer': covers and not exact}
     holes = [rows.get(i) for i in range(len(want_xy))]
+    if mesh is None and any(h and h['r_ok'] and h['covers'] for h in holes):
+        from . import meshes as MS
+        mesh, st, _v = MS.manifold_of(shape, frame=frame)
+        if st != 'NoError':
+            raise ValueError('the part\'s mesh for the screw gauge: %s' % st)
+    for i, h in enumerate(holes):
+        if h and h['r_ok'] and h['covers']:
+            z0, z1, tol = (z_plan[i] if per_hole else (z_plan[0], z_plan[1], HOLE_Z_TOL_MM))
+            h['gauge_mm3'] = gauge_volume(mesh, F, want_xy[i][0], want_xy[i][1], r_plan, z0 + tol, z1 - tol, frame)
+            h['covers'] = h['gauge_mm3'] < REPORT_MM3
     ok = [h for h in holes if h and h['r_ok'] and h['covers']]
     extra = [g for j, g in enumerate(groups) if j not in used_g and abs(g['r'] - r_plan) <= HOLE_R_TOL_MM]
     return {'n_plan': len(want_xy), 'r_plan_mm': r_plan, 'z_plan_mm': [list(z) for z in z_plan] if per_hole else list(z_plan),
@@ -169,6 +198,10 @@ def match_holes(shape, F, want_xy, r_plan, z_plan, depth='exact'):
             'r_measured_mm': sorted(set(round(h['r_mm'], 9) for h in holes if h)),
             'z_measured_mm': [h['z_mm'] if h else None for h in holes],
             'runs_measured_mm': [h['runs_mm'] if h else None for h in holes],
+            'gauge_mm3': [h.get('gauge_mm3') if h else None for h in holes],
+            'gauge_rule': 'a cylinder %g mm smaller in radius than the hole over its planned depth, inset %g mm at '
+                          'each end: the part\'s material inside it (manifold3d), 0 for a clear bore'
+                          % (GAUGE_CLEAR_MM, GAUGE_CLEAR_MM),
             'not_found': [i for i, h in enumerate(holes) if not (h and h['r_ok'] and h['covers'])],
             'blocked': ([i for i, h in enumerate(holes) if h and h['r_ok'] and h['longer']]
                         if depth == 'exact' else []),
@@ -231,36 +264,19 @@ def module_axes(d, parts, robot, q_deg, M):
 
 # ---------------- the ribbon section ----------------
 
-def _hull_min_rect(P):
-    """Minimum-area rectangle around 2D points (rotating calipers over the convex hull):
-    (long side, short side, angle of the long side from +x in deg, -90 .. 90, centre)."""
-    from scipy.spatial import ConvexHull
-    P = np.asarray(P, float)
-    try:
-        H = P[ConvexHull(P).vertices]
-    except Exception:
+def _min_rect(P):
+    """Minimum-area rectangle around 2D points (shapely's minimum_rotated_rectangle): (long side,
+    short side, angle of the long side from +x in deg, -90 .. 90, centre); None when degenerate."""
+    import shapely
+    r = shapely.minimum_rotated_rectangle(shapely.MultiPoint([tuple(x) for x in P]))
+    if r.geom_type != 'Polygon':
         return None
-    best = None
-    for i in range(len(H)):
-        e = H[(i + 1) % len(H)] - H[i]
-        n = np.linalg.norm(e)
-        if n < 1e-12:
-            continue
-        u = e / n
-        v = np.array([-u[1], u[0]])
-        a, b = H @ u, H @ v
-        area = (a.max() - a.min()) * (b.max() - b.min())
-        if best is None or area < best[0]:
-            best = (area, u, v, a.min(), a.max(), b.min(), b.max())
-    if best is None:
-        return None
-    _area, u, v, a0, a1, b0, b1 = best
-    la, lb = a1 - a0, b1 - b0
-    c = u * 0.5 * (a0 + a1) + v * 0.5 * (b0 + b1)
-    long_dir = u if la >= lb else v
-    ang = math.degrees(math.atan2(long_dir[1], long_dir[0]))
-    ang = (ang + 90.0) % 180.0 - 90.0
-    return max(la, lb), min(la, lb), ang, c
+    c = np.asarray(r.exterior.coords)[:4]
+    e1, e2 = c[1] - c[0], c[2] - c[1]
+    la, lb = float(np.linalg.norm(e1)), float(np.linalg.norm(e2))
+    u = e1 if la >= lb else e2
+    ang = (math.degrees(math.atan2(u[1], u[0])) + 90.0) % 180.0 - 90.0
+    return max(la, lb), min(la, lb), ang, c.mean(axis=0)
 
 
 def _inside(segs, x=0.0, y=0.0):
@@ -318,7 +334,7 @@ def section_at(shape, p, d, wd, n, reach, W=None, T=None):
                 lines.append((poly[0], poly[-1]))
         if len(pts) < 3 or not _inside(segs):
             continue
-        r = _hull_min_rect(pts)
+        r = _min_rect(pts)
         if r is None:
             continue
         long_, short, ang, c = r
@@ -351,16 +367,78 @@ def section_at(shape, p, d, wd, n, reach, W=None, T=None):
     return None
 
 
+# The plan's centre line and section frame, transported HERE from the plan's own points (numpy and
+# scipy Rotation), not with the builder's frame rule (geom.carried_normals, geom.arc_geom): a fault
+# shared by the builder and the check would read 0 (EXO-876; Codex: a 1 deg error in both read 0).
+
+def _arc3(seg):
+    """(centre, radius, unit axis k, sweep theta rad) of the arc through the plan's p0, pm, p1."""
+    p0, pm, p1 = (np.asarray(seg[k], float) for k in ('p0', 'pm', 'p1'))
+    k = np.cross(pm - p0, p1 - pm)
+    k /= np.linalg.norm(k)
+    u, v = p0 - pm, p1 - pm
+    theta = 2.0 * math.pi - 2.0 * math.atan2(np.linalg.norm(np.cross(u, v)), u @ v)
+    ch = p1 - p0
+    r = np.linalg.norm(ch) / (2.0 * math.sin(0.5 * theta))
+    c = 0.5 * (p0 + p1) + np.cross(k, ch / np.linalg.norm(ch)) * r * math.cos(0.5 * theta)
+    return c, r, k, theta
+
+
+def _turn(axis, ang, v):
+    from scipy.spatial.transform import Rotation
+    return Rotation.from_rotvec(np.multiply(ang, axis)).apply(v)
+
+
+def _roll(seg):
+    r = seg.get('roll_rad')
+    return (float(r[1]) - float(r[0])) if r else 0.0
+
+
+def plan_length(seg):
+    if seg['type'] == 'line':
+        return float(np.linalg.norm(np.subtract(seg['p1'], seg['p0'])))
+    _c, r, _k, theta = _arc3(seg)
+    return float(r * theta)
+
+
+def plan_frame(seg, f, n_start):
+    """(point, unit tangent, unit section normal) at fraction f of a segment whose transported
+    normal at its start is n_start: made square to a straight and turned about it by its roll, or
+    turned with the tangent about an arc's axis."""
+    n_start = np.asarray(n_start, float)
+    if seg['type'] == 'line':
+        p0, p1 = np.asarray(seg['p0'], float), np.asarray(seg['p1'], float)
+        t = (p1 - p0) / np.linalg.norm(p1 - p0)
+        n = n_start - t * (n_start @ t)
+        n = _turn(t, _roll(seg) * f, n / np.linalg.norm(n))
+        return p0 + f * (p1 - p0), t, n
+    c, _r, k, theta = _arc3(seg)
+    p0 = np.asarray(seg['p0'], float)
+    t0 = np.cross(k, p0 - c)
+    t0 /= np.linalg.norm(t0)
+    n0 = n_start - t0 * (n_start @ t0)
+    n0 /= np.linalg.norm(n0)
+    return c + _turn(k, theta * f, p0 - c), _turn(k, theta * f, t0), _turn(k, theta * f, n0)
+
+
+def plan_normals(cl):
+    """The section normal at the start of each segment: the first segment's n0 transported."""
+    out, n = [], np.asarray(cl[0]['n0'], float)
+    for seg in cl:
+        out.append(n)
+        if seg['type'] == 'arc' or plan_length(seg) > G.ZERO_SEG_MM:
+            n = plan_frame(seg, 1.0, n)[2]
+    return out
+
+
 def transport(seg, f_from, f_to, v):
-    """A world direction carried along a segment of the dump's centre line from fraction f_from
-    to f_to by the segment's OWN geometry: turned about an arc's axis by the arc angle between
-    them, or about a straight's tangent by its roll_rad between them. Uses the plan's centre
-    line only, never the builder's section frame."""
+    """A world direction carried along a segment from fraction f_from to f_to by the segment's
+    own geometry (an arc's turn, a straight's roll), as plan_frame turns the section."""
     if seg['type'] == 'arc':
-        _c, _r, k, _e1, _e2, theta = G.arc_geom(seg)
-        return G.rot_about(k, theta * (f_to - f_from), v)
-    t = G.v_unit(G.v_sub(seg['p1'], seg['p0']))
-    return G.rot_about(t, G.seg_roll(seg) * (f_to - f_from), v)
+        _c, _r, k, theta = _arc3(seg)
+        return _turn(k, theta * (f_to - f_from), v)
+    t = np.subtract(seg['p1'], seg['p0'])
+    return _turn(t / np.linalg.norm(t), _roll(seg) * (f_to - f_from), v)
 
 
 def _clear_of_ends(L, mod, FA, q, reach):
@@ -386,6 +464,7 @@ def _clear_of_ends(L, mod, FA, q, reach):
 
 
 EXTRA_STATIONS = (0.15, 0.3, 0.7, 0.85)
+EDGE_TURN_MAX_DEG = 30.0          # a junction side read from face edges alone is trusted below this turn
 
 
 def section_frames(d, part, L, end_mm=0.05):
@@ -405,12 +484,12 @@ def section_frames(d, part, L, end_mm=0.05):
     FA = part.meta['frame_a']
     W, T = L['section']['width'], L['section']['thickness']
     reach = 0.5 * math.hypot(W, T) + 0.01
-    carried = G.carried_normals(L['centre_line'])     # the plan's frame, not the one the builder kept
     cl = L['centre_line']
+    starts = plan_normals(cl)                        # transported here, not the builder's frame
 
     def station(i, nm, f):
-        seg, n0 = cl[i], carried[i][0]
-        q, dd, n = G.seg_point_frame(seg, f, n0)
+        seg = cl[i]
+        q, dd, n = (x.tolist() for x in plan_frame(seg, f, starts[i]))
         st = {'segment': i, 'type': seg['type'], 'at': nm, 'f': f}
         clear = _clear_of_ends(L, mod, FA, q, reach)
         wd = G.v_unit(G.v_cross(dd, n))
@@ -438,7 +517,7 @@ def section_frames(d, part, L, end_mm=0.05):
         return st
     stations, by_seg = [], []
     for i, seg in enumerate(cl):
-        length = G.seg_length(seg)
+        length = plan_length(seg)
         row = {}
         if length > G.ZERO_SEG_MM:
             e = min(end_mm, 0.25 * length) / length
@@ -448,7 +527,7 @@ def section_frames(d, part, L, end_mm=0.05):
         by_seg.append(row)
     if not any('width_err_mm' in x for x in stations):
         for i, seg in enumerate(cl):
-            if G.seg_length(seg) <= G.ZERO_SEG_MM:
+            if plan_length(seg) <= G.ZERO_SEG_MM:
                 continue
             for f in EXTRA_STATIONS:
                 st = station(i, 'extra', f)
@@ -466,14 +545,22 @@ def section_frames(d, part, L, end_mm=0.05):
         b = by_seg[j].get('start') if j < len(by_seg) else None
         if a is None or b is None:
             continue
-        if 'width_err_mm' in a and 'width_err_mm' in b:
+        sized = 'width_err_mm' in a and 'width_err_mm' in b
+        if 'dir' in a and 'dir' in b and not sized and max(abs(a['turn_from_carried_deg']),
+                                                          abs(b['turn_from_carried_deg'])) >= EDGE_TURN_MAX_DEG:
+            junctions.append({'after_segment': i, 'not_performed': 'a side shows only face edges turned %.3g deg from the '
+                                                                   'frame: past %g deg they cannot be told apart' % (
+                max(abs(a['turn_from_carried_deg']), abs(b['turn_from_carried_deg'])), EDGE_TURN_MAX_DEG)})
+        elif 'dir' in a and 'dir' in b:
             va = transport(cl[i], a['f'], 1.0, a['dir'])
             vb = transport(cl[j], b['f'], 0.0, b['dir'])
             junctions.append({'after_segment': i, 'step_deg': G.line_angle_deg(va, vb),
+                              'from': 'sized sections' if sized else
+                                      'the ribbon\'s own face edges on at least one side',
                               'rule': 'long side before and after, carried to the junction by the centre line'})
         else:
-            junctions.append({'after_segment': i, 'not_measured': 'a side is not the ribbon alone (it meets the '
-                                                                  'rotor end or the plate)'})
+            junctions.append({'after_segment': i, 'not_applicable': 'a side shows no free ribbon face (the section '
+                                                                    'there is inside the rotor end or the plate)'})
     meas = [x for x in stations if 'turn_from_carried_deg' in x]
     out = {'stations': stations, 'junctions': junctions, 'n_stations': len(stations), 'n_measured': len(meas),
            'errors': [x for x in stations if 'error' in x],
@@ -498,6 +585,107 @@ def section_frames(d, part, L, end_mm=0.05):
     out['junctions_measured'] = len(jm)
     if jm:
         out['junction_step_max_deg'] = max(jm)
+    return out
+
+
+PROBE_F = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
+PROBE_STEP_MM = 0.05
+PROBE_ACROSS_W = (-0.9, -0.5, 0.0, 0.5, 0.9)     # thickness lines, at these fractions of W/2 across
+PROBE_ACROSS_T = (-0.75, 0.0, 0.75)              # width lines, at these fractions of T/2 across
+
+
+def _run(shape, q, axis):
+    """(extent along +axis, extent along -axis) of the shape's material that holds q, on the line
+    through q (build123d: the solid intersected by the axis); None when q is not in material."""
+    from build123d import Axis
+    q, axis = np.asarray(q, float), np.asarray(axis, float)
+    hit = shape.intersect(Axis(tuple(q), tuple(axis)))
+    iv = sorted(sorted(float((np.array(tuple(e.position_at(k))) - q) @ axis) for k in (0.0, 1.0))
+                for e in (hit.edges() if hit else []))
+    runs = []
+    for a, b in iv:
+        if runs and a <= runs[-1][1] + 1e-7:
+            runs[-1][1] = max(runs[-1][1], b)
+        else:
+            runs.append([a, b])
+    for a, b in runs:
+        if a <= 1e-9 and b >= -1e-9:
+            return b, -a
+    return None
+
+
+def ribbon_probes(d, part, L):
+    """W x T where no plane section shows the ribbon alone (EXO-876). At 9 stations per segment,
+    on the lines through the centre line point along the section's width and thickness directions
+    (transported here, `plan_frame`): where the material holding that point ends on each side.
+    Thickness lines also at 0.5 and 0.9 of W/2 to each side, width lines at 0.75 of T/2 (a pad disc
+    covers the centre and leaves the ribbon's corners free). Per side and line: at the planned half size (SECTION_TOL_MM), with no planned end feature
+    just inside that face (else the face may be the feature's): a reading; shorter, where no
+    planned cut is there, or longer, where no planned end feature (pad, stop block, fused top,
+    journal, plate) is there: a FAULT reading; otherwise the side is covered (an end feature) or
+    cut (a planned hole) there, no reading. A side with no reading on the whole link is NOT
+    APPLICABLE: the ribbon has no free face there."""
+    from build123d import Vector
+    from . import parts as P
+    s, mod = part.shape, d['module']
+    FA, FB = part.meta['frame_a'], part.meta['frame_b']
+    W, T = L['section']['width'], L['section']['thickness']
+    pz = P.pad_z(mod, L['pad'])
+    pl = L['plate']
+    ends = P.rotor_adds(mod, FA, L['pad']['r'], L['pad'].get('outline'), L.get('stop_block'), pz) + [
+        G.place(G.outline_prism(pl['outline'], pl['z'][0], pl['z'][1]), (pl['R'], pl['origin']))]
+    cuts = P.rotor_cuts(mod, FA, pz) + P.stator_end_cuts(mod, FB)
+
+    def inside(solids, x):
+        return any(t.is_inside(Vector(*x)) for t in solids)
+    cl = L['centre_line']
+    starts = plan_normals(cl)
+    sides = dict((k, {'readings': 0, 'faults': [], 'covered': 0, 'cut': 0, 'worst_mm': 0.0})
+                 for k in ('W+', 'W-', 'T+', 'T-'))
+    stations = 0
+    for i, seg in enumerate(cl):
+        if plan_length(seg) <= G.ZERO_SEG_MM:
+            continue
+        for f in PROBE_F:
+            q0, t, n = plan_frame(seg, f, starts[i])
+            wd = np.cross(t, n)
+            wd /= np.linalg.norm(wd)
+            lines = [('T', n, 0.5 * T, q0 + a * 0.5 * W * wd) for a in PROBE_ACROSS_W] + \
+                    [('W', wd, 0.5 * W, q0 + a * 0.5 * T * n) for a in PROBE_ACROSS_T]
+            for key, axis, half, q in lines:
+                ext = _run(s, q, axis)
+                if ext is None:
+                    continue
+                stations += 1
+                for sign, e in ((1.0, ext[0]), (-1.0, ext[1])):
+                    row = sides['%s%s' % (key, '+' if sign > 0 else '-')]
+                    if abs(e - half) <= SECTION_TOL_MM and inside(ends, q + sign * (half - PROBE_STEP_MM) * axis):
+                        row['covered'] += 1                 # an end feature's face there, not the ribbon's
+                    elif abs(e - half) <= SECTION_TOL_MM:
+                        row['readings'] += 1
+                    elif e < half and inside(cuts, q + sign * (e + PROBE_STEP_MM) * axis):
+                        row['cut'] += 1
+                    elif e > half and inside(ends, q + sign * (half + min(PROBE_STEP_MM, 0.5 * (e - half))) * axis):
+                        row['covered'] += 1
+                    else:
+                        row['readings'] += 1
+                        row['faults'].append({'segment': i, 'f': f, 'at_mm': (q - q0).tolist(), 'half_mm': e,
+                                              'plan_half_mm': half})
+                        row['worst_mm'] = max(row['worst_mm'], abs(e - half))
+    out = {'lines': stations, 'sides': sides,
+           'rule': 'on lines along the thickness (at %s of W/2 across) and width (at %s of T/2 across) directions '
+                   'through the centre line at %s of each segment: where the material holding the point ends on each '
+                   'side, against T/2 and W/2 (%g mm); past it inside a planned end feature, short of it at a planned '
+                   'cut, or at it with an end feature under the face: no reading'
+                   % (PROBE_ACROSS_W, PROBE_ACROSS_T, ', '.join('%g' % f for f in PROBE_F), SECTION_TOL_MM)}
+    for key in ('W', 'T'):
+        rs = [sides[key + '+'], sides[key + '-']]
+        if any(r['faults'] for r in rs):
+            out[key] = 'FAIL'
+        elif any(r['readings'] for r in rs):
+            out[key] = 'MEASURED on %s' % ' and '.join(k for k, r in zip((key + '+', key + '-'), rs) if r['readings'])
+        else:
+            out[key] = 'NOT APPLICABLE'
     return out
 
 
@@ -536,6 +724,15 @@ def insert_intervals(L, FB, ins):
     return out
 
 
+def _mesh(shape):
+    """The part's manifold3d mesh in world (the screw gauges are measured on it)."""
+    from . import meshes as MS
+    m, st, _v = MS.manifold_of(shape)
+    if st != 'NoError':
+        raise ValueError('the part\'s mesh for the screw gauges: %s' % st)
+    return m
+
+
 def link_measures(d, part, L, M=None):
     """On the link solid at q = 0 (the frames it was planned in)."""
     s = part.shape
@@ -548,16 +745,18 @@ def link_measures(d, part, L, M=None):
     jr = end_radius(s, FA, (ft['journal_z'][0], ft['disk_z'][0]))
     out['journal_r_mm'] = jr[0] if jr else None
     out['journal_r_plan_mm'] = ft['journal_r']
-    pr = end_radius(s, FA, (pz[0], pz[1]))
+    st = L.get('stop_block')        # the stop block's own rim (r_out may exceed the pad's) is not the pad
+    pr = end_radius(s, FA, (max(pz[0], st['z'][1] + C.JOIN_OVERLAP) if st else pz[0], pz[1]))
     out['pad_r_mm'] = pr[0] if pr else None
     out['pad_r_plan_mm'] = L['pad']['r']
     rh = mod['rotor_holes']
     want = ring(rh['radius'], rh['angles_deg'])
-    out['rotor_holes'] = match_holes(s, FA, want, rh['hole_r'], (ft['journal_z'][0], rh['seat_z']))
-    out['counterbores'] = match_holes(s, FA, want, rh['cbore_r'], (rh['seat_z'], pz[1]))
+    mesh = _mesh(s)
+    out['rotor_holes'] = match_holes(s, FA, want, rh['hole_r'], (ft['journal_z'][0], rh['seat_z']), mesh=mesh)
+    out['counterbores'] = match_holes(s, FA, want, rh['cbore_r'], (rh['seat_z'], pz[1]), mesh=mesh)
     ins = mod['inserts']
     out['insert_holes'] = match_holes(s, FB, ring(ins['radius'], ins['angles_deg']), ins['hole_r'],
-                                      insert_intervals(L, FB, ins))
+                                      insert_intervals(L, FB, ins), mesh=mesh)
     # the plate's faces in the dump's plate frame (where the builder put it), and in module B's
     # frame (information: the dump's plate frame is not exactly module B's, by up to microns)
     pl = L['plate']
@@ -575,6 +774,8 @@ def link_measures(d, part, L, M=None):
     zP = [pl['R'][0][2], pl['R'][1][2], pl['R'][2][2]]
     out['dump_plate_tilt_from_module_b_deg'] = G.line_angle_deg(zP, [FB[0][0][2], FB[0][1][2], FB[0][2][2]])
     out['section'] = section_frames(d, part, L)
+    if not out['section'].get('sized_stations'):
+        out['section']['probes'] = ribbon_probes(d, part, L)
     return out
 
 
@@ -585,21 +786,25 @@ def end_link_measures(d, part, E):
     mo = E['mount']
     z0, z1 = mo['z']
     holes = mo.get('holes') or []
+    mesh = _mesh(s)
     if holes:
         rr = holes[0]['r']
-        out['flange_holes'] = match_holes(s, FA, [(h['x'], h['y']) for h in holes], rr, (z0, z1), depth='through')
+        out['flange_holes'] = match_holes(s, FA, [(h['x'], h['y']) for h in holes], rr, (z0, z1), depth='through',
+                                          mesh=mesh)
         out['flange_holes']['pattern'] = (mo.get('pattern') or {}).get('text')
         found = [g for g in coaxial_cylinders(s, FA) if abs(g['r'] - rr) <= HOLE_R_TOL_MM]
         if found:
             out['flange_holes']['pcd_measured_mm'] = 2.0 * sum(math.hypot(g['x'], g['y']) for g in found) / len(found)
     pin = mo.get('pin')
     if pin:
-        out['pin'] = match_holes(s, FA, [(pin['x'], pin['y'])], pin['r'], (z0, z1), depth='through')
+        out['pin'] = match_holes(s, FA, [(pin['x'], pin['y'])], pin['r'], (z0, z1), depth='through', mesh=mesh)
     rh = d['module']['rotor_holes']
     ft = d['module']['fused_top']
     pz = part.meta.get('pad_z') or [0.0, max(d['module']['pad_t'], d['module']['rotor_pad_t'])]
     out['rotor_holes'] = match_holes(s, FA, ring(rh['radius'], rh['angles_deg']), rh['hole_r'],
-                                     (ft['journal_z'][0], rh['seat_z']))
+                                     (ft['journal_z'][0], rh['seat_z']), mesh=mesh)
+    out['counterbores'] = match_holes(s, FA, ring(rh['radius'], rh['angles_deg']), rh['cbore_r'],
+                                      (rh['seat_z'], pz[1]), mesh=mesh)
     zA = [FA[0][0][2], FA[0][1][2], FA[0][2][2]]
     tops = [G.v_dot(G.v_sub(o, FA[1]), zA) for nrm, o, area, c in planes(s)
             if G.line_angle_deg(nrm, zA) < 1e-3 and area > 50.0]
@@ -610,43 +815,95 @@ def end_link_measures(d, part, E):
 
 # ---------------- stops ----------------
 
-def stop_brackets(d, parts, device, ref_deg, ms, step=0.25):
-    """For every joint whose rotor carries a link stop: the overlap of that link (or end link)
-    with the module's joint stop at each end of the planned window, `step` deg inside and
-    outside (others at the reference pose), posed by the device URDF (pinocchio) and measured
-    by manifold3d on the meshes. Inside should be 0, outside > 0. A pair whose mesh is
-    unusable gives a row with `not_measured`."""
+def joint_stop_measures(part, record):
+    """The built joint stop's arc and radii, measured on its B-rep (its two cylindrical faces about
+    the module axis: radii and angular extent in the module frame; its planar faces square to the
+    axis: z), against the module's own record (EXO-876, EXO-878: a 60 deg stop was drawn 15 deg)."""
+    F = part.meta['frame']
+    R = np.asarray(F[0], float)
+    radii, arcs, zs = [], [], []
+    for f in part.shape.faces():
+        ad = BRepAdaptor_Surface(f.wrapped)
+        if ad.GetType() == GeomAbs_Cylinder:
+            cy = ad.Cylinder()
+            x = cy.Position().XDirection()
+            x0 = R.T @ np.array([x.X(), x.Y(), x.Z()])
+            a0 = math.degrees(math.atan2(x0[1], x0[0]))
+            u0, u1 = math.degrees(ad.FirstUParameter()), math.degrees(ad.LastUParameter())
+            radii.append(cy.Radius())
+            arcs.append(((a0 + u0) % 360.0, u1 - u0))
+        elif ad.GetType() == GeomAbs_Plane:
+            c = f.center()
+            zs.append(float(R.T @ (np.array([c.X, c.Y, c.Z]) - np.asarray(F[1], float)) @ [0, 0, 1]))
+    lo = (record['lo_deg']) % 360.0
+    arc = record['hi_deg'] - record['lo_deg']
+    out = {'r_mm': sorted(round(r, 9) for r in radii), 'r_plan_mm': [record['r_in'], record['r_out']],
+           'arc_deg': [a[1] for a in arcs], 'arc_plan_deg': arc,
+           'start_deg': [a[0] for a in arcs], 'start_plan_deg': lo,
+           'z_mm': sorted(set(round(z, 9) for z in zs)), 'z_plan_mm': list(record['z'])}
+    out['ok'] = (len(radii) == 2 and all(abs(a - b) <= 1e-6 for a, b in zip(sorted(radii), out['r_plan_mm']))
+                 and all(abs(a[1] - arc) <= 1e-6 for a in arcs) and arcs
+                 and all(min(abs(a[0] - lo), 360.0 - abs(a[0] - lo)) <= 1e-6 for a in arcs)
+                 and all(any(abs(z - p) <= 1e-6 for z in zs) for p in record['z']))
+    return out
+
+
+def stop_brackets(d, parts, device, ref_deg, ms, windows, step=0.25):
+    """For every joint: whether it has a stop on the device (the link or end link its rotor carries
+    has a stop block), and where it does: the built joint stop against the module's own record
+    (`joint_stop_measures`), and the overlap of the carrier with the joint stop at each end of the
+    window `windows` gives (deg, from build.windows_deg), `step` deg inside and outside (others at
+    the reference pose), posed by the device URDF (pinocchio) and measured by manifold3d on the
+    meshes: inside 0, outside > 0, so first contact falls at the planned window ends. A joint
+    with no stop is NOT APPLICABLE (`not_applicable`); a stop not measurable (a module STEP has no
+    separate joint stop body, a mesh not usable) is `not_performed`."""
+    from . import parts as P
     out = []
-    windows = d.get('planner_stop_windows_deg') or {}
     for m in d['modules']:
         lab = m['label']
         carrier = [p for p in parts if p.kind in ('link', 'end_link') and p.meta.get('a') == lab
                    and p.meta.get('stop')]
         js = [p for p in parts if p.kind == 'joint_stop' and p.meta.get('joint') == lab]
-        if not carrier or not js:
+        lo, hi, bound, src = windows[lab]
+        row = {'joint': lab, 'window_deg': [lo, hi], 'window_is': bound, 'window_from': src}
+        if not carrier:
+            row['not_applicable'] = 'no stop on the device at %s: %s' % (lab, bound_why(d, lab))
+            out.append(row)
             continue
-        if lab in windows:
-            lo, hi = windows[lab]
-            src = 'planner_stop_windows_deg'
-        elif m.get('planner_limits_rad'):
-            lo, hi = (math.degrees(v) for v in m['planner_limits_rad'])
-            src = 'planner_limits_rad'
-        else:
+        row['carrier'] = carrier[0].name
+        if lo is None:
+            row['not_performed'] = 'no window is stated for this stop (%s)' % src
+            out.append(row)
             continue
-        row = {'joint': lab, 'carrier': carrier[0].name, 'window_deg': [lo, hi], 'window_from': src}
+        if not js:
+            row['not_performed'] = 'the module has no separate joint stop body (a module STEP)'
+            out.append(row)
+            continue
+        row['joint_stop'] = joint_stop_measures(js[0], P.joint_stop_of(d['module'], m))
         ia, ib = parts.index(carrier[0]), parts.index(js[0])
         if not (ms.usable[ia] and ms.usable[ib]):
-            row['not_measured'] = 'a mesh is not a closed manifold'
-            row['pass'] = None
+            row['not_performed'] = 'a mesh is not a closed manifold'
             out.append(row)
             continue
         for nm, q in (('lower_inside', lo + step), ('lower_outside', lo - step),
                       ('upper_inside', hi - step), ('upper_outside', hi + step)):
             qd = dict(ref_deg)
             qd[lab] = q
-            P = device.placements(qd)
-            row[nm + '_mm3'] = (ms.posed(ia, P[carrier[0].body]) ^ ms.posed(ib, P[js[0].body])).volume()
-        row['pass'] = (row['lower_inside_mm3'] < 1e-3 and row['upper_inside_mm3'] < 1e-3
-                       and row['lower_outside_mm3'] > 1e-3 and row['upper_outside_mm3'] > 1e-3)
+            Pl = device.placements(qd)
+            row[nm + '_mm3'] = (ms.posed(ia, Pl[carrier[0].body]) ^ ms.posed(ib, Pl[js[0].body])).volume()
+        row['pass'] = bool(row['joint_stop']['ok'] and row['lower_inside_mm3'] < 1e-3 and row['upper_inside_mm3'] < 1e-3
+                           and row['lower_outside_mm3'] > 1e-3 and row['upper_outside_mm3'] > 1e-3)
         out.append(row)
     return out
+
+
+def bound_why(d, lab):
+    """Why a joint has no stop on the device, from the dump."""
+    for L in (d.get('links') or []) + ([d['end_link']] if d.get('end_link') else []):
+        if L.get('a') == lab:
+            if L.get('status') != 'planned':
+                return '%s, which would carry its stop block, is refused by the planner' % L['name']
+            if not L.get('stop_block'):
+                return '%s carries no stop block (the planner plans none here)' % L['name']
+            return '%s was not built' % L['name']
+    return 'no link or end link leaves module %s (the dump plans none)' % lab

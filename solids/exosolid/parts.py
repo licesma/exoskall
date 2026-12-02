@@ -269,9 +269,12 @@ class StandInModule(object):
     def __init__(self, mod):
         self.mod = mod
 
-    def bodies(self):
+    def bodies(self, module=None):
+        """The stand-in bodies in the module frame. `module`: the dump's module record; its own
+        `joint_stop` (tools/plan_dump.py writes one per module since EXO-736) is drawn when it has
+        one, else the shared module block's (EXO-876)."""
         m = self.mod
-        js = m['joint_stop']
+        js = joint_stop_of(m, module)
         prof = [b for b in m['module_profile'] if abs(b[1]) < 1e-9]
         rz0, rz1, rr = prof[-1] if prof else (-0.4, 0.0, m['fused_top']['disk_r'])
         ab = m['actuator_box']
@@ -283,6 +286,13 @@ class StandInModule(object):
             ('actuator', 'actuator', 'stator', G.box(ab['x'][0], ab['x'][1], ab['y'][0], ab['y'][1],
                                                      ab['z'][0], ab['z'][1])),
         ]
+
+
+def joint_stop_of(mod, module=None):
+    """The joint stop of one module: the module record's own `joint_stop` when the dump carries it,
+    else the shared module block's (a dump without it means the documented 15 deg block)."""
+    js = (module or {}).get('joint_stop')
+    return js if isinstance(js, dict) else mod['joint_stop']
 
 
 class ModuleMapError(ValueError):
@@ -354,9 +364,9 @@ class StepModule(object):
             out.append((lab, [s for s in c.solids() if s.volume > 1e-6]))
         return out
 
-    def bodies(self):
+    def bodies(self, module=None):
         """One body per solid of each top-level child, named by the child, on the side the map
-        gives. Raises ModuleMapError when there is no map, a body is unassigned, a map name is
+        gives (the same STEP at every module: `module` is not read). Raises ModuleMapError when there is no map, a body is unassigned, a map name is
         not in the STEP, or the STEP holds no solid."""
         groups = self.groups()
         labels = [g[0] for g in groups]
@@ -390,7 +400,7 @@ def build_modules(d, source):
     labels = [m['label'] for m in D.modules(d)]
     for k, m in enumerate(D.modules(d)):
         F = D.frame_of(m)
-        for nm, kind, side, shp in source.bodies():
+        for nm, kind, side, shp in source.bodies(m):
             p = Part('%s %s' % (m['label'], nm), kind, G.place(shp, F), k if side == 'stator' else k + 1,
                      joint=m['label'], side=side)
             p.meta['frame'] = F

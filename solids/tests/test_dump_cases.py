@@ -30,10 +30,6 @@ class GenV2So101(unittest.TestCase):
 
     def test_checks_pass(self):
         for k, v in self.rep['checks'].items():
-            if k == 'ribbon_section' and v['state'] == 'NOT_PERFORMED':
-                self.assertIn('W x T NOT MEASURED', v['why'])
-                self.assertIn('NOT MEASURED', self.rep['result'] + ' ')
-                continue
             self.assertEqual(v['state'], 'PASS', (k, v))
 
     def test_witnesses_replayed(self):
@@ -84,7 +80,7 @@ class GenV3Yam(unittest.TestCase):
         self.assertEqual(s['link_holes_missing'], 0)
         a, b = s['section_segments_measured'].split(' of ')
         self.assertEqual(a, b)
-        self.assertEqual(s['section_size_NOT_MEASURED_on'], ['link_A12', 'link_A56'])
+        self.assertEqual([x.split(' ')[0] for x in s['section_size_by_line_probes_on']], ['link_A12', 'link_A56'])
         self.assertLess(s['section_turn_from_carried_max_deg'], 1e-6)
         self.assertEqual(self.rep['measured']['end_link']['rotor_holes']['missing'], 0)
         self.assertEqual(self.rep['dump_normals_off_carried'], {})

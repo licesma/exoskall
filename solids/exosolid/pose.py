@@ -14,6 +14,7 @@ or end link leaving it, module k+1's stator side.
 import math
 
 import numpy as np
+import pinocchio as pin
 
 MM_PER_M = 1000.0
 IDENT = (np.eye(3), np.zeros(3))
@@ -25,7 +26,6 @@ class Chain(object):
     its angle too."""
 
     def __init__(self, urdf_path):
-        import pinocchio as pin
         self.pin = pin
         self.path = urdf_path
         self.model = pin.buildModelFromUrdf(urdf_path)
@@ -93,20 +93,14 @@ class Chain(object):
         return float(self.model.effortLimit[j.idx_v]), float(self.model.velocityLimit[j.idx_v])
 
 
-def compose(A, B):
-    """A after B: p -> A(B(p)); (R, t) pairs."""
-    Ra, ta = np.asarray(A[0]), np.asarray(A[1])
-    Rb, tb = np.asarray(B[0]), np.asarray(B[1])
-    return Ra @ Rb, ta + Ra @ tb
+def se3(M):
+    """A rigid motion (R, t mm) as pinocchio's SE3 (composition, inverse, action are its own)."""
+    return pin.SE3(np.asarray(M[0], float), np.asarray(M[1], float))
 
 
-def inverse(A):
-    R, t = np.asarray(A[0]), np.asarray(A[1])
-    return R.T, -R.T @ t
-
-
-def apply(M, p):
-    return np.asarray(M[0]) @ np.asarray(p, float) + np.asarray(M[1])
+def rt(S):
+    """pinocchio SE3 back to the (R, t mm) pair the parts, meshes and pictures read."""
+    return np.array(S.rotation), np.array(S.translation)
 
 
 class Device(object):
@@ -138,7 +132,7 @@ class Device(object):
         """[M_0 .. M_n]: the rigid motion (world to world) of every body from q = 0 to the
         pose, = placement at q after the inverse of the placement at q = 0. The B-rep parts
         (built in world at q = 0) are moved by these."""
-        return [compose(P, inverse(R0)) for P, R0 in zip(self.placements(q_deg), self.rest)]
+        return [rt(se3(P) * se3(R0).inverse()) for P, R0 in zip(self.placements(q_deg), self.rest)]
 
 
 def out_of_range(robot, labels, names, q_deg):

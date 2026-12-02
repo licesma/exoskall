@@ -93,7 +93,7 @@ def summarize(rep):
             fk['max_mm'], fk['max_deg'], len(fk['poses']))
     holes, missing, not_meas, sec = [], 0, [], []
     turn, step, n_st, n_meas, n_j, n_jm, n_seg, n_segm = [], [], 0, 0, 0, 0, 0, 0
-    radii, unsized, n_links = [], [], 0
+    radii, unsized, n_links, n_jna = [], [], 0, 0
     for nm, m in sorted((meas.get('links') or {}).items()):
         if 'error' in m:
             not_meas.append('%s: %s' % (nm, m['error']))
@@ -116,8 +116,10 @@ def summarize(rep):
         n_segm += s.get('segments_measured', 0)
         n_j += len(s.get('junctions') or [])
         n_jm += s.get('junctions_measured', 0)
+        n_jna += len([j for j in s.get('junctions') or [] if 'not_applicable' in j])
         if not s.get('sized_stations'):
-            unsized.append(nm)
+            pr = s.get('probes') or {}
+            unsized.append('%s (line probes: W %s, T %s)' % (nm, pr.get('W'), pr.get('T')))
         if s.get('turn_from_carried_max_deg') is not None:
             turn.append(s['turn_from_carried_max_deg'])
         if s.get('width_err_max_mm') is not None:
@@ -132,10 +134,10 @@ def summarize(rep):
         out['section_segments_measured'] = '%d of %d' % (n_segm, n_seg)
         out['section_turn_from_carried_max_deg'] = max(turn) if turn else 'NOT MEASURED'
         out['section_size_err_max_mm'] = (max(max(abs(a or 0), abs(b or 0)) for a, b in sec) if sec else 'NOT MEASURED')
-        out['section_size_measured_on_links'] = '%d of %d' % (n_links - len(unsized), n_links)
+        out['section_size_by_sections_on_links'] = '%d of %d' % (n_links - len(unsized), n_links)
         if unsized:
-            out['section_size_NOT_MEASURED_on'] = unsized
-        out['junctions_measured'] = '%d of %d' % (n_jm, n_j)
+            out['section_size_by_line_probes_on'] = unsized
+        out['junctions_measured'] = '%d of %d (%d not applicable: a side shows no free ribbon face)' % (n_jm, n_j, n_jna)
         out['junction_step_max_deg'] = max(step) if step else 'NOT MEASURED'
     else:
         out['links_measured'] = 'NOT MEASURED'
@@ -159,15 +161,29 @@ def summarize(rep):
                     'not_checked': len(v.get('not_checked') or []),
                     'clashes': ['%s x %s %.1f mm3' % (r['a'], r['b'], r['outside_zone_mm3'])
                                 for r in rows if r['class'].startswith('CLASH')],
+                    'unresolved_near_the_line': ['%s x %s reads %.3g mm3' % (r['a'], r['b'], r['outside_zone_mm3'])
+                                                 for r in rows if r['class'].startswith(CL.UNRESOLVED)],
+                    'within_chord_reading_under_the_line': len(v.get('near_line') or []),
                     'slivers': len([r for r in rows if r['class'].startswith('sliver')]),
                     'stop_contacts': ['%s x %s %.2f mm3' % (r['a'], r['b'], r['volume_mm3'])
                                       for r in rows if r['class'].startswith('stop contact')]}
     out['interference'] = poses if poses else 'NOT PERFORMED'
+    cov = rep.get('interference_coverage')
+    if cov:
+        out['interference_coverage'] = ('%d poses (drawn 1, --check-pose %d, sampled %d, witnesses %d), %d pairs each, '
+                                        '%d pose-pairs checked, %d not checked; chord %g mm; %s' % (
+                                            cov['poses'], cov['check_poses'], cov['sampled'], cov['witnesses'],
+                                            cov['pairs_per_pose'], cov['pose_pairs_checked'],
+                                            cov['pose_pairs_not_checked'], cov['chord_mm'], cov['words']))
     st = rep.get('stops')
     if st is None:
         out['stops_pass'] = 'NOT MEASURED'
     else:
-        out['stops_pass'] = '%d of %d' % (sum(1 for x in st if x.get('pass')), len(st))
+        out['stops_pass'] = '%d of %d joints with a stop pass; %d joints have no stop on the device (not applicable)%s' % (
+            sum(1 for x in st if x.get('pass')), sum(1 for x in st if 'pass' in x or 'not_performed' in x),
+            sum(1 for x in st if 'not_applicable' in x),
+            '; NOT PERFORMED at %s' % [x['joint'] for x in st if 'not_performed' in x]
+            if any('not_performed' in x for x in st) else '')
     return out
 
 
@@ -201,8 +217,9 @@ def summary_lines(rep):
     for k, v in (s.get('checks') or {}).items():
         lines.append('  check %s: %s' % (k, v))
     for k in ('device_fk_vs_robot_max', 'axis_vs_urdf_max_deg', 'link_holes_missing', 'section_segments_measured',
-              'section_stations_measured', 'section_size_measured_on_links', 'section_turn_from_carried_max_deg',
-              'junctions_measured', 'junction_step_max_deg', 'meshes', 'stops_pass'):
+              'section_stations_measured', 'section_size_by_sections_on_links', 'section_size_by_line_probes_on',
+              'section_turn_from_carried_max_deg', 'junctions_measured', 'junction_step_max_deg', 'meshes',
+              'stops_pass', 'interference_coverage'):
         if k in s:
             lines.append('  %s: %s' % (k, s[k]))
     off = s.get('dump_normals_off_carried') or {}
@@ -217,8 +234,10 @@ def summary_lines(rep):
             if isinstance(v, str):
                 lines.append('  interference %s: %s' % (k, v))
             else:
-                lines.append('  interference %s: %d pairs checked, %d not checked, clashes %s'
-                             % (k, v['pairs_checked'] or 0, v['not_checked'], v['clashes'] or 'none'))
+                lines.append('  interference %s: %d pairs checked, %d not checked, clashes %s%s'
+                             % (k, v['pairs_checked'] or 0, v['not_checked'], v['clashes'] or 'none',
+                                '; %s: %s' % (CL.UNRESOLVED, v['unresolved_near_the_line'])
+                                if v.get('unresolved_near_the_line') else ''))
     else:
         lines.append('  interference: %s' % inter)
     if rep.get('failures'):
@@ -230,22 +249,61 @@ def summary_lines(rep):
 
 # ---------------- windows and poses ----------------
 
-def windows_deg(d, robot):
-    """Each joint's travel window (lo, hi, source) in deg: the planner's stop window where the
-    dump has one, else the capped URDF range the planner sized the stop for, else the robot
-    URDF's limits, else a turn."""
+DEVICE_STOP, ROBOT_LIMIT, UNBOUNDED = 'device stop', 'robot limit', 'none'
+
+
+def windows_deg(d, robot, built=None):
+    """What bounds each joint, and its window in deg: {label: (lo, hi, bound, from)} (EXO-876).
+    `device stop` where the link or end link the joint's rotor carries has a stop block (and is
+    built, `built` the names built; None: as planned): the planner's stop window, else the capped
+    URDF range it sized the stop for; `robot limit` where the device has no stop there but the
+    robot's URDF has limits; `none` (lo, hi None: a continuous joint) where nothing bounds it."""
     w = d.get('planner_stop_windows_deg') or {}
+    carriers = dict((L['a'], L) for L in (d.get('links') or []) + ([d['end_link']] if d.get('end_link') else []))
     out = {}
     for m in d['modules']:
         lab = m['label']
-        if lab in w:
-            out[lab] = (float(w[lab][0]), float(w[lab][1]), 'planner_stop_windows_deg')
-        elif m.get('planner_limits_rad'):
+        L = carriers.get(lab)
+        stop = bool(L and L.get('status') == 'planned' and L.get('stop_block') and (built is None or L['name'] in built))
+        lim = robot.limits_deg(m['joint'])
+        if stop and lab in w:
+            out[lab] = (float(w[lab][0]), float(w[lab][1]), DEVICE_STOP, 'planner_stop_windows_deg')
+        elif stop and m.get('planner_limits_rad'):
             lo, hi = (math.degrees(v) for v in m['planner_limits_rad'])
-            out[lab] = (lo, hi, 'planner_limits_rad')
+            out[lab] = (lo, hi, DEVICE_STOP, 'planner_limits_rad')
+        elif lim:
+            out[lab] = (lim[0], lim[1], ROBOT_LIMIT, 'the robot URDF (%s)' % (
+                'the dump states no window for its stop' if stop else 'no stop on the device: %s' % CK.bound_why(d, lab)))
         else:
-            lim = robot.limits_deg(m['joint'])
-            out[lab] = (lim[0], lim[1], 'the robot URDF limits') if lim else (-180.0, 180.0, 'a turn (no limits anywhere)')
+            out[lab] = (None, None, UNBOUNDED, 'nothing bounds it: no stop on the device (%s), the robot\'s joint is '
+                                               'continuous' % CK.bound_why(d, lab) if not stop else
+                        'the dump states no window for its stop and the robot\'s joint is continuous')
+    return out
+
+
+def sample_range(win):
+    """(lo, hi) deg a joint is sampled and shown in: its window, a turn where nothing bounds it."""
+    return (win[0], win[1]) if win[0] is not None else (-180.0, 180.0)
+
+
+SAMPLE_SEED = 876
+SAMPLE_RANDOM = 9
+SAMPLE_FRACTIONS = (0.25, 0.5, 0.75)
+
+
+def sampled_poses(labels, wins, seed=SAMPLE_SEED, n=SAMPLE_RANDOM):
+    """The default clash sample inside each joint's window (EXO-876; the retired 25, 50, 75 percent
+    poses found 7 clash pairs on gen-v0 UR5e): every joint at 25, 50, 75 percent of its window,
+    then n poses drawn uniformly inside the windows by numpy's generator with this seed.
+    [(key, {label: deg})]. Sampled, not a proof of clearance."""
+    rng = np.random.default_rng(seed)
+    rg = [sample_range(wins[lab]) for lab in labels]
+    out = [('sample: every joint at %d%% of its window' % round(100 * f),
+            dict((lab, lo + f * (hi - lo)) for lab, (lo, hi) in zip(labels, rg))) for f in SAMPLE_FRACTIONS]
+    for k in range(n):
+        u = rng.uniform(0.0, 1.0, len(labels))
+        out.append(('sample: random %d (seed %d)' % (k + 1, seed),
+                    dict((lab, lo + x * (hi - lo)) for lab, (lo, hi), x in zip(labels, rg, u))))
     return out
 
 
@@ -450,20 +508,23 @@ def export_step(parts, M, path, title, head_group):
 
 
 def output_names(prefix):
-    """The files and folder a run of this prefix writes."""
-    return ('%s.step' % prefix, '%s.report.json' % prefix, '%s.error.txt' % prefix, '%s_urdf' % prefix)
+    """The files and folder a run of this prefix writes: STEP, report, error trace, URDF package
+    and the views by their exact names (EXO-876: prefix `p` removed the views of `p_x`)."""
+    from .render import VIEW_NAMES
+    return (('%s.step' % prefix, '%s.report.json' % prefix, '%s.error.txt' % prefix, '%s_urdf' % prefix) +
+            tuple('%s_%s.png' % (prefix, v) for v in VIEW_NAMES))
 
 
 def clear_outputs(out_dir, prefix):
-    """Remove a previous run's files of this prefix (STEP, report, views, URDF package), so a
-    new run, failed or not, never leaves an older output selectable beside its own (EXO-713)."""
+    """Remove a previous run's files of this prefix (STEP, report, views, URDF package, error
+    trace), so a new run, failed or not, never leaves an older output selectable beside its own."""
     gone = []
     if not os.path.isdir(out_dir):
         return gone
     names = output_names(prefix)
-    for f in os.listdir(out_dir):
+    for f in sorted(os.listdir(out_dir)):
         p = os.path.join(out_dir, f)
-        if f in names or (f.startswith(prefix + '_') and f.endswith('.png')):
+        if f in names:
             if os.path.isdir(p):
                 shutil.rmtree(p)
             else:
@@ -472,16 +533,77 @@ def clear_outputs(out_dir, prefix):
     return gone
 
 
-def clear_unknown(out_dir):
-    """The input could not be read, so its prefix is unknown: remove every builder output in
-    out_dir (each report found there, with its prefix's STEP, views and URDF package)."""
-    gone = []
-    if not os.path.isdir(out_dir):
-        return gone
-    for f in sorted(os.listdir(out_dir)):
+def clear_for_input(out_dir, dump_path, prefix=None):
+    """An input error: remove the outputs that could look like this input's (EXO-876), never
+    another run's. With a prefix, that prefix's; else the prefix the file still names; else the
+    outputs whose report names this same dump file (`D.dump_ref`), and the unprefixed error trace
+    when it names it."""
+    if prefix:
+        return clear_outputs(out_dir, prefix)
+    guess = D.prefix_guess(dump_path)
+    if guess:
+        return clear_outputs(out_dir, guess)
+    gone = clear_error_file(out_dir, dump_path)
+    ref = D.dump_ref(dump_path)
+    for f in sorted(os.listdir(out_dir)) if os.path.isdir(out_dir) else []:
         if f.endswith('.report.json'):
-            gone += clear_outputs(out_dir, f[:-len('.report.json')])
+            try:
+                with open(os.path.join(out_dir, f)) as fh:
+                    mine = json.load(fh).get('dump') == ref
+            except (OSError, ValueError):
+                continue
+            if mine:
+                gone += clear_outputs(out_dir, f[:-len('.report.json')])
     return gone
+
+
+ERROR_FILE = 'exosolid.error.txt'
+
+
+def clear_error_file(out_dir, dump_path):
+    """The unprefixed error trace, when its first line names this dump."""
+    p = os.path.join(out_dir, ERROR_FILE)
+    try:
+        with open(p) as fh:
+            if fh.readline().strip() != 'dump: %s' % D.dump_ref(dump_path):
+                return []
+        os.remove(p)
+        return [ERROR_FILE]
+    except OSError:
+        return []
+
+
+def write_error(out_dir, dump_path, prefix, trace):
+    """The trace of a builder that stopped, named by the prefix (or the unprefixed file when the
+    dump names none), its first line naming the dump; returns the path."""
+    os.makedirs(out_dir, exist_ok=True)
+    pre = prefix or D.prefix_guess(dump_path)
+    path = os.path.join(out_dir, '%s.error.txt' % pre if pre else ERROR_FILE)
+    with open(path, 'w') as fh:
+        fh.write('dump: %s\n%s' % (D.dump_ref(dump_path), trace))
+    return path
+
+
+def _items(measured, failed, na, np_, what):
+    """A check over items (EXO-876): `measured` the items measured, `failed` [why], `na`
+    [(item, why)] NOT APPLICABLE (the thing does not exist there), `np_` [(item, why)] NOT
+    PERFORMED (it exists and was not measured). FAIL on any failure; PARTLY_PERFORMED or
+    NOT_PERFORMED when an item that exists was not measured (the build is then not COMPLETE);
+    PASS when every item that exists was measured; NOT_APPLICABLE when nothing exists to measure."""
+    n = len(measured) + len(np_)
+    if failed:
+        state, why = 'FAIL', '; '.join(failed)
+    elif np_:
+        state = 'PARTLY_PERFORMED' if measured else 'NOT_PERFORMED'
+        why = '%s measured on %d of %d %s; NOT PERFORMED: %s' % (
+            'partly performed:' if measured else 'not performed:', len(measured), n, what,
+            '; '.join('%s (%s)' % x for x in np_))
+    elif measured:
+        state, why = 'PASS', None
+    else:
+        state, why = 'NOT_APPLICABLE', 'nothing of this kind on this build: %s' % '; '.join('%s (%s)' % x for x in na)
+    return _check(state, why, items='%d of %d %s measured, %d not applicable' % (len(measured), n, what, len(na)),
+        not_applicable=['%s: %s' % x for x in na], not_performed=['%s: %s' % x for x in np_])
 
 
 def _check(state, why=None, **kw):
@@ -500,6 +622,66 @@ def _error(e):
 def _write(rep, out_dir, prefix):
     with open(os.path.join(out_dir, '%s.report.json' % prefix), 'w') as fh:
         json.dump(_round(rep), fh, indent=1)
+
+
+def section_items(name, L, m, sec, d, part):
+    """The ribbon items of one measured link into `sec` (EXO-876): W and T (sized sections, else
+    the line probes), the turn, each junction: measured, NOT APPLICABLE (no free ribbon face) or
+    failed."""
+    s = m['section']
+    if s.get('sized_stations'):
+        sec['measured'] += ['%s W' % name, '%s T' % name]
+        if s['width_err_max_mm'] > CK.SECTION_TOL_MM or s['thickness_err_max_mm'] > CK.SECTION_TOL_MM:
+            sec['failed'].append('%s: section off W x T by %.3g x %.3g mm' % (name, s['width_err_max_mm'],
+                                                                                s['thickness_err_max_mm']))
+    else:
+        pr = s['probes']
+        for k in ('W', 'T'):
+            if pr[k] == 'FAIL':
+                sec['measured'].append('%s %s' % (name, k))
+                worst = max(pr['sides'][k + x]['worst_mm'] for x in '+-')
+                sec['failed'].append('%s: %s off the plan by up to %.3g mm on a free ribbon face (line probes)'
+                                     % (name, k, worst))
+            elif pr[k].startswith('MEASURED'):
+                sec['measured'].append('%s %s' % (name, k))
+            else:
+                sec['na'].append(('%s %s' % (name, k), 'no free ribbon face on either side at any probe: it lies '
+                                                       'inside the pad or the plate'))
+    if s.get('n_measured'):
+        sec['measured'].append('%s turn' % name)
+        if s['turn_from_carried_max_deg'] > CK.SECTION_TOL_DEG:
+            sec['failed'].append('%s: section turned %.4g deg from the transported frame' % (name, s['turn_from_carried_max_deg']))
+    else:
+        sec['na'].append(('%s turn' % name, 'no section shows a ribbon face edge'))
+    if s.get('errors'):
+        sec['failed'].append('%s: %d section stations with no ribbon where it should be' % (name, len(s['errors'])))
+    for j in s.get('junctions') or []:
+        item = '%s junction after segment %d' % (name, j['after_segment'])
+        if 'step_deg' in j:
+            sec['measured'].append(item)
+            if j['step_deg'] > CK.SECTION_TOL_DEG:
+                sec['failed'].append('%s: section steps %.4g deg at a junction' % (name, j['step_deg']))
+        elif 'not_performed' in j:
+            sec['np'].append((item, j['not_performed']))
+        else:
+            sec['na'].append((item, j['not_applicable']))
+
+
+def stop_why(r):
+    """Why a measured stop fails."""
+    out = []
+    js = r.get('joint_stop') or {}
+    if not js.get('ok'):
+        out.append('the built joint stop (r %s, arc %s deg from %s, z %s) is not its record (r %s, arc %.6g deg from '
+                   '%.6g, z %s)' % (js.get('r_mm'), ['%.6g' % a for a in js.get('arc_deg') or []],
+                                    ['%.6g' % a for a in js.get('start_deg') or []], js.get('z_mm'), js.get('r_plan_mm'),
+                                    js.get('arc_plan_deg', 0), js.get('start_plan_deg', 0), js.get('z_plan_mm')))
+    for k in ('lower', 'upper'):
+        if not (r.get(k + '_inside_mm3', 1.0) < 1e-3 and r.get(k + '_outside_mm3', 0.0) > 1e-3):
+            out.append('first contact not at the %s window end %.6g deg (0.25 deg inside %.4g mm3, outside %.4g mm3)'
+                       % (k, r['window_deg'][0 if k == 'lower' else 1], r.get(k + '_inside_mm3', -1),
+                          r.get(k + '_outside_mm3', -1)))
+    return '; '.join(out)
 
 
 def fk_vs_robot(device, robot, parts, poses):
@@ -521,12 +703,10 @@ def fk_vs_robot(device, robot, parts, poses):
         Pr = robot.placements(device.by_name(q), jn)
         emm, edeg = 0.0, 0.0
         for k, n in enumerate(jn, start=1):
-            Mr = K.compose(Pr[n], K.inverse(R0[n]))
+            Sd, Sr = K.se3(Md[k]), K.se3(Pr[n]) * K.se3(R0[n]).inverse()
             for c in corners.get(k, []):
-                emm = max(emm, float(sum((a - b) ** 2 for a, b in zip(K.apply(Md[k], c), K.apply(Mr, c))) ** 0.5))
-            A = Md[k][0].T @ Mr[0]
-            sin_ = 0.5 * float(np.linalg.norm([A[2, 1] - A[1, 2], A[0, 2] - A[2, 0], A[1, 0] - A[0, 1]]))
-            edeg = max(edeg, math.degrees(math.atan2(sin_, 0.5 * (float(A.trace()) - 1.0))))
+                emm = max(emm, float(np.linalg.norm(Sd.act(np.array(c)) - Sr.act(np.array(c)))))
+            edeg = max(edeg, math.degrees(float(np.linalg.norm(K.pin.log3(Sd.rotation.T @ Sr.rotation)))))
         rows.append({'pose': key, 'pose_deg': q, 'max_mm': emm, 'max_deg': edeg})
         wmm, wdeg = max(wmm, emm), max(wdeg, edeg)
     return {'rows': rows, 'poses': [r['pose'] for r in rows], 'max_mm': wmm, 'max_deg': wdeg,
@@ -557,20 +737,15 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     leaves an older STEP and report in place (EXO-816)."""
     t0 = time.time()
     os.makedirs(out_dir, exist_ok=True)
-    cleared = clear_outputs(out_dir, prefix) if prefix else []
     try:
         d = D.load(dump_path)
     except D.DumpError:
-        if not prefix:
-            guess = D.prefix_guess(dump_path)
-            cleared += clear_outputs(out_dir, guess) if guess else clear_unknown(out_dir)
+        clear_for_input(out_dir, dump_path, prefix)
         raise
     tag = D.tag(d)
-    if not prefix:
-        prefix = '%s__%s' % (tag, d.get('arm'))
-        cleared += clear_outputs(out_dir, prefix)
-    rep = {'format': 'exo-solids-report/3', 'dump': os.path.relpath(d['_path'], D.REPO)
-           if d['_path'].startswith(D.REPO) else os.path.basename(d['_path']),
+    prefix = prefix or '%s__%s' % (tag, d.get('arm'))
+    cleared = clear_outputs(out_dir, prefix) + clear_error_file(out_dir, dump_path)
+    rep = {'format': 'exo-solids-report/4', 'dump': D.dump_ref(d['_path']),
            'arm': d.get('arm'), 'planner_tag': tag, 'dump_status': d.get('status'),
            'planner_plan_status': d.get('planner_plan_status'),
            'dump_failures': d.get('failures'), 'builder': 'solids/exosolid (EXO-633, EXO-713, EXO-816)',
@@ -638,8 +813,9 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                    'rule': 'pinocchio forward kinematics on the exported device URDF (joint lines from the dump\'s '
                            'module frames); body k turns with joints 1..k'}
     checks = {}
-    wins = windows_deg(d, robot)
-    rep['windows_deg'] = dict((k, [v[0], v[1], v[2]]) for k, v in wins.items())
+    built = set(r['part'] for r in inv if r['state'] == 'BUILT')
+    wins = windows_deg(d, robot, built)
+    rep['windows_deg'] = dict((k, list(v)) for k, v in wins.items())
     wit = witness_poses(d, ref) if witnesses else []
     # ---- meshes in the body frames, the URDF package, the device posed by pinocchio ----
     ms = None
@@ -650,7 +826,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
         nu = rep['meshes']['summary']['not_usable']
         checks['meshes'] = _check('FAIL' if nu else 'PASS',
                                   ('%d part meshes not usable: %s' % (len(nu), ', '.join('%s (%s)' % x for x in nu[:6])))
-                                  if nu else None)
+                                  if nu else None, items_measured=len(parts))
     except Exception as e:
         ms = None
         checks['meshes'] = _error(e)
@@ -658,7 +834,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     if ms is not None:
         try:
             pkg = X.write_package(d, parts, ms, inv, out_dir, prefix, robot, wins,
-                                  {'reference_deg': ref, 'reference_from': ref_src, 'witnesses': wit})
+                                  {'reference_deg': ref, 'reference_from': ref_src, 'witnesses': wit}, source)
             val = X.validate(pkg['path'], pkg['urdf'], [names[lab] for lab in labels], pkg['meshes'])
             rep['urdf_package'] = dict((k, v) for k, v in pkg.items() if k not in ('path', 'contacts', 'joints'))
             rep['urdf_package']['validation'] = val
@@ -666,8 +842,9 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
             ic = pkg['contacts']
             rep['intended_contacts'] = {'file': '%s/contacts.json' % pkg['dir'], 'pairs': len(ic), 'rules': CT.describe(ic)}
             if len(ic) <= 400:              # the list itself where it is short (a module STEP gives thousands)
-                rep['intended_contacts']['list'] = ['%s x %s: %s' % (e['a'], e['b'], ', '.join(z['name'] for z in e['zones']))
-                                                    for e in ic]
+                rep['intended_contacts']['list'] = ['%s x %s: %s' % (e['a'], e['b'], ', '.join(
+                    ['%s (%s)' % (z['name'], z['class']) for z in e['zones']] +
+                    (['own overlap %.4g mm3' % e['allowance_mm3']] if not e['zones'] else []))) for e in ic]
             device = K.Device(os.path.join(pkg['path'], pkg['urdf']), labels, names)
             checks['urdf_package'] = _check('PASS' if val['ok'] else 'FAIL', val['why'],
                                             readers='yourdfpy %s, pinocchio %s' % (
@@ -738,18 +915,16 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                                                  'rows': CK.module_axes(d, parts, robot, probe, device.motions(probe))}
             ax = (meas['module_axes_at_drawn_pose'] + meas['module_axes_at_q0'] + meas['module_axes_at_probe_pose']['rows'])
             ok = [a for a in ax if 'axis_vs_urdf_deg' in a]
-            if not ok:
-                checks['axes_vs_urdf'] = _check('NOT_PERFORMED', 'no module has a stand-in stator to measure')
-            else:
+            notm = dict((a['joint'], a.get('not_measured')) for a in ax if 'axis_vs_urdf_deg' not in a)
+            failed = []
+            if ok:
                 worst = (max(a['axis_vs_urdf_deg'] for a in ok), max(a['origin_off_urdf_axis_mm'] for a in ok),
                          max([abs(a['slide_measured_mm'] - a['slide_plan_mm']) for a in ok if 'slide_plan_mm' in a] or [0.0]))
-                fail = worst[0] > CK.AXIS_TOL_DEG or worst[1] > CK.AXIS_TOL_MM or worst[2] > SLIDE_TOL_MM
-                checks['axes_vs_urdf'] = _check('FAIL' if fail else 'PASS',
-                                                ('axis %.3g deg, line %.3g mm, slide %.3g mm off the URDF (tolerance %g deg, '
-                                                 '%g mm, %g mm)' % (worst + (CK.AXIS_TOL_DEG, CK.AXIS_TOL_MM, SLIDE_TOL_MM)))
-                                                if fail else None, axis_deg=worst[0], line_mm=worst[1], slide_mm=worst[2],
-                                                modules_measured=len(set(a['joint'] for a in ok)),
-                                                not_measured=sorted(set(a['joint'] for a in ax if 'axis_vs_urdf_deg' not in a)))
+                if worst[0] > CK.AXIS_TOL_DEG or worst[1] > CK.AXIS_TOL_MM or worst[2] > SLIDE_TOL_MM:
+                    failed.append('axis %.3g deg, line %.3g mm, slide %.3g mm off the URDF (tolerance %g deg, %g mm, '
+                                  '%g mm)' % (worst + (CK.AXIS_TOL_DEG, CK.AXIS_TOL_MM, SLIDE_TOL_MM)))
+            checks['axes_vs_urdf'] = _items(sorted(set(a['joint'] for a in ok) - set(notm)), failed, [],
+                                            sorted(notm.items()), 'modules')
         except Exception as e:
             checks['axes_vs_urdf'] = _error(e)
     else:
@@ -761,7 +936,8 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     # ---- the links measured on the solid ----
     links = dict((L['name'], L) for L in d.get('links') or [])
     meas['links'] = {}
-    link_fail, link_err, findings, sec_fail, unsized = [], [], [], [], []
+    link_fail, link_err, findings = [], [], []
+    sec = {'measured': [], 'failed': [], 'na': [], 'np': []}
     for p in parts:
         if p.kind == 'link':
             try:
@@ -770,8 +946,8 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                 why = []
                 for k in ('rotor_holes', 'counterbores', 'insert_holes'):
                     if m[k]['missing']:
-                        why.append('%s %d of %d not found (one to one, radius, one run over the depth)'
-                                   % (k, m[k]['missing'], m[k]['n_plan']))
+                        why.append('%s %d of %d not found (one to one, radius, one run over the depth, a clear screw '
+                                   'gauge)' % (k, m[k]['missing'], m[k]['n_plan']))
                     for i in m[k].get('blocked') or []:
                         findings.append('%s %s %d: the hole runs %s instead of %s mm: other material of the part '
                                         'reaches into the cut (the screw cannot go in)'
@@ -784,21 +960,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                     why.append('plate faces at %s in the plate frame (plan %s)' % (m['plate_faces_z_mm'], m['plate_z_plan_mm']))
                 if why:
                     link_fail.append('%s: %s' % (p.name, '; '.join(why)))
-                s = m['section']
-                sw = []
-                if s.get('width_err_max_mm') is not None and (
-                        s['width_err_max_mm'] > CK.SECTION_TOL_MM or s['thickness_err_max_mm'] > CK.SECTION_TOL_MM):
-                    sw.append('section off W x T by %.3g x %.3g mm' % (s['width_err_max_mm'], s['thickness_err_max_mm']))
-                if s.get('n_measured') and s['turn_from_carried_max_deg'] > CK.SECTION_TOL_DEG:
-                    sw.append('section turned %.4g deg from the carried frame' % s['turn_from_carried_max_deg'])
-                if s.get('errors'):
-                    sw.append('%d section stations with no ribbon where it should be' % len(s['errors']))
-                if s.get('junction_step_max_deg', 0.0) > CK.SECTION_TOL_DEG:
-                    sw.append('section steps %.4g deg at a junction' % s['junction_step_max_deg'])
-                if sw:
-                    sec_fail.append('%s: %s' % (p.name, '; '.join(sw)))
-                if not s.get('sized_stations'):
-                    unsized.append(p.name)
+                section_items(p.name, links[p.name], m, sec, d, p)
             except Exception as e:
                 meas['links'][p.name] = {'error': '%s: %s' % (type(e).__name__, e)}
                 link_err.append('%s (%s: %s)' % (p.name, type(e).__name__, e))
@@ -807,7 +969,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                 m = CK.end_link_measures(d, p, D.end_link(d))
                 meas['end_link'] = m
                 why = []
-                for k in ('flange_holes', 'pin', 'rotor_holes'):
+                for k in ('flange_holes', 'pin', 'rotor_holes', 'counterbores'):
                     if k in m and m[k]['missing']:
                         why.append('%s %d of %d not found' % (k, m[k]['missing'], m[k]['n_plan']))
                     for i in (m.get(k) or {}).get('blocked') or []:
@@ -826,7 +988,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     rep['plan_findings_on_holes'] = findings
     n_links = sum(1 for p in parts if p.kind in ('link', 'end_link'))
     if not n_links:
-        checks['link_features'] = _check('NOT_PERFORMED', 'no link or end link was built')
+        checks['link_features'] = _check('NOT_APPLICABLE', 'no link or end link was built')
     elif link_err:
         checks['link_features'] = _check('NOT_PERFORMED', 'measurement raised on %s%s' % (
             ', '.join(link_err), ('; failed on the others: %s' % '; '.join(link_fail)) if link_fail else ''),
@@ -834,34 +996,29 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     else:
         checks['link_features'] = _check('FAIL' if link_fail else 'PASS', '; '.join(link_fail) if link_fail else None,
                                          parts_measured=n_links)
-    n_ribbons = sum(1 for p in parts if p.kind == 'link')
-    if not n_ribbons:
-        checks['ribbon_section'] = _check('NOT_PERFORMED', 'no link was built')
-    elif link_err and not sec_fail:
+    if not any(p.kind == 'link' for p in parts):
+        checks['ribbon_section'] = _check('NOT_APPLICABLE', 'no link was built')
+    elif link_err:
         checks['ribbon_section'] = _check('NOT_PERFORMED', 'measurement raised (see link_features)', error=True)
-    elif sec_fail:
-        checks['ribbon_section'] = _check('FAIL', '; '.join(sec_fail), not_measured_on=unsized)
-    elif unsized:
-        checks['ribbon_section'] = _check('NOT_PERFORMED', 'W x T NOT MEASURED on %s: no section there shows the '
-                                          'ribbon alone (it is fused with the pad or the plate over its length); '
-                                          'turn and junctions measured where they show' % ', '.join(unsized),
-                                          not_measured_on=unsized, links=n_ribbons)
     else:
-        checks['ribbon_section'] = _check('PASS', links=n_ribbons)
+        checks['ribbon_section'] = _items(sec['measured'], sec['failed'], sec['na'], sec['np'],
+                                          'ribbon items (W, T, turn, junctions per link)')
     log('  measured axes, links (%.0f s)' % (time.time() - t0))
     # ---- clash volumes at the poses ----
     rep['interference'] = {}
+    sample = sampled_poses(labels, wins)
     if not interference:
-        checks['interference'] = _check('NOT_PERFORMED', 'interference not asked for (--no-interference)')
-        checks['stops'] = _check('NOT_PERFORMED', 'needs the interference step (--no-interference)')
+        checks['interference'] = _check('NOT_PERFORMED', 'interference not asked for (--no-interference)', on_request=True)
+        checks['stops'] = _check('NOT_PERFORMED', 'needs the interference step (--no-interference)', on_request=True)
     elif device is None or ms is None:
         checks['interference'] = _check('NOT_PERFORMED', 'no device URDF or no meshes', error=True)
         checks['stops'] = _check('NOT_PERFORMED', 'no device URDF or no meshes', error=True)
     else:
         poses = [('drawn_pose', q, rep['pose']['drawn_is'], [])]
         poses += [(txt, qq, '--check-pose', []) for txt, qq in extra]
+        poses += [(k, qq, 'the default sample inside the windows (seed %d)' % SAMPLE_SEED, []) for k, qq in sample]
         poses += [(w['key'], w['pose_deg'], w['source'], w['planner_touching']) for w in wit]
-        nc_total, err_at = 0, []
+        nc_total, err_at, n_pairs = 0, [], 0
         try:
             entries = CT.by_pair(pkg['contacts'])
             zones = CL.Zones(X.body_frames(d))
@@ -877,6 +1034,7 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
                 if touching:
                     res['planner_touching_replayed'] = replay(res, touching, parts)
                 nc_total += len(res['not_checked'])
+                n_pairs += res['pairs_checked']
             except Exception as e:
                 res = {'not_performed': 'error: %s: %s' % (type(e).__name__, e), 'pose_deg': qq, 'source': src}
                 err_at.append(key)
@@ -884,21 +1042,30 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
             log('  interference at %s: %s' % (key, res.get('not_performed') or '%d pairs checked, %d rows, clashes %s' % (
                 res['pairs_checked'], len(res['rows']), [('%s x %s %.1f' % (r['a'], r['b'], r['outside_zone_mm3']))
                                                          for r in res['rows'] if r['class'].startswith('CLASH')])))
+        rep['interference_coverage'] = {
+            'poses': len(poses), 'pairs_per_pose': len(parts) * (len(parts) - 1) // 2, 'pose_pairs_checked': n_pairs,
+            'pose_pairs_not_checked': nc_total, 'drawn': 1, 'check_poses': len(extra), 'sampled': len(sample),
+            'sample': {'seed': SAMPLE_SEED, 'fractions': list(SAMPLE_FRACTIONS), 'random': SAMPLE_RANDOM,
+                       'generator': 'numpy.random.default_rng(%d).uniform inside each joint\'s window (a turn where '
+                                    'nothing bounds it)' % SAMPLE_SEED},
+            'witnesses': len(wit), 'chord_mm': MS.TOL, 'errors': CL.error_text(),
+            'words': 'sampled, not a proof of clearance'}
         if err_at:
             checks['interference'] = _check('NOT_PERFORMED', 'error at %s' % ', '.join(err_at), error=True)
         else:
             checks['interference'] = _check('FAIL' if nc_total else 'PASS',
                                             '%d pairs NOT CHECKED (part meshes not usable)' % nc_total if nc_total else None,
-                                            poses=len(poses), engine=CL.engine_text(),
-                                            note='clashes are findings about the plan, not failures of the build')
+                                            poses=len(poses), pose_pairs_checked=n_pairs, engine=CL.engine_text(),
+                                            note='clashes are findings about the plan, not failures of the build; '
+                                                 'sampled, not a proof of clearance')
         try:
-            rep['stops'] = CK.stop_brackets(d, parts, device, ref, ms)
-            bad_st = [r['joint'] for r in rep['stops'] if r.get('pass') is False]
-            nm_st = [r['joint'] for r in rep['stops'] if r.get('pass') is None]
-            checks['stops'] = (_check('FAIL', 'stop bracket fails at %s' % bad_st) if bad_st else
-                               _check('FAIL', 'meshes not usable at %s' % nm_st) if nm_st else
-                               _check('PASS', joints=len(rep['stops'])) if rep['stops'] else
-                               _check('NOT_PERFORMED', 'no joint has both a link stop and a stand-in joint stop'))
+            rep['stops'] = CK.stop_brackets(d, parts, device, ref, ms, wins)
+            st = rep['stops']
+            checks['stops'] = _items(
+                [r['joint'] for r in st if 'pass' in r],
+                ['stop at %s: %s' % (r['joint'], stop_why(r)) for r in st if r.get('pass') is False],
+                [(r['joint'], r['not_applicable']) for r in st if 'not_applicable' in r],
+                [(r['joint'], r['not_performed']) for r in st if 'not_performed' in r], 'joints')
         except Exception as e:
             checks['stops'] = _error(e)
         log('  clashes, stop brackets (%.0f s)' % (time.time() - t0))
@@ -912,31 +1079,38 @@ def build(dump_path, out_dir, pose_text=None, check_poses=(), module_step=None, 
     for k, v in checks.items():
         if v['state'] == 'FAIL':
             fails.append('check %s: %s' % (k, v.get('why') or 'failed'))
-        elif v['state'] == 'NOT_PERFORMED' and v.get('error'):
+        elif v.get('error'):
             fails.append('check %s raised or could not run: %s' % (k, v['why']))
-    unchecked = ['%s (%s)' % (k, v.get('why')) for k, v in checks.items()
-                 if v['state'] == 'NOT_PERFORMED' and not v.get('error')]
+    unchecked = ['%s %s' % (k, v.get('why')) for k, v in checks.items()
+                 if v['state'] in ('NOT_PERFORMED', 'PARTLY_PERFORMED') and not v.get('error') and not v.get('on_request')]
+    skipped = ['%s (%s)' % (k, v.get('why')) for k, v in checks.items() if v.get('on_request')]
     refused = [r['part'] for r in inv if r['state'] == 'REFUSED_BY_PLANNER']
     rep['checks'] = checks
     rep['failures'] = fails
     rep['checks_not_performed'] = unchecked
+    rep['checks_skipped_on_request'] = skipped
     rep['partial'] = bool(fails or refused)
+    tail = ''.join('; %s: %s' % (w, '; '.join(x)) for w, x in (('checks not performed', unchecked),
+                                                               ('skipped on request', skipped)) if x)
     if fails:
         rep['result'] = 'FAIL (partial build: %s)' % '; '.join(fails)
         rep['exit_code'] = EXIT_FAIL
     elif refused:
-        rep['result'] = 'PARTIAL: refused by the planner: %s%s' % (', '.join(refused), (
-            '; checks not performed: %s' % '; '.join(unchecked)) if unchecked else '')
+        rep['result'] = 'PARTIAL: refused by the planner: %s%s' % (', '.join(refused), tail)
         rep['exit_code'] = EXIT_OK
     elif unchecked:
-        rep['result'] = 'BUILT, NOT ALL CHECKS PERFORMED: %s' % '; '.join(unchecked)
+        rep['result'] = 'BUILT, NOT ALL CHECKS PERFORMED: %s' % tail[len('; checks not performed: '):]
+        rep['exit_code'] = EXIT_OK
+    elif skipped:
+        rep['result'] = 'BUILT, CHECKS SKIPPED ON REQUEST: %s' % '; '.join(skipped)
         rep['exit_code'] = EXIT_OK
     else:
-        rep['result'] = 'COMPLETE: every part the plan names is built and every check was performed and passed'
+        rep['result'] = ('COMPLETE: every part the plan names is built and every check measured everything it covers '
+                         '(what does not exist on a part is NOT APPLICABLE, named in the checks)')
         rep['exit_code'] = EXIT_OK
     status_txt = '%s%s' % ('FAIL, PARTIAL' if fails else 'PARTIAL' if refused else
-                           'built, not all checked' if unchecked else 'complete',
-                           ': ' + ', '.join(lost + refused) if (lost or refused) else '')
+                           'built, not all checked' if unchecked else 'built, checks skipped on request' if skipped
+                           else 'complete', ': ' + ', '.join(lost + refused) if (lost or refused) else '')
     # ---- outputs ----
     step_path = os.path.join(out_dir, '%s.step' % prefix)
     try:

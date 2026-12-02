@@ -84,18 +84,42 @@ def caption_lines(rep, d, source, pose_text):
     inter = (rep.get('interference') or {}).get('drawn_pose')
     if inter and 'rows' in inter:
         cl = [r for r in inter['rows'] if r['class'].startswith('CLASH')]
-        how = 'manifold3d on meshes, chord %g mm' % rep.get('meshes', {}).get('chord_mm', 0.0)
+        un = [r for r in inter['rows'] if r['class'].startswith('UNRESOLVED')]
+        nc = len(inter.get('not_checked') or [])
+        how = 'manifold3d on meshes, chord %g mm on every part; %d of %d pairs checked, %d not checked' % (
+            inter.get('chord_mm', rep.get('meshes', {}).get('chord_mm', 0.0)), inter['pairs_checked'],
+            inter['pairs_total'], nc)
         if cl:
             out.append(('clashes at this pose (%s): %s%s' % (how, ', '.join(
                 '%s x %s %.1f mm3' % (r['a'], r['b'], r['outside_zone_mm3']) for r in cl[:6]),
                 '; %d more' % (len(cl) - 6) if len(cl) > 6 else ''), 'red'))
+        elif not inter['pairs_checked']:
+            out.append(('clashes at this pose: NO pair checked (%s)' % how, 'red'))
         else:
-            out.append(('no clash of 1 mm3 or more at this pose (%s)' % how, None))
+            out.append(('no clash of 1 mm3 or more at this pose among the pairs checked (%s)' % how,
+                        'red' if nc else None))
+        if un:
+            out.append(('UNRESOLVED NEAR THE LINE at this pose (no thicker than the chord): %s' % ', '.join(
+                '%s x %s reads %.3g mm3' % (r['a'], r['b'], r['outside_zone_mm3']) for r in un[:4]), 'red'))
+        out.append(('mesh method, both directions: an overlap thinner than the chord can read 0 (a true 1.25 mm3 '
+                    'reads 0); an exact fit of curved faces can read up to about area x chord (4.13 mm3 on a r 26 pin '
+                    'in its bore)', None))
     else:
         out.append(('clashes at this pose: not checked', 'red'))
+    cov = rep.get('interference_coverage')
+    if cov:
+        hit = [k for k, v in (rep.get('interference') or {}).items()
+               if k != 'drawn_pose' and any(r['class'].startswith('CLASH') for r in v.get('rows') or [])]
+        out.append(('clash check: %d poses (%d sampled inside the windows, seed %d; %d witnesses; %d given), %d pairs '
+                    'each, %d not checked; sampled, not a proof of clearance; clashes at %d other poses (report)' % (
+                        cov['poses'], cov['sampled'], cov['sample']['seed'], cov['witnesses'], cov['check_poses'],
+                        cov['pairs_per_pose'], cov['pose_pairs_not_checked'], len(hit)), 'red' if hit else None))
     nc = rep.get('checks_not_performed') or []
     if nc:
         out.append(('checks not performed: %s' % '; '.join(nc), 'red'))
+    sk = rep.get('checks_skipped_on_request') or []
+    if sk:
+        out.append(('checks skipped on request: %s' % '; '.join(sk), 'red'))
     off = rep.get('dump_normals_off_carried') or {}
     if off:
         out.append(('the dump\'s stored section normals differ from the carried frame (the ribbon is drawn with the '
@@ -267,6 +291,9 @@ class Scene(object):
                 dr.text((x0 + 20, y0 + 20 * i), lab, fill=idx[(0, 0, 0)], font=font)
         q.save(path, optimize=True)
         return path
+
+
+VIEW_NAMES = ('iso', 'iso_back', 'side', 'side_other', 'top', 'front', 'base', 'wrist')
 
 
 def standard_views(scene, parts, M, d, out_dir, prefix, title):

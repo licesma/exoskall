@@ -6,49 +6,54 @@ the plan dump.
 """
 import math
 
+import numpy as np
+from scipy.spatial.transform import Rotation
 from build123d import Axis, Edge, Face, Location, Plane, Solid, Vector, Wire
 from OCP.gp import gp_Trsf
 
 
 # ---------------- vectors and frames ----------------
+# EXO-876: numpy and scipy's Rotation in place of the hand-written vector and rotation maths. The
+# helpers keep their names and return lists (the dump's own type), so their callers are unchanged.
+
+def _l(x):
+    return np.asarray(x, float).tolist()
+
 
 def v_sub(a, b):
-    return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    return _l(np.subtract(a, b))
 
 
 def v_add(a, b, k=1.0):
-    return [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]]
+    return _l(np.add(a, np.multiply(k, b)))
 
 
 def v_dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    return float(np.dot(a, b))
 
 
 def v_cross(a, b):
-    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    return _l(np.cross(a, b))
 
 
 def v_norm(a):
-    return math.sqrt(v_dot(a, a))
+    return float(np.linalg.norm(a))
 
 
 def v_unit(a):
     n = v_norm(a)
     if n < 1e-15:
         raise ValueError('zero-length vector')
-    return [x / n for x in a]
+    return _l(np.divide(a, n))
 
 
 def v_scale(a, k):
-    return [k * a[0], k * a[1], k * a[2]]
+    return _l(np.multiply(k, a))
 
 
 def rot_about(axis, ang_rad, v):
-    """Rodrigues: v turned by ang about the unit axis."""
-    c, s = math.cos(ang_rad), math.sin(ang_rad)
-    kxv = v_cross(axis, v)
-    kdv = v_dot(axis, v)
-    return [v[i] * c + kxv[i] * s + axis[i] * kdv * (1.0 - c) for i in range(3)]
+    """v turned by ang about the unit axis (scipy Rotation)."""
+    return _l(Rotation.from_rotvec(np.multiply(ang_rad, axis)).apply(v))
 
 
 def angle_deg(a, b):
@@ -57,40 +62,23 @@ def angle_deg(a, b):
     return math.degrees(math.atan2(v_norm(v_cross(a, b)), v_dot(a, b)))
 
 
-def columns(R):
-    return ([R[0][0], R[1][0], R[2][0]], [R[0][1], R[1][1], R[2][1]], [R[0][2], R[1][2], R[2][2]])
-
-
 def orthonormal(R):
     """The nearest right-handed frame: z kept, x made square to it, y = z x x. The dump's
     frames are orthonormal to ~1e-11; OpenCascade wants them exact."""
-    x, _y, z = columns(R)
-    z = v_unit(z)
-    x = v_unit(v_sub(x, v_scale(z, v_dot(x, z))))
-    y = v_cross(z, x)
-    return [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]]
+    R = np.asarray(R, float)
+    z = R[:, 2] / np.linalg.norm(R[:, 2])
+    x = R[:, 0] - z * np.dot(R[:, 0], z)
+    x /= np.linalg.norm(x)
+    return _l(np.column_stack([x, np.cross(z, x), z]))
 
 
 def frame_point(F, p):
     """A point given in frame F (local mm) in world."""
-    R, t = F
-    return [t[i] + R[i][0] * p[0] + R[i][1] * p[1] + R[i][2] * p[2] for i in range(3)]
-
-
-def frame_dir(F, d):
-    R, _t = F
-    return [R[i][0] * d[0] + R[i][1] * d[1] + R[i][2] * d[2] for i in range(3)]
+    return _l(np.asarray(F[0], float) @ np.asarray(p, float) + F[1])
 
 
 def world_to_frame(F, p):
-    R, t = F
-    d = v_sub(p, t)
-    return [R[0][i] * d[0] + R[1][i] * d[1] + R[2][i] * d[2] for i in range(3)]
-
-
-def world_dir_to_frame(F, d):
-    R, _t = F
-    return [R[0][i] * d[0] + R[1][i] * d[1] + R[2][i] * d[2] for i in range(3)]
+    return _l((np.asarray(p, float) - F[1]) @ np.asarray(F[0], float))
 
 
 def trsf(R, t):

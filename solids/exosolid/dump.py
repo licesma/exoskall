@@ -36,6 +36,12 @@ def load(path):
     return d
 
 
+def dump_ref(path):
+    """How reports name a dump: its path in the repository, else its file name."""
+    full = os.path.abspath(path)
+    return os.path.relpath(full, REPO) if full.startswith(REPO + os.sep) else os.path.basename(full)
+
+
 def tag(d):
     return (d.get('planner') or {}).get('tag') or '?'
 

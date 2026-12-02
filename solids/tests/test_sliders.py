@@ -55,7 +55,8 @@ class App(unittest.TestCase):
         self.assertIn('checker/common/robot_models/yam', self.app.notes.content)
         self.assertIn('no collision check', self.app.notes.content)
         self.app.overlay.value = False
-        self.assertAlmostEqual(self.app.rob_root.position[1], self.app.offset)
+        np.testing.assert_allclose(self.app.rob_root.position, self.app.offset * self.app.offset_dir, atol=1e-9)
+        self.assertAlmostEqual(self.app.offset_dir[2], 0.0)
         self.app.overlay.value = True
         self.assertEqual(tuple(self.app.rob_root.position), (0.0, 0.0, 0.0))
 

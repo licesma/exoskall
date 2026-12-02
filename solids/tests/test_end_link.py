@@ -132,7 +132,7 @@ class EndLinkBody(unittest.TestCase):
             M = device.motions(q)
             pt = [200.0 + 30.0, 0.0, 14.0]            # on the end link at q = 0
             self.assertTrue(T.inside(p.shape, pt))
-            got = K.apply(M[p.body], pt)
+            got = K.se3(M[p.body]).act(np.asarray(pt, float))
             want = [200.0, 30.0, 14.0]                # turned +90 deg about z through (200, 0)
             self.assertLess(max(abs(a - b) for a, b in zip(got, want)), 1e-9)
 

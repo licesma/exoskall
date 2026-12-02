@@ -72,7 +72,7 @@ class Outcomes(unittest.TestCase):
         rc, text, out = self.run_cli(small_dump())
         self.assertEqual(rc, 0, text)
         rep = self.report(out)
-        self.assertTrue(rep['result'].startswith('BUILT, NOT ALL CHECKS PERFORMED'), rep['result'])
+        self.assertTrue(rep['result'].startswith('BUILT, CHECKS SKIPPED ON REQUEST'), rep['result'])
         self.assertIn('interference', rep['result'])
 
     def test_a_check_that_raises_fails_and_keeps_other_failures(self):
@@ -121,10 +121,16 @@ class Outcomes(unittest.TestCase):
             rc, text, out = self.run_cli(None, '--prefix', 'p', name=name + '.json', out='o_' + name)
             self.assertEqual(rc, 2, text)
             self.assertEqual(sorted(os.listdir(out)), [], (name, os.listdir(out)))
-        # no --prefix: the default prefix of a readable wrong-format file, or every output of the folder
+        # no --prefix: the prefix a readable wrong-format file names; else the outputs whose report names
+        # this same dump file, and nobody else's (EXO-876: a truncated file erased two other builds)
         rc, text, out = self.run_cli(small_dump(), out='o_default')
         self.assertTrue(os.path.isfile(os.path.join(out, 'gen-v3__yam.step')))
         rc, text, out = self.run_cli(None, name='trunc.json', out='o_default')
+        self.assertEqual(rc, 2, text)
+        self.assertTrue(os.path.isfile(os.path.join(out, 'gen-v3__yam.step')))
+        with open(os.path.join(self.dir, 'd.json'), 'w') as fh:
+            fh.write('{"format": "exo-pl')
+        rc, text, out = self.run_cli(None, name='d.json', out='o_default')
         self.assertEqual(rc, 2, text)
         self.assertEqual(sorted(os.listdir(out)), [])
 

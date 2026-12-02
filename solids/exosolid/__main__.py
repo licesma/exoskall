@@ -37,9 +37,18 @@ def join_negative(argv):
     return out
 
 
+class InputError(ValueError):
+    pass
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise InputError('%s (python -m exosolid --help)' % message)
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog='python -m exosolid', description=__doc__.split('\n')[0],
-                                 epilog=__doc__.split('\n\n', 2)[-1], formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = Parser(prog='python -m exosolid', description=__doc__.split('\n')[0],
+                epilog=__doc__.split('\n\n', 2)[-1], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('dump', help='a scores/*/dumps/<arm>.plan.json')
     ap.add_argument('--out', required=True, help='output directory')
     ap.add_argument('--pose', default=None,
@@ -61,11 +70,25 @@ def main(argv=None):
                          'solids/witness_poses.json')
     ap.add_argument('--prefix', default=None, help='file name prefix (default <tag>__<arm>)')
     argv = sys.argv[1:] if argv is None else list(argv)
-    a = ap.parse_args(join_negative(argv))
-    if a.module_step and not a.module_map:
-        print('ERROR: --module-step needs --module-map (which bodies ride the stator and which the rotor '
-              'must be stated, not guessed)', flush=True)
+    argv = join_negative(argv)
+
+    def input_error(why):
+        """EXO-876: an input error (a retired option, a module STEP without its map) removes this
+        input's earlier outputs, so they never look current, and nobody else's."""
+        try:
+            known = ap.parse_known_args(argv)[0]
+            B.clear_for_input(known.out, known.dump, known.prefix)
+        except InputError:
+            pass
+        print('ERROR: %s' % why, flush=True)
         return B.EXIT_INPUT
+    try:
+        a = ap.parse_args(argv)
+    except InputError as e:
+        return input_error(str(e))
+    if a.module_step and not a.module_map:
+        return input_error('--module-step needs --module-map (which bodies ride the stator and which the rotor '
+                           'must be stated, not guessed)')
     try:
         rep = B.build(a.dump, a.out, pose_text=a.pose, check_poses=a.check_pose, module_step=a.module_step,
                       module_map=a.module_map, render=not a.no_render, interference=not a.no_interference,
@@ -74,20 +97,17 @@ def main(argv=None):
         print('ERROR: %s' % str(e).replace('\n', ' '), flush=True)
         return B.EXIT_INPUT
     except Exception as e:
-        os.makedirs(a.out, exist_ok=True)
-        err = os.path.join(a.out, '%s.error.txt' % (a.prefix or 'exosolid'))
-        with open(err, 'w') as fh:
-            fh.write(traceback.format_exc())
+        err = B.write_error(a.out, a.dump, a.prefix, traceback.format_exc())
         print('FAIL: the builder stopped: %s: %s (trace in %s)' % (type(e).__name__, str(e).split('\n')[0], err),
               flush=True)
         return B.EXIT_FAIL
     if rep.get('exit_code') == B.EXIT_NOT_BUILT:
         print('%s; report in %s' % (rep['result'], a.out), flush=True)
         return B.EXIT_NOT_BUILT
-    for ln in B.summary_lines(rep):
-        print(ln)
     print('report in %s' % os.path.join(a.out, '%s.report.json' % (a.prefix or '%s__%s' % (rep['planner_tag'], rep['arm']))),
           flush=True)
+    for ln in B.summary_lines(rep):          # the result (FAIL: ...) is the last line printed
+        print(ln, flush=True)
     return rep['exit_code']
 
 

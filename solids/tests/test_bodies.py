@@ -27,8 +27,8 @@ class Fixture(unittest.TestCase):
         n = self.names[self.labels[k - 1]]
         Pq = self.robot.placements(dict((self.names[lab], v) for lab, v in q.items()), [n])[n]
         P0 = self.robot.placements({}, [n])[n]
-        M = K.compose(Pq, K.inverse(P0))
-        return lambda p: K.apply(M, p)
+        M = K.se3(Pq) * K.se3(P0).inverse()
+        return lambda p: M.act(np.asarray(p, float))
 
 
 class Bodies(Fixture):
@@ -49,7 +49,7 @@ class Bodies(Fixture):
             p = self.by[nm]
             c = p.shape.center()
             pt = [c.X + 13.0, c.Y + 7.0, c.Z]           # an off-axis point fixed to the body
-            got = np.array(K.apply(M[p.body], pt))
+            got = K.se3(M[p.body]).act(np.asarray(pt, float))
             want = f3(pt) if moves else np.array(pt)
             self.assertLess(np.abs(got - want).max(), 1e-6, nm)
 

@@ -118,7 +118,8 @@ class IntendedContactsAreData(unittest.TestCase):
         link.meta['frame_a'] = (T.I3, [0.0, 0.0, 0.0])
         parts = [stop_far, link]
         entries = CT.intended(d, parts)
-        self.assertEqual([e['zones'][0]['name'] for e in entries], ['stop block of link_A12'])
+        self.assertEqual([[z['name'] for z in e['zones']] for e in entries],
+                         [['journal and fused top of link_A12', 'stop block of link_A12']])
         res, _ms = run(parts, entries=entries)
         got = row(res, 'A1 joint stop', 'link_A12')
         self.assertTrue(got['class'].startswith('CLASH'), got)
@@ -135,7 +136,8 @@ class IntendedContactsAreData(unittest.TestCase):
         link.meta['frame_a'] = (T.I3, [0.0, 0.0, 0.0])
         parts = parts + [link]
         entries = CT.intended(d, parts)
-        self.assertFalse([e for e in entries if 'link_A12' in (e['a'], e['b'])])
+        self.assertFalse([z for e in entries if 'link_A12' in (e['a'], e['b']) for z in e['zones']
+                          if z['class'] == 'stop contact'])
         res, _ms = run(parts, entries=entries)
         got = row(res, 'A1 joint stop', 'link_A12')
         self.assertTrue(got['class'].startswith('CLASH'), got)
@@ -165,10 +167,10 @@ class IntendedContactsAreData(unittest.TestCase):
             parts = [P.Part('A1 fixed', 'module_step', a, 0, joint='A1', side='stator'),
                      P.Part('A1 test', 'module_step', a, 0 if side == 'stator' else 1, joint='A1', side=side)]
             entries = CT.intended(d, parts)
-            self.assertEqual(entries[0]['zones'][0]['name'], 'module envelope of A1')
+            self.assertEqual((entries[0]['zones'], entries[0]['allowance_mm3']), ([], 0.0))
             res, _ms = run(parts, entries=entries)
             self.assertTrue(res['rows'][0]['class'].startswith('CLASH'), res['rows'][0])
-            self.assertAlmostEqual(res['rows'][0]['outside_zone_mm3'], 27.0, places=6)
+            self.assertAlmostEqual(res['rows'][0]['outside_zone_mm3'], 27.0 - CT.ALLOW_TOL_MM3, places=6)
 
 
 class ReplaySide(unittest.TestCase):

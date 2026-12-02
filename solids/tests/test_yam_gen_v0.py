@@ -78,7 +78,9 @@ class YamGenV0(unittest.TestCase):
 
     def test_stop_contacts(self):
         rows = CK.stop_brackets(self.d, self.parts, self.device, dict((m['label'], 0.0) for m in self.d['modules']),
-                                self.ms)
+                                self.ms, B.windows_deg(self.d, K.Chain(D.urdf_path(self.d)[0])))
+        self.assertEqual([r['joint'] for r in rows if 'not_applicable' in r], ['A6'])
+        rows = [r for r in rows if 'pass' in r]
         self.assertEqual(len(rows), 5)
         for r in rows:
             self.assertTrue(r['pass'], r)

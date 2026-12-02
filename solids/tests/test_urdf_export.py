@@ -118,7 +118,7 @@ def step_points(d, parts, device, robot, q):
         worst = 0.0
         for p in parts:
             c0 = p.shape.center()
-            want = K.apply(M[p.body], [c0.X, c0.Y, c0.Z])
+            want = K.se3(M[p.body]).act(np.array([c0.X, c0.Y, c0.Z]))
             c = leaves[step_label(p.name)].center()
             worst = max(worst, float(np.linalg.norm(np.array([c.X, c.Y, c.Z]) - want)))
         reread = []

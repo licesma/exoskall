@@ -1,5 +1,5 @@
 {
- "format": "exo-solids-report/3",
+ "format": "exo-solids-report/4",
  "dump": "scores/gen-v2__criteria-v0__scorer-3/dumps/so101.plan.json",
  "arm": "so101",
  "planner_tag": "gen-v2",
@@ -17,7 +17,7 @@
   }
  ],
  "builder": "solids/exosolid (EXO-633, EXO-713, EXO-816)",
- "builder_commit": "55d839c",
+ "builder_commit": "b9daecc",
  "kernel": "build123d 0.13.0 on OCP 8.0.1.1 (OpenCascade); pinocchio 4.1.0; manifold3d; Python 3.13.7",
  "constants_from_modules": {
   "armgen.py": [
@@ -51,17 +51,17 @@
   "read_at": "af35375 (HEAD when EXO-633 started); rechecked by tests/test_inputs.py Provenance (EXO-713)"
  },
  "previous_outputs_removed": [
-  "gen-v2__so101_front.png",
   "gen-v2__so101.report.json",
   "gen-v2__so101.step",
-  "gen-v2__so101_side.png",
-  "gen-v2__so101_urdf",
-  "gen-v2__so101_wrist.png",
-  "gen-v2__so101_iso_back.png",
-  "gen-v2__so101_top.png",
-  "gen-v2__so101_side_other.png",
   "gen-v2__so101_base.png",
-  "gen-v2__so101_iso.png"
+  "gen-v2__so101_front.png",
+  "gen-v2__so101_iso.png",
+  "gen-v2__so101_iso_back.png",
+  "gen-v2__so101_side.png",
+  "gen-v2__so101_side_other.png",
+  "gen-v2__so101_top.png",
+  "gen-v2__so101_urdf",
+  "gen-v2__so101_wrist.png"
  ],
  "urdf": {
   "path": "arms/so101/so101_new_calib.urdf",
@@ -367,26 +367,31 @@
   "A1": [
    -109.999875,
    109.999875,
+   "device stop",
    "planner_limits_rad"
   ],
   "A2": [
    -100.000043,
    100.000043,
+   "device stop",
    "planner_limits_rad"
   ],
   "A3": [
    -96.8298674,
    96.8298674,
+   "device stop",
    "planner_limits_rad"
   ],
   "A4": [
    -94.9998402,
    94.9998402,
-   "planner_limits_rad"
+   "robot limit",
+   "the robot URDF (no stop on the device: link_A45, which would carry its stop block, is refused by the planner)"
   ],
   "A5": [
    -157.211025,
    162.789342,
+   "device stop",
    "planner_limits_rad"
   ]
  },
@@ -898,9 +903,9 @@
  "urdf_package": {
   "dir": "gen-v2__so101_urdf",
   "urdf": "gen-v2__so101.urdf",
-  "urdf_sha256": "018556cc9802eae913535b37011f3af1cb98b263df5c998e395e132d4703bef2",
+  "urdf_sha256": "629e65f6fe05cd5fd6ccf5ebe753e2d26dac1d7c7aa511d5da4617a482190bbc",
   "meshes": 49,
-  "bytes": 6942826,
+  "bytes": 6942414,
   "disconnected": [
    {
     "missing": "link_A45",
@@ -910,12 +915,14 @@
      "A5"
     ],
     "floating_bodies": [
-     4,
      5
     ],
+    "floating_in_part": {
+     "body": 4,
+     "parts": "module A5's stator side"
+    },
     "floating_parts": [
      "end_A5",
-     "A4 rotor face",
      "A5 stator",
      "A5 joint stop",
      "A5 rotor face",
@@ -973,11 +980,13 @@
      -8.97657e-06,
      62.4
     ],
-    "device_window_deg": [
+    "type": "revolute",
+    "limit_deg": [
      -109.999875,
      109.999875
     ],
-    "window_from": "planner_limits_rad",
+    "limit_is": "device stop",
+    "limit_from": "planner_limits_rad",
     "robot_limits_deg": [
      -109.999875,
      109.999875
@@ -1001,11 +1010,13 @@
      -60.5005194,
      54.1998395
     ],
-    "device_window_deg": [
+    "type": "revolute",
+    "limit_deg": [
      -100.000043,
      100.000043
     ],
-    "window_from": "planner_limits_rad",
+    "limit_is": "device stop",
+    "limit_from": "planner_limits_rad",
     "robot_limits_deg": [
      -100.000043,
      100.000043
@@ -1029,11 +1040,13 @@
      -32.5001216,
      112.570017
     ],
-    "device_window_deg": [
+    "type": "revolute",
+    "limit_deg": [
      -96.8298674,
      96.8298674
     ],
-    "window_from": "planner_limits_rad",
+    "limit_is": "device stop",
+    "limit_from": "planner_limits_rad",
     "robot_limits_deg": [
      -96.8298674,
      96.8298674
@@ -1057,11 +1070,13 @@
      -32.4991603,
      5.19991376
     ],
-    "device_window_deg": [
+    "type": "revolute",
+    "limit_deg": [
      -94.9998402,
      94.9998402
     ],
-    "window_from": "planner_limits_rad",
+    "limit_is": "robot limit",
+    "limit_from": "the robot URDF (no stop on the device: link_A45, which would carry its stop block, is refused by the planner)",
     "robot_limits_deg": [
      -94.9998402,
      94.9998402
@@ -1085,11 +1100,13 @@
      125.322883,
      0.000452897801
     ],
-    "device_window_deg": [
+    "type": "revolute",
+    "limit_deg": [
      -157.211025,
      162.789342
     ],
-    "window_from": "planner_limits_rad",
+    "limit_is": "device stop",
+    "limit_from": "planner_limits_rad",
     "robot_limits_deg": [
      -157.211025,
      162.789342
@@ -1104,57 +1121,56 @@
   "file": "gen-v2__so101_urdf/contacts.json",
   "pairs": 46,
   "rules": [
-   "4 pairs: the link's stop block against its module's joint stop: the stop engaging",
-   "12 pairs: the module that carries the link: inside the bearing room",
-   "30 pairs: two bodies of one module: inside its envelope"
+   "16 pairs: the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+   "30 pairs: two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0"
   ],
   "list": [
-   "A1 stator x A1 joint stop: module envelope of A1",
-   "A1 stator x A1 rotor face: module envelope of A1",
-   "A1 stator x A1 actuator: module envelope of A1",
-   "A1 joint stop x A1 rotor face: module envelope of A1",
-   "A1 joint stop x A1 actuator: module envelope of A1",
-   "A1 rotor face x A1 actuator: module envelope of A1",
-   "A2 stator x A2 joint stop: module envelope of A2",
-   "A2 stator x A2 rotor face: module envelope of A2",
-   "A2 stator x A2 actuator: module envelope of A2",
-   "A2 joint stop x A2 rotor face: module envelope of A2",
-   "A2 joint stop x A2 actuator: module envelope of A2",
-   "A2 rotor face x A2 actuator: module envelope of A2",
-   "A3 stator x A3 joint stop: module envelope of A3",
-   "A3 stator x A3 rotor face: module envelope of A3",
-   "A3 stator x A3 actuator: module envelope of A3",
-   "A3 joint stop x A3 rotor face: module envelope of A3",
-   "A3 joint stop x A3 actuator: module envelope of A3",
-   "A3 rotor face x A3 actuator: module envelope of A3",
-   "A4 stator x A4 joint stop: module envelope of A4",
-   "A4 stator x A4 rotor face: module envelope of A4",
-   "A4 stator x A4 actuator: module envelope of A4",
-   "A4 joint stop x A4 rotor face: module envelope of A4",
-   "A4 joint stop x A4 actuator: module envelope of A4",
-   "A4 rotor face x A4 actuator: module envelope of A4",
-   "A5 stator x A5 joint stop: module envelope of A5",
-   "A5 stator x A5 rotor face: module envelope of A5",
-   "A5 stator x A5 actuator: module envelope of A5",
-   "A5 joint stop x A5 rotor face: module envelope of A5",
-   "A5 joint stop x A5 actuator: module envelope of A5",
-   "A5 rotor face x A5 actuator: module envelope of A5",
-   "link_A12 x A1 stator: bearing room of A1",
-   "link_A12 x A1 joint stop: stop block of link_A12",
-   "link_A12 x A1 rotor face: bearing room of A1",
-   "link_A12 x A1 actuator: bearing room of A1",
-   "link_A23 x A2 stator: bearing room of A2",
-   "link_A23 x A2 joint stop: stop block of link_A23",
-   "link_A23 x A2 rotor face: bearing room of A2",
-   "link_A23 x A2 actuator: bearing room of A2",
-   "link_A34 x A3 stator: bearing room of A3",
-   "link_A34 x A3 joint stop: stop block of link_A34",
-   "link_A34 x A3 rotor face: bearing room of A3",
-   "link_A34 x A3 actuator: bearing room of A3",
-   "end_A5 x A5 stator: bearing room of A5",
-   "end_A5 x A5 joint stop: stop block of end_A5",
-   "end_A5 x A5 rotor face: bearing room of A5",
-   "end_A5 x A5 actuator: bearing room of A5"
+   "A1 stator x A1 joint stop: own overlap 0 mm3",
+   "A1 stator x A1 rotor face: own overlap 0 mm3",
+   "A1 stator x A1 actuator: own overlap 9520 mm3",
+   "A1 joint stop x A1 rotor face: own overlap 0 mm3",
+   "A1 joint stop x A1 actuator: own overlap 0 mm3",
+   "A1 rotor face x A1 actuator: own overlap 0 mm3",
+   "A2 stator x A2 joint stop: own overlap 0 mm3",
+   "A2 stator x A2 rotor face: own overlap 0 mm3",
+   "A2 stator x A2 actuator: own overlap 9520 mm3",
+   "A2 joint stop x A2 rotor face: own overlap 0 mm3",
+   "A2 joint stop x A2 actuator: own overlap 0 mm3",
+   "A2 rotor face x A2 actuator: own overlap 0 mm3",
+   "A3 stator x A3 joint stop: own overlap 0 mm3",
+   "A3 stator x A3 rotor face: own overlap 0 mm3",
+   "A3 stator x A3 actuator: own overlap 9520 mm3",
+   "A3 joint stop x A3 rotor face: own overlap 0 mm3",
+   "A3 joint stop x A3 actuator: own overlap 0 mm3",
+   "A3 rotor face x A3 actuator: own overlap 0 mm3",
+   "A4 stator x A4 joint stop: own overlap 0 mm3",
+   "A4 stator x A4 rotor face: own overlap 0 mm3",
+   "A4 stator x A4 actuator: own overlap 9520 mm3",
+   "A4 joint stop x A4 rotor face: own overlap 0 mm3",
+   "A4 joint stop x A4 actuator: own overlap 0 mm3",
+   "A4 rotor face x A4 actuator: own overlap 0 mm3",
+   "A5 stator x A5 joint stop: own overlap 0 mm3",
+   "A5 stator x A5 rotor face: own overlap 0 mm3",
+   "A5 stator x A5 actuator: own overlap 9520 mm3",
+   "A5 joint stop x A5 rotor face: own overlap 0 mm3",
+   "A5 joint stop x A5 actuator: own overlap 0 mm3",
+   "A5 rotor face x A5 actuator: own overlap 0 mm3",
+   "link_A12 x A1 stator: journal and fused top of link_A12 (intended), stop block of link_A12 (stop contact)",
+   "link_A12 x A1 joint stop: journal and fused top of link_A12 (intended), stop block of link_A12 (stop contact)",
+   "link_A12 x A1 rotor face: journal and fused top of link_A12 (intended), stop block of link_A12 (stop contact)",
+   "link_A12 x A1 actuator: journal and fused top of link_A12 (intended), stop block of link_A12 (stop contact)",
+   "link_A23 x A2 stator: journal and fused top of link_A23 (intended), stop block of link_A23 (stop contact)",
+   "link_A23 x A2 joint stop: journal and fused top of link_A23 (intended), stop block of link_A23 (stop contact)",
+   "link_A23 x A2 rotor face: journal and fused top of link_A23 (intended), stop block of link_A23 (stop contact)",
+   "link_A23 x A2 actuator: journal and fused top of link_A23 (intended), stop block of link_A23 (stop contact)",
+   "link_A34 x A3 stator: journal and fused top of link_A34 (intended), stop block of link_A34 (stop contact)",
+   "link_A34 x A3 joint stop: journal and fused top of link_A34 (intended), stop block of link_A34 (stop contact)",
+   "link_A34 x A3 rotor face: journal and fused top of link_A34 (intended), stop block of link_A34 (stop contact)",
+   "link_A34 x A3 actuator: journal and fused top of link_A34 (intended), stop block of link_A34 (stop contact)",
+   "end_A5 x A5 stator: journal and fused top of end_A5 (intended), stop block of end_A5 (stop contact)",
+   "end_A5 x A5 joint stop: journal and fused top of end_A5 (intended), stop block of end_A5 (stop contact)",
+   "end_A5 x A5 rotor face: journal and fused top of end_A5 (intended), stop block of end_A5 (stop contact)",
+   "end_A5 x A5 actuator: journal and fused top of end_A5 (intended), stop block of end_A5 (stop contact)"
   ]
  },
  "parts": [
@@ -3208,7 +3224,7 @@
      "A5": 0.0
     },
     "max_mm": 1.55672114e-13,
-    "max_deg": 9.13432468e-17
+    "max_deg": 6.7241486e-15
    },
    {
     "pose": "drawn pose",
@@ -3220,7 +3236,7 @@
      "A5": 0.0
     },
     "max_mm": 1.55672114e-13,
-    "max_deg": 9.13432468e-17
+    "max_deg": 6.7241486e-15
    },
    {
     "pose": "probe pose",
@@ -3231,8 +3247,8 @@
      "A4": 41.0,
      "A5": 48.0
     },
-    "max_mm": 1.78061499e-13,
-    "max_deg": 2.3631626e-14
+    "max_mm": 1.70530257e-13,
+    "max_deg": 2.79745306e-14
    },
    {
     "pose": "mixed pose",
@@ -3243,8 +3259,8 @@
      "A4": -68.0,
      "A5": 79.0
     },
-    "max_mm": 2.53017075e-13,
-    "max_deg": 2.90701578e-14
+    "max_mm": 2.57761558e-13,
+    "max_deg": 3.58410749e-14
    }
   ],
   "poses": [
@@ -3253,8 +3269,8 @@
    "probe pose",
    "mixed pose"
   ],
-  "max_mm": 2.53017075e-13,
-  "max_deg": 2.90701578e-14,
+  "max_mm": 2.57761558e-13,
+  "max_deg": 3.58410749e-14,
   "rule": "per body: the corners of its parts' boxes moved by the device URDF and by the robot URDF (pinocchio, the same joint angles by name); largest distance and rotation angle"
  },
  "measured": {
@@ -3356,14 +3372,14 @@
      "urdf_joint": "shoulder_pan",
      "axis_vs_urdf_deg": 8.46940212e-21,
      "origin_off_urdf_axis_mm": 3.10057707e-15,
-     "slide_measured_mm": 1.80604522e-21,
+     "slide_measured_mm": 7.10542916e-15,
      "slide_plan_mm": 0.0
     },
     {
      "joint": "A2",
      "urdf_joint": "shoulder_lift",
      "axis_vs_urdf_deg": 7.43837247e-15,
-     "origin_off_urdf_axis_mm": 1.0632783e-14,
+     "origin_off_urdf_axis_mm": 2.19349924e-14,
      "slide_measured_mm": 42.2226563,
      "slide_plan_mm": 42.2226562
     },
@@ -3379,7 +3395,7 @@
      "joint": "A4",
      "urdf_joint": "wrist_flex",
      "axis_vs_urdf_deg": 1.20567171e-14,
-     "origin_off_urdf_axis_mm": 4.52281733e-14,
+     "origin_off_urdf_axis_mm": 4.46650429e-14,
      "slide_measured_mm": 107.222656,
      "slide_plan_mm": 107.222656
     },
@@ -3409,7 +3425,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 5.93301089e-15,
+     "max_pos_err_mm": 4.31553544e-15,
      "r_measured_mm": [
       1.6
      ],
@@ -3457,6 +3473,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 0
@@ -3471,7 +3494,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 3.56167745e-15,
+     "max_pos_err_mm": 3.58223311e-15,
      "r_measured_mm": [
       3.1
      ],
@@ -3519,6 +3542,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 0
@@ -3546,7 +3576,7 @@
      "depth_rule": "exact",
      "found": 3,
      "missing": 0,
-     "max_pos_err_mm": 1.15475212e-14,
+     "max_pos_err_mm": 9.41034284e-15,
      "r_measured_mm": [
       1.6
      ],
@@ -3584,6 +3614,12 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 0
@@ -3666,15 +3702,15 @@
        "f": 0.7,
        "width_mm": 52.0,
        "thickness_mm": 8.0,
-       "turn_from_carried_deg": -1.42108547e-14,
+       "turn_from_carried_deg": 0.0,
        "centre_off_mm": [
         1.77635684e-15,
-        -3.48919247e-31
+        1.11022302e-16
        ],
        "long_dir": [
         1.0,
         6.3267949e-06,
-        9.74746942e-12
+        9.7472214e-12
        ],
        "loop_area_mm2": 416.0,
        "rectangle": true,
@@ -3687,11 +3723,11 @@
        "edges_used": 4,
        "how": "the section loop is a rectangle (the ribbon alone)",
        "width_err_mm": 2.84217094e-14,
-       "thickness_err_mm": 7.10542736e-15,
+       "thickness_err_mm": 1.77635684e-15,
        "dir": [
         1.0,
         6.3267949e-06,
-        9.74746942e-12
+        9.7472214e-12
        ]
       }
      ],
@@ -3702,7 +3738,7 @@
      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle (and at 15, 30, 70, 85 percent where none of those shows the ribbon alone); the loop holding the centre line point, its minimum rectangle; W x T measured where that loop is a rectangle or the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate; turn = its long side from the carried width direction",
      "sized_stations": 1,
      "width_err_max_mm": 2.84217094e-14,
-     "thickness_err_max_mm": 7.10542736e-15,
+     "thickness_err_max_mm": 1.77635684e-15,
      "turn_from_carried_max_deg": 2.84217094e-14,
      "segments_measured": 1,
      "segments": 1,
@@ -3725,7 +3761,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 8.37034747e-15,
+     "max_pos_err_mm": 8.37034757e-15,
      "r_measured_mm": [
       1.6
      ],
@@ -3773,6 +3809,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 3
@@ -3787,7 +3830,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 7.12805247e-15,
+     "max_pos_err_mm": 7.12805237e-15,
      "r_measured_mm": [
       3.1
      ],
@@ -3835,6 +3878,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 0
@@ -3862,7 +3912,7 @@
      "depth_rule": "exact",
      "found": 3,
      "missing": 0,
-     "max_pos_err_mm": 2.02730494e-14,
+     "max_pos_err_mm": 2.03278005e-14,
      "r_measured_mm": [
       1.6
      ],
@@ -3900,6 +3950,12 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 4
@@ -3936,7 +3992,7 @@
        "turn_from_carried_deg": 0.0,
        "centre_off_mm": [
         -7.10542736e-15,
-        -1.11022302e-14
+        -1.19904087e-14
        ],
        "long_dir": [
         0.970431744,
@@ -3999,7 +4055,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 1.35146883e-14,
+     "max_pos_err_mm": 1.34249005e-14,
      "r_measured_mm": [
       1.6
      ],
@@ -4047,6 +4103,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 3
@@ -4061,7 +4124,7 @@
      "depth_rule": "exact",
      "found": 4,
      "missing": 0,
-     "max_pos_err_mm": 1.78781279e-14,
+     "max_pos_err_mm": 1.78647725e-14,
      "r_measured_mm": [
       3.1
      ],
@@ -4109,6 +4172,13 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 0
@@ -4136,7 +4206,7 @@
      "depth_rule": "exact",
      "found": 3,
      "missing": 0,
-     "max_pos_err_mm": 1.48277349e-14,
+     "max_pos_err_mm": 1.47843865e-14,
      "r_measured_mm": [
       1.6
      ],
@@ -4174,6 +4244,12 @@
        ]
       ]
      ],
+     "gauge_mm3": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
      "not_found": [],
      "blocked": [],
      "extra_same_radius": 4
@@ -4209,8 +4285,8 @@
        "thickness_mm": 8.0,
        "turn_from_carried_deg": 0.0,
        "centre_off_mm": [
-        -1.42108547e-14,
-        2.79776202e-14
+        -1.33226763e-14,
+        2.81996648e-14
        ],
        "long_dir": [
         0.0385184657,
@@ -4227,7 +4303,7 @@
        ],
        "edges_used": 4,
        "how": "the section loop is a rectangle (the ribbon alone)",
-       "width_err_mm": 6.39488462e-14,
+       "width_err_mm": 7.10542736e-14,
        "thickness_err_mm": 1.84741111e-13,
        "dir": [
         0.0385184657,
@@ -4249,7 +4325,7 @@
      "errors": [],
      "rule": "plane sections normal to the centre line at 0.05 mm from each segment end and at its middle (and at 15, 30, 70, 85 percent where none of those shows the ribbon alone); the loop holding the centre line point, its minimum rectangle; W x T measured where that loop is a rectangle or the ball of the section half diagonal (26.32 mm) is clear of the rotor end and the plate; turn = its long side from the carried width direction",
      "sized_stations": 1,
-     "width_err_max_mm": 6.39488462e-14,
+     "width_err_max_mm": 7.10542736e-14,
      "thickness_err_max_mm": 1.84741111e-13,
      "turn_from_carried_max_deg": 0.0,
      "segments_measured": 1,
@@ -4318,6 +4394,82 @@
       ]
      ]
     ],
+    "gauge_mm3": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
+    "not_found": [],
+    "blocked": [],
+    "extra_same_radius": 0
+   },
+   "counterbores": {
+    "n_plan": 4,
+    "r_plan_mm": 3.1,
+    "z_plan_mm": [
+     6.0,
+     8.0
+    ],
+    "depth_rule": "exact",
+    "found": 4,
+    "missing": 0,
+    "max_pos_err_mm": 3.87589434e-15,
+    "r_measured_mm": [
+     3.1
+    ],
+    "z_measured_mm": [
+     [
+      6.0,
+      8.0
+     ],
+     [
+      6.0,
+      8.0
+     ],
+     [
+      6.0,
+      8.0
+     ],
+     [
+      6.0,
+      8.0
+     ]
+    ],
+    "runs_measured_mm": [
+     [
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     [
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     [
+      [
+       6.0,
+       8.0
+      ]
+     ],
+     [
+      [
+       6.0,
+       8.0
+      ]
+     ]
+    ],
+    "gauge_mm3": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "gauge_rule": "a cylinder 0.05 mm smaller in radius than the hole over its planned depth, inset 0.05 mm at each end: the part's material inside it (manifold3d), 0 for a clear bore",
     "not_found": [],
     "blocked": [],
     "extra_same_radius": 0
@@ -4342,161 +4494,174 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 9.09494702e-13,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": 0.0,
     "A2": 0.0,
@@ -4505,6 +4670,2347 @@
     "A5": 0.0
    },
    "source": "the dump's reference pose (planner_reference_pose_deg)",
+   "outside_urdf_limits": []
+  },
+  "sample: every joint at 25% of its window": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 2.27373675e-13,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 2.50111043e-12,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -54.9999376,
+    "A2": -50.0000214,
+    "A3": -48.4149337,
+    "A4": -47.4999201,
+    "A5": -77.210933
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: every joint at 50% of its window": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 9.09494702e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 9.09494702e-13,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": 0.0,
+    "A2": 0.0,
+    "A3": 0.0,
+    "A4": 0.0,
+    "A5": 2.78915855
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: every joint at 75% of its window": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 6.82121026e-13,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": 54.9999376,
+    "A2": 50.0000214,
+    "A3": 48.4149337,
+    "A4": 47.4999201,
+    "A5": 82.7892501
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 1 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -11.5956638,
+    "A2": -59.2822313,
+    "A3": -11.5182133,
+    "A4": 2.96510755,
+    "A5": 21.6582416
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 2 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 9.09494702e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 4.54747351e-13,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 1.13686838e-12,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -77.7422517,
+    "A2": 63.8474637,
+    "A3": -44.0244871,
+    "A4": -16.767629,
+    "A5": -59.0541596
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 3 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1137,
+    "CLASH": 3,
+    "intended": 13,
+    "contact": 22,
+    "sliver": 1
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 9.09494702e-13,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "end_A5",
+     "volume_mm3": 1929.47166,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 1929.47166,
+     "mean_thickness_mm": 2.62415791,
+     "class": "CLASH"
+    },
+    {
+     "a": "end_A5",
+     "b": "A1 stator",
+     "volume_mm3": 371.9877,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 371.9877,
+     "mean_thickness_mm": 1.53793149,
+     "class": "CLASH"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A5 rotor M3 head 1 (end_A5)",
+     "volume_mm3": 21.8052401,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 21.8052401,
+     "mean_thickness_mm": 0.743173976,
+     "class": "CLASH"
+    },
+    {
+     "a": "end_A5",
+     "b": "A1 joint stop",
+     "volume_mm3": 0.10984526,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.10984526,
+     "class": "sliver (< 1 mm3)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": 73.0740968,
+    "A2": 54.6110306,
+    "A3": 64.9005106,
+    "A4": 91.5025175,
+    "A5": 23.458636
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 4 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 4.54747351e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 2.50111043e-12,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -26.3452326,
+    "A2": -79.8840605,
+    "A3": -83.8313419,
+    "A4": 49.9488488,
+    "A5": 116.623482
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 5 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 6.82121026e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -12.2513863,
+    "A2": 90.4118652,
+    "A3": -53.8602928,
+    "A4": 27.2089378,
+    "A5": 59.5928915
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 6 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 6.82121026e-13,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 6.82121026e-13,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -49.6581571,
+    "A2": -37.4187794,
+    "A3": -41.7916294,
+    "A4": -91.6307257,
+    "A5": -66.3851841
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 7 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 3.41060513e-12,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": 64.385913,
+    "A2": -79.2194992,
+    "A3": -72.4359418,
+    "A4": -8.79812602,
+    "A5": 63.6591321
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 8 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 2.27373675e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 9.09494702e-13,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 2.27373675e-13,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 1.36424205e-12,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -91.2489352,
+    "A2": 69.1981872,
+    "A3": 5.7869302,
+    "A4": 51.1347754,
+    "A5": -10.2982158
+   },
+   "source": "the default sample inside the windows (seed 876)",
+   "outside_urdf_limits": []
+  },
+  "sample: random 9 (seed 876)": {
+   "pairs_total": 1176,
+   "pairs_checked": 1176,
+   "not_checked": [],
+   "counts": {
+    "clear": 1141,
+    "intended": 13,
+    "contact": 22
+   },
+   "rows": [
+    {
+     "a": "A3 stator",
+     "b": "A3 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A2 stator",
+     "b": "A2 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A4 stator",
+     "b": "A4 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A5 stator",
+     "b": "A5 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "A1 stator",
+     "b": "A1 actuator",
+     "volume_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 6.82121026e-13,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 1.36424205e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 stator",
+     "volume_mm3": 2006.46749,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 2006.46749,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A23)"
+    },
+    {
+     "a": "link_A12",
+     "b": "A1 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A12)"
+    },
+    {
+     "a": "end_A5",
+     "b": "A5 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 1.02318154e-12,
+     "class": "intended (inside the journal and fused top of end_A5)"
+    },
+    {
+     "a": "link_A34",
+     "b": "A3 rotor face",
+     "volume_mm3": 334.419302,
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
+     "zones": {
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
+     },
+     "allowance_mm3": 0.0,
+     "in_zone_mm3": 334.419302,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (inside the journal and fused top of link_A34)"
+    }
+   ],
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+   "pose_deg": {
+    "A1": -44.3930187,
+    "A2": -8.00108271,
+    "A3": 67.8353518,
+    "A4": 0.103524119,
+    "A5": -137.650135
+   },
+   "source": "the default sample inside the windows (seed 876)",
    "outside_urdf_limits": []
   },
   "witness: A3 94.83": {
@@ -4522,109 +7028,112 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 9.09494702e-13,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 2.27373675e-13,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "A1 stator",
@@ -4632,6 +7141,7 @@
      "volume_mm3": 490.432116,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 490.432116,
+     "mean_thickness_mm": 1.98849788,
      "class": "CLASH"
     },
     {
@@ -4640,55 +7150,64 @@
      "volume_mm3": 470.69573,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 470.69573,
+     "mean_thickness_mm": 1.81229692,
      "class": "CLASH"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "link_A12",
@@ -4696,6 +7215,7 @@
      "volume_mm3": 24.7363233,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 24.7363233,
+     "mean_thickness_mm": 0.718474191,
      "class": "CLASH"
     },
     {
@@ -4704,11 +7224,14 @@
      "volume_mm3": 17.4160657,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 17.4160657,
+     "mean_thickness_mm": 0.758960228,
      "class": "CLASH"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": 0.0,
     "A2": 0.0,
@@ -4841,109 +7364,112 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 9.09494702e-13,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 1.13686838e-12,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 4.54747351e-13,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A12",
@@ -4951,59 +7477,70 @@
      "volume_mm3": 1791.12064,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 1791.12064,
+     "mean_thickness_mm": 3.30384268,
      "class": "CLASH"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": 0.0,
     "A2": 42.8571612,
@@ -5077,157 +7614,168 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 9.09494702e-13,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 1.36424205e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "end_A5",
@@ -5235,6 +7783,7 @@
      "volume_mm3": 176.158534,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 176.158534,
+     "mean_thickness_mm": 1.25347127,
      "class": "CLASH"
     },
     {
@@ -5254,8 +7803,10 @@
      "class": "sliver (< 1 mm3)"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": 0.0,
     "A2": 0.0,
@@ -5328,109 +7879,112 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "link_A12",
@@ -5438,59 +7992,83 @@
      "volume_mm3": 961.630968,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 961.630968,
+     "mean_thickness_mm": 2.57649145,
      "class": "CLASH"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [
+    {
+     "a": "link_A12",
+     "b": "A1 joint stop",
+     "min_gap_mm": 0.0,
+     "reads_mm3": 0.0
+    },
+    {
+     "a": "link_A23",
+     "b": "A2 joint stop",
+     "min_gap_mm": 0.0,
+     "reads_mm3": 5.68434189e-14
+    }
+   ],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": -109.999875,
     "A2": 100.000043,
@@ -5548,109 +8126,112 @@
      "a": "A3 stator",
      "b": "A3 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A3": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A3)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A2 stator",
      "b": "A2 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A2": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 1.8189894e-12,
-     "class": "intended (inside the module envelope of A2)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A4 stator",
      "b": "A4 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A4": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A4)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A5 stator",
      "b": "A5 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A5": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
-     "outside_zone_mm3": 3.63797881e-12,
-     "class": "intended (inside the module envelope of A5)"
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
+     "outside_zone_mm3": 0.0,
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "A1 stator",
      "b": "A1 actuator",
      "volume_mm3": 9520.0,
-     "intended": "two bodies of one module: inside its envelope",
-     "zones": {
-      "module envelope of A1": 9520.0
-     },
-     "in_zone_mm3": 9520.0,
+     "intended": "two bodies of one module: their own overlap by construction, measured on the module's bodies at q = 0",
+     "zones": {},
+     "allowance_mm3": 9520.0,
+     "in_zone_mm3": 0.0,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the module envelope of A1)"
+     "class": "intended (within the pair's own overlap, 9520 mm3)"
     },
     {
      "a": "link_A12",
      "b": "A1 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 2006.46749
+      "journal and fused top of link_A12": 2006.46749,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 9.09494702e-13,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 2006.46749
+      "journal and fused top of end_A5": 2006.46749,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 2006.46749
+      "journal and fused top of link_A34": 2006.46749,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "link_A23",
      "b": "A2 stator",
      "volume_mm3": 2006.46749,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 2006.46749
+      "journal and fused top of link_A23": 2006.46749,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 2006.46749,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
@@ -5658,6 +8239,7 @@
      "volume_mm3": 1385.81753,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 1385.81753,
+     "mean_thickness_mm": 2.51280761,
      "class": "CLASH"
     },
     {
@@ -5666,55 +8248,64 @@
      "volume_mm3": 1170.29321,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 1170.29321,
+     "mean_thickness_mm": 2.44740632,
      "class": "CLASH"
     },
     {
      "a": "link_A23",
      "b": "A2 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A2": 334.419302
+      "journal and fused top of link_A23": 334.419302,
+      "stop block of link_A23": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A2)"
+     "class": "intended (inside the journal and fused top of link_A23)"
     },
     {
      "a": "link_A12",
      "b": "A1 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A1": 334.419302
+      "journal and fused top of link_A12": 334.419302,
+      "stop block of link_A12": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A1)"
+     "class": "intended (inside the journal and fused top of link_A12)"
     },
     {
      "a": "end_A5",
      "b": "A5 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A5": 334.419302
+      "journal and fused top of end_A5": 334.419302,
+      "stop block of end_A5": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 1.02318154e-12,
-     "class": "intended (inside the bearing room of A5)"
+     "class": "intended (inside the journal and fused top of end_A5)"
     },
     {
      "a": "link_A34",
      "b": "A3 rotor face",
      "volume_mm3": 334.419302,
-     "intended": "the module that carries the link: inside the bearing room",
+     "intended": "the module that carries the link: its journal and fused top in the module; its stop block against the module (the stop engaging)",
      "zones": {
-      "bearing room of A3": 334.419302
+      "journal and fused top of link_A34": 334.419302,
+      "stop block of link_A34": 0.0
      },
+     "allowance_mm3": 0.0,
      "in_zone_mm3": 334.419302,
      "outside_zone_mm3": 0.0,
-     "class": "intended (inside the bearing room of A3)"
+     "class": "intended (inside the journal and fused top of link_A34)"
     },
     {
      "a": "end_A5",
@@ -5722,11 +8313,14 @@
      "volume_mm3": 139.44874,
      "in_zone_mm3": 0.0,
      "outside_zone_mm3": 139.44874,
+     "mean_thickness_mm": 1.54502194,
      "class": "CLASH"
     }
    ],
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "clash_rule": "CLASH: 1 mm3 or more outside the zones the intended contacts list gives that pair (contacts.json); sliver: 0.001 to 1 mm3; intended: inside its zone (stop contact: inside the stop block); an overlap thinner than about the chord can be missed",
+   "near_line": [],
+   "chord_mm": 0.01,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "clash_rule": "CLASH: 1 mm3 or more outside what the intended contacts allow that pair (contacts.json: zones, allowance); UNRESOLVED NEAR THE LINE: such a row whose overlap is no thicker on average than the chord (2 x volume / surface area <= 0.01 mm); sliver: 0.001 to 1 mm3; otherwise the class of the zone or allowance that holds it. both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
    "pose_deg": {
     "A1": 0.0,
     "A2": 42.8571612,
@@ -5815,15 +8409,69 @@
    ]
   }
  },
+ "interference_coverage": {
+  "poses": 18,
+  "pairs_per_pose": 1176,
+  "pose_pairs_checked": 21168,
+  "pose_pairs_not_checked": 0,
+  "drawn": 1,
+  "check_poses": 0,
+  "sampled": 12,
+  "sample": {
+   "seed": 876,
+   "fractions": [
+    0.25,
+    0.5,
+    0.75
+   ],
+   "random": 9,
+   "generator": "numpy.random.default_rng(876).uniform inside each joint's window (a turn where nothing bounds it)"
+  },
+  "witnesses": 5,
+  "chord_mm": 0.01,
+  "errors": "both error directions of the mesh method: an overlap thinner than about the chord (0.01 mm) can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord as a clash (4.13 mm3 on a r 26 pin in its bore, true 0)",
+  "words": "sampled, not a proof of clearance"
+ },
  "stops": [
   {
    "joint": "A1",
-   "carrier": "link_A12",
    "window_deg": [
     -109.999875,
     109.999875
    ],
+   "window_is": "device stop",
    "window_from": "planner_limits_rad",
+   "carrier": "link_A12",
+   "joint_stop": {
+    "r_mm": [
+     21.05,
+     27.0
+    ],
+    "r_plan_mm": [
+     21.05,
+     27.0
+    ],
+    "arc_deg": [
+     15.0,
+     15.0
+    ],
+    "arc_plan_deg": 15.0,
+    "start_deg": [
+     160.50225,
+     160.50225
+    ],
+    "start_plan_deg": 160.50225,
+    "z_mm": [
+     -4.0,
+     -2.2,
+     -0.4
+    ],
+    "z_plan_mm": [
+     -4.0,
+     -0.4
+    ],
+    "ok": true
+   },
    "lower_inside_mm3": 0.0,
    "lower_outside_mm3": 1.62584681,
    "upper_inside_mm3": 0.0,
@@ -5832,12 +8480,43 @@
   },
   {
    "joint": "A2",
-   "carrier": "link_A23",
    "window_deg": [
     -100.000043,
     100.000043
    ],
+   "window_is": "device stop",
    "window_from": "planner_limits_rad",
+   "carrier": "link_A23",
+   "joint_stop": {
+    "r_mm": [
+     21.05,
+     27.0
+    ],
+    "r_plan_mm": [
+     21.05,
+     27.0
+    ],
+    "arc_deg": [
+     15.0,
+     15.0
+    ],
+    "arc_plan_deg": 15.0,
+    "start_deg": [
+     160.50225,
+     160.50225
+    ],
+    "start_plan_deg": 160.50225,
+    "z_mm": [
+     -4.0,
+     -2.2,
+     -0.4
+    ],
+    "z_plan_mm": [
+     -4.0,
+     -0.4
+    ],
+    "ok": true
+   },
    "lower_inside_mm3": 0.0,
    "lower_outside_mm3": 1.62584672,
    "upper_inside_mm3": 0.0,
@@ -5846,12 +8525,43 @@
   },
   {
    "joint": "A3",
-   "carrier": "link_A34",
    "window_deg": [
     -96.8298674,
     96.8298674
    ],
+   "window_is": "device stop",
    "window_from": "planner_limits_rad",
+   "carrier": "link_A34",
+   "joint_stop": {
+    "r_mm": [
+     21.05,
+     27.0
+    ],
+    "r_plan_mm": [
+     21.05,
+     27.0
+    ],
+    "arc_deg": [
+     15.0,
+     15.0
+    ],
+    "arc_plan_deg": 15.0,
+    "start_deg": [
+     160.50225,
+     160.50225
+    ],
+    "start_plan_deg": 160.50225,
+    "z_mm": [
+     -4.0,
+     -2.2,
+     -0.4
+    ],
+    "z_plan_mm": [
+     -4.0,
+     -0.4
+    ],
+    "ok": true
+   },
    "lower_inside_mm3": 0.0,
    "lower_outside_mm3": 1.62584565,
    "upper_inside_mm3": 0.0,
@@ -5859,13 +8569,54 @@
    "pass": true
   },
   {
+   "joint": "A4",
+   "window_deg": [
+    -94.9998402,
+    94.9998402
+   ],
+   "window_is": "robot limit",
+   "window_from": "the robot URDF (no stop on the device: link_A45, which would carry its stop block, is refused by the planner)",
+   "not_applicable": "no stop on the device at A4: link_A45, which would carry its stop block, is refused by the planner"
+  },
+  {
    "joint": "A5",
-   "carrier": "end_A5",
    "window_deg": [
     -157.211025,
     162.789342
    ],
+   "window_is": "device stop",
    "window_from": "planner_limits_rad",
+   "carrier": "end_A5",
+   "joint_stop": {
+    "r_mm": [
+     21.05,
+     27.0
+    ],
+    "r_plan_mm": [
+     21.05,
+     27.0
+    ],
+    "arc_deg": [
+     15.0,
+     15.0
+    ],
+    "arc_plan_deg": 15.0,
+    "start_deg": [
+     160.50225,
+     160.50225
+    ],
+    "start_plan_deg": 160.50225,
+    "z_mm": [
+     -4.0,
+     -2.2,
+     -0.4
+    ],
+    "z_plan_mm": [
+     -4.0,
+     -0.4
+    ],
+    "ok": true
+   },
    "lower_inside_mm3": 0.0,
    "lower_outside_mm3": 1.62590059,
    "upper_inside_mm3": 0.0,
@@ -5875,7 +8626,8 @@
  ],
  "checks": {
   "meshes": {
-   "state": "PASS"
+   "state": "PASS",
+   "items_measured": 49
   },
   "urdf_package": {
    "state": "PASS",
@@ -5883,16 +8635,14 @@
   },
   "device_fk_vs_robot": {
    "state": "PASS",
-   "max_mm": 2.53017075e-13,
-   "max_deg": 2.90701578e-14
+   "max_mm": 2.57761558e-13,
+   "max_deg": 3.58410749e-14
   },
   "axes_vs_urdf": {
    "state": "PASS",
-   "axis_deg": 2.33876307e-14,
-   "line_mm": 7.96565544e-14,
-   "slide_mm": 1.0658141e-13,
-   "modules_measured": 5,
-   "not_measured": []
+   "items": "5 of 5 modules measured, 0 not applicable",
+   "not_applicable": [],
+   "not_performed": []
   },
   "module_order": {
    "state": "PASS"
@@ -5906,26 +8656,34 @@
   },
   "ribbon_section": {
    "state": "PASS",
-   "links": 3
+   "items": "9 of 9 ribbon items (W, T, turn, junctions per link) measured, 0 not applicable",
+   "not_applicable": [],
+   "not_performed": []
   },
   "interference": {
    "state": "PASS",
-   "poses": 6,
-   "engine": "manifold3d boolean intersection of the parts' meshes (OpenCascade tessellation, chord 0.01 mm, angle 0.05 rad), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
-   "note": "clashes are findings about the plan, not failures of the build"
+   "poses": 18,
+   "pose_pairs_checked": 21168,
+   "engine": "manifold3d boolean intersection of the parts' meshes (build123d tessellation, chord 0.01 mm and angle 0.05 rad on every part), placed by pinocchio forward kinematics on the exported device URDF; every pair of parts, no prefilter",
+   "note": "clashes are findings about the plan, not failures of the build; sampled, not a proof of clearance"
   },
   "stops": {
    "state": "PASS",
-   "joints": 4
+   "items": "4 of 4 joints measured, 1 not applicable",
+   "not_applicable": [
+    "A4: no stop on the device at A4: link_A45, which would carry its stop block, is refused by the planner"
+   ],
+   "not_performed": []
   }
  },
  "failures": [],
  "checks_not_performed": [],
+ "checks_skipped_on_request": [],
  "partial": true,
  "result": "PARTIAL: refused by the planner: link_A45",
  "exit_code": 0,
  "step": "gen-v2__so101.step",
- "step_bytes": 1637599,
+ "step_bytes": 1637601,
  "caption": [
   [
    "gen-v2 so101, built headless (build123d) from scores/gen-v2__criteria-v0__scorer-3/dumps/so101.plan.json",
@@ -5960,8 +8718,16 @@
    null
   ],
   [
-   "no clash of 1 mm3 or more at this pose (manifold3d on meshes, chord 0.01 mm)",
+   "no clash of 1 mm3 or more at this pose among the pairs checked (manifold3d on meshes, chord 0.01 mm on every part; 1176 of 1176 pairs checked, 0 not checked)",
    null
+  ],
+  [
+   "mesh method, both directions: an overlap thinner than the chord can read 0 (a true 1.25 mm3 reads 0); an exact fit of curved faces can read up to about area x chord (4.13 mm3 on a r 26 pin in its bore)",
+   null
+  ],
+  [
+   "clash check: 18 poses (12 sampled inside the windows, seed 876; 5 witnesses; 0 given), 1176 pairs each, 0 not checked; sampled, not a proof of clearance; clashes at 6 other poses (report)",
+   "red"
   ],
   [
    "build: PARTIAL: refused by the planner: link_A45",
@@ -5978,7 +8744,7 @@
   "gen-v2__so101_base.png",
   "gen-v2__so101_wrist.png"
  ],
- "time_s": 17.1035149,
+ "time_s": 26.528023,
  "summary": {
   "result": "PARTIAL: refused by the planner: link_A45",
   "exit_code": 0,
@@ -6011,16 +8777,16 @@
   "axis_vs_urdf_max_deg": 2.33876307e-14,
   "origin_off_urdf_axis_max_mm": 7.96565544e-14,
   "slide_vs_plan_max_mm": 1.0658141e-13,
-  "device_fk_vs_robot_max": "2.53e-13 mm, 2.91e-14 deg over 4 poses",
-  "link_holes_max_pos_err_mm": 2.02730494e-14,
+  "device_fk_vs_robot_max": "2.58e-13 mm, 3.58e-14 deg over 4 poses",
+  "link_holes_max_pos_err_mm": 2.03278005e-14,
   "link_holes_missing": 0,
   "end_radii_vs_plan_max_mm": 7.10542736e-15,
   "section_stations_measured": "6 of 12",
   "section_segments_measured": "3 of 3",
   "section_turn_from_carried_max_deg": 2.84217094e-14,
   "section_size_err_max_mm": 1.84741111e-13,
-  "section_size_measured_on_links": "3 of 3",
-  "junctions_measured": "0 of 0",
+  "section_size_by_sections_on_links": "3 of 3",
+  "junctions_measured": "0 of 0 (0 not applicable: a side shows no free ribbon face)",
   "junction_step_max_deg": "NOT MEASURED",
   "dump_normals_off_carried": {},
   "plan_findings_on_holes": [],
@@ -6038,6 +8804,216 @@
     "pairs_checked": 1176,
     "not_checked": 0,
     "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: every joint at 25% of its window": {
+    "pose_deg": {
+     "A1": -54.9999376,
+     "A2": -50.0000214,
+     "A3": -48.4149337,
+     "A4": -47.4999201,
+     "A5": -77.210933
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: every joint at 50% of its window": {
+    "pose_deg": {
+     "A1": 0.0,
+     "A2": 0.0,
+     "A3": 0.0,
+     "A4": 0.0,
+     "A5": 2.78915855
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: every joint at 75% of its window": {
+    "pose_deg": {
+     "A1": 54.9999376,
+     "A2": 50.0000214,
+     "A3": 48.4149337,
+     "A4": 47.4999201,
+     "A5": 82.7892501
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 1 (seed 876)": {
+    "pose_deg": {
+     "A1": -11.5956638,
+     "A2": -59.2822313,
+     "A3": -11.5182133,
+     "A4": 2.96510755,
+     "A5": 21.6582416
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 2 (seed 876)": {
+    "pose_deg": {
+     "A1": -77.7422517,
+     "A2": 63.8474637,
+     "A3": -44.0244871,
+     "A4": -16.767629,
+     "A5": -59.0541596
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 3 (seed 876)": {
+    "pose_deg": {
+     "A1": 73.0740968,
+     "A2": 54.6110306,
+     "A3": 64.9005106,
+     "A4": 91.5025175,
+     "A5": 23.458636
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [
+     "link_A12 x end_A5 1929.5 mm3",
+     "end_A5 x A1 stator 372.0 mm3",
+     "link_A12 x A5 rotor M3 head 1 (end_A5) 21.8 mm3"
+    ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 1,
+    "stop_contacts": []
+   },
+   "sample: random 4 (seed 876)": {
+    "pose_deg": {
+     "A1": -26.3452326,
+     "A2": -79.8840605,
+     "A3": -83.8313419,
+     "A4": 49.9488488,
+     "A5": 116.623482
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 5 (seed 876)": {
+    "pose_deg": {
+     "A1": -12.2513863,
+     "A2": 90.4118652,
+     "A3": -53.8602928,
+     "A4": 27.2089378,
+     "A5": 59.5928915
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 6 (seed 876)": {
+    "pose_deg": {
+     "A1": -49.6581571,
+     "A2": -37.4187794,
+     "A3": -41.7916294,
+     "A4": -91.6307257,
+     "A5": -66.3851841
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 7 (seed 876)": {
+    "pose_deg": {
+     "A1": 64.385913,
+     "A2": -79.2194992,
+     "A3": -72.4359418,
+     "A4": -8.79812602,
+     "A5": 63.6591321
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 8 (seed 876)": {
+    "pose_deg": {
+     "A1": -91.2489352,
+     "A2": 69.1981872,
+     "A3": 5.7869302,
+     "A4": 51.1347754,
+     "A5": -10.2982158
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
+    "slivers": 0,
+    "stop_contacts": []
+   },
+   "sample: random 9 (seed 876)": {
+    "pose_deg": {
+     "A1": -44.3930187,
+     "A2": -8.00108271,
+     "A3": 67.8353518,
+     "A4": 0.103524119,
+     "A5": -137.650135
+    },
+    "source": "the default sample inside the windows (seed 876)",
+    "pairs_checked": 1176,
+    "not_checked": 0,
+    "clashes": [],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
     "slivers": 0,
     "stop_contacts": []
    },
@@ -6058,6 +9034,8 @@
      "link_A12 x A5 joint stop 24.7 mm3",
      "A1 actuator x A5 stator 17.4 mm3"
     ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
     "slivers": 0,
     "stop_contacts": []
    },
@@ -6075,6 +9053,8 @@
     "clashes": [
      "link_A12 x A5 stator 1791.1 mm3"
     ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
     "slivers": 0,
     "stop_contacts": []
    },
@@ -6092,6 +9072,8 @@
     "clashes": [
      "end_A5 x A1 stator 176.2 mm3"
     ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
     "slivers": 2,
     "stop_contacts": []
    },
@@ -6109,6 +9091,8 @@
     "clashes": [
      "link_A12 x A5 stator 961.6 mm3"
     ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 2,
     "slivers": 0,
     "stop_contacts": []
    },
@@ -6128,10 +9112,13 @@
      "end_A5 x A1 stator 1170.3 mm3",
      "end_A5 x A1 actuator 139.4 mm3"
     ],
+    "unresolved_near_the_line": [],
+    "within_chord_reading_under_the_line": 0,
     "slivers": 0,
     "stop_contacts": []
    }
   },
-  "stops_pass": "4 of 4"
+  "interference_coverage": "18 poses (drawn 1, --check-pose 0, sampled 12, witnesses 5), 1176 pairs each, 21168 pose-pairs checked, 0 not checked; chord 0.01 mm; sampled, not a proof of clearance",
+  "stops_pass": "4 of 4 joints with a stop pass; 1 joints have no stop on the device (not applicable)"
  }
 }

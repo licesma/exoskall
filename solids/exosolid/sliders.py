@@ -5,8 +5,12 @@ yourdfpy) on the URDF packages the builder wrote (EXO-816).
         [--arm yam --version gen-v3 --pose "A2=30,A4=-40"]
 
 Choose the arm and the generator version among the builds present (every
-<views>/*/*_urdf/manifest.json). One slider per joint, inside the device's stop window, in deg;
-a button for the dump's reference pose and one per recorded witness pose. The robot is drawn
+<views>/*/*_urdf/manifest.json). One slider per joint, in deg, labelled with what bounds it (the
+device's stop, the robot's limit where the device has none, or nothing: one turn shown); a
+button for the dump's reference pose and one per recorded witness pose. The start pose is drawn
+exactly (a pose outside a slider's range is drawn as it is, and the page says the slider clamps).
+The camera looks from the side the arm bends to, the robot beside it. The address printed is the
+port viser bound (it moves to the next one when the port asked for is busy). The robot is drawn
 beside the device (or overlaid, a checkbox), driven by the same joint names, where its meshes
 are available: YAM (the six STLs of checker/common/robot_models/yam, read only) and the Panda
 (robot_descriptions, pinned at the commit arms/franka_panda/SOURCE.md names, cached outside the
@@ -40,6 +44,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 YAM_MESHES = os.path.join(D.REPO, 'checker', 'common', 'robot_models', 'yam')
 PANDA_SOURCE = os.path.join(D.REPO, 'arms', 'franka_panda', 'SOURCE.md')
 ROBOT_RGBA = (0.55, 0.62, 0.72, 0.45)
+BOUND_LABEL = {'device stop': 'device stop', 'robot limit': 'robot limit, no device stop',
+               'none': 'nothing bounds it (one turn shown)'}
 
 
 def find_builds(views):
@@ -114,6 +120,7 @@ class App(object):
         self.sliders = {}
         self.quiet = False
         self.exact = None
+        self.offset, self.offset_dir = 0.0, np.array([0.0, 1.0, 0.0])
         server.scene.set_up_direction('+z')
         self.dev_root = server.scene.add_frame('/device', show_axes=False)
         self.rob_root = server.scene.add_frame('/robot', show_axes=False)
@@ -126,7 +133,7 @@ class App(object):
         self.arm.on_update(lambda _e: None if self.quiet else self.on_arm())
         self.version.on_update(lambda _e: None if self.quiet else self.load(self.arm.value, self.version.value))
         self.show_robot.on_update(lambda _e: self.place_robot())
-        self.overlay.on_update(lambda _e: self.place_robot())
+        self.overlay.on_update(lambda _e: self.frame_camera() if self.dev is not None else None)
 
     def tags(self, arm):
         return sorted(b['label'] for b in self.builds if b['arm'] == arm)
@@ -150,7 +157,7 @@ class App(object):
         if self.rob is None:
             return
         self.rob.show_visual = bool(self.show_robot.value)
-        self.rob_root.position = (0.0, 0.0, 0.0) if self.overlay.value else (0.0, self.offset, 0.0)
+        self.rob_root.position = (0.0, 0.0, 0.0) if self.overlay.value else tuple(self.offset * self.offset_dir)
 
     def load(self, arm, tag):
         import yourdfpy
@@ -179,9 +186,10 @@ class App(object):
             if om:
                 notes.append('not drawn: %s' % ', '.join(om))
             urdf = yourdfpy.URDF.load(os.path.join(b['pkg'], m['urdf']), build_scene_graph=True, load_meshes=True)
-            self.dev = ViserUrdf(self.server, urdf, root_node_name='/device')
-            lo, hi = urdf.scene.bounds
-            self.offset = float(hi[1] - lo[1]) + 0.15
+            self.dev, self.dev_urdf = ViserUrdf(self.server, urdf, root_node_name='/device'), urdf
+            self.bounds = urdf.scene.bounds
+            lo, hi = self.bounds
+            self.offset = float(np.max(hi - lo)) + 0.15
             try:
                 robot, note = robot_model(arm, m)
             except Exception as e:
@@ -194,42 +202,72 @@ class App(object):
                              'this is no collision check.')
                 self.place_robot()
             ref = m['poses']['reference_deg']
-            folder = self.server.gui.add_folder('joints (deg, inside the device stop windows)')
+            folder = self.server.gui.add_folder('joints (deg; each says what bounds it)')
             self.handles.append(folder)
             with folder:
                 for j in m['joints']:
-                    lo_d, hi_d = j['device_window_deg']
-                    v0 = min(max(float(ref.get(j['name'], 0.0)), lo_d), hi_d)
-                    s = self.server.gui.add_slider('%s (%s)' % (j['name'], j['label']), min=float(lo_d), max=float(hi_d),
-                                                   step=0.1, initial_value=v0)
+                    if 'limit_is' not in j:                  # a package written before EXO-876
+                        j = dict(j, limit_deg=j.get('device_window_deg'), limit_from=j.get('window_from'),
+                                 limit_is='a stop window (a package written before EXO-876: rebuild it)')
+                    lo_d, hi_d = j['limit_deg'] if j['limit_deg'] else (-180.0, 180.0)
+                    s = self.server.gui.add_slider(
+                        '%s (%s), %s' % (j['name'], j['label'], BOUND_LABEL.get(j['limit_is'], j['limit_is'])),
+                        min=float(lo_d), max=float(hi_d), step=0.1, initial_value=min(max(0.0, lo_d), hi_d),
+                        marks=((float(lo_d), '%.4g' % (round(lo_d, 6) + 0.0)), (float(hi_d), '%.4g' % (round(hi_d, 6) + 0.0))),
+                        hint='%s: %s' % (j['limit_is'], j['limit_from']))
                     s.on_update(self.on_slider)
                     self.sliders[j['name']] = (s, lo_d, hi_d)
             poses = self.server.gui.add_folder('poses')
             self.handles.append(poses)
+            ref_what = ('the dump\'s reference pose' if m['poses']['reference_from'] == 'planner_reference_pose_deg'
+                        else 'q = 0 (the dump records no reference pose)')
             with poses:
                 btn = self.server.gui.add_button('reference pose (%s)' % m['poses']['reference_from'][:40])
-                btn.on_click(lambda _e, q=ref: self.set_pose(q, 'the dump\'s reference pose'))
+                btn.on_click(lambda _e, q=ref: self.set_pose(q, ref_what))
                 for w in m['poses'].get('witnesses') or []:
                     btn = self.server.gui.add_button(w['key'][:60])
                     btn.on_click(lambda _e, w=w: self.set_pose(w['pose_deg'], '%s (%s)' % (w['key'], w['source'])))
             self.base_notes = notes
-            self.pose_note = 'pose: the dump\'s reference pose'
-            self.frame_camera(lo, hi)
-            self.apply()
+            self.set_pose(ref, ref_what)                 # the start pose drawn exactly, never a clamped zero
+            self.frame_camera()
 
-    def frame_camera(self, lo, hi):
-        """Look at the device (and the robot beside it) from the front right, above."""
+    def frame_camera(self):
+        """A three-quarter view from the side the arm bends to: the camera looks along the normal of
+        the plane the device's joint origins span at the drawn pose (their least principal
+        direction, numpy), raised 25 deg, the robot set beside along the other horizontal
+        direction, so device and robot show the same pose (EXO-876: the old camera looked along
+        the plane the arm bends in)."""
+        lo, hi = self.bounds
+        pts = self.joint_origins()
+        n = np.array([1.0, 0.0, 0.0])
+        if len(pts) >= 3:
+            c0 = pts - pts.mean(axis=0)
+            n = np.linalg.svd(c0, full_matrices=False)[2][-1]
+        n[2] = 0.0
+        n = n / np.linalg.norm(n) if np.linalg.norm(n) > 1e-9 else np.array([1.0, 0.0, 0.0])
+        side = np.cross([0.0, 0.0, 1.0], n)
+        self.offset_dir = side
+        self.place_robot()
         lo, hi = np.array(lo, float), np.array(hi, float)
-        if self.rob is not None and not self.overlay.value:
-            hi = hi + np.array([0.0, self.offset, 0.0])
-        c = 0.5 * (lo + hi)
         size = float(np.max(hi - lo))
-        pos = tuple(c + size * np.array([1.45, -0.3, 0.65]))
+        c = 0.5 * (lo + hi)
+        if self.rob is not None and not self.overlay.value:
+            c = c + 0.5 * self.offset * side
+            size += self.offset
+        view = math.cos(math.radians(25.0)) * n + math.sin(math.radians(25.0)) * np.array([0.0, 0.0, 1.0])
+        pos = tuple(c + 1.05 * size * view)
         self.server.initial_camera.position = pos
         self.server.initial_camera.look_at = tuple(c)
+        self.server.initial_camera.up = (0.0, 0.0, 1.0)
         for client in self.server.get_clients().values():
             client.camera.position = pos
             client.camera.look_at = tuple(c)
+            client.camera.up_direction = (0.0, 0.0, 1.0)
+
+    def joint_origins(self):
+        """The device's joint frame origins in world (m) at the pose drawn, from yourdfpy."""
+        u = self.dev_urdf
+        return np.array([u.get_transform(j.child)[:3, 3] for j in u.robot.joints])
 
     def on_slider(self, _e):
         if self.quiet:
@@ -239,7 +277,7 @@ class App(object):
         self.apply()
 
     def set_pose(self, q_by_name, what):
-        """Draw a recorded pose exactly; the sliders show it clamped to the stop windows."""
+        """Draw a recorded pose exactly; the sliders show it clamped to their ranges."""
         with self.lock:
             out = []
             self.quiet = True
@@ -270,6 +308,14 @@ class App(object):
                 self.rob.update_cfg(np.array([math.radians(q.get(n, 0.0)) for n in self.rob.get_actuated_joint_names()]))
             self.notes.content = '\n\n'.join(self.base_notes + [self.pose_note + ': ' + ', '.join(
                 '%s %.4g' % kv for kv in q.items())])
+
+
+def address_line(host, server, asked, tag, arm):
+    """The address the server actually bound: viser moves to the next free port when the one
+    asked for is busy (EXO-876: the requested port was printed while another arm showed there)."""
+    port = server.get_port()
+    return 'joint sliders on http://%s:%d (%s %s)%s; Ctrl-C to stop' % (
+        host, port, tag, arm, '' if port == asked else ' (port %d was busy)' % asked)
 
 
 def main(argv=None):
@@ -308,7 +354,7 @@ def main(argv=None):
         q = dict(app.q_deg())
         q.update(dict((names[k], v) for k, v in K.parse_pose(a.pose, labels, names).items()))
         app.set_pose(q, 'given on the command line')
-    print('joint sliders on http://%s:%d (%s %s); Ctrl-C to stop' % (a.host, a.port, tag, arm), flush=True)
+    print(address_line(a.host, server, a.port, tag, arm), flush=True)
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
