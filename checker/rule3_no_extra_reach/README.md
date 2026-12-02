@@ -183,11 +183,13 @@ model.
 
 `arm.urdf_identity`, `arm.urdf_identity_why`, `arm.stops()`, `arm.urdf`, `arm.entry`,
 `arm.model` (3b, the pad outline), `arm.robot_collision()`, `arm.plan_problems()`. Shared code:
-checker.common.stops (rows, travel states, STOP_ENGAGE_MIN_MM, DOC_JOINT_STOP, stop_carrier),
+checker.common.stops (rows, travel states, STOP_ENGAGE_MIN_MM, the row's joint_stop, stop_carrier),
 urdf (CONTINUOUS), joint_ranges (urdf_class, CLASS_NAMES), model (collides), material
 (FLUSH_TOL_MM, CONTACT_MIN_MM2), sampling (rng, uniform_vector), proxies (sector_pieces),
-geometry2d (point_in_poly, poly_boundary_dist), transforms (wrap180), robot_models (YAM's
-vendored meshes, `checker/common/robot_models/yam`, MIT, SOURCE.md).
+geometry2d (point_in_poly, poly_boundary_dist), transforms (wrap180), robot_models (the
+vendored meshes, `checker/common/robot_models/`: YAM since EXO-638; WidowX, ViperX, SO-101,
+UR5e, Panda and iiwa 14 since EXO-794, arm links only, a SOURCE.md each: 3b is a number on
+these arms).
 
 ## Parity with scorer-3
 

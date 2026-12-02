@@ -1,0 +1,9 @@
+{
+ "pairs": [
+  [
+   "panda_link5",
+   "panda_link7"
+  ]
+ ],
+ "source": "Franka's SRDF beside these meshes: example-robot-data d9fd8257b2970eec6499021e3a4c1f5a0ae33b40, robots/panda_description/srdf/panda.srdf (sha256 9b2de971460f19c13bc8cc437b674581e83ac0f2d717b47abf69e158b5591f6e), line 66, reason Default (the padded meshes overlap at the default pose); see SOURCE.md"
+}

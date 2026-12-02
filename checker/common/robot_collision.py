@@ -22,6 +22,18 @@ Measured, not assumed (EXO-653, after Codex EXO-642):
     no triangles) makes the mesh model unavailable: `robot_model` returns (None, 'robot model
     unavailable: ...'), never an exception.
 
+What a model folder may add (EXO-794; checker.common.robot_models):
+  * LINK_FILES (`links.json`, {URDF link: [STL file, ...]}, metres, each in its link's own
+    frame): the files to use for each link instead of the names the URDF's <mesh> elements
+    give, for a URDF whose own geometry the checker cannot read (KUKA iiwa: cylinders, glTF,
+    OBJ); a link it does not list has no mesh;
+  * DISABLED_PAIRS (`disabled_pairs.json`, {"source": text, "pairs": [[link, link], ...]}):
+    pairs of chain links its MAKER documents as never checked (Franka's SRDF disables
+    panda_link5 x panda_link7: its padded collision meshes overlap at the default pose), each
+    file citing its source; those pairs are never tested.
+Either file malformed (not JSON of that shape, a link off the chain, no source) makes the model
+unavailable, named, never silently ignored.
+
 Rule 3's software half (the share of device poses the robot also reaches without hitting
 itself; reported, not a verdict) and rule 4 (robot targets drawn where the robot does not hit
 itself) both use it.
@@ -30,6 +42,7 @@ Ported from scorer-3 (tools/score_arm.py at df7949b): RobotModel, read_stl, ico_
 RobotMeshModel, robot_model; EXO-653: rigid_group (fixed geometry folded), chain adjacency,
 partial mesh sets, unreadable meshes.
 """
+import json
 import math
 import os
 import random
@@ -44,7 +57,64 @@ UNAVAILABLE = 'robot model unavailable'   # how robot_model begins the reason it
 
 
 class MeshError(ValueError):
-    """A mesh file the checker cannot read as triangles of finite numbers."""
+    """A mesh file the checker cannot read as triangles of finite numbers, or a model folder's
+    own record (LINK_FILES, DISABLED_PAIRS) that is not what it must be."""
+
+
+LINK_FILES = 'links.json'                 # a model folder's {URDF link: [STL file, ...]}
+DISABLED_PAIRS = 'disabled_pairs.json'    # a model folder's maker-documented unchecked pairs
+
+
+def _folder_json(mesh_dir, name):
+    """The parsed JSON file `name` of a model folder, or None when it has none; MeshError
+    when it is not JSON."""
+    p = os.path.join(mesh_dir, name)
+    if not os.path.isfile(p):
+        return None
+    try:
+        with open(p) as fh:
+            return json.load(fh)
+    except ValueError as e:
+        raise MeshError('%s: not JSON (%s)' % (name, e))
+
+
+def link_files(mesh_dir):
+    """{URDF link: [file name, ...]} from the folder's LINK_FILES, or None when it has none;
+    MeshError unless it is an object of lists of plain file names."""
+    files = _folder_json(mesh_dir, LINK_FILES)
+    if files is None:
+        return None
+    if not isinstance(files, dict) or not all(
+            isinstance(v, list) and all(isinstance(f, str) and f and os.path.basename(f) == f
+                                        for f in v) for v in files.values()):
+        raise MeshError('%s: not {URDF link: [file name, ...]}' % LINK_FILES)
+    return files
+
+
+def disabled_pairs(mesh_dir, chain):
+    """(set of frozenset({link, link}), source text) from the folder's DISABLED_PAIRS, or
+    (set(), None) when it has none; MeshError unless it names a source and pairs of two
+    distinct links of the chain."""
+    rec = _folder_json(mesh_dir, DISABLED_PAIRS)
+    if rec is None:
+        return set(), None
+    source = rec.get('source') if isinstance(rec, dict) else None
+    pairs = rec.get('pairs') if isinstance(rec, dict) else None
+    if not isinstance(source, str) or not source.strip():
+        raise MeshError('%s: no source cited' % DISABLED_PAIRS)
+    if not isinstance(pairs, list) or not pairs:
+        raise MeshError('%s: no pairs' % DISABLED_PAIRS)
+    out = set()
+    for p in pairs:
+        if not (isinstance(p, list) and len(p) == 2 and all(isinstance(x, str) for x in p)
+                and p[0] != p[1]):
+            raise MeshError('%s: %r is not a pair of two links' % (DISABLED_PAIRS, p))
+        off = [x for x in p if x not in chain]
+        if off:
+            raise MeshError('%s: %s not on the chain %s' % (DISABLED_PAIRS, ', '.join(off),
+                                                           ' - '.join(chain)))
+        out.add(frozenset(p))
+    return out, source
 
 
 def chain_links(urdf, entry):
@@ -265,9 +335,12 @@ class RobotMeshModel(object):
     links sharing a joint sweep into each other as it turns, the real parts do not), and piece
     pairs already overlapping at the home pose are skipped. `missing` (chain links without any
     mesh file), `missing_files` and `partial` say what the mesh set leaves out; `unreadable`
-    names a file that is no mesh (the model is then not usable).
+    names a file that is no mesh, or a folder record (LINK_FILES, DISABLED_PAIRS) that is not
+    what it must be (the model is then not usable). `link_files` is the folder's LINK_FILES
+    map (None: the URDF's mesh names), `disabled` and `disabled_source` its maker's pairs
+    never tested.
     Source: score_arm.RobotMeshModel (EXO-653: fixed meshes folded, chain adjacency, partial,
-    unreadable)."""
+    unreadable; EXO-794: LINK_FILES, DISABLED_PAIRS)."""
 
     def __init__(self, urdf, entry, mesh_dir):
         self.urdf = urdf
@@ -276,8 +349,15 @@ class RobotMeshModel(object):
         self.links, self.missing, self.missing_files, self.pieces = [], [], [], {}
         self.position = {}
         self.unreadable = None
+        self.link_files, self.disabled, self.disabled_source = None, set(), None
+        try:
+            self.link_files = link_files(mesh_dir)
+            self.disabled, self.disabled_source = disabled_pairs(mesh_dir, chain)
+        except MeshError as e:
+            self.unreadable = str(e)
+            chain = []
         for k, ln in enumerate(chain):
-            meshes = self._body_meshes(urdf, ln, mesh_dir, k == 0)
+            meshes = self._body_meshes(urdf, ln, mesh_dir, k == 0, self.link_files)
             present = [m for m in meshes if os.path.isfile(m[0])]
             self.missing_files += [os.path.basename(m[0]) for m in meshes if m not in present]
             if not present:
@@ -296,11 +376,17 @@ class RobotMeshModel(object):
         self.baseline = self._baseline() if self.usable else set()
 
     @staticmethod
-    def _body_meshes(urdf, ln, mesh_dir, is_base):
+    def _body_meshes(urdf, ln, mesh_dir, is_base, files=None):
         """[(file path, T chain-link-from-mesh, scale)] of chain link ln's rigid body: per link
-        of `rigid_group`, its collision meshes, else its visual ones."""
+        of `rigid_group`, its collision meshes, else its visual ones; with a folder's
+        LINK_FILES map (`files`), the files it lists for that link instead (metres, the link's
+        own frame)."""
         out = []
         for gl, T in rigid_group(urdf, ln, follow_parents=is_base):
+            if files is not None:
+                out += [(os.path.join(mesh_dir, fn), T, (1.0, 1.0, 1.0))
+                        for fn in files.get(gl, [])]
+                continue
             el = urdf.links.get(gl)
             for tag in ('collision', 'visual'):
                 found = []
@@ -329,9 +415,11 @@ class RobotMeshModel(object):
         return tris
 
     def _pairs(self):
-        """The link pairs tested: chain positions at least two apart."""
+        """The link pairs tested: chain positions at least two apart, less the maker's
+        disabled pairs (DISABLED_PAIRS)."""
         return [(a, b) for i, a in enumerate(self.links) for b in self.links[i + 1:]
-                if self.position[b] - self.position[a] >= 2]
+                if self.position[b] - self.position[a] >= 2
+                and frozenset((a, b)) not in self.disabled]
 
     @staticmethod
     def _pieces(tris):
@@ -408,6 +496,9 @@ def robot_model(urdf, entry, mesh_dir=None):
                   % (mesh_dir, ', '.join(rm.missing) or 'none'))
         if rm.partial:
             source += '; PARTIAL: files absent: %s' % (', '.join(rm.missing_files) or 'none')
+        if rm.disabled:
+            source += '; never tested (the maker\'s): %s (%s)' % (', '.join(sorted(
+                ' x '.join(sorted(p)) for p in rm.disabled)), rm.disabled_source)
         if not rm.usable:
             rm = None
     if rm is None:

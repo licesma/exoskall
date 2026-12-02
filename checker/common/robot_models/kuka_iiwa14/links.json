@@ -1,0 +1,26 @@
+{
+ "iiwa_link_0": [
+  "link_0.stl"
+ ],
+ "iiwa_link_1": [
+  "link_1.stl"
+ ],
+ "iiwa_link_2": [
+  "link_2.stl"
+ ],
+ "iiwa_link_3": [
+  "link_3.stl"
+ ],
+ "iiwa_link_4": [
+  "link_4.stl"
+ ],
+ "iiwa_link_5": [
+  "link_5.stl"
+ ],
+ "iiwa_link_6": [
+  "link_6.stl"
+ ],
+ "iiwa_link_7": [
+  "link_7.stl"
+ ]
+}
