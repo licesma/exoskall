@@ -2842,6 +2842,10 @@ STOP_BREAK_PLAIN = ((5.0, 1.2, 2.3), (7.0, 2.4, 4.6), (10.0, 5.0, 8.5), (14.0, 9
 # so its contacts are screened over the whole range, never at the reference pose only.
 STOP_LANES = (None, 33.0, 38.0)
 STOP_DEPTH_MIN_MM = 1.5          # radial engagement kept by a root moved out (checker: 1.0)
+STOP_FOOT_MM = 1.5               # a root moved out for its chord stays this far inside the part
+                                 # it stands on (the stator's r 27 top face, the link's pad): a
+                                 # lug's buttress and ear add to the root, they never replace it
+                                 # (UR10e A5 at 6 deg put both roots at r 29.1, off both parts)
 STOP_TRAVEL_STEP_DEG = 0.5       # travels tried per joint
 STOP_COV_TARGET = 0.98           # rule 4's mark 0.95 with margin for the device's own contacts:
                                  # the stops-only bound (rangegate.kinematic_coverage) a choice
@@ -2887,7 +2891,8 @@ def stop_geometry(a_deg, b_deg, pad_r, lane):
     rl = (stop_root_for(b_deg, g.STOP_R_IN), lane or pad_r)
     lo, hi = max(rj[0], rl[0]), min(rj[1], rl[1])
     engage = hi - lo
-    ok = engage >= STOP_DEPTH_MIN_MM - 1e-9
+    ok = (engage >= STOP_DEPTH_MIN_MM - 1e-9 and rj[0] <= g.MODULE_R - STOP_FOOT_MM + 1e-9
+          and rl[0] <= pad_r - STOP_FOOT_MM + 1e-9)
     r_c = (lo + hi) / 2.0
     brk = (0.0, 0.0)
     if ok:
@@ -2913,6 +2918,13 @@ def _travel_break(travel_deg, lane, pad_r=g.ROTOR_PAD_R):
     a, b = g.stop_arcs(math.radians(travel_deg))
     geo = stop_geometry(math.degrees(a), math.degrees(b), pad_r, lane)
     return geo['break_nm'][0] if geo['ok'] else 0.0
+
+
+def _stop_drawable(travel_deg, lane, pad_r=g.ROTOR_PAD_R):
+    """Can a joint stop of `travel_deg` (equal arcs) be drawn in `lane`: both roots at the
+    owner's chord on their parts, the engagement kept?"""
+    a, b = g.stop_arcs(math.radians(travel_deg))
+    return stop_geometry(math.degrees(a), math.degrees(b), pad_r, lane)['ok']
 
 
 def choose_stops(spec, joints, by_child, shift):
@@ -2955,8 +2967,11 @@ def choose_stops(spec, joints, by_child, shift):
         for lane in STOP_LANES:
             if widest[lane] is not None:
                 levels.append((widest[lane], lane, True))
-        if not levels or levels[-1][0] < top - 1e-9:
-            levels.append((top, STOP_LANES[-1], False))      # one turn's maximum: too weak
+        # the widest travel the blocks can be drawn at (both 3 mm roots on their parts), in the
+        # widest lane: under the safety factor where the strong levels stop short of it
+        drawable = next((w for w in cands if _stop_drawable(w, STOP_LANES[-1])), None)
+        if drawable is not None and (not levels or levels[-1][0] < drawable - 1e-9):
+            levels.append((drawable, STOP_LANES[-1], False))
         # the same travel in a weaker lane is never kept: drop levels that open nothing
         lev2 = []
         for lv in levels:

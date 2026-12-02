@@ -481,7 +481,7 @@ ok('EXO-916 2: the stop strength model (root bending and shear) gives Fable\'s p
                                                                             23.5)[0])
 _cp1 = os.path.join(REPO, 'arms', 'corpus.json')
 _bad2, _seen2 = [], []
-for _key in ('ur5e', 'wx250s', 'franka_panda'):
+for _key in ('ur5e', 'wx250s', 'franka_panda', 'ur10e'):
     _spk = s.spec_from_entry(s.corpus_entry(_key, _cp1), _cp1)
     _jk, _bk = g.parse_urdf(_spk['urdf'])
     _ok_, _a_ = g.joint_world_pose(_spk['origin_at'], _jk, _bk)
@@ -499,12 +499,15 @@ for _key in ('ur5e', 'wx250s', 'franka_panda'):
         _lc = 2.0 * _st['stop_r_in'] * math.sin(math.radians(_st['stop_half']))
         _jw = _jk[_pp['names'][_lab]]
         if min(_jc, _lc) < 3.0 or not (_jw['lower'] - 1e-9 <= _st['window'][0]
-                                       and _st['window'][1] <= _jw['upper'] + 1e-9):
+                                       and _st['window'][1] <= _jw['upper'] + 1e-9) or (
+                _st['joint_stop_r_in'] > g.MODULE_R - s.STOP_FOOT_MM + 1e-9
+                or _st['stop_r_in'] > g.ROTOR_PAD_R - s.STOP_FOOT_MM + 1e-9):
             _bad2.append('%s %s chords %.3f %.3f' % (_key, _lab, _jc, _lc))
 ok('EXO-916 2: on UR5e, WidowX and Panda every chosen travel keeps the stops-only bound at its '
    'target (%s), every joint said to be strong breaks at twice its demand or more, every stop '
    'window lies inside the URDF limits and both blocks\' root chords are 3 mm or more (the '
-   'checker\'s rule 5)' % ', '.join(_seen2), not _bad2, '; '.join(_bad2[:3]))
+   'checker\'s rule 5) with the roots on their parts (UR10e A5 put them at r 29.1)'
+   % ', '.join(_seen2), not _bad2, '; '.join(_bad2[:3]))
 _spl = dict(_sp2, stop_lanes=dict((k_, 38.0) for k_ in _sp2['stop_lanes']))
 _pl = s.plan_at(_spl, {}, {})
 _lab1 = [L_['a'] for L_ in _pl['links'] if L_['route'] is not None][0]
