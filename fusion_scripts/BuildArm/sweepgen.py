@@ -4278,10 +4278,19 @@ def bore_layout(holes, pin, reg, face_r=None):
     if pin and math.hypot(pin[0] - cx, pin[1] - cy) - pin[2] - g.HOLE_FLAT_RING < rb - 1e-9:
         raise ValueError('the pin hole is too close to the bore')
     R = _feature_reach(holes, pin, face_r)
+    # the pieces' seams turned off every feature's centre (a hole on a seam lies in no piece
+    # for a point-in-piece test: the checker read iiwa 14's hole at 0 deg as off the material)
+    span = 2.0 * math.pi / BORE_PIECES
+    feats = [(h[0], h[1]) for h in holes] + ([(pin[0], pin[1])] if pin else [])
+
+    def seam_gap(off):
+        return min([abs(((math.atan2(fy - cy, fx - cx) - off) % span + span / 2.0) % span
+                        - span / 2.0) for fx, fy in feats] or [span / 2.0])
+    off = max((span * i / 30.0 for i in range(30)), key=lambda o_: (round(seam_gap(o_), 9), -o_))
     pieces = []
     for k in range(BORE_PIECES):
-        a0 = 2.0 * math.pi * k / BORE_PIECES
-        a1 = 2.0 * math.pi * (k + 1) / BORE_PIECES
+        a0 = off + 2.0 * math.pi * k / BORE_PIECES
+        a1 = off + 2.0 * math.pi * (k + 1) / BORE_PIECES
         outer = [(R * math.cos(a0 + (a1 - a0) * i / 3.0), R * math.sin(a0 + (a1 - a0) * i / 3.0))
                  for i in range(4)]
         # the inner edge a chord of the bore circle pushed out by its sagitta, so no piece

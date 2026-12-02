@@ -734,6 +734,8 @@ for _key, _n in (('kuka_iiwa14', 7), ('franka_panda', 4), ('ur5e', 4)):
              and all(_dist(p_, (_bo['x'], _bo['y'])) + s.DRIVER_R <= _bo['r'] + 1e-9
                      for p_ in _rot)
              and 2.0 * _Ek['pad_r'] >= _ti['face_diameter_mm'] - 1e-9
+             and all(any(s._point_in_poly((x_, y_), pc_) for pc_ in _Ek['mount_pieces'])
+                     for x_, y_, _r in _Ek['holes'] + [_Ek['pin'][0]])
              and not any(RG.intersect(
                  RG.Cyl('h', (x_, y_, g.rotor_head_seat_z()), (0.0, 0.0, 1.0), 0.0,
                         3.0 + 1.0, RG.HEAD_R), RG.IDENT,
