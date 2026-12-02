@@ -2294,7 +2294,7 @@ def route_fits(frames, links, stops=None, target=None):
 
 
 def solve_slides(frames, order, target=None, max_rounds=8, fits=None, init=None,
-                 slide_max=None):
+                 slide_max=None, fixed=None):
     """EXO-170, generalised by EXO-214: solve every module's position along its own axis.
 
     **The rule.**
@@ -2368,6 +2368,11 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None, init=None,
         cands = []
         for lab, which in ((a, 'a'), (b, 'b')):
             for sign in (+1, -1):
+                if fixed and lab in fixed:
+                    # EXO-966: a module held where its end link puts the tool face
+                    cands.append({'module': lab, 'sign': sign, 'slide': None, 'gap': None,
+                                  'why': 'held at the tool face (EXO-966)'})
+                    continue
                 if sign > 0 and lab in slide_max and slides[lab] >= slide_max[lab] - SLIDE_TOL:
                     cands.append({'module': lab, 'sign': sign, 'slide': None, 'gap': None,
                                   'why': 'its end link needs it at %+.3f mm or below (EXO-578)'
@@ -2446,7 +2451,8 @@ def solve_slides(frames, order, target=None, max_rounds=8, fits=None, init=None,
     return slides, rows
 
 
-def flatten_steps(remake, links, order, slides, stops=None, target=None, slide_max=None):
+def flatten_steps(remake, links, order, slides, stops=None, target=None, slide_max=None,
+                  fixed=None):
     """EXO-481 (Esteban, 2026-11-30): a link that joins the next stator by an EDGE entry between
     PARALLEL planes is one flat plate when the rotor pad plane and the landing plate plane
     coincide, and a STEP (a level change) when they do not. A module's slide along its own
@@ -2497,6 +2503,10 @@ def flatten_steps(remake, links, order, slides, stops=None, target=None, slide_m
         kind = fam[name][0]
         cands = []
         for lab, sl in ((b, -drop / zz), (a, drop)):
+            if fixed and lab in fixed:
+                cands.append({'module': lab, 'sign': 1 if sl >= 0 else -1, 'slide': abs(sl),
+                              'gap': None, 'value': sl, 'why': 'held at the tool face (EXO-966)'})
+                continue
             trial = dict(slides)
             trial[lab] = trial[lab] + sl
             if slide_max and lab in slide_max and trial[lab] > slide_max[lab] + 1e-9:
@@ -3207,7 +3217,7 @@ def axis_sign_key(ok, total, slides, side_rank, k, lost=0.0):
 
 
 def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
-                     only=None, scores=None):
+                     only=None, scores=None, fixed=None):
     """Solve every axis sign `axis_sign_rule` left free AND the EXO-170 slides, together.
 
     Free signs are enumerated (2^n, n = 2 on G1). At EACH combination the slides are solved
@@ -3255,13 +3265,14 @@ def solve_axis_signs(spec, joints, by_child, shift, links, table, rep, order,
         # EXO-578: an arm with an end link starts its last module where the mount face holds
         # the tip frame, and never lets it slide past that
         smax = end_slide_max(spec, joints, by_child, axis_signs_of(spec, combo, table)) or {}
-        slides, srows = solve_slides(frames, order, fits=fits, init=smax, slide_max=smax)
+        slides, srows = solve_slides(frames, order, fits=fits, init=smax, slide_max=smax,
+                                     fixed=fixed)
         # EXO-481: a stepped edge entry between parallel planes is offered the slide that
         # makes it one flat plate. Returns at once on an arm whose pairs are all square.
         slides, frows = flatten_steps(
             lambda sl, _combo=combo: seed_frames(spec, joints, by_child, shift, signs=_combo,
                                                  slides=sl)[0],
-            links, order, slides, stops, slide_max=smax)
+            links, order, slides, stops, slide_max=smax, fixed=fixed)
         srows = srows + frows
         # EXO-526's range repair ran here once PER SIGN COMBINATION (65 % of YAM's plan time,
         # Fable EXO-582). EXO-578: `plan_arm` improves the chosen combination once, by pose
@@ -4122,6 +4133,8 @@ CUP_SCREW_RADII = (11.0, 9.0, 8.0, 13.0, 15.0, 17.0, 19.0, 21.0, 23.0)   # tried
 CUP_SCREW_STEP_DEG = 7.5     # 90 deg spacing turned in these steps (45 deg first)
 CUP_FLOOR_MM = 1.5           # the cup's material under its deepest bore and its screw seats
 CUP_HEAD_CLEAR = 1.0         # a cup screw head stays this far under the face
+CUP_ENGAGE_MIN_MM = 4.0      # EXO-966: a cup screw runs at least this far into its pad insert
+                             # (an ISO 4032 M3 nut is 2.4 mm; the insert 5.7 long)
 HEAD_POCKET_CLEAR = 0.4      # the cup's pockets over the rotor heads (top z 9), radial and up
 DOWEL_D, DOWEL_DEPTH = 3.0, 4.0   # the dowel that clocks the cup (Codex: 3 mm)
 M3_HEAD_H = 3.0
@@ -4286,7 +4299,52 @@ def one_piece_layout(holes, pin, face_r=None):
         feats.append((pin[0], pin[1], pin[2]))
     R = _feature_reach(holes, pin, face_r)
     ring, pieces, chans = end_mount_outline(features=feats, R=R)
+    # EXO-966: the tool bears on the robot's whole face, and the channels cut through the rim:
+    # the block grows until what is printed (its convex hull) reaches the face's radius
+    for _k in range(FACE_GROW_STEPS):
+        if not face_r or hull_reach(pieces) >= face_r + FACE_REACH_MARGIN - 1e-9:
+            break
+        R += FACE_GROW_MM
+        ring, pieces, chans = end_mount_outline(features=feats, R=R)
+    else:
+        raise ValueError('the channels leave the block short of the %.1f mm face however it '
+                         'grows' % (2.0 * face_r))
     return R, ring, pieces, chans
+
+
+FACE_REACH_MARGIN = 0.1      # EXO-966: mm the printed face reaches past the robot's face radius
+FACE_GROW_MM = 0.25          # ... the block grown this much at a time,
+FACE_GROW_STEPS = 80         # ... at most this many times
+
+
+def hull_reach(pieces, cx=0.0, cy=0.0):
+    """EXO-966: how far the convex hull of the pieces reaches round (cx, cy) in every
+    direction (the checker's face size: the distance to the hull's boundary), 0 outside it."""
+    pts = sorted(set((round(x, 9), round(y, 9)) for pc in pieces for x, y in pc))
+    if len(pts) < 3:
+        return 0.0
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    lo, hi = [], []
+    for p_ in pts:
+        while len(lo) >= 2 and cross(lo[-2], lo[-1], p_) <= 0.0:
+            lo.pop()
+        lo.append(p_)
+    for p_ in reversed(pts):
+        while len(hi) >= 2 and cross(hi[-2], hi[-1], p_) <= 0.0:
+            hi.pop()
+        hi.append(p_)
+    hull = lo[:-1] + hi[:-1]
+    best = None
+    for i in range(len(hull)):
+        a, b = hull[i], hull[(i + 1) % len(hull)]
+        c = cross(a, b, (cx, cy))
+        if c < 0.0:
+            return 0.0
+        d = c / math.hypot(b[0] - a[0], b[1] - a[1])
+        best = d if best is None else min(best, d)
+    return best or 0.0
 
 
 MOUNT_STYLE = 'bore'         # EXO-916 4: the mount tried first where the interface has a
@@ -4426,6 +4484,13 @@ def two_piece_layout(holes, pin, reg, face_z, face_r=None):
         raise ValueError('no place for the cup\'s %.0f mm dowel' % DOWEL_D)
     length = seat - (g.ROTOR_PAD_T - (ins_depth - 1.0))
     std = [L for L in M3_LENGTHS if L <= length + 1e-9]
+    if not std or seat - std[-1] > g.ROTOR_PAD_T - CUP_ENGAGE_MIN_MM + 1e-9:
+        # EXO-966: a tall cup (its face far over the pad): no standard screw from a seat under
+        # the face reaches its insert, so the counterbore runs down to a seat the shortest
+        # screw with the cup's floor under it reaches with the insert's whole length
+        tip = g.ROTOR_PAD_T - (ins_depth - 1.0)
+        std = [L for L in M3_LENGTHS if tip + L - g.ROTOR_PAD_T >= CUP_FLOOR_MM - 1e-9][:1]
+        seat = tip + std[0]
     ring = _circle(R)
     return {'R': R, 'ring': ring, 'pieces': [ring], 'z': [g.ROTOR_PAD_T, face_z],
             'screws': [{'x': x, 'y': y, 'thread': 'M3', 'through_r': g.HOLE_R, 'cbore_r': cb,
@@ -4923,6 +4988,9 @@ def plan_rank(plan, k=0):
             + (round(total, 6), round(sum(abs(v) for v in plan['slides'].values()), 6), k))
 
 
+FACE_PIN = True          # EXO-966: a combination whose last module the solve set FACE_PIN_MM or
+FACE_PIN_MM = 30.0       # more behind the tool face, meeting itself at the reference pose, is
+                         # solved again with that module held at the face
 SETBACKS = (20.0, 40.0, 60.0, 80.0, 100.0)   # EXO-608: mm further back the last module is tried
                                             # when a link at it or the end link is refused
 
@@ -5270,8 +5338,35 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
             plan, slides = p2, p2['slides']
             search.setdefault('setback', []).append([k, slides.get(order[-1])])
             consider(plan, rows, k, 'setback')
-        if improve:
+        starts = [(plan, rows, 'improved')]
+        # EXO-966: the end at the face. When the solve put the last module FACE_PIN_MM or
+        # more behind where its end link holds the tool face (a tall mount block) AND the
+        # plan meets itself at the reference pose, the combination is solved again with that
+        # module held at the face and the others sliding; both answers are improved, each on
+        # its share of the budget, and ranked
+        smax_ = end_slide_max(spec, joints, by_child, axis_signs_of(spec, combo, table)) or {}
+        last_ = order[-1]
+        home_ = None
+        if (FACE_PIN and last_ in smax_
+                and plan['slides'].get(last_, 0.0) < smax_[last_] - FACE_PIN_MM
+                and rangegate.plan_complete(plan)):
+            home_ = rangegate.rest_contacts(plan)[0]
+        if home_:
             _DEADLINE[0] = improve_cut
+            try:
+                _f, _c, slF, rowsF = solve_axis_signs(spec, joints, by_child, shift, links,
+                                                      table, lambda line: None, order,
+                                                      only=[k], scores=[], fixed=(last_,))
+                pF = plan_at(spec, combo, slF)
+                search.setdefault('face_pin', []).append(
+                    [k, plan['slides'].get(last_), len(home_), slF.get(last_),
+                     list(consider(pF, rowsF, k, 'face'))])
+                starts.append((pF, rowsF, 'face improved'))
+            except BudgetExceeded:
+                pass
+            finally:
+                _DEADLINE[0] = None
+        if improve:
             def make_variant(cur, name, vk, sl=None, combo=combo):
                 # EXO-916 5: a plan at these slides with one link's shape changed (or none)
                 var = dict(cur.get('route_variants') or {})
@@ -5279,19 +5374,24 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
                     var[name] = vk
                 return plan_at(dict(spec, route_variants=var), combo,
                                cur['slides'] if sl is None else sl)
-            try:
-                plan2, imp = rangegate.coverage_repair(
-                    lambda sl: plan_at(spec, combo, sl), plan, rep=rep,
-                    slide_max=end_slide_max(spec, joints, by_child,
-                                            axis_signs_of(spec, combo, table)) or {},
-                    make_variant=make_variant)
-            finally:
-                _DEADLINE[0] = None
-            if imp.get('rounds'):
-                search['improved'].append([k, list(consider(plan2, rows + imp.get('rows', []),
-                                                            k, 'improved')),
-                                           imp.get('stopped')])
-            if imp.get('stopped') == 'budget':
+            stopped = None
+            for i_, (p0, rows0, src) in enumerate(starts):
+                cut = improve_cut
+                if improve_cut is not None and i_ < len(starts) - 1:
+                    cut = WORK[0] + (improve_cut - WORK[0]) / float(len(starts) - i_)
+                _DEADLINE[0] = cut
+                try:
+                    plan2, imp = rangegate.coverage_repair(
+                        lambda sl: plan_at(spec, combo, sl), p0, rep=rep, slide_max=smax_,
+                        make_variant=make_variant)
+                finally:
+                    _DEADLINE[0] = None
+                if imp.get('rounds'):
+                    search['improved'].append([k, list(consider(plan2, rows0 + imp.get('rows', []),
+                                                                k, src)),
+                                               imp.get('stopped')])
+                stopped = imp.get('stopped')
+            if stopped == 'budget':
                 return False
         _DEADLINE[0] = None
         return True
