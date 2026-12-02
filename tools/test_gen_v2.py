@@ -1042,6 +1042,25 @@ ok('EXO-966 1: Jaco2 link_A45 (axes 60 deg apart) offers %d shapes; with the rul
    nvj_ >= 3 and len(h0j_) > 0 and best_ is not None and not best_[1]
    and best_[2] != Lj_['route']['candidate'])
 
+# ---- EXO-966: the robot self-collision requests ask coal with contacts on ----
+import robotself as RS_      # noqa: E402
+_libs = RS_.libraries()
+if _libs is None:
+    print('skip EXO-966 contacts: pinocchio, coal or numpy not importable here')
+else:
+    _pin, _coal, _np = _libs
+    _m = _pin.Model()
+    _gm = _pin.GeometryModel()
+    for _i in range(2):
+        _gm.addGeometryObject(_pin.GeometryObject('cube%d' % _i, 0, 0, _pin.SE3.Identity(),
+                                                  _coal.Box(0.0004, 0.0004, 0.0004)))
+    _gm.addCollisionPair(_pin.CollisionPair(0, 1))
+    _gd = RS_.contacts_on(_pin.GeometryData(_gm))
+    ok('EXO-966: the robot filter\'s collision requests ask with contacts on, and two '
+       'coincident 0.4 mm cubes (a full overlap) collide',
+       all(r_.enable_contact for r_ in _gd.collisionRequests)
+       and bool(_pin.computeCollisions(_m, _m.createData(), _gm, _gd, _pin.neutral(_m), True)))
+
 if not FAST:
     # ---- EXO-672 1: Panda, the gen-v3 regression ----
     sp_p = s.spec_from_entry(s.corpus_entry('franka_panda', cp_), cp_)

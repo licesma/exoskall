@@ -176,6 +176,17 @@ def link_meshes(links, link, mesh_dir, files):
     return []
 
 
+def contacts_on(gdata):
+    """EXO-966 (the checker's library migration, 0056134): pinocchio's collision requests leave
+    coal's contacts off, and with them off coal missed a full overlap the checker built (two
+    coincident 0.4 mm cubes). Every request of the robot's own pairs asks with contacts on.
+    What no request setting finds: a mesh wholly inside another mesh (a BVH meets surfaces
+    only); the robot's link meshes are tested as meshes."""
+    for req in gdata.collisionRequests:
+        req.enable_contact = True
+    return gdata
+
+
 class RobotSelf(object):
     """The robot's own links as coal meshes on a pinocchio model of its URDF. `collides(qv)`:
     does the robot hit itself at the arm joint angles qv (radians, along plan['joints'])?"""
@@ -230,6 +241,7 @@ class RobotSelf(object):
         self.pairs = npairs
         self.data = self.model.createData()
         self.gdata = pin.GeometryData(self.gmodel)
+        contacts_on(self.gdata)
         self.partial = bool(self.missing or self.missing_files or self.unmapped)
         self.usable = npairs > 0
         self.disabled = sorted(' x '.join(sorted(p)) for p in disabled)

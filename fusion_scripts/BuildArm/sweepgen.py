@@ -5506,6 +5506,16 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     return plan
 
 
+def pad_ear_for(st, pad_r):
+    """EXO-966: the stop's pad ear on a part whose pad is `pad_r`, or None where that pad
+    already covers the block (an end link's pad grown for a large tool face: the ear would
+    carry no overhang, and a record of one is read as invalid)."""
+    ear = st.get('stop_pad_ear')
+    if ear and (st.get('stop_r_out') or 0.0) <= pad_r + 1e-9:
+        return None
+    return ear
+
+
 PLAN_DATA_FORMAT = 'exo-gen-v2-plan/1'
 
 
@@ -5646,7 +5656,7 @@ def plan_data(plan):
                        'r_in': st.get('stop_r_in', g.STOP_R_IN),
                        'r_out': st.get('stop_r_out') or r['pad_r'],
                        'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
-                       'pad_ear': st.get('stop_pad_ear'),
+                       'pad_ear': pad_ear_for(st, r['pad_r']),
                        'frame': 'module a at q = 0'},
                    plate={'R': plate_R, 'origin': w_pt(r['numbers']['t_ab']),
                           'z': [g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z],
@@ -5669,7 +5679,7 @@ def plan_data(plan):
                 'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
                 'r_in': st.get('stop_r_in', g.STOP_R_IN), 'r_out': st.get('stop_r_out') or E['pad_r'],
                 'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
-                'pad_ear': st.get('stop_pad_ear'),
+                'pad_ear': pad_ear_for(st, E['pad_r']),
                 'frame': 'module a at q = 0'},
             'mount': {'outline_xy': [list(p) for p in E['mount_ring']],
                       'pieces_xy': [[list(p) for p in pc] for pc in E['mount_pieces']],
