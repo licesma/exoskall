@@ -140,6 +140,28 @@ def square_at(r, deg, side, split=False):
     return rect(-h, h), ([rect(-h, 0.0), rect(0.0, h)] if split else [rect(-h, h)])
 
 
+class OneRoleAndInterfaces(unittest.TestCase):
+    """EXO-845 (EXO-893 A04, A05): pieces of one role join only where they touch, and a stop
+    block is an interface its link must carry."""
+
+    def test_two_pieces_of_one_role_apart_are_two_bodies(self):
+        # A04: a second mount piece 40 mm off the pad, at the mount's height: its own body
+        d = stored_dump('yam', 'gen-v2')
+        m = d['end_link']['mount']
+        far = [[60.0, -2.0], [64.0, -2.0], [64.0, 2.0], [60.0, 2.0]]
+        m['pieces_xy'] = m['pieces_xy'] + [far]
+        r = body(d, end=True)
+        self.assertFalse(r.one_body)
+        self.assertEqual(len(r.components), 2)
+
+    def test_the_stop_block_is_a_required_interface(self):
+        # A05: a link with a stop block must carry its material
+        d = stored_dump('yam')
+        self.assertIn('link_stop', MT.required_interfaces(d['links'][0]))
+        d['links'][0]['stop_block'] = None
+        self.assertNotIn('link_stop', MT.required_interfaces(d['links'][0]))
+
+
 class FacesAfterTheHoles(unittest.TestCase):
     """EXO-880 (Codex EXO-877 item 9, mat_body.py on gen-v2 YAM's end mount): the face a mount
     shares with its pad is measured after the pad's screw holes, and one face split across

@@ -152,7 +152,7 @@ joint axis, turned from the previous joint out to the flange):
 
 | Constant | Module | Value | Why |
 |---|---|---|---|
-| AXIS_ANG_TOL_RAD | axes | 1e-6 rad | numerical: the planner places each module on its URDF axis by forward kinematics in double precision (stored plans: under 1e-15 rad measured by atan2); 1e-6 rad moves a point 1 m out by 1 micrometre |
+| AXIS_ANG_TOL_RAD | axes | 1e-6 rad (common.validate SAME_DIRECTION_TOL_RAD) | numerical: the planner places each module on its URDF axis by forward kinematics in double precision (stored plans: under 1e-15 rad measured by atan2); 1e-6 rad moves a point 1 m out by 1 micrometre |
 | AXIS_POS_TOL_MM | axes | 1e-3 mm | numerical (stored plans: at most 8e-14 mm); a micrometre is far under print accuracy, so more is a planner or dump error (R2-02: 0.0009 mm passes, 0.0012 fails) |
 | FK_CHECK_POSES | axes | 25 | random poses where a wrong chain shows (joints out of order: test_chain_order_only_the_posed_check_sees) |
 | FK_CHECK_SEED | axes | 536 | scorer-3's seed (`checker.common.sampling.SCORER3_SEEDS['axes_fk_poses']`): its poses reproduce |
@@ -163,7 +163,7 @@ joint axis, turned from the previous joint out to the flange):
 | FOUR_POSITIONS | encoder_zero | sentence | the information line of 2b (exo-joint.md, EXO-370) |
 | MOUNT_JOIN_OVERLAP_MM | gripper_mount | 0.5 mm | the block and its pad share this much material, or a stacked face (rule 1's CONNECT_OVERLAP_MM; EXO-616 overlap 0.5 mm) |
 | FLANGE_ON_FACE_TOL_MM | gripper_mount | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
-| FACE_ALONG_FLANGE_TOL_RAD | gripper_mount | 1e-3 rad | a 100 mm gripper tilts 0.1 mm at its tip, the face tolerance; the planner places the face along the flange exactly (stored: under 1e-12 deg) |
+| FACE_ALONG_FLANGE_TOL_RAD | gripper_mount | 1e-6 rad (common.validate SAME_DIRECTION_TOL_RAD; was 1e-3, EXO-845: one judged direction) | stored faces lie within 4e-15 rad; before, 1e-3 rad: a 100 mm gripper tilts 0.1 mm at its tip, the face tolerance; the planner places the face along the flange exactly (stored: under 1e-12 deg) |
 | TOOL_PROBE_R_MM | gripper_mount | 20 mm | a tool needs room on its side of the face; scorer-3's size (Codex EXO-596), catches a face turned back into its own block (R2-23) |
 | TOOL_PROBE_MM | gripper_mount | 20 mm | same, out of the face |
 | TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |

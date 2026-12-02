@@ -37,7 +37,7 @@ from ..common.geometry2d import point_in_poly, poly_area
 from ..common.material import one_connected_body
 from ..common.model import MALFORMED, envelope_hits
 from ..common.transforms import IDENTITY, col, frame_along, mtv, mv, norm, sub
-from ..common.validate import finite, vector_problem
+from ..common.validate import SAME_DIRECTION_TOL_RAD, finite, vector_problem
 from . import iso9409
 from .finding import Finding
 from .geometry import convex_hull, line_angle
@@ -45,7 +45,9 @@ from .geometry import convex_hull, line_angle
 MOUNT_JOIN_OVERLAP_MM = 0.5    # the block and the pad share this much material, or a face
                                # (checker.common.material; rule 1's CONNECT_OVERLAP_MM)
 FLANGE_ON_FACE_TOL_MM = 0.1    # the robot flange origin on the mount face's plane
-FACE_ALONG_FLANGE_TOL_RAD = 1e-3   # the face's outward normal along the robot's flange normal
+FACE_ALONG_FLANGE_TOL_RAD = SAME_DIRECTION_TOL_RAD   # the face's outward normal along the robot's
+                               # flange normal (common.validate; it was 1e-3 rad, EXO-845: stored
+                               # faces lie within 4e-15 rad)
 TOOL_PROBE_R_MM = 20.0         # the tool side of the face: a cylinder this wide ...
 TOOL_PROBE_MM = 20.0           # ... and this long out of the face along the flange normal ...
 TOOL_PROBE_OFFSET_MM = 0.1     # ... from this far off it, meets no device part at home

@@ -138,7 +138,7 @@ Shared (checker.common), on which rule 1's verdict depends:
 | Choice | Value | Effect |
 |---|---|---|
 | placement, LOCATE_TOL_MM | 1e-3 mm, frame_a columns within dot 1 - 1e-9 | a pad off its frame by more is on no rotor |
-| PLATE_AXIS_TOL_DEG | 1 deg | a plate tilted more is under no stator (the seat test sees smaller tilts) |
+| PLATE_AXIS_TOL_RAD | 1 deg in rad (common.validate PLACED_ON_TOL_RAD) | a plate tilted more is under no stator (stored plates lie within 2.04e-4 rad; the seat test sees smaller tilts); a frame_a is on a rotor within SAME_DIRECTION_TOL_RAD 1e-6 rad |
 | ROTATION_TOL | 1e-6 | a frame scaled by 1 percent, sheared or reflected is invalid |
 | MODULE_MATCH_TOL | 1e-3 | the module record's numbers; NaN, strings, bools never match |
 | COLLISION_TOL_MM | 0.1 mm | landing and own-module overlaps shallower than this are not counted |

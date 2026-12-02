@@ -34,6 +34,23 @@ with open(os.path.join(HERE, 'fixtures', 'scorer3_golden.json')) as fh:
 STOP_CONTACT_TOL_DEG = 1e-12  # closed-form contacts against scorer-3's walk (worst 1.2e-13)
 
 
+def scorer3_class(j):
+    """scorer-3's joint class (score_arm.urdf_class at df7949b, against its 330 deg cap), kept
+    here only to read its golden outputs: the checker no longer has it (EXO-880)."""
+    from checker.common.urdf import CONTINUOUS, REVOLUTE, REVOLUTE_WITHOUT_LIMITS, joint_motion
+    motion = joint_motion(j)
+    if motion == CONTINUOUS:
+        return 'turns', None
+    if motion == REVOLUTE_WITHOUT_LIMITS:
+        return 'limits_unknown', None
+    if motion != REVOLUTE:
+        return 'unsupported', None
+    rng = math.degrees(j['upper'] - j['lower'])
+    if rng >= 360.0 - 1e-9:
+        return 'turns', rng
+    return ('over_cap' if rng > 330.0 + 1e-6 else 'stop'), rng
+
+
 def intervals_close(got, want):
     """Are two lists of stop intervals ([lo, hi] or None) the same within the tolerance?"""
     if len(got) != len(want):
@@ -93,7 +110,7 @@ class Scorer3Golden(unittest.TestCase):
                                  want['flange'])
                 self.assertEqual(G.digest(flange.tool_direction(u, e, m)),
                                  want['tool_direction'])
-                self.assertEqual(G.digest([(joint_ranges.urdf_class(u.joints[j]),
+                self.assertEqual(G.digest([(scorer3_class(u.joints[j]),
                                             joint_ranges.sweep_interval(u.joints[j]))
                                            for j in e['arm_joints']]), want['ranges'])
                 m2 = copy.deepcopy(d['module'])

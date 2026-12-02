@@ -1,56 +1,29 @@
-"""Joint ranges from the URDF: the class of each joint and the swept interval and reference.
+"""Joint ranges from the URDF: the swept interval and reference of each joint.
 
-`urdf_class` sorts a joint by its URDF range against the module's old single-turn cap (CAP_DEG,
-330 deg): 'stop' (fits), 'over_cap' (330 < range < 360), 'turns' (360 or more, or continuous).
-The owner removed the cap (EXO-530): no rule reports the class (rule 3's report dropped it,
-EXO-880); `sweep_interval` reads it only for 'turns', 'limits_unknown' and 'unsupported', and
-scorer-3's golden outputs are compared through it.
 `sweep_interval` gives, for sampling a joint, the part of its URDF range the device can move
 through, less SWEEP_MARGIN_DEG at each end, and a reference angle: the URDF zero, or the
-nearest swept angle to it. Rules 2 (random poses where the axes are re-compared), 4 (the
-collision sweep reported beside coverage) and 5 (the pose at which screws are checked) all use
-it, so it lives here.
+nearest swept angle to it. Rules 2 (random poses where the axes are re-compared) and 5 (the
+pose at which screws are checked and the angles that free them) use it, so it lives here.
 
-Ported from scorer-3 (tools/score_arm.py at df7949b): CLASS_NAMES, urdf_class, sweep_interval,
-SWEEP_MARGIN_DEG. EXO-653: a joint that does not turn (prismatic: metres, never degrees) is
-class 'unsupported' and a revolute joint without <limit> is 'limits_unknown'
-(checker.common.urdf.joint_motion), so no rule reads metres as degrees or a missing limit as
-a continuous joint; scorer-3 gave both a class from their numbers.
+Ported from scorer-3 (tools/score_arm.py at df7949b): sweep_interval, SWEEP_MARGIN_DEG. EXO-653:
+a joint that does not turn (prismatic: metres, never degrees) is held at 0 and a revolute joint
+without <limit> swept over a turn (checker.common.urdf.joint_motion), so no rule reads metres as
+degrees or a missing limit as a continuous joint. EXO-880: scorer-3's joint classes against the
+module's old 330 deg cap (`urdf_class`, CLASS_NAMES) are gone with the cap (EXO-530); a joint
+of 360 deg or more, or continuous, is the one distinction kept (`turns`).
 """
 import math
 
-from .module import CAP_DEG
 from .urdf import CONTINUOUS, REVOLUTE, REVOLUTE_WITHOUT_LIMITS, joint_motion
 
 SWEEP_MARGIN_DEG = 0.5        # stay this far inside each limit when sampling a joint
 
-CLASS_NAMES = {
-    'stop': 'within the 330 deg cap',
-    'over_cap': 'over the 330 deg cap and under 360 deg',
-    'turns': '360 deg or more, or continuous',
-    'limits_unknown': 'a revolute joint whose URDF gives no <limit>',
-    'unsupported': 'not a turning joint (prismatic or other): not judged',
-}
-
-
-def urdf_class(j):
-    """('stop' | 'over_cap' | 'turns' | 'limits_unknown' | 'unsupported', URDF range in deg or
-    None) for a parsed URDF joint: 'stop' (range <= 330 deg), 'over_cap' (330 < range < 360),
-    'turns' (range >= 360, or continuous), 'limits_unknown' (revolute, no <limit>),
-    'unsupported' (does not turn). Source: score_arm.urdf_class."""
+def turns(j):
+    """Does the joint turn a whole turn or more: continuous, or revolute with limits 360 deg
+    or more apart (one turn of it is swept: the geometry repeats)?"""
     motion = joint_motion(j)
-    if motion == CONTINUOUS:
-        return 'turns', None
-    if motion == REVOLUTE_WITHOUT_LIMITS:
-        return 'limits_unknown', None
-    if motion != REVOLUTE:
-        return 'unsupported', None
-    rng = math.degrees(j['upper'] - j['lower'])
-    if rng >= 360.0 - 1e-9:
-        return 'turns', rng
-    if rng > CAP_DEG + 1e-6:
-        return 'over_cap', rng
-    return 'stop', rng
+    return motion == CONTINUOUS or (motion == REVOLUTE and
+                                   math.degrees(j['upper'] - j['lower']) >= 360.0 - 1e-9)
 
 
 def sweep_interval(j, dev=None):
@@ -65,16 +38,16 @@ def sweep_interval(j, dev=None):
     when that lies outside the URDF range), never the robot's range: an angle the device cannot
     reach frees nothing (EXO-880; scorer-3 swept the whole URDF range there).
     Source: score_arm.sweep_interval."""
-    cls, _rng = urdf_class(j)
-    if cls == 'unsupported':
+    motion = joint_motion(j)
+    if motion not in (REVOLUTE, CONTINUOUS, REVOLUTE_WITHOUT_LIMITS):
         return 0.0, 0.0, 0.0, False
-    if cls == 'limits_unknown':
+    if motion == REVOLUTE_WITHOUT_LIMITS:
         return -180.0, 180.0, 0.0, True
     if dev is None:
-        if cls == 'turns':
+        if turns(j):
             return -180.0, 180.0, 0.0, True
         lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
-    elif cls == 'turns':
+    elif turns(j):
         lo, hi = dev
     else:
         lo = max(math.degrees(j['lower']), dev[0])

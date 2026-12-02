@@ -16,7 +16,7 @@ def check(arm) -> RuleResult   # the one entry point
 (parsed), `arm.entry` (corpus), `arm.model` (the proxy model, None without a plan for this
 URDF), `arm.urdf_mismatch`, `arm.timeout_s`, `arm.robot_meshes`, and the shared derived data
 `arm.stops()` and `arm.robot_collision()`. `check` returns a `checker.common.results.RuleResult`:
-verdict PASS, FAIL, NOT_CHECKED or NOT_IMPLEMENTED; `reasons` (each a `Reason(code, text,
+verdict PASS, FAIL or NOT_CHECKED; `reasons` (each a `Reason(code, text,
 numbers)`); `numbers`; `not_checked`; `information`.
 
 ## Conventions

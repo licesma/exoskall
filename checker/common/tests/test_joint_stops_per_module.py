@@ -386,6 +386,19 @@ class AllOrNone(unittest.TestCase):
         self.assertIn("shape 'strong'", row['stop_problem'])
 
 
+class AttachedByAFace(unittest.TestCase):
+    """EXO-845 (EXO-893 S05): a link stop is attached by a shared face, not by being flush."""
+
+    def test_flush_under_the_pad_but_beside_it_is_detached(self):
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        pad_r = d['links'][0]['pad']['r']
+        d['links'][0]['stop_block'].update(r_in=pad_r + 1.0, r_out=pad_r + 4.0)   # z -3.6..0
+        row = arm_of(d, 'kuka_iiwa14').stops()[0]
+        self.assertLessEqual(row['attachment_mm']['gap'], 0.0)        # flush: z ranges meet
+        self.assertEqual(row['attachment_mm']['contact_mm2'], 0.0)    # no face shared
+        self.assertEqual(row['travel_state'], stops.DETACHED)
+
+
 class RoundFour(unittest.TestCase):
     """A real round 4 plan (fixtures/dumps_round4: iiwa 14 by the planner at 1da0e77 through
     tools/plan_dump.py carry_stops): blocks of 15 and 60 deg, equal on each joint."""

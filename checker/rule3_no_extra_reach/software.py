@@ -36,7 +36,7 @@ R3B_SAMPLES = 1000            # device poses drawn (scorer-3's count; a sample, 
 R3B_SEED = 5353               # their seed (scorer-3's, checker.common.sampling SCORER3_SEEDS)
 R3B_WITNESSES = 5             # poses kept where the robot hits itself (scorer-3's count)
 WITNESS_DECIMALS = 2          # a witness is reported in deg to this many decimals (scorer-3)
-ONE_TURN_DEG = (-180.0, 180.0)   # a continuous joint without a holding stop: one turn
+ONE_TURN_RANGE_DEG = (-180.0, 180.0)   # a continuous joint without a holding stop: one turn
 
 # how each joint is drawn (`population`)
 FREE_RANGE = 'free: the URDF limits'
@@ -103,7 +103,7 @@ def joint_population(j, row):
     if row['travel_state'] == stops.BLOCKED:
         return EMPTY, None
     if row['motion'] == CONTINUOUS:
-        lo, hi = ONE_TURN_DEG
+        lo, hi = ONE_TURN_RANGE_DEG
     else:
         lo, hi = math.degrees(j['lower']), math.degrees(j['upper'])
     held = row['held_travel_deg']

@@ -115,7 +115,7 @@ never read.
 | BEND_WALL_MIN_MM | 5.0 mm | the bend radius rule, inside wall (the planner's WALL_R_MIN) |
 | STOP_ROOT_CHORD_MIN_MM | 3.0 mm | a stop block's root chord, both blocks (link stop on its pad, joint stop on its stator): the owner's 3 mm wall (EXO-845, EXO-889; at r 20 two 3 mm roots leave 342.80 deg of travel); considered instead: 1.8 mm, the planner's floor and Codex's proposal (EXO-879: 349.68 deg, 12.42 mm2 of root under a 15.84 mm2 contact face) |
 | MEAS_TOL_MM | 1e-3 mm | lengths only: Lite 6, xArm 6, xArm 7 webs are 0.00012 mm short |
-| FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane |
+| FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane: common.material's, the one flush tolerance (no longer defined twice, EXO-880) |
 | OUTLINE_AGREE_TOL_MM | 0.05 mm | the proxies simplify outlines to 0.05 mm; stored plates deviate 0.0005 mm at most |
 | WEB_SAMPLE_MM | 0.1 mm | the opening's edges walked this finely (scorer-3's; the solids agree, R5-06) |
 | FOOTPRINT_STEP_MM | 0.25 mm | arc slabs this long: 0.0005 mm off the swept arc at r 15 |

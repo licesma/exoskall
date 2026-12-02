@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 
 from checker.common import stops
 from checker.common import urdf as U
-from checker.common.joint_ranges import CLASS_NAMES, sweep_interval, urdf_class
+from checker.common.joint_ranges import sweep_interval, turns
 from checker.common.testing import arm_of, judged_against, stored_arm, stored_dump
 
 
@@ -59,7 +59,7 @@ class Bounds(unittest.TestCase):
             self.assertAlmostEqual(j['upper'], 2.0944, places=4)
             self.assertEqual(u.limit_notes['joint6'], {'defaults': ['lower'], 'problem': None})
             self.assertEqual(U.joint_motion(j), U.REVOLUTE)
-            self.assertEqual(urdf_class(j)[0], 'stop')
+            self.assertFalse(turns(j))
             d = stored_dump('yam', 'gen-v2')
             d['end_link']['stop_block'] = None
             row = arm_of(judged_against(d, path), urdf_path=path).stops()[-1]
@@ -79,7 +79,7 @@ class Bounds(unittest.TestCase):
             self.assertIsNone(j['lower'])
             self.assertIn('without <limit>', u.limit_notes['joint2']['problem'])
             self.assertEqual(U.joint_motion(j), U.REVOLUTE_WITHOUT_LIMITS)
-            self.assertEqual(urdf_class(j), ('limits_unknown', None))
+            self.assertEqual(sweep_interval(j), (-180.0, 180.0, 0.0, True))
             row = arm_of(judged_against(stored_dump('yam'), path), urdf_path=path).stops()[1]
             self.assertEqual(row['travel_state'], stops.LIMITS_UNKNOWN)
 
@@ -90,8 +90,6 @@ class Motion(unittest.TestCase):
         with EditedUrdf('kinova_gen3', 'gen-v0', 'joint_2', make_prismatic) as path:
             j = U.Urdf(path).joints['joint_2']
             self.assertEqual(U.joint_motion(j), U.PRISMATIC)
-            self.assertEqual(urdf_class(j), ('unsupported', None))
-            self.assertIn('unsupported', CLASS_NAMES)
             self.assertEqual(sweep_interval(j), (0.0, 0.0, 0.0, False))
             row = arm_of(judged_against(stored_dump('kinova_gen3'), path),
                          urdf_path=path).stops()[1]

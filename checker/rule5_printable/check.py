@@ -21,6 +21,8 @@ bends, screw_heads, outline, footprint), the reason sentences in reasons.py, the
 (bed fit, mass, part count, driver paths, head clearances) in information.py. The definition
 and every implementation choice with its effect: README.md; the audit findings: CHECKLIST.md.
 """
+from ..common.material import FLUSH_TOL_MM  # a ribbon face this close to a plate or pad face
+                                             # lies in its plane: the one flush tolerance
 from ..common.results import FAIL, NOT_CHECKED, PASS, RuleResult
 from . import reasons as why
 from .bends import bend_measures
@@ -52,7 +54,6 @@ STOP_ROOT_CHORD_MIN_MM = 3.0  # a stop block's root at least this wide, the owne
 # ---- tolerances: lengths only, never angles ----
 MEAS_TOL_MM = 1e-3            # a length this close under its threshold passes (Lite 6, xArm 6 and
                               # 7: webs 0.00012 mm short, the planner's own rounding)
-FLUSH_TOL_MM = 0.01           # a ribbon face this close to a plate or pad face lies in its plane
 OUTLINE_AGREE_TOL_MM = 0.05   # an outline's two descriptions may differ this much (the proxies
                               # simplify outlines to 0.05 mm; stored plates: 0.0005 at most)
 # ---- sampling ----

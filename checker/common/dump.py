@@ -39,8 +39,8 @@ gen-v3 adds (EXO-608, tag 9d0b5b1): the end link's mount gains holes [{x, y, r}]
   gains index {angle_deg, kind} (an index notch: a zero reference without a stop), outward,
   outward_why, planner_rings, planner_tool; the dump gains planner_plan_status,
   planner_refused, planner_joints_without_stop and planner_stop_windows_deg {label: [lo, hi]}
-  (the planner's stop windows: the checker uses them only to pick the branch the stop contacts
-  are measured from, checker.common.stops); solve gains planner_finished, budget_units,
+  (the planner's stop windows: reported and compared, never used, checker.common.stops);
+  solve gains planner_finished, budget_units,
   work_per_cpu_s, planner_work, phase_work, improved, setback, wedges. Its `status` keeps the
   adapter's meaning (complete = the search finished); the planner's own plan status is
   `planner_plan_status`.
@@ -176,8 +176,8 @@ def _need(obj, keys, where, out, record=DUMP, name=None, prefix=''):
 
 def schema_records(dump):
     """Fields a judged plan needs and this dump lacks, one checker.common.validate.Problem
-    each ([] for a complete record): `where` 'dump', `what` the sentence of
-    `schema_problems`, `record` and `name` the record that lacks it (DUMP for a top-level
+    each ([] for a complete record): `where` 'dump', `what` the sentence a reader is shown,
+    `record` and `name` the record that lacks it (DUMP for a top-level
     field), `field` the field within that record (dotted when nested: 'section.width',
     'centre_line.0.n1'), `kind` MISSING (INVALID for a roll that is not [r0, r1]). Structure
     only: no value is judged here. A module's `joint_stop` and a stop block's `shape` are
@@ -225,8 +225,3 @@ def schema_records(dump):
             _need(E.get('mount'), ('pieces_xy', 'z'), 'end_link mount', out, END_LINK, name,
                   'mount.')
     return out
-
-
-def schema_problems(dump):
-    """The sentences of `schema_records` (what a reader is shown), one per missing field."""
-    return [p.what for p in schema_records(dump)]

@@ -54,11 +54,11 @@ class CarrierByIndex(unittest.TestCase):
         self.assertEqual(rows[-1]['travel_state'], stops.FREE)
         self.assertEqual(rows[0]['carrier'], 'link_A12')
 
-    def test_stop_of_by_label_is_deprecated_but_index_is_measured(self):
+    def test_the_carrier_is_found_by_index_whatever_the_label(self):
         d = stored_dump('yam', 'gen-v2')
         d['modules'][-1]['label'] = 'A1'
         m = arm_of(d).model
-        self.assertEqual(stops.stop_of(m, 5)[0]['name'], 'end_A6')
+        self.assertEqual(stops.stop_carrier(m, 5)[0]['name'], 'end_A6')
         self.assertEqual(stops.stop_carrier(m, 5)[2], 'frame_a')
 
 
@@ -190,7 +190,20 @@ class ClosedFormOnAnyTurn(unittest.TestCase):
             d['planner_stop_windows_deg'] = {'A4': win}
             self.assertEqual(rows_of(d)[3]['contacts_deg'], base, win)
 
-    def test_closed_form_equals_scorer3_walk_on_stored_stops(self):
+    def test_closed_form_equals_a_walk_on_stored_stops(self):
+        # scorer-3's walk (stops.stop_contacts, removed in EXO-880), here as the test's own:
+        # 0.25 deg steps from the reference, then 60 bisections, where the gap closes
+        def walk(c, h, s, js, ref, sign):
+            m, half = (js['lo_deg'] + js['hi_deg']) / 2.0, (js['hi_deg'] - js['lo_deg']) / 2.0
+            gap = lambda q: abs((c + s * q - m + 180.0) % 360.0 - 180.0) - (half + h)
+            prev = q = ref
+            while gap(q) >= 0:
+                prev, q = q, q + sign * 0.25
+            a, b = prev, q
+            for _k in range(60):
+                mid = (a + b) / 2.0
+                a, b = (a, mid) if gap(mid) < 0 else (mid, b)
+            return a
         for key, gen in (('ur5e', 'gen-v0'), ('kinova_gen3', 'gen-v0'), ('yam', 'gen-v2'),
                          ('franka_panda', 'gen-v2')):
             for r in stored_arm(key, gen).stops():
@@ -198,10 +211,10 @@ class ClosedFormOnAnyTurn(unittest.TestCase):
                     continue
                 sb, lo, hi = r['stop_block'], r['urdf_lower_deg'], r['urdf_upper_deg']
                 ref = 0.0 if lo is None else (lo + hi) / 2.0
-                dn, up, _g = stops.stop_contacts(sb['centre_deg'], sb['half_deg'], r['sign'],
-                                                 stops.DOC_JOINT_STOP, ref)
-                self.assertLess(abs(dn - r['contacts_deg'][0]), 1e-12)
-                self.assertLess(abs(up - r['contacts_deg'][1]), 1e-12)
+                for k, sign in ((0, -1.0), (1, 1.0)):
+                    q = walk(sb['centre_deg'], sb['half_deg'], r['sign'],
+                             stops.DOC_JOINT_STOP, ref, sign)
+                    self.assertLess(abs(q - r['contacts_deg'][k]), 1e-9)
 
     def test_one_mm_of_engagement_survives_rounding(self):
         d = stored_dump('yam')

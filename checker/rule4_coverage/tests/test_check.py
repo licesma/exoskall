@@ -662,6 +662,33 @@ class FixRound(unittest.TestCase):
         hit = contacts.turning(1, [0.0] * 6, 10.0)
         self.assertTrue(hit and 2.3 < hit[1] < 2.6 and hit[2] == 'lip x mover', hit)
 
+    def test_FR_19_the_sag_of_a_move_of_several_joints(self):
+        # EXO-893 K406: no sag on moves of several joints survived (FR_04 holds one joint's arc
+        # only): FR_04's lip on the base body, the mover on body 2, joints 1 and 2 moving
+        arm = stored_arm('piper')
+        m = arm.model
+        a2, p2 = unit(m.axis[1]), m.points[1]
+        z = max(dot(sub(p.c, p2), a2) + p.r for p in m.parts) + 20.0
+        e0 = sub(m.points[2], p2)
+        e0 = unit(sub(e0, mul(a2, dot(e0, a2))))
+        o = add(p2, mul(a2, z))
+
+        def at(theta, r):
+            T = rot_about_line(m.axis[1], p2, math.radians(theta))
+            er = unit(sub(xf(T, add(o, e0)), o))
+            return add(o, mul(er, r)), er
+        c, er = at(0.0, 500.0)
+        m.add_part(Part('mover', 2, [Prim('box', (0.25, 0.25, 5.0),
+                                          from_cols(er, cross(a2, er), a2), c)], 1, 'strut'))
+        c, er = at(2.5, 500.55)
+        m.add_part(Part('lip', 0, [Prim('box', (0.5, 0.25, 5.0),
+                                        from_cols(er, cross(a2, er), a2), c)], 0, 'strut'))
+        contacts = Contacts(m, 0.01, 60.0)
+        move = [0.001, 5.0, 0.0, 0.0, 0.0, 0.0]
+        self.assertIsNone(contacts.at([0.0] * 6))
+        self.assertIsNone(contacts.at(move))
+        self.assertEqual(contacts.on_path([0.0] * 6, move), 'lip x mover')
+
     def test_FR_05_home_inside_the_urdf_limits(self):
         # Fable EXO-719 M19: Panda joint 4 [-176, -4] and FR3 joints 4 and 6 exclude zero
         for key, joints in (('franka_panda', (3,)), ('franka_fr3', (3, 5))):

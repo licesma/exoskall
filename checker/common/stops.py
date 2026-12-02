@@ -53,7 +53,8 @@ block (module.module_joint_stop) makes the row NOT_SOLID, its problem named in `
 `engaged` (kept for the rules written against scorer-3) is true only for a solid, attached
 block overlapping the joint stop by at least STOP_ENGAGE_MIN_MM radially and axially.
 
-Ported from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement, stop_contacts,
+Ported from scorer-3 (tools/score_arm.py at df7949b): stop_engagement (stop_of and
+stop_contacts, the reference walk, removed in EXO-880: no caller but tests),
 STOP_ENGAGE_MIN_MM, and the measurement part of `rule3` as `joint_stops`; rows keep scorer-3's
 keys ('joint', 'device_free', 'device_interval_deg', ...). Fixed in EXO-653: carrier by index,
 joint by corpus order, solid and attached blocks, the travel in closed form on the turn that
@@ -69,8 +70,6 @@ from .transforms import wrap180
 from .urdf import REVOLUTE, REVOLUTE_WITHOUT_LIMITS, TURNING, joint_motion
 from .validate import finite as _finite
 
-CONTACT_STEP_DEG = 0.25       # stop_contacts (deprecated) walks in these steps, then bisects
-                              # 60 times
 WINDOW_TOL_DEG = 0.01         # a planner stop window agrees with the measured contacts when both
                               # ends lie this close (information only since EXO-653)
 STOP_ENGAGE_MIN_MM = 1.0      # a stop ENGAGES when the two blocks overlap by at least this
@@ -130,18 +129,6 @@ def stop_carrier(model, i):
 def placement_of(model, L):
     """How checker.common.model placed the link ('frame_a': by its measured frame)."""
     return getattr(model, 'placement', {}).get(id(L), 'frame_a')
-
-
-def stop_of(model, i):
-    """(link, stop block) on module i's rotor, found by measured geometry; (refused link or
-    None, None) when there is none. Source: score_arm.stop_of.
-    Deprecated (EXO-653): `i` may still be a module label, which picks the FIRST module of that
-    label (a duplicated label borrows another joint's link); call it with the module index, or
-    use `stop_carrier`, or read the row of `joint_stops`."""
-    if not isinstance(i, int):
-        i = model._label_index(i)
-    L, sb, _how = stop_carrier(model, i)
-    return L, sb
 
 
 # ------------------------------------------------------------------------------ the block
@@ -279,40 +266,6 @@ def turns_in_range(arc, lo, hi):
     k1 = int(math.ceil((hi - a) / 360.0))
     return [[a + 360.0 * k, b + 360.0 * k] for k in range(k0, k1 + 1)
             if min(b + 360.0 * k, hi) - max(a + 360.0 * k, lo) > 0.0]
-
-
-def stop_contacts(c, h, s, js, ref):
-    """URDF angles (deg) where the link stop (centre c, half h at q = 0, module frame, turning
-    by s * q) meets the joint stop js, going down and up from `ref`. Returns (down, up,
-    gap at ref); (None, None, gap) when the blocks already overlap at `ref`. Angles are
-    unwrapped (a contact may lie beyond +-180). Source: score_arm.stop_contacts.
-    Deprecated (EXO-653): a search from one reference, which misses the travel when the
-    reference lies in the dead wedge; the rows use the closed form (`free_arc`, `travel`)."""
-    m = (js['lo_deg'] + js['hi_deg']) / 2.0
-    half_sum = (js['hi_deg'] - js['lo_deg']) / 2.0 + h
-
-    def gap(q):
-        return abs(wrap180(c + s * q - m)) - half_sum
-    if gap(ref) < 0:
-        return None, None, gap(ref)
-
-    def walk(sign):
-        prev = ref
-        q = ref
-        for _ in range(int(360.0 / CONTACT_STEP_DEG) + 2):
-            q = q + sign * CONTACT_STEP_DEG
-            if gap(q) < 0:
-                a, b = prev, q
-                for _k in range(60):
-                    mid = (a + b) / 2.0
-                    if gap(mid) < 0:
-                        b = mid
-                    else:
-                        a = mid
-                return a
-            prev = q
-        return None
-    return walk(-1.0), walk(1.0), gap(ref)
 
 
 def travel(sb, s, js, lo, hi):

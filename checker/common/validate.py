@@ -29,6 +29,17 @@ from .module import module_joint_stops
 
 ROTATION_TOL = 1e-6          # largest entry of R R^T - I, and |det R - 1|, for a rotation (rule 1
                               # used the same 1e-6 for the plate frame, EXO-636)
+# "Same direction", in radians, two values only (EXO-845: there were four, in rad and deg):
+SAME_DIRECTION_TOL_RAD = 1e-6   # one direction is another (rule 2a's module axis against the
+                              # URDF joint axis, 2c's mount face against the robot's flange, a
+                              # link's frame_a on one of its rotor's positions): the planner
+                              # places them in double precision (stored: 2.1e-8 rad at most);
+                              # 1e-6 rad moves a point 1 m out by 1 micrometre
+PLACED_ON_TOL_RAD = math.radians(1.0)   # a plate READ as under a module (its normal along the
+                              # module axis), so it is measured there; how well it sits is judged
+                              # by rule 1's plate seat (0.1 mm at the inserts, about 0.3 deg):
+                              # stored plates lie up to 2.04e-4 rad off, and a tighter value would
+                              # call a seated plate tilted 0.1 deg "under no module"
 
 # What a Problem is about (`record`) and what is wrong (`kind`):
 DUMP, MODULE, LINK, END_LINK = 'dump', 'module', 'link', 'end_link'

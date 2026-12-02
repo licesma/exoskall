@@ -36,14 +36,14 @@ if REPO not in sys.path:
 
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
 from checker.common.dump import DumpError, generator_version  # noqa: E402
-from checker.common.results import (FAIL, NOT_CHECKED, NOT_IMPLEMENTED, PASS,  # noqa: E402
-                                    RuleResult, arm_verdict)
+from checker.common.results import (FAIL, NOT_CHECKED, PASS, RuleResult,  # noqa: E402
+                                    arm_verdict)
 from checker.rules import RULES  # noqa: E402
 
 FORMAT = 'exo-checker-card/1'
 LEVEL = ('plan level: the planner\'s geometry as data (the plan dump), judged with the '
          'checker\'s own constants and proxies; no CAD, no print')
-CELL = {PASS: 'pass', FAIL: 'FAIL', NOT_CHECKED: 'n/c', NOT_IMPLEMENTED: 'n/i'}
+CELL = {PASS: 'pass', FAIL: 'FAIL', NOT_CHECKED: 'n/c'}
 TABLE_HEAD = ('| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |\n'
               '|---|---|---|---|---|---|---|---|---|---|')
 

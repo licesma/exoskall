@@ -18,12 +18,11 @@ are byte for byte the files its stored cards were scored with); an arm whose sto
 meshes that are not vendored is named in the table. The planner's hard-limit timeout comes from
 <arm>.run.json.
 
-The table has one row per arm and one cell per rule: `same`, `n/i` (not implemented yet),
-`VERDICT` (verdicts differ), `numbers` / `codes` (verdict same, the rest not), `ERR`. --details
+The table has one row per arm and one cell per rule: `same`, `VERDICT` (verdicts differ), `numbers` / `codes` (verdict same, the rest not), `ERR`. --details
 lists every difference. The goal for each rule builder: zero differences, or each one explained
 as a fix in the rule's README ("Parity with scorer-3"). Rule 4 is slow (minutes to hours per
-arm): select it alone and one arm at a time. --strict exits 1 on any difference or error, on a
-rule not implemented, and when nothing was compared (no card selected, every dump not the one
+arm): select it alone and one arm at a time. --strict exits 1 on any difference or error, and
+when nothing was compared (no card selected, every dump not the one
 scored: EXO-880, it exited 0 there).
 """
 import argparse
@@ -39,7 +38,6 @@ if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
 from checker.common.arm import DEFAULT_CORPUS, load_arm  # noqa: E402
-from checker.common.results import NOT_IMPLEMENTED  # noqa: E402
 from checker.common.robot_models import mesh_dir  # noqa: E402
 from checker.rules import RULES  # noqa: E402
 
@@ -108,8 +106,6 @@ def same_value(a, b):
 
 def compare(pkg, result, v0, v1):
     """(cell, [difference sentences]) for one rule on one arm."""
-    if result.verdict == NOT_IMPLEMENTED:
-        return 'n/i', []
     m = pkg.scorer3
     diffs = []
     sv = m.stored_verdict(v0, v1)
@@ -213,7 +209,7 @@ def main(argv=None):
         print('\ndifferences:')
         for x in details:
             print('  ' + x)
-    compared = sum(v for k, v in tally.items() if k != 'n/i')
+    compared = sum(tally.values())
     print('compared: %d cells; arms not compared: %d' % (compared, skipped))
     bad = sum(v for k, v in tally.items() if k != 'same')
     return 1 if (a.strict and (bad or not compared)) else 0

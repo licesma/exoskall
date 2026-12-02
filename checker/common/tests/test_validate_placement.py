@@ -9,7 +9,7 @@ import unittest
 
 from checker.common import model as M
 from checker.common import validate as V
-from checker.common.module import module_differences, module_fields_not_compared
+from checker.common.module import module_differences
 from checker.common.testing import arm_of, stored_arm, stored_dump
 
 
@@ -28,16 +28,16 @@ class ModuleRecord(unittest.TestCase):
             self.assertEqual(len(diffs), 1, (field, bad))
             self.assertTrue(diffs[0].startswith(field), diffs)
 
-    def test_undocumented_fields_are_named_and_must_be_finite(self):
+    def test_undocumented_fields_must_be_finite(self):
         rec = stored_dump('yam', 'gen-v2')['module']
-        self.assertIn('rotor_holes.bolt_l', module_fields_not_compared(rec))
+        self.assertEqual(module_differences(rec), [])
         rec['planner_rules']['bend_r'] = float('inf')
         self.assertEqual(module_differences(rec),
                          ['planner_rules.bend_r: dump inf (not a finite number)'])
 
     def test_no_record_is_a_difference_not_an_exception(self):
         self.assertEqual(module_differences(None)[0], 'stator_r missing in the dump')
-        self.assertEqual(module_fields_not_compared('x'), [])
+        self.assertEqual(module_differences('x')[0], 'stator_r missing in the dump')
 
 
 class Frames(unittest.TestCase):
@@ -123,6 +123,40 @@ class PlacementByIndex(unittest.TestCase):
             self.assertFalse(any(p.name.startswith('link_34') for p in m.parts))
         a = stored_arm('piper')
         self.assertEqual(a.model.placement_of(a.dump['links'][2]), M.PLACED_BY_FRAME)
+
+
+class PlacementTolerances(unittest.TestCase):
+    """EXO-845 (EXO-893 P02, P05): the placement tolerances held from the loose side."""
+
+    def test_a_frame_a_turned_off_the_rotor_positions_sits_on_no_rotor(self):
+        # P02: a frame_a 8 deg off one of the rotor's four positions sat on the rotor
+        import math
+        for deg in (8.0, 0.1):
+            d = stored_dump('yam')
+            R = d['links'][1]['frame_a']['R']
+            a = math.radians(deg)
+            Rz = [[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0],
+                  [0.0, 0.0, 1.0]]
+            d['links'][1]['frame_a']['R'] = [[sum(R[i][k] * Rz[k][j] for k in range(3))
+                                             for j in range(3)] for i in range(3)]
+            arm = arm_of(d, 'yam')
+            self.assertEqual(arm.model.placement_of(arm.dump['links'][1]), M.UNPLACED, deg)
+
+    def test_a_plate_tilted_past_its_axis_tolerance_lands_on_no_module(self):
+        # P05: a plate normal 30 deg off its module axis still landed (tolerance 1 deg)
+        import math
+        for deg, lands in ((2.0, False), (0.5, True)):
+            d = stored_dump('yam')
+            P = d['links'][1]['plate']
+            a = math.radians(deg)
+            Rx = [[1.0, 0.0, 0.0], [0.0, math.cos(a), -math.sin(a)],
+                  [0.0, math.sin(a), math.cos(a)]]
+            P['R'] = [[sum(P['R'][i][k] * Rx[k][j] for k in range(3)) for j in range(3)]
+                      for i in range(3)]
+            arm = arm_of(d, 'yam')
+            plate = arm.model.link_module(arm.dump['links'][1])[1]
+            self.assertEqual(plate is not None, lands, deg)
+        self.assertEqual(M.PLATE_AXIS_TOL_RAD, V.PLACED_ON_TOL_RAD)
 
 
 class ExemptByIdentity(unittest.TestCase):

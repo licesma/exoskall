@@ -97,7 +97,8 @@ two-number mesh scale turned YAM's 3a PASS into ERROR).
 | R3B_SEED (software.py) | 5353 | scorer-3's seed (checker.common.sampling.SCORER3_SEEDS) |
 | R3B_WITNESSES (software.py) | 5 | witnesses kept (scorer-3's count) |
 | WITNESS_DECIMALS (software.py) | 2 | a witness in deg to 0.01 (scorer-3) |
-| ONE_TURN_DEG (software.py, joint_report.py) | -180 to 180; 360 | a continuous joint drawn over one turn; one turn in the dead wedge |
+| ONE_TURN_RANGE_DEG (software.py) | -180 to 180 | a continuous joint drawn over one turn |
+| ONE_TURN_DEG (joint_report.py) | 360 | one turn, in the dead wedge (one name, one meaning: EXO-880) |
 | PAD_EDGE_TOL_MM (joint_report.py) | 1e-3 mm | information: a stop corner this close to the pad outline is on it (scorer-3's inline value) |
 | STOP_ENGAGE_MIN_MM, ENGAGE_TOL_MM (common.stops) | 1.0 mm, 1e-9 mm | shared with rule 2: a block ending at r 20.5 misses the joint stop at r 21.05 (Codex EXO-516), a 0.3 mm tall block rides over it (Fable C4); the tolerance is the rounding of the subtraction (z -1.4 overlaps 0.9999999999999999 mm) |
 | FLUSH_TOL_MM, CONTACT_MIN_MM2 (common.material) | 0.01 mm, 1 mm2 | a stop is attached when a face of it lies on its pad within 0.01 mm over at least 1 mm2 |

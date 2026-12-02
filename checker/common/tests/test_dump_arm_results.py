@@ -18,7 +18,7 @@ class Dump(unittest.TestCase):
             for key in ('yam', 'franka_panda'):
                 d = stored_dump(key, gen)
                 self.assertEqual(D.generator_version(d), gen)
-                self.assertEqual(D.schema_problems(d), [])
+                self.assertEqual(D.schema_records(d), [])
                 self.assertTrue(D.has_geometry(d))
         self.assertIsNone(D.end_link(stored_dump('yam')))
         self.assertEqual(D.end_link(stored_dump('yam', 'gen-v2'))['status'], 'planned')
@@ -30,7 +30,7 @@ class Dump(unittest.TestCase):
         del d['links'][1]['plate']['outline_xy']
         del d['links'][2]['centre_line'][0]['n1']
         d['links'][0]['centre_line'][0]['roll_rad'] = [0.1]
-        probs = D.schema_problems(d)
+        probs = [p.what for p in D.schema_records(d)]
         self.assertIn('link link_23 plate: no outline_xy', probs)
         self.assertIn('link link_34 segment 0: no n1', probs)
         self.assertIn('link link_12 segment 0: roll_rad is not [r0, r1]', probs)
@@ -124,8 +124,8 @@ class Results(unittest.TestCase):
         self.assertEqual(R.arm_verdict(nc), (R.NOT_JUDGED, [4]))
         bad = nc[:4] + [R.RuleResult(5, 't', R.FAIL, [R.Reason('R5 x', 'y')])]
         self.assertEqual(R.arm_verdict(bad)[0], R.FAILED)
-        stub = [R.RuleResult.not_implemented(k, 't', 'stub') for k in range(1, 6)]
-        self.assertEqual(R.arm_verdict(stub), (R.NOT_JUDGED, [1, 2, 3, 4, 5]))
+        self.assertEqual(R.arm_verdict(ok[:2]), (R.NOT_JUDGED, [3, 4, 5]))
+        self.assertEqual(R.VERDICTS, (R.PASS, R.FAIL, R.NOT_CHECKED))   # no stub verdict
 
     def test_arm_verdict_of_any_iterable(self):
         # Codex EXO-877 item 9 (runner.py): an iterator holding a FAIL gave REPRODUCED (read

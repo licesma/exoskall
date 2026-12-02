@@ -32,13 +32,14 @@ class Flange(unittest.TestCase):
 
 class JointRanges(unittest.TestCase):
 
-    def test_classes(self):
+    def test_turns(self):
         u = stored_arm('ur5e').urdf
-        self.assertEqual(joint_ranges.urdf_class(u.joints['wrist_3_joint'])[0], 'turns')
+        self.assertTrue(joint_ranges.turns(u.joints['wrist_3_joint']))       # +-360
         u = stored_arm('yam').urdf
-        self.assertEqual(joint_ranges.urdf_class(u.joints['joint2'])[0], 'stop')
+        self.assertFalse(joint_ranges.turns(u.joints['joint2']))
         cont = {'type': 'continuous', 'lower': None, 'upper': None}
-        self.assertEqual(joint_ranges.urdf_class(cont), ('turns', None))
+        self.assertTrue(joint_ranges.turns(cont))
+        self.assertFalse(hasattr(joint_ranges, 'urdf_class'))   # no class against 330 deg
 
     def test_sweep_interval(self):
         u = stored_arm('yam').urdf

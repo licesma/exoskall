@@ -16,7 +16,7 @@ class Module(unittest.TestCase):
         M = module.DOC_MODULE
         self.assertEqual(M['stator_r'], 27.0)
         self.assertEqual(M['joint_stop']['hi_deg'] - M['joint_stop']['lo_deg'], 15.0)
-        self.assertEqual(module.CAP_DEG, 360.0 - 2 * 15.0)
+        self.assertFalse(hasattr(module, 'CAP_DEG'))           # the 330 deg cap is gone
         self.assertEqual((module.M3_HEAD_R, module.M3_HEAD_H), (2.75, 3.0))
 
     def test_every_stored_dump_agrees_and_a_lie_is_listed(self):

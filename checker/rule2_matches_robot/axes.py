@@ -19,11 +19,12 @@ from ..common.joint_ranges import sweep_interval
 from ..common.sampling import rng, uniform_vector
 from ..common.transforms import col, dot, mv, sub, xf
 from ..common.urdf import CONTINUOUS, REVOLUTE, REVOLUTE_WITHOUT_LIMITS, joint_motion
-from ..common.validate import finite, frame_problem
+from ..common.validate import SAME_DIRECTION_TOL_RAD, finite, frame_problem
 from .finding import Finding
 from .geometry import line_angle, off_line
 
-AXIS_ANG_TOL_RAD = 1e-6        # a module's axis direction against its URDF joint axis, at home
+AXIS_ANG_TOL_RAD = SAME_DIRECTION_TOL_RAD   # a module's axis direction against its URDF joint
+                               # axis, at home (checker.common.validate's one judged direction)
 AXIS_POS_TOL_MM = 1e-3         # a module's origin off its URDF joint's axis line, at home
 FK_CHECK_POSES = 25            # random poses at which the posed axes are compared again ...
 FK_CHECK_SEED = 536            # ... drawn with this seed (scorer-3's, so its poses reproduce)

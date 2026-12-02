@@ -717,6 +717,9 @@ class SharedRequests(RuleOneTest):
         # process that did not exit 0, is not the generator's returned plan
         r = judge(stored_dump('yam'), returncode=-9)
         self.assertFailsWith(r, 'R1 plan not returned', 'exit status -9')
+        # EXO-893 K105: a positive exit status is a death too (only negative ones were tested)
+        self.assertFailsWith(judge(stored_dump('yam'), returncode=1), 'R1 plan not returned',
+                             'exit status 1')
         self.assertEqual(r.information['provenance']['returncode'], -9)
         self.assertPasses(judge(stored_dump('yam'), returncode=0))
         self.assertPasses(judge(stored_dump('yam')))                   # no run record

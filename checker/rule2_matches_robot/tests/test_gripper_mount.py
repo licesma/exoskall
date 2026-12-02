@@ -156,6 +156,15 @@ class Flange(unittest.TestCase):
         d['end_mount']['t'] = [1, 2]                # a malformed claim is said, not raised
         self.assertEqual(checked(d).verdict, 'pass')
 
+    def test_a_flange_turned_past_its_tolerance_is_seen(self):
+        # EXO-893 K207: the face normal held within 11 deg survived; 2e-6 rad fails (the
+        # tolerance is 1e-6 rad, common.validate SAME_DIRECTION_TOL_RAD), 5e-7 passes
+        for rad, ok in ((2e-6, False), (5e-7, True)):
+            def turn(root, rad=rad):
+                root.find("./joint[@name='panda_joint8']/origin").set('rpy', '%r 0 0' % rad)
+            r = check(with_urdf_edit(stored_dump('franka_panda', 'gen-v2'), 'franka_panda', turn))
+            self.assertEqual(NOT_ALONG not in codes(r), ok, rad)
+
     def test_a_flange_turned_30_deg_is_seen(self):
         # Codex item 3: Panda's fixed joint8 turned 30 deg about x; the mount face did not move
         def turn(root):

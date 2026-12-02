@@ -12,10 +12,11 @@ in scorer-3: "the module the plan was made for is not the documented module"), n
 override.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b): DOC_MODULE, DOC_BORE_R, DOC_RECESS_R,
-DOC_PAD_FACE_Z, M3_HEAD_R, M3_HEAD_H, CAP_DEG, STATOR_CM3, BOTTOM_CM3 and
+DOC_PAD_FACE_Z, M3_HEAD_R, M3_HEAD_H, STATOR_CM3, BOTTOM_CM3 (its CAP_DEG, the 330 deg cap, went
+with the cap: EXO-530, EXO-880) and
 `check_module_dims` (here `module_differences`), values unchanged. EXO-653: a value that is not
 a finite number ("NaN" included) never matches, `pad_t` is compared as the rotor pad thickness,
-and undocumented fields are named (`module_fields_not_compared`) and must still be finite.
+and undocumented fields must still be finite.
 """
 
 import math
@@ -60,10 +61,6 @@ DOC_SEAT_R = 21.05
 # The M3 socket head (ISO 4762, O5.5 x 3.0): "the M3 head (O5.5 x 3.0) seats here".
 M3_HEAD_R = 2.75
 M3_HEAD_H = 3.0
-
-# The single-turn cap: with a 15 deg joint stop the link stop takes the rest, so the module can
-# limit a range of at most 360 - 2 x 15 = 330 deg ("Joint limits are mechanical").
-CAP_DEG = 330.0
 
 # Volumes for a mass estimate (information only): the stator after the 15 deg stop cut
 # (25685.1 mm3, EXO-208) and the rotor bottom (3865.869 mm3).
@@ -278,7 +275,7 @@ def module_differences(dumped):
     'inserts.radius missing in the dump', 'stator_r: doc 27.0, dump 'NaN' (not a finite
     number)'); [] when they agree within MODULE_MATCH_TOL. A value that is not a finite number
     never matches. Fields with no documented value are not compared, but any number among them
-    that is not finite is listed (`module_fields_not_compared` names them). Never raises.
+    that is not finite is listed. Never raises.
     Source: score_arm.check_module_dims (same output on every record it accepted; EXO-653:
     NaN, strings and pad_t were accepted)."""
     diffs = []
@@ -337,12 +334,3 @@ def _undocumented_numbers(dumped, doc=DOC_MODULE, path=''):
         elif sub_doc is None:
             out.append((key, v))
     return out
-
-
-def module_fields_not_compared(dumped):
-    """Paths of the dump's module record that no documented value covers (the planner's
-    `module_profile`, `planner_rules`, `rotor_holes.bolt_l`, ...): information, so a reader
-    knows what the comparison left out."""
-    if not isinstance(dumped, dict):
-        return []
-    return [p for p, _v in _undocumented_numbers(dumped)]

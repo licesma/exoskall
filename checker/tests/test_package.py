@@ -189,15 +189,13 @@ class Parity(unittest.TestCase):
     def test_run_card_of_stand_in_rules(self):
         # the runner's own logic, independent of which real rules are still stubs
         from types import SimpleNamespace
-        from checker.common.results import NOT_IMPLEMENTED
+        from checker.common.results import NOT_CHECKED
         from checker.common.testing import stored_arm
 
-        def rule(k, verdict=NOT_IMPLEMENTED, boom=False):
+        def rule(k, verdict=NOT_CHECKED, boom=False):
             def check(arm):
                 if boom:
                     raise RuntimeError('planted')
-                if verdict == NOT_IMPLEMENTED:
-                    return RuleResult.not_implemented(k, 'r%d' % k, 'stand-in')
                 return RuleResult(k, 'r%d' % k, verdict, [] if verdict == PASS else
                                   [Reason('R%d x' % k, 'planted')])
             return SimpleNamespace(RULE=k, TITLE='r%d' % k, check=check)
@@ -258,11 +256,11 @@ class Parity(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 return parity.main(argv + ['--strict'])
         try:
-            parity.RULES = [SimpleNamespace(RULE=1, check=lambda a: RuleResult.not_implemented(
-                1, 'stub', 'stand-in'))]
+            parity.RULES = [SimpleNamespace(RULE=1, scorer3=RULES[0].scorer3,
+                                            check=lambda a: RuleResult(1, 'stub', PASS))]
             with open(os.path.join(p1, 'kuka_iiwa14.json'), 'w') as fh:
                 json.dump(card, fh)
-            self.assertEqual(strict(['--rules', '1']), 1)               # n/i: not compared
+            self.assertEqual(strict(['--rules', '1']), 1)               # differs from the card
             card['solve']['combos_tried'] = (card['solve'].get('combos_tried') or 0) + 1
             with open(os.path.join(p1, 'kuka_iiwa14.json'), 'w') as fh:
                 json.dump(card, fh)

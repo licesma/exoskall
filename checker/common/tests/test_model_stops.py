@@ -82,10 +82,10 @@ class Stops(unittest.TestCase):
     def test_contacts_and_engagement(self):
         js = {'lo_deg': 160.5, 'hi_deg': 175.5, 'r_in': 21.05, 'r_out': 27.0, 'z': [-4.0, -0.4]}
         # a link stop of half width 10 centred at 0 deg: contacts where the 17.5 deg gap closes
-        dn, up, gap = stops.stop_contacts(0.0, 10.0, 1, js, 0.0)
-        self.assertAlmostEqual(up, 168.0 - 17.5, places=6)
-        self.assertAlmostEqual(dn, -(360.0 - 168.0 - 17.5), places=6)
-        self.assertEqual(stops.stop_contacts(168.0, 10.0, 1, js, 0.0)[:2], (None, None))
+        dn, up = stops.free_arc(0.0, 10.0, 1, js)
+        self.assertAlmostEqual(dn, 168.0 + 17.5, places=6)
+        self.assertAlmostEqual(up - dn, 360.0 - 35.0, places=6)
+        self.assertIsNone(stops.free_arc(0.0, 172.6, 1, js))       # the blocks fill the circle
         self.assertEqual(stops.stop_engagement({'r_in': 20.0, 'r_out': 20.5, 'z': [-3.6, 0.0]},
                                                js)[0], 20.5 - 21.05)
         self.assertFalse(stops.engages(0.99, 3.0))

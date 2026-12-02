@@ -47,10 +47,10 @@ EXO-792) and `envelope_hits` (their names), `part_hit` and `parts_overlap` (two 
 EXO-761).
 
 Ported unchanged from scorer-3 (tools/score_arm.py at df7949b): class `Model` (with its methods
-locate, opening_quad, _build, _rotor_side, _end_link, link_module, _label_index, body_T,
+locate, opening_quad, _build, _rotor_side, _end_link, link_module, body_T,
 pair_hits, _part_hit), function `envelope_hits`, and `Workspace.collides` as `collides`.
 Added (not in scorer-3): `points`, `add_part` (planted-fault tests add a part, as the scorer's
-tests did by hand) and `LOCATE_TOL_MM` / `PLATE_AXIS_TOL_DEG` naming the two placement
+tests did by hand) and `LOCATE_TOL_MM` / `PLATE_AXIS_TOL_RAD` naming the two placement
 tolerances (scorer-3 used its rule 1 constant CONNECT_TOL_MM = 1e-3 and an inline 1 deg).
 EXO-653: `axis_sign`, `placement`, `frame_problems`, `mod_names`, `module_parts`,
 `placement_of`, `without_frame_a`, `label_module`, `is_exempt` (exempt pairs by part identity;
@@ -72,12 +72,15 @@ from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pi
 from .ribbon import bore_skip, ribbon_pieces
 from .stops import has_numbers
 from .transforms import IDENTITY, col, dot, frame_of, mul, norm, sub, xf
-from .validate import (END_LINK, LINK, UNREADABLE, Problem, finite, frame_problem,
-                       plan_problems)
+from .validate import (END_LINK, LINK, PLACED_ON_TOL_RAD, SAME_DIRECTION_TOL_RAD, UNREADABLE,
+                       Problem, finite, frame_problem, plan_problems)
 
 LOCATE_TOL_MM = 1e-3          # a link's frame_a (plate origin) within this of a module's frame
                               # origin places its pad (plate) on that module
-PLATE_AXIS_TOL_DEG = 1.0      # ... with the plate normal within this of the module axis
+PLATE_AXIS_TOL_RAD = PLACED_ON_TOL_RAD   # ... with the plate normal within this of the module
+                              # axis (1 deg, checker.common.validate); a frame_a's axes within
+                              # SAME_DIRECTION_TOL_RAD of a rotor position's (it was an unnamed
+                              # cosine 1 - 1e-9, 4.5e-5 rad: EXO-845)
 # The positions a link goes on its rotor in: turned about the module z by the angles between
 # the rotor's M3 holes (exo-joint.md, EXO-370: 0, 90, 180, 270 deg). A frame_a turned so is on
 # that rotor, its rotor side drawn in its own frame (EXO-733).
@@ -190,7 +193,8 @@ class Model(object):
             for i, F in enumerate(self.frames):
                 Ft = turned_rotation(F[0], turn)
                 if norm(sub(tt, F[1])) <= LOCATE_TOL_MM and all(
-                        dot(col(R, k), col(Ft, k)) >= 1.0 - 1e-9 for k in range(3)):
+                        dot(col(R, k), col(Ft, k)) >= math.cos(SAME_DIRECTION_TOL_RAD)
+                        for k in range(3)):
                     return i, turn
         return None, None
 
@@ -212,8 +216,7 @@ class Model(object):
             PO = tuple(float(v) for v in P['origin'])
             for j, F in enumerate(self.frames):
                 if norm(sub(PO, F[1])) <= LOCATE_TOL_MM and \
-                        dot(col(PR, 2), col(F[0], 2)) >= math.cos(math.radians(
-                            PLATE_AXIS_TOL_DEG)):
+                        dot(col(PR, 2), col(F[0], 2)) >= math.cos(PLATE_AXIS_TOL_RAD):
                     ib = j
                     break
         return ia, ib
@@ -481,14 +484,6 @@ class Model(object):
         """Which of the rotor's four positions a placed record sits in (ROTOR_TURNS_DEG: 0, 90,
         180, 270 deg about its module's z), or None for a record not placed."""
         return self.rotor_turn.get(id(L))
-
-    def _label_index(self, lab):
-        """The FIRST module of this label (KeyError when none). Deprecated (EXO-653): a
-        duplicated label picks another module; use module indices."""
-        for i, m in enumerate(self.mods):
-            if m['label'] == lab:
-                return i
-        raise KeyError(lab)
 
     def _unique_label_index(self, lab):
         """The module of this label when exactly one module has it, else None."""

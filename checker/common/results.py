@@ -1,8 +1,9 @@
 """What a rule returns, and how five rule results make an arm's verdict.
 
 A rule's `check(arm)` returns one `RuleResult`:
-  verdict      PASS, FAIL, NOT_CHECKED (the rule could not be judged on this arm, for a stated
-               reason: it is not a pass) or NOT_IMPLEMENTED (the rule's code is not written yet);
+  verdict      PASS, FAIL or NOT_CHECKED (the rule could not be judged on this arm, for a
+               stated reason: it is not a pass; every rule is implemented, so the old
+               NOT_IMPLEMENTED stub verdict is gone, EXO-880);
   reasons      the named reasons behind a FAIL or a NOT_CHECKED, each a `Reason`: a stable code
                ('R1 link refused'), a sentence, and the numbers that make it (measured value,
                threshold, units in the key name);
@@ -23,8 +24,7 @@ New in the checker (scorer-3 returned plain dicts with 'pass', 'reasons', 'codes
 PASS = 'pass'
 FAIL = 'fail'
 NOT_CHECKED = 'not checked'
-NOT_IMPLEMENTED = 'not implemented'
-VERDICTS = (PASS, FAIL, NOT_CHECKED, NOT_IMPLEMENTED)
+VERDICTS = (PASS, FAIL, NOT_CHECKED)
 
 REPRODUCED = 'REPRODUCED'
 FAILED = 'FAILED'
@@ -79,11 +79,6 @@ class RuleResult(object):
     def codes(self):
         return [r.code for r in self.reasons]
 
-    @classmethod
-    def not_implemented(cls, rule, title, what):
-        """The stub result of a rule whose code is not written yet."""
-        return cls(rule, title, NOT_IMPLEMENTED, not_checked=[what])
-
     def to_dict(self):
         return {'rule': self.rule, 'title': self.title, 'verdict': self.verdict,
                 'reasons': [r.to_dict() for r in self.reasons], 'numbers': self.numbers,
@@ -98,8 +93,7 @@ def arm_verdict(results):
     by = dict((r.rule, r) for r in results)
     missing = [k for k in (1, 2, 3, 4, 5) if k not in by]
     if any(r.verdict == FAIL for r in results):
-        return FAILED, missing + [r.rule for r in results if r.verdict in (NOT_CHECKED,
-                                                                           NOT_IMPLEMENTED)]
+        return FAILED, missing + [r.rule for r in results if r.verdict == NOT_CHECKED]
     if not missing and all(r.verdict == PASS for r in results):
         return REPRODUCED, []
     return NOT_JUDGED, sorted(missing + [r.rule for r in results if r.verdict != PASS])
