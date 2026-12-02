@@ -400,11 +400,11 @@ ok('EXO-672 cap: equal blocks on every joint, (360 - travel) / 2 each (%s); one 
    g.STOP_SPLIT == 'equal' and all(abs(r_[1] - r_[2]) < 1e-9
                                    and abs(r_[1] - (360.0 - r_[0]) / 2.0) < 1e-9 for r_ in _rows)
    and abs(math.degrees(g.max_limited_range()) - (360.0 - 2.0 * _fl)) < 1e-9)
-_r5 = g.stop_root_r(math.radians(5.0))
-ok('EXO-672 cap: a 5 deg link stop has its root moved out to r %.3f, where its chord is the '
-   '%.2f mm print minimum (r 20: 1.745 mm)' % (_r5, g.STOP_MIN_CHORD_MM),
-   abs(2.0 * _r5 * math.sin(math.radians(2.5)) - g.STOP_MIN_CHORD_MM) < 1e-9
-   and g.stop_root_r(math.radians(30.0)) == g.STOP_R_IN)
+_r5 = g.stop_root_r(math.radians(8.0))
+ok('EXO-916 2: an 8 deg link stop has its root moved out to r %.3f, where its chord is the '
+   'owner\'s 3 mm wall (%.2f mm; gen-v4 drew 1.80)' % (_r5, g.STOP_MIN_CHORD_MM),
+   abs(2.0 * _r5 * math.sin(math.radians(4.0)) - g.STOP_MIN_CHORD_MM) < 1e-9
+   and g.stop_root_r(math.radians(30.0)) == g.STOP_R_IN and g.STOP_MIN_CHORD_MM >= 3.0)
 _pj = {'name': 'pj', 'lower': math.radians(-166.0031), 'upper': math.radians(166.0031)}
 _lp = g.limited_joint(_pj, 1)
 _gap = [g.stop_gap(_lp, _pj['lower']), g.stop_gap(_lp, _pj['upper']),
@@ -427,34 +427,69 @@ try:
 finally:
     g.STOP_ARC_FLOOR_DEG, g.STOP_ARC_MAX_DEG, g.STOP_SPLIT = _old
 
-# a plan is sized end to end with the per-joint stop fields (10a835c passed them to
-# sweep_route, which refused the keyword: every plan crashed and no fast test planned)
+# ---- EXO-916 2 (fast): stops sized by load and coverage together ----
+# the strength model reproduces Fable's plain table (EXO-550: the lane r 20..26, 1.8 mm root)
+_dev = []
+for _arc, _lo, _hi in s.STOP_BREAK_PLAIN:
+    _s5 = math.sin(math.radians(_arc) / 2.0)
+    _r0 = max(20.0, 1.80 / (2.0 * _s5))
+    _bl = s.block_break_nm(_arc, _r0, 26.0, (max(_r0, g.JOINT_STOP_R_IN) + 26.0) / 2.0)
+    _dev += [abs(_bl[0] / _lo - 1.0), abs(_bl[1] / _hi - 1.0)]
+ok('EXO-916 2: the stop strength model (root bending and shear) gives Fable\'s plain table at '
+   '5, 7, 10, 14 and 15 deg within %.1f percent, and grows past 15 deg (the table stopped '
+   'there)' % (100.0 * max(_dev)), max(_dev) < 0.06
+   and s.block_break_nm(30.0, 20.0, 26.0, 23.5)[0] > 1.5 * s.block_break_nm(15.0, 20.0, 26.0,
+                                                                            23.5)[0])
 _cp1 = os.path.join(REPO, 'arms', 'corpus.json')
+_bad2, _seen2 = [], []
+for _key in ('ur5e', 'wx250s', 'franka_panda'):
+    _spk = s.spec_from_entry(s.corpus_entry(_key, _cp1), _cp1)
+    _jk, _bk = g.parse_urdf(_spk['urdf'])
+    _ok_, _a_ = g.joint_world_pose(_spk['origin_at'], _jk, _bk)
+    _sp2, _rec2 = s.choose_stops(_spk, _jk, _bk, _ok_)
+    _seen2.append('%s %.3f' % (_key, _rec2['stop_only']))
+    if _rec2['stop_only'] < _rec2['target'] - 1e-12:
+        _bad2.append('%s bound %.3f under %.3f' % (_key, _rec2['stop_only'], _rec2['target']))
+    for _j in _rec2['joints']:
+        if _j['safety_met'] and _j['break_low_nm'] < s.STOP_SAFETY * _j['demand_nm'] - 1e-9:
+            _bad2.append('%s %s weak' % (_key, _j['joint']))
+    _pp = s.plan_at(_sp2, {}, {})
+    for _lab, _st in _pp['stops'].items():
+        _a2 = math.degrees(_st['joint_stop_arc'])
+        _jc = 2.0 * _st['joint_stop_r_in'] * math.sin(math.radians(_a2) / 2.0)
+        _lc = 2.0 * _st['stop_r_in'] * math.sin(math.radians(_st['stop_half']))
+        _jw = _jk[_pp['names'][_lab]]
+        if min(_jc, _lc) < 3.0 or not (_jw['lower'] - 1e-9 <= _st['window'][0]
+                                       and _st['window'][1] <= _jw['upper'] + 1e-9):
+            _bad2.append('%s %s chords %.3f %.3f' % (_key, _lab, _jc, _lc))
+ok('EXO-916 2: on UR5e, WidowX and Panda every chosen travel keeps the stops-only bound at its '
+   'target (%s), every joint said to be strong breaks at twice its demand or more, every stop '
+   'window lies inside the URDF limits and both blocks\' root chords are 3 mm or more (the '
+   'checker\'s rule 5)' % ', '.join(_seen2), not _bad2, '; '.join(_bad2[:3]))
+_spl = dict(_sp2, stop_lanes=dict((k_, 38.0) for k_ in _sp2['stop_lanes']))
+_pl = s.plan_at(_spl, {}, {})
+_lab1 = [L_['a'] for L_ in _pl['links'] if L_['route'] is not None][0]
+_jsl = [b_ for body in RG.bodies(_pl) for b_ in body if b_.name == _lab1 + '.jointstop']
+_F1 = RG._frame_mm(_pl, _lab1)
+_rmax = max(math.hypot(*RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[:2]) for b_ in _jsl
+            for p_ in b_.pts)
+_zmin = min(RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[2] for b_ in _jsl for p_ in b_.pts)
+ok('EXO-916 2: a lug in the r 38 lane is in the planner\'s bodies with its buttress (to r %.1f, '
+   'down to z %.1f: 45 deg under the overhang) and its pad ear, so its contacts are seen over '
+   'the whole range' % (_rmax, _zmin), abs(_rmax - 38.0) < 1e-6 and abs(
+       _zmin - (g.JOINT_STOP_Z[0] - 11.0)) < 1e-6 and any(
+       b_.name == _lab1 + '.stop' and max(math.hypot(*RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[:2])
+                                    for p_ in b_.pts) > 37.9 for body in RG.bodies(_pl)
+       for b_ in body))
 _sp1 = s.spec_from_entry(s.corpus_entry('kuka_iiwa14', _cp1), _cp1)
-_st0 = s.STOP_STRONG
 try:
-    s.STOP_STRONG = True
     _p1 = s.plan_at(_sp1, {}, {})
     _e1 = None
 except Exception as e_:
     _p1, _e1 = None, '%s: %s' % (type(e_).__name__, e_)
-finally:
-    s.STOP_STRONG = _st0
 ok('EXO-672 cap: an arm with capped and narrowed stops is sized end to end by plan_at '
    '(iiwa 14, joints of 340 and 350 deg)', _p1 is not None and _p1['stops']
    and all('joint_stop_arc' in v for v in _p1['stops'].values()), _e1)
-if _p1 is not None:
-    _ss = s.stop_strength(_p1)
-    _strong = [r_['joint'] for r_ in _ss if r_['shape'] == 'strong']
-    _nb = dict((b_.name.split('.')[0], b_) for body in RG.bodies(_p1) for b_ in body
-               if b_.name.endswith('.jointstop'))
-    _F1 = RG._frame_mm(_p1, 'A1')
-    ok('EXO-672 strong stop (STOP_STRONG on): on iiwa 14 the joints whose plain block is under '
-       'a safety factor of 2 get the strong stop (%s), their stator lug drawn to r %.0f'
-       % (', '.join(_strong), g.STOP_STRONG_R),
-       'A1' in _strong and all(r_['sf_built'][0] >= r_['sf_plain'][0] for r_ in _ss)
-       and abs(max(math.hypot(*RG._mtv(_F1[0], RG._sub(p_, _F1[1]))[:2])
-                   for p_ in _nb['A1'].pts) - g.STOP_STRONG_R) < 1e-6)
 
 # ---- EXO-672 (fast): the robot's own self-collision (robot meshes as data) ----
 import robotself                                          # noqa: E402

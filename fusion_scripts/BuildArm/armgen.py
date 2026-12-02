@@ -1405,8 +1405,11 @@ MAX_LIMITED_RANGE = max_limited_range()     # at import; the code reads max_limi
 # STOP_ARC_FLOOR_DEG = 15.0 gives back EXO-208's blocks and the 330 deg cap exactly.
 STOP_ARC_MAX_DEG = math.degrees(JOINT_STOP_MEASURED_ARC)
 # The floor is a printed CHORD as well as an angle: the link block's root (STOP_R_IN, r 20)
-# moves out until the block's chord there is STOP_MIN_CHORD_MM (5 deg: r 20.63).
-STOP_MIN_CHORD_MM = 1.80
+# moves out until the block's chord there is STOP_MIN_CHORD_MM. EXO-916 2: the owner's 3 mm
+# wall (the checker's rule 5, STOP_ROOT_CHORD_MIN_MM 3.0, on both blocks; gen-v4 drew 1.80),
+# plus 0.05 mm so a root on the line is never read under it; sweepgen.stop_geometry moves the
+# stator block's root out by the same rule.
+STOP_MIN_CHORD_MM = 3.05
 # EXO-672 (Fable EXO-737/738, final): EQUAL blocks on every joint, a = b = (360 - W) / 2, so an
 # ordinary joint gets wide, strong blocks with no lug (a 222 deg joint: 69 deg each). 'drawn'
 # is the rule above (the 20 deg block up to 320 deg); 'drawn' with STOP_ARC_MAX_DEG and

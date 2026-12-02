@@ -537,12 +537,13 @@ def sweep_route(R_ab, t_ab, pad_r, width, thickness=RIBBON_T, web=LAND_WEB,
                 stop_angle=None, stop_half=10.0, stop_h=g.STOP_H, stop_why=None,
                 landings=LANDINGS, plate_check=True, share=None, window=None,
                 joint_stop_arc=None, stop_r_out=None, joint_stop_r_out=None, stop_shape=None,
-                stop_r_in=None):
+                stop_r_in=None, **stop_info):
     """`_sweep_route`, remembered: the same pair asked again (to the last bit) returns a
     shallow copy of the same answer, or raises the same refusal (EXO-526). `window` (the
     joint's travel the stop was sized for, EXO-608), `joint_stop_arc` (the stator's block,
     EXO-672) and the strong stop's outer radii and shape (EXO-672: the lug outside the pad,
-    which the range gate's proxies carry) do not change the route."""
+    which the range gate's proxies carry) do not change the route; nor do the other fields of
+    a stop (EXO-916 2, `stop_info`: its lane, roots, buttress, pad ear and strength)."""
     key = (tuple(tuple(round(v, 12) for v in r) for r in R_ab),
            tuple(round(v, 9) for v in t_ab), pad_r, width, thickness, web,
            stop_angle, stop_half, stop_h, stop_why, tuple(landings), plate_check, share)
@@ -2756,17 +2757,22 @@ def joint_stops(spec, joints, links, signs):
             jw['lower'], jw['upper'] = window_in_limits(windows[a], jw['lower'], jw['upper'],
                                                         jd['name'])
         lj = g.limited_joint(jw, signs[a], pad_r)
-        # EXO-672: the strong stop where the plain block is under STOP_SAFETY (EXO-550)
-        weak = min(math.degrees(lj['joint_stop_arc']), 2.0 * lj['stop_half'])
-        demand = STOP_FORCE_N * levers.get(a, 0.0) / 1000.0 + STOP_TORQUE_NM
-        strong = STOP_STRONG and _break_nm(STOP_BREAK_PLAIN, weak)[0] < STOP_SAFETY * demand
+        # EXO-916 2: both blocks sized by load: the lane (spec 'stop_lanes', from
+        # `choose_stops`) and roots moved out to the owner's 3 mm chord (`stop_geometry`)
+        lane = (spec.get('stop_lanes') or {}).get(a)
+        geo = stop_geometry(math.degrees(lj['joint_stop_arc']), 2.0 * lj['stop_half'], pad_r,
+                            lane)
+        lever = levers.get(a, 0.0)
+        demand = stop_demand_nm(lever)
         out[a] = {'stop_angle': lj['stop_angle'], 'stop_half': lj['stop_half'],
                   'stop_h': lj['stop_h'], 'window': (lj['lower'], lj['upper']),
                   'joint_stop_arc': lj['joint_stop_arc'],      # EXO-672: per joint
-                  'stop_shape': 'strong' if strong else 'plain',
-                  'stop_r_in': lj['stop_r_in'],        # EXO-672: the printed chord's root
-                  'stop_r_out': g.STOP_STRONG_R if strong else pad_r,
-                  'joint_stop_r_out': g.STOP_STRONG_R if strong else g.MODULE_R,
+                  'stop_shape': 'plain',
+                  'stop_r_in': geo['link'][0], 'stop_r_out': geo['link'][1],
+                  'joint_stop_r_in': geo['joint'][0], 'joint_stop_r_out': geo['joint'][1],
+                  'stop_lane': lane, 'joint_stop_buttress': geo['buttress'],
+                  'stop_pad_ear': geo['ear'], 'lever_mm': lever, 'demand_nm': demand,
+                  'break_nm': geo['break_nm'], 'chord_mm': geo['chord_mm'],
                   'stop_why': ('EXO-204/EXO-208: sized from %s\'s URDF limits %+.4f .. '
                                '%+.4f rad (range %.4f rad = %.3f deg) beside the module\'s '
                                '%.3f deg joint stop, axis_sign %+d; built as ONE block of '
@@ -2799,23 +2805,255 @@ def window_in_limits(window, lower, upper, name='?'):
                                                        math.degrees(upper)))
 
 
-# ---------------- EXO-672: stop strength, information only (EXO-550) ----------------
-STOP_FORCE_N = 20.0      # EXO-550 (Fable): the demand on a stop, 20 N at the flange on the
-STOP_TORQUE_NM = 1.5     # joint's longest lever plus 1.5 N m
-STOP_SAFETY = 2.0        # accepted when the break torque is at least this times the demand
-# Fable's break torque of one stop block by its arc (EXO-550, PLA-CF, root bending and
-# interlayer shear, equal split), N m (lowest, highest): the plain block in today's lane
-# (r 20..27), and the "v2" block (the lane grown to r 33, tapered flanks: a new stator print)
+# ---------------- EXO-916 2: stops sized by load and coverage together ----------------
+# The load (EXO-550, Fable; Codex EXO-914 re-ran it): 20 N at the flange on the joint's longest
+# lever (the chain length to the mount frame, an upper bound on the moment arm) plus 1.5 N m.
+STOP_FORCE_N = 20.0
+STOP_TORQUE_NM = 1.5
+STOP_SAFETY = 2.0        # a stop is strong enough when its LOWEST break torque is this times
+                         # the demand
+# The strength of one block, a cantilever standing STOP_ARM_MM of pressure-centroid height on
+# its root (the two blocks engage over z -3.6 .. -0.4, 2.0 mm from either root), its root an
+# annular sector (Codex stop_loads.py: I about the radial axis, the load tangential): it breaks
+# at the lower of bending (STOP_SIGMA_MPA) and root shear (STOP_TAU_MPA), each a (lowest,
+# highest) pair. The pairs are fitted to Fable's plain-block table (EXO-550, PLA-CF, the plain
+# lane r 20..26 with the 1.8 mm chord root): it gives the table's (lowest, highest) at 5, 7,
+# 10, 14 and 15 deg within 6 percent (STOP_BREAK_PLAIN, tested), and unlike the table it does
+# not stop at 15 deg (gen-v4 read every wider block as 15: Codex EXO-914). A model, not a
+# measurement: print coupons and proof loads are the owner's (EXO-914).
+STOP_SIGMA_MPA = (29.0, 55.0)
+STOP_TAU_MPA = (13.2, 15.0)
+STOP_ARM_MM = 2.0
 STOP_BREAK_PLAIN = ((5.0, 1.2, 2.3), (7.0, 2.4, 4.6), (10.0, 5.0, 8.5), (14.0, 9.7, 11.9),
-                    (15.0, 11.2, 12.7))
-STOP_BREAK_V2 = ((5.0, 6.5, 12.0), (7.0, 16.0, 23.0), (10.0, 27.0, 30.0), (14.0, 39.0, 39.0),
-                 (15.0, 41.0, 41.0))
+                    (15.0, 11.2, 12.7))      # Fable's table (EXO-550): the calibration data
+# The lanes a joint's two blocks may stand in, same bearing (owner: the module is an output):
+# None the plain lane (the stator block r JOINT_STOP_R_IN .. MODULE_R 27 on the stator's top
+# face, the link block r STOP_R_IN .. the pad radius under the pad); a number, both blocks out
+# to that radius (Codex EXO-914: 14 deg to r 33 on the Interbotix waists, 15 deg to r 38 on the
+# UR5e and Panda bases), the stator block's overhang past r 27 carried by a 45 deg buttress down
+# the stator wall (self-supporting in print: as deep as it stands out), the link block's by an
+# ear of its pad over the block's arc. Every part of a lane is drawn in the planner's bodies,
+# so its contacts are screened over the whole range, never at the reference pose only.
+STOP_LANES = (None, 33.0, 38.0)
+STOP_DEPTH_MIN_MM = 1.5          # radial engagement kept by a root moved out (checker: 1.0)
+STOP_TRAVEL_STEP_DEG = 0.5       # travels tried per joint
+STOP_COV_TARGET = 0.98           # rule 4's mark 0.95 with margin for the device's own contacts:
+                                 # the stops-only bound (rangegate.kinematic_coverage) a choice
+                                 # must keep; never above the full-travel bound less
+STOP_COV_TOL = 0.005             # (on 600 draws its 2 sigma is about 0.011 near 0.98)
+STOP_CHOOSER = 'load_and_coverage'   # EXO-916 2; 'travels' is gen-v4's choose_travels
 
 
-STOP_STRONG = False      # EXO-672: give the strong stop (armgen.STOP_STRONG_R) to every joint
-                         # whose plain block is under STOP_SAFETY; False (Fable EXO-737: the lug
-                         # costs coverage, 0.780 -> 0.605 on WidowX; equal arcs are strong
-                         # without it): plain blocks only, the need reported in stop_strength
+def stop_demand_nm(lever_mm):
+    """The demand on a stop (N m) for a lever of `lever_mm`: STOP_FORCE_N on it plus
+    STOP_TORQUE_NM."""
+    return STOP_FORCE_N * lever_mm / 1000.0 + STOP_TORQUE_NM
+
+
+def block_break_nm(arc_deg, r_in, r_out, r_c):
+    """(lowest, highest) torque (N m) at which one stop block breaks: a load at radius r_c,
+    the lower of root bending and root shear (STOP_SIGMA_MPA, STOP_TAU_MPA). A half width over
+    90 deg is taken as 90 (conservative: the far part of a wide block is not counted)."""
+    if r_out <= r_in or arc_deg <= 0.0:
+        return 0.0, 0.0
+    h = min(math.radians(arc_deg) / 2.0, math.pi / 2.0)
+    inertia = (r_out ** 4 - r_in ** 4) / 4.0 * (h - math.sin(2.0 * h) / 2.0)
+    z_mod = inertia / (r_out * math.sin(h))
+    area = h * (r_out ** 2 - r_in ** 2)
+    return tuple(min(sig * z_mod / STOP_ARM_MM, tau * area) * r_c / 1000.0
+                 for sig, tau in zip(STOP_SIGMA_MPA, STOP_TAU_MPA))
+
+
+def stop_root_for(arc_deg, r_min):
+    """A block's root radius: r_min, moved out until its chord 2 r sin(arc / 2) is the owner's
+    wall (armgen.STOP_MIN_CHORD_MM)."""
+    s_ = math.sin(math.radians(min(arc_deg, 180.0)) / 2.0)
+    return r_min if s_ <= 0.0 else max(r_min, g.STOP_MIN_CHORD_MM / (2.0 * s_))
+
+
+def stop_geometry(a_deg, b_deg, pad_r, lane):
+    """EXO-916 2: both blocks of one joint stop in a lane (STOP_LANES): {'joint': (r_in, r_out),
+    'link': (r_in, r_out), 'buttress', 'ear' (None in the plain lane), 'chord_mm' (joint, link:
+    2 r_in sin(arc / 2), the checker's rule 5 root), 'engage_mm' (radial overlap), 'break_nm'
+    (lowest, highest: the weaker block), 'ok' (both chords at the wall and the engagement at
+    STOP_DEPTH_MIN_MM)}."""
+    rj = (stop_root_for(a_deg, g.JOINT_STOP_R_IN), lane or g.MODULE_R)
+    rl = (stop_root_for(b_deg, g.STOP_R_IN), lane or pad_r)
+    lo, hi = max(rj[0], rl[0]), min(rj[1], rl[1])
+    engage = hi - lo
+    ok = engage >= STOP_DEPTH_MIN_MM - 1e-9
+    r_c = (lo + hi) / 2.0
+    brk = (0.0, 0.0)
+    if ok:
+        bj, bl = block_break_nm(a_deg, rj[0], rj[1], r_c), block_break_nm(b_deg, rl[0], rl[1],
+                                                                            r_c)
+        brk = (min(bj[0], bl[0]), min(bj[1], bl[1]))
+    buttress = None if rj[1] <= g.MODULE_R + 1e-9 else {
+        'r_in': g.MODULE_R, 'r_out': rj[1], 'arc_deg': a_deg,
+        'z': [g.JOINT_STOP_Z[0] - (rj[1] - g.MODULE_R), g.JOINT_STOP_Z[0]],
+        'why': '45 deg buttress under the block\'s overhang past the stator wall'}
+    ear = None if rl[1] <= pad_r + 1e-9 else {
+        'r_in': pad_r, 'r_out': rl[1], 'arc_deg': b_deg, 'z': [0.0, g.ROTOR_PAD_T],
+        'why': 'the pad grown over the block\'s arc to carry its root'}
+    return {'joint': rj, 'link': rl, 'buttress': buttress, 'ear': ear, 'engage_mm': engage,
+            'chord_mm': (2.0 * rj[0] * math.sin(math.radians(min(a_deg, 180.0)) / 2.0),
+                         2.0 * rl[0] * math.sin(math.radians(min(b_deg, 180.0)) / 2.0)),
+            'break_nm': brk, 'ok': ok, 'lane': lane}
+
+
+def _travel_break(travel_deg, lane, pad_r=g.ROTOR_PAD_R):
+    """The lowest break torque of a joint stop of `travel_deg` in `lane`, equal arcs (0 when
+    the lane cannot hold the chord and the engagement)."""
+    a, b = g.stop_arcs(math.radians(travel_deg))
+    geo = stop_geometry(math.degrees(a), math.degrees(b), pad_r, lane)
+    return geo['break_nm'][0] if geo['ok'] else 0.0
+
+
+def choose_stops(spec, joints, by_child, shift):
+    """EXO-916 2 (EXO-914, EXO-738): every limited joint's travel and stop lane, chosen by load
+    and coverage together. Per joint, for each lane of STOP_LANES, the widest travel (inside the
+    URDF range, at most one turn's maximum, STOP_TRAVEL_STEP_DEG steps) whose two equal blocks
+    break at STOP_SAFETY times the demand or more. A joint whose whole URDF range already holds
+    in the plain lane keeps it. The others are opened lane by lane, all together (level 0 the
+    plain lane's travels, 1 and 2 the lugs', 3 one turn's maximum with the widest lug, under
+    the safety factor and said so), to the first level whose stops-only bound (rule 4's upper
+    bound, other inverse kinematics branches included) reaches STOP_COV_TARGET (never more than
+    the full-travel bound less STOP_COV_TOL); then, most loaded joint first, each is closed
+    back level by level while the bound holds: the smallest travel that keeps rule 4 above its
+    mark, in the weakest lane that is strong enough. Windows centred on the URDF range.
+    Returns (spec with 'stop_windows' and 'stop_lanes', record)."""
+    import rangegate
+    rows = _joint_rows(spec, joints, by_child, shift)
+    levers = _stop_levers(spec, joints)
+    lim = [r for r in rows if r['lower'] is not None and r['label'] in spec['limited']]
+    tip = spec.get('mount_link') or spec.get('tip_link')
+    pseudo = {'joints': rows, 'shift': shift, 'end_link': None, 'key': spec.get('key'),
+              'urdf': spec['urdf'], 'order': [r['label'] for r in rows],
+              'names': dict((r['label'], r['name']) for r in rows)}
+    if tip:
+        _R, t_tip = link_world_frame(tip, joints, by_child)
+        pseudo['end_link'] = {'end_mount': {'t': [v * 1000.0 for v in t_tip]}}
+    cap = math.degrees(g.max_limited_range())
+    plan_j = {}
+    for r in lim:
+        lab = r['label']
+        rng = math.degrees(r['upper'] - r['lower'])
+        top = min(rng, cap)
+        demand = stop_demand_nm(levers.get(lab, 0.0))
+        need = STOP_SAFETY * demand
+        cands = [top] + [k * STOP_TRAVEL_STEP_DEG for k in range(
+            int(math.floor(top / STOP_TRAVEL_STEP_DEG - 1e-9)), 0, -1)]
+        widest = dict((lane, next((w for w in cands if _travel_break(w, lane) >= need), None))
+                      for lane in STOP_LANES)
+        levels = []
+        for lane in STOP_LANES:
+            if widest[lane] is not None:
+                levels.append((widest[lane], lane, True))
+        if not levels or levels[-1][0] < top - 1e-9:
+            levels.append((top, STOP_LANES[-1], False))      # one turn's maximum: too weak
+        # the same travel in a weaker lane is never kept: drop levels that open nothing
+        lev2 = []
+        for lv in levels:
+            if not lev2 or lv[0] > lev2[-1][0] + 1e-9:
+                lev2.append(lv)
+        plan_j[lab] = {'row': r, 'range': rng, 'top': top, 'demand': demand,
+                       'lever': levers.get(lab, 0.0), 'widest': widest, 'levels': lev2}
+
+    def centred(r, wdeg):
+        mid = (r['lower'] + r['upper']) / 2.0
+        w = math.radians(wdeg)
+        return (mid - w / 2.0, mid + w / 2.0)
+
+    def windows_at(state):
+        win = dict((r['label'], rangegate._device_range(r)) for r in rows)
+        for lab, k in state.items():
+            pj = plan_j[lab]
+            lv = pj['levels'][min(k, len(pj['levels']) - 1)]
+            win[lab] = centred(pj['row'], lv[0])
+        return win
+
+    def kin(state):
+        add_work(WORK_KIN_COV * rangegate.COV_SAMPLES)
+        return rangegate.kinematic_coverage(pseudo, windows_at(state))
+    nmax = max([len(p['levels']) for p in plan_j.values()] or [1])
+    full_state = dict((lab, len(p['levels']) - 1) for lab, p in plan_j.items())
+    full = kin(full_state) if plan_j else 1.0
+    target = min(STOP_COV_TARGET, full - STOP_COV_TOL)
+    state, bound = None, None
+    for k in range(nmax):
+        check_deadline()
+        st_ = dict((lab, min(k, len(p['levels']) - 1)) for lab, p in plan_j.items())
+        b_ = kin(st_) if k < nmax - 1 else full
+        if b_ >= target - 1e-12 or k == nmax - 1:
+            state, bound = st_, b_
+            break
+    for lab in sorted(plan_j, key=lambda l_: (-plan_j[l_]['lever'], l_)):
+        while state[lab] > 0:
+            check_deadline()
+            trial = dict(state)
+            trial[lab] -= 1
+            b_ = kin(trial)
+            if b_ < target - 1e-12:
+                break
+            state, bound = trial, b_
+    rec = {'stop_only_full': full, 'target': target, 'stop_only': bound,
+           'safety': STOP_SAFETY, 'joints': []}
+    windows, lanes = {}, {}
+    for r in lim:
+        lab = r['label']
+        pj = plan_j[lab]
+        wdeg, lane, strong = pj['levels'][state[lab]]
+        if wdeg < pj['range'] - 1e-9:
+            windows[lab] = centred(r, wdeg)
+        lanes[lab] = lane
+        a, _b = g.stop_arcs(math.radians(wdeg))
+        rec['joints'].append({
+            'joint': lab, 'lever_mm': pj['lever'], 'demand_nm': pj['demand'],
+            'urdf_range_deg': pj['range'], 'travel_deg': wdeg, 'lane_r_out': lane,
+            'block_arc_deg': math.degrees(a), 'break_low_nm': _travel_break(wdeg, lane),
+            'safety_met': strong,
+            'widest_travel_by_lane': dict(('plain' if k_ is None else 'r%.0f' % k_, v_)
+                                          for k_, v_ in pj['widest'].items())})
+    sized = [lab for lab, pj in plan_j.items() if len(pj['levels']) > 1]
+    return dict(spec, stop_windows=windows, stop_lanes=lanes, stop_load_sized=sized), rec
+
+
+def upgrade_lanes(spec, plan):
+    """EXO-916 2: 'then the strongest block that fits'. On the plan the search returned, each
+    joint whose travel the load limits (`choose_stops`' stop_load_sized), most loaded first,
+    is moved to the next wider lane while that costs nothing on the screening configurations
+    (`rangegate.quality`: no part refused, no more device contacts at the reference pose, no
+    lower device coverage, the tool box no worse): its lug is screened over the whole range,
+    not at the reference pose. Returns (plan, spec, record)."""
+    import rangegate
+    lanes = dict(spec.get('stop_lanes') or {})
+    sized = [lab for lab in spec.get('stop_load_sized') or [] if lab in plan['stops']]
+    rec = []
+    if not sized:
+        return plan, spec, rec
+    cur, q0 = plan, rangegate.quality(plan)
+
+    def nref(p):
+        return (sum(1 for L in p['links'] if L['route'] is None),
+                int(bool(p.get('end_link') and p['end_link'].get('refused'))))
+    for lab in sorted(sized, key=lambda l_: (-plan['stops'][l_].get('lever_mm', 0.0), l_)):
+        i0 = STOP_LANES.index(lanes.get(lab))
+        for lane in STOP_LANES[i0 + 1:]:
+            check_deadline()
+            sp2 = dict(spec, stop_lanes=dict(lanes, **{lab: lane}))
+            trial = plan_at(sp2, cur['combo'], cur['slides'])
+            qt = rangegate.quality(trial)
+            fits = (nref(trial) <= nref(cur) and len(qt['home']) <= len(q0['home'])
+                    and qt['cov_device'] >= q0['cov_device'] - 1e-12
+                    and len(qt['tool']) <= len(q0['tool']))
+            rec.append({'joint': lab, 'lane_r_out': lane, 'taken': fits,
+                        'home': len(qt['home']), 'cov_device': qt['cov_device'],
+                        'cov_device_before': q0['cov_device']})
+            if not fits:
+                break
+            lanes[lab] = lane
+            spec, cur, q0 = sp2, trial, qt
+    return cur, spec, rec
 
 
 def _stop_levers(spec, joints):
@@ -2836,54 +3074,36 @@ def _stop_levers(spec, joints):
     return out
 
 
-def _break_nm(tab, arc_deg):
-    """(lowest, highest) break torque for a block of `arc_deg`, linear between Fable's arcs
-    (held at the end values outside them: a block over 15 deg is read as 15)."""
-    a = min(max(arc_deg, tab[0][0]), tab[-1][0])
-    for (a0, l0, h0), (a1, l1, h1) in zip(tab, tab[1:]):
-        if a0 <= a <= a1:
-            f = (a - a0) / (a1 - a0)
-            return l0 + f * (l1 - l0), h0 + f * (h1 - h0)
-    return tab[-1][1], tab[-1][2]
-
-
 def stop_strength(plan):
-    """EXO-672 (owner: report, do not gate): per joint with a stop, the two block arcs, the
-    weaker one, the demand (STOP_FORCE_N on the chain length from the joint to the flange,
-    an upper bound on its lever, plus STOP_TORQUE_NM), and Fable's safety factor range for
-    the plain block and the v2 block; `needs_v2` when the plain block's lowest factor is under
-    STOP_SAFETY. Information only: the plan is never gated on it."""
-    J = plan['joints']
-    E = plan.get('end_link')
-    pts = [tuple(j['origin']) for j in J]
-    if E is not None and E.get('end_mount'):
-        sh = plan['shift']
-        pts.append(tuple(E['end_mount']['t'][i] - sh[i] * 1000.0 for i in range(3)))
+    """EXO-916 2 (information, written into the plan): per joint with a stop, its lane, both
+    blocks' arcs, radii and root chords, the buttress and the pad ear of a lug, the lever and
+    the demand (STOP_FORCE_N on the chain length to the mount frame plus STOP_TORQUE_NM), the
+    break torque of the weaker block (`block_break_nm`, lowest and highest) and the safety
+    factor range; `under_safety` when the lowest factor is under STOP_SAFETY (no lane holds the
+    travel rule 4 needs: a floating ring or a narrower travel, the owner's call)."""
     out = []
-    for k, j in enumerate(J):
+    for j in plan['joints']:
         st = (plan.get('stops') or {}).get(j['label'])
         if not st:
             continue
-        lever = sum(math.sqrt(sum((pts[i + 1][c] - pts[i][c]) ** 2 for c in range(3)))
-                    for i in range(k, len(pts) - 1))
-        demand = STOP_FORCE_N * lever / 1000.0 + STOP_TORQUE_NM
-        a = math.degrees(st.get('joint_stop_arc', g.JOINT_STOP_ARC))
-        b = 2.0 * st['stop_half']
-        weak = min(a, b)
-        bp, bv = _break_nm(STOP_BREAK_PLAIN, weak), _break_nm(STOP_BREAK_V2, weak)
-        shape = st.get('stop_shape', 'plain')
-        built = bv if shape == 'strong' else bp
-        refused_ = st.get('strong_refused')
-        out.append({'joint': j['label'], 'name': j.get('name'), 'shape': shape,
-                    'r_out': st.get('stop_r_out'), 'sf_built': [built[0] / demand,
-                                                              built[1] / demand],
-                    'joint_stop_arc_deg': a,
-                    'link_stop_arc_deg': b, 'weaker_deg': weak, 'lever_mm': lever,
-                    'demand_nm': demand, 'break_plain_nm': list(bp), 'break_v2_nm': list(bv),
-                    'sf_plain': [bp[0] / demand, bp[1] / demand],
-                    'sf_v2': [bv[0] / demand, bv[1] / demand],
-                    'needs_v2': bp[0] / demand < STOP_SAFETY,
-                    'strong_refused': refused_})
+        demand = st.get('demand_nm') or stop_demand_nm(st.get('lever_mm') or 0.0)
+        brk = st.get('break_nm') or (0.0, 0.0)
+        chord = st.get('chord_mm') or (None, None)
+        out.append({'joint': j['label'], 'name': j.get('name'), 'shape': 'plain',
+                    'lane_r_out': st.get('stop_lane'),
+                    'travel_deg': math.degrees(st['window'][1] - st['window'][0]),
+                    'joint_stop_arc_deg': math.degrees(st['joint_stop_arc']),
+                    'link_stop_arc_deg': 2.0 * st['stop_half'],
+                    'joint_stop_r': [st.get('joint_stop_r_in'), st.get('joint_stop_r_out')],
+                    'link_stop_r': [st.get('stop_r_in'), st.get('stop_r_out')],
+                    'root_chord_mm': list(chord), 'buttress': st.get('joint_stop_buttress'),
+                    'pad_ear': st.get('stop_pad_ear'),
+                    'lever_mm': st.get('lever_mm'), 'demand_nm': demand,
+                    'break_nm': list(brk), 'sf': [brk[0] / demand, brk[1] / demand],
+                    'under_safety': brk[0] < STOP_SAFETY * demand - 1e-9,
+                    'model': 'root bending (sigma %s MPa) and shear (tau %s MPa) at %.1f mm '
+                             'pressure height, fitted to EXO-550\'s table' % (
+                                 list(STOP_SIGMA_MPA), list(STOP_TAU_MPA), STOP_ARM_MM)})
     return out
 
 
@@ -3897,10 +4117,7 @@ def end_link(spec, joints, by_child, shift, frames, signs, stops):
     out = {'name': 'end_%s' % lab, 'a': lab, 'joint': last['name'], 'tip_link': tip,
            'mount_link': tip, 'mount_link_why': spec.get('mount_link_why'),
            'pad_r': R, 'pad_z': [0.0, g.ROTOR_PAD_T],
-           'stop': None if st is None else dict(
-               (k_, st[k_]) for k_ in ('stop_angle', 'stop_half', 'stop_h', 'stop_why',
-                                       'joint_stop_arc', 'stop_shape', 'stop_r_out',
-                                       'joint_stop_r_out', 'stop_r_in') if k_ in st),
+           'stop': None if st is None else dict(st),     # EXO-916 2: every stop field
            'index': None if st is not None else {
                'angle_deg': 0.0, 'kind': 'a notch on the pad rim at module +X, read against '
                'the stator\'s mark at the URDF zero; the pad is keyed to the rotor (EXO-370)'},
@@ -4366,6 +4583,8 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     try:
         if WINDOW_PLACE:
             spec, search['wedges'] = place_windows(spec, joints, by_child, shift)
+        elif STOP_CHOOSER == 'load_and_coverage':
+            spec, search['wedges'] = choose_stops(spec, joints, by_child, shift)
         else:
             spec, search['wedges'] = choose_travels(spec, joints, by_child, shift)
     except BudgetExceeded:
@@ -4482,6 +4701,19 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     search['finished'] = len(done) == n and not search['stopped_by_budget']
     key, plan, rows, k, source = best[0]
     search['taken_k'], search['taken_from'], search['taken_key'] = k, source, list(key)
+    # EXO-916 2: the strongest stop lane that fits, screened over the whole range
+    if STOP_CHOOSER == 'load_and_coverage' and spec.get('stop_load_sized'):
+        w4, c4 = WORK[0], time.process_time()
+        _DEADLINE[0] = deadline
+        try:
+            plan, spec, search['lanes'] = upgrade_lanes(spec, plan)
+        except BudgetExceeded:
+            search['lanes'] = 'stopped by the budget: the searched lanes are kept'
+        finally:
+            _DEADLINE[0] = None
+        search['phase_work']['lanes'] = WORK[0] - w4
+        search['phase_cpu_s']['lanes'] = time.process_time() - c4
+    plan['stop_lanes'] = dict(spec.get('stop_lanes') or {})
     plan['slide_rows'] = rows
     # 4. the reserve: coverage and gate of the plan returned, inside the budget
     w3, c3 = WORK[0], time.process_time()
@@ -4587,8 +4819,12 @@ def plan_data(plan):
         mid = math.degrees(g.JOINT_STOP_MID)
         return {'centre_deg': mid, 'arc_deg': math.degrees(a_),
                 'lo_deg': mid - math.degrees(a_) / 2.0, 'hi_deg': mid + math.degrees(a_) / 2.0,
-                'r_in': g.JOINT_STOP_R_IN, 'r_out': st_.get('joint_stop_r_out', g.MODULE_R),
+                'r_in': st_.get('joint_stop_r_in', g.JOINT_STOP_R_IN),
+                'r_out': st_.get('joint_stop_r_out', g.MODULE_R),
                 'shape': st_.get('stop_shape', 'plain'), 'z': list(g.JOINT_STOP_Z),
+                # EXO-916 2: the lane, and a lug's buttress down the stator wall (a part of
+                # the printed stator the checker does not read yet)
+                'lane_r_out': st_.get('stop_lane'), 'buttress': st_.get('joint_stop_buttress'),
                 'frame': 'module (stator side), at q = 0'}
     out['modules'] = [{'label': lab, 'joint': plan['names'][lab],
                        'joint_stop': jstop(lab),
@@ -4653,6 +4889,7 @@ def plan_data(plan):
                        'r_in': st.get('stop_r_in', g.STOP_R_IN),
                        'r_out': st.get('stop_r_out') or r['pad_r'],
                        'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
+                       'pad_ear': st.get('stop_pad_ear'),
                        'frame': 'module a at q = 0'},
                    plate={'R': plate_R, 'origin': w_pt(r['numbers']['t_ab']),
                           'z': [g.STATOR_UNDERSIDE_Z - g.PAD_T, g.STATOR_UNDERSIDE_Z],
@@ -4674,6 +4911,7 @@ def plan_data(plan):
                 'centre_deg': st['stop_angle'], 'half_deg': st['stop_half'],
                 'r_in': st.get('stop_r_in', g.STOP_R_IN), 'r_out': st.get('stop_r_out') or E['pad_r'],
                 'shape': st.get('stop_shape', 'plain'), 'z': [-st['stop_h'], 0.0],
+                'pad_ear': st.get('stop_pad_ear'),
                 'frame': 'module a at q = 0'},
             'mount': {'outline_xy': [list(p) for p in E['mount_ring']],
                       'pieces_xy': [[list(p) for p in pc] for pc in E['mount_pieces']],
@@ -4765,26 +5003,9 @@ def plan_at(spec, combo, slides, gate=False):
                         'stops': stops, 'slide_rows': [], 'combo': dict(combo)},
                        seed, links, slides)
     plan['end_link'] = end_link(spec, joints, by_child, shift, plan['frames'], signs, stops)
-    # EXO-672: a strong stop (STOP_STRONG_R) whose lug touches anything at the reference pose
-    # falls back to the plain block for that joint, and says so (the routes never see the lug)
-    if any(v.get('stop_shape') == 'strong' for v in stops.values()):
-        import rangegate
-        home, _tool = rangegate.rest_contacts(plan)
-        bad = {}
-        for pr in home:
-            for nm in pr:
-                lab_, _sep, part = nm.partition('.')
-                if part in ('jointstop', 'stop') and stops.get(lab_, {}).get('stop_shape') \
-                        == 'strong':
-                    bad.setdefault(lab_, ' x '.join(pr))
-        for lab_, why in sorted(bad.items()):
-            stops[lab_].update(stop_shape='plain', stop_r_out=None, joint_stop_r_out=g.MODULE_R,
-                               strong_refused='its r %.0f lug touches %s at the reference pose'
-                               % (g.STOP_STRONG_R, why))
-            E_ = plan.get('end_link')
-            if E_ is not None and E_.get('a') == lab_ and E_.get('stop'):
-                E_['stop'].update(stop_shape='plain', stop_r_out=None,
-                                  joint_stop_r_out=g.MODULE_R)
+    # EXO-916 2: a lug is never dropped for a contact at the reference pose alone (gen-v4's
+    # fallback): its parts are in the bodies, so the search, the repair and `upgrade_lanes`
+    # see what it touches over the whole range
     # EXO-672: the tool box no longer refuses the end link (EXO-608 did, and on Panda that
     # refused every placement: no plan was complete, coverage was 0 for all and the search
     # lost its signal). What it meets at the reference pose is ranked (`plan_rank`), repaired

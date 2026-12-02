@@ -299,7 +299,9 @@ def _box(name, F, box):
                        for z in (z0, z1)])
 
 
-def _stop_pieces(name, F, ang, half, pad_r, h, r_in=None):
+def _stop_pieces(name, F, ang, half, pad_r, h, r_in=None, ear=None):
+    """The link stop block (r_in .. pad_r, z -h .. 0) in pieces of at most 30 deg; EXO-916 2:
+    with `ear` (a lug's pad ear {r_in, r_out, z}) the pad grown over the block's arc too."""
     r_in = g.STOP_R_IN if r_in is None else r_in
     out = []
     lo, hi = ang - half, ang + half
@@ -314,6 +316,9 @@ def _stop_pieces(name, F, ang, half, pad_r, h, r_in=None):
                     pts.append(_to_world(F, (r * math.cos(a), r * math.sin(a), z)))
         # the outer arc bulges past its chord by r (1 - cos(span/4)) between the samples
         out.append(Hull('%s.stop' % name, pts, pad_r * (1.0 - math.cos((a1 - a0) / 4.0))))
+        if ear:
+            out.append(_sector('%s.stop' % name, F, math.degrees(a0), math.degrees(a1),
+                               ear['r_in'], ear['r_out'], ear['z'][0], ear['z'][1]))
     return out
 
 
@@ -444,16 +449,25 @@ def bodies(plan):
         js = JOINT_STOP if a_js is None else (
             math.degrees(g.JOINT_STOP_MID - a_js / 2.0),
             math.degrees(g.JOINT_STOP_MID + a_js / 2.0)) + JOINT_STOP[2:]
-        r_js = ((plan.get('stops') or {}).get(lab) or {}).get('joint_stop_r_out')
+        st_l = (plan.get('stops') or {}).get(lab) or {}
+        r_js = st_l.get('joint_stop_r_out')
         if r_js:
             js = js[:3] + (r_js,) + js[4:]       # EXO-672: the strong stop's lug
+        if st_l.get('joint_stop_r_in'):
+            js = js[:2] + (st_l['joint_stop_r_in'],) + js[3:]   # EXO-916 2: the 3 mm root
         # EXO-672: a wide stator block (equal arcs: 90 deg on a 180 deg joint) in pieces of at
         # most 30 deg, so the sagitta pad stays under 0.25 mm (one 90 deg hull was padded 2 mm
         # past r 27 and touched the outgoing ribbon at home)
         npc = max(1, int(math.ceil((js[1] - js[0]) / 30.0 - 1e-9)))
+        bt = st_l.get('joint_stop_buttress')
         for ip in range(npc):
-            B[k].append(_sector('%s.jointstop' % lab, F, js[0] + (js[1] - js[0]) * ip / npc,
-                                js[0] + (js[1] - js[0]) * (ip + 1) / npc, *js[2:]))
+            a0_, a1_ = (js[0] + (js[1] - js[0]) * ip / npc, js[0] + (js[1] - js[0]) * (ip + 1)
+                        / npc)
+            B[k].append(_sector('%s.jointstop' % lab, F, a0_, a1_, *js[2:]))
+            if bt:
+                # EXO-916 2: the lug's 45 deg buttress down the stator wall
+                B[k].append(_sector('%s.jointstop' % lab, F, a0_, a1_, bt['r_in'],
+                                    bt['r_out'], bt['z'][0], bt['z'][1]))
         B[k + 1].append(_module_cyl('%s.rotorface' % lab, F, ROTOR_FACE))
     for L in plan['links']:
         if L.get('route') is None:
@@ -468,7 +482,7 @@ def bodies(plan):
         if st:
             B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'],
                                  st.get('stop_r_out') or L['pad_r'], st.get('stop_h', g.STOP_H),
-                                 st.get('stop_r_in'))
+                                 st.get('stop_r_in'), st.get('stop_pad_ear'))
         B[k] += _rotor_heads(a, F)
         if r is not None:
             B[k] += _ribbon_pieces(L['name'], F, r)
@@ -487,7 +501,7 @@ def bodies(plan):
         if st:
             B[k] += _stop_pieces(a, F, st['stop_angle'], st['stop_half'],
                                  st.get('stop_r_out') or E['pad_r'], st.get('stop_h', g.STOP_H),
-                                 st.get('stop_r_in'))
+                                 st.get('stop_r_in'), st.get('stop_pad_ear'))
         if E.get('tool'):
             B[k].append(Hull('%s.tool' % E['name'], [_to_world(F, c) for c in E['tool']['corners']]))
         z0, z1 = E['mount_z']

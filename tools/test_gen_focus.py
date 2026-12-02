@@ -17,6 +17,8 @@ Better results are reported; `--record` writes them as the new record (review th
     python3 tools/test_gen_focus.py --slow          # plan at the full budget: hours
     python3 tools/test_gen_focus.py --arms ur5e,so101
     python3 tools/test_gen_focus.py --search --record   # store this run as the record
+    python3 tools/test_gen_focus.py --search --arms yam,ur5e --out /tmp/a.json   # one half
+    python3 tools/test_gen_focus.py --merge /tmp/a.json,/tmp/b.json   # store halves as record
 
 Three modes, one record each. REPLAY (the default, a few minutes): each arm's recorded answer
 (sign combination, slides, stop windows, from the last --search or --slow record) is sized
@@ -61,6 +63,8 @@ def replay_one(key, answer):
     sp = dict(spec)
     if answer.get('stop_windows'):
         sp['stop_windows'] = dict((k, tuple(v)) for k, v in answer['stop_windows'].items())
+    if answer.get('stop_lanes'):
+        sp['stop_lanes'] = dict(answer['stop_lanes'])      # EXO-916 2: each joint's stop lane
     plan = s.plan_at(sp, answer['combo'], answer['slides'])
     plan['home_contacts'], plan['tool_contacts'] = RG.rest_contacts(plan)
     plan['face_blocked'] = RG.face_blocked(plan)
@@ -103,10 +107,23 @@ def record_of(plan, key, budget, cpu):
             'cpu_s': round(cpu, 1), 'work': round(se.get('work') or 0.0, 1),
             'phase_cpu_s': dict((k, round(v, 1)) for k, v in se['phase_cpu_s'].items()),
             'phase_work': dict((k, round(v, 1)) for k, v in se['phase_work'].items()),
+            'stops': dict((k, {'travel_deg': round(v_['travel_deg'], 3),
+                               'lane': v_['lane_r_out'], 'sf_low': round(v_['sf'][0], 3),
+                               'chords_mm': [round(c_, 3) for c_ in v_['root_chord_mm']],
+                               'under_safety': v_['under_safety']})
+                          for k, v_ in ((r_['joint'], r_) for r_ in
+                                        _strength(plan))),
             'answer': {'combo': plan['combo'], 'slides': plan['slides'],
                        'stop_windows': dict((k, list(v['window']))
                                             for k, v in plan['stops'].items()
-                                            if v.get('window'))}}
+                                            if v.get('window')),
+                       'stop_lanes': dict((k, v.get('stop_lane'))
+                                          for k, v in plan['stops'].items())}}
+
+
+def _strength(plan):
+    import sweepgen as s
+    return plan.get('stop_strength') or s.stop_strength(plan)
 
 
 def worse(new, old):
@@ -125,6 +142,14 @@ def worse(new, old):
         out.append('the mount face\'s tool side is blocked at q = 0: %s' % new['face_blocked'])
     if old.get('end_link') and not new['end_link']:
         out.append('the end link (stop or index, mount) is lost')
+    # EXO-916 2: a stop block whose root chord is under the owner's 3 mm wall, or a stop under
+    # its safety factor, is a worse stop
+    def weak(rec):
+        return sorted(k for k, v in (rec.get('stops') or {}).items()
+                      if v['under_safety'] or min(v['chords_mm']) < 3.0)
+    if len(weak(new)) > len(weak(old)):
+        out.append('stops under the 3 mm chord or the safety factor %s -> %s'
+                   % (weak(old), weak(new)))
     if new['coverage_device'] < old.get('coverage_device', 0.0) - COV_TOL:
         out.append('device coverage %.3f -> %.3f' % (old['coverage_device'],
                                                     new['coverage_device']))
@@ -132,6 +157,20 @@ def worse(new, old):
 
 
 def main(argv):
+    if '--merge' in argv:
+        # EXO-916: store the records of --out files (comma separated) as the record
+        record = {}
+        if os.path.exists(RECORD):
+            with open(RECORD) as fh:
+                record = json.load(fh)
+        for path in argv[argv.index('--merge') + 1].split(','):
+            with open(path) as fh:
+                for mode_, got_ in json.load(fh).items():
+                    record.setdefault(mode_, {}).update(got_)
+                    print('merged %s (%s) from %s' % (sorted(got_), mode_, path))
+        with open(RECORD, 'w') as fh:
+            json.dump(record, fh, indent=1, sort_keys=True)
+        return 0
     if '--one' in argv:
         key = argv[argv.index('--one') + 1]
         if '--replay' in argv:
@@ -188,6 +227,10 @@ def main(argv):
             print('       WORSE than the record: %s' % b)
         if bad:
             fails.append(key)
+    if '--out' in argv:
+        # EXO-916: this run's records alone, so two halves can run side by side (--merge)
+        with open(argv[argv.index('--out') + 1], 'w') as fh:
+            json.dump({mode: got}, fh, indent=1, sort_keys=True)
     if '--record' in argv:
         record.setdefault(mode, {}).update(got)
         with open(RECORD, 'w') as fh:
