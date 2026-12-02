@@ -97,7 +97,10 @@ step 1, 2 or 5 has said why.
       PLATE_SEAT_TOL_MM at the three inserts (`R1 plate not seated`);
     - f. `clear_of_landing_module`: no part of the link in the module it lands on (stator,
       joint stop; the actuator only below the plate), at home, nothing exempt
-      (`R1 link runs into its own module`).
+      (`R1 link runs into its own module`);
+    - g. `clear_of_its_rotor_module`: no part of the link in the module it turns on (stator,
+      actuator, joint stop), at home, the pairs meant to touch excepted (its fused top in the
+      module, its stop against the joint stop) (`R1 link runs into its own module`; EXO-845).
 12. `planned_end_link_valid`: an end link the version plans is not refused
     (`R1 end link refused`); sits on the last corpus joint's rotor
     (`R1 link not between consecutive modules`); is one body with pad, stop and mount (d); does

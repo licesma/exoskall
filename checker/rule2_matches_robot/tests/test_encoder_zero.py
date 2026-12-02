@@ -17,7 +17,8 @@ NO_REFERENCE = 'R2b no zero reference'
 NO_CONTACT = 'R2b stop has no contact angle'
 NOT_SOLID = 'R2b stop is not a solid'
 DETACHED = 'R2b stop not attached'
-PAD_NOTCH = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
+PAD_NOTCH = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim', 'r_in': 19.0, 'r_out': 40.0,
+             'width': 1.0, 'z': [0.0, 8.0]}           # drawn: cuts any pad rim from r 19 to 40
 
 
 def urdf_without_limit(base, joint):
@@ -216,9 +217,26 @@ class Notch(unittest.TestCase):
                          ('a notch on the pad rim at module +X, read against the stator\'s mark '
                           'at the URDF zero; the pad is keyed to the rotor (EXO-370)', True)):
             d = stored_dump('yam', 'gen-v2')
-            d['links'][0].update(stop_block=None, index={'angle_deg': 0.0, 'kind': kind})
+            d['links'][0].update(stop_block=None, index=dict(PAD_NOTCH, kind=kind))
             r = checked(d)
             self.assertEqual(starts(r, NO_REFERENCE, 'A1 '), not ok, kind)
+
+    def test_R2_54_a_notch_is_drawn_geometry_not_a_label(self):
+        # EXO-845 W4 (probe index_label): Kinova Gen3 gen-v0, link_12 without its stop and an
+        # index {kind, angle_deg} alone: 2b took it as A1's zero (a continuous joint)
+        d = stored_dump('kinova_gen3')
+        link(d, 'link_12').update(stop_block=None, index={'kind': 'a notch on the pad rim',
+                                                          'angle_deg': 12.0})
+        r = checked(d)
+        self.assertTrue(starts(r, NO_REFERENCE, 'A1 '))
+        self.assertIn('no drawn notch', texts(r, NO_REFERENCE)[0])
+        pad_r = link(d, 'link_12')['pad']['r']
+        for notch, ok in ((dict(PAD_NOTCH), True),
+                          (dict(PAD_NOTCH, r_out=pad_r - 0.5), False),    # inside the rim
+                          (dict(PAD_NOTCH, width=0.0), False),
+                          (dict(PAD_NOTCH, z=[9.0, 10.0]), False)):       # above the pad
+            link(d, 'link_12')['index'] = notch
+            self.assertEqual(starts(checked(d), NO_REFERENCE, 'A1 '), not ok, notch)
 
     def test_a_valid_notch_beside_a_stop_that_misses(self):
         d = stored_dump('yam', 'gen-v2')

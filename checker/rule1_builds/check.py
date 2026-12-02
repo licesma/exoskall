@@ -13,7 +13,7 @@ steps in this order (README.md, "Exact definition"); each finding is a named rea
    8. no_link_refused              no link record refused
    9. links_on_consecutive_modules every planned link measured onto two consecutive joints
   10. one_link_per_joint_pair      every pair of consecutive arm joints joined exactly once
-  11. each_link_one_body           each placed link passes the sub-checks a to f below
+  11. each_link_one_body           each placed link passes the sub-checks a to g below
   12. planned_end_link_valid       an end link the version plans: placed, one body, clear
 
 Steps 9 to 12 measure the plan's geometry (checker.common.model, the checker's own module
@@ -86,8 +86,8 @@ REASONS = {
         'mount) after the cuts are not one body sharing CONNECT_OVERLAP_MM, or an interface has '
         'no material',
     'R1 plate not seated': 'e. the plate\'s mating face is off the stator underside at an insert',
-    'R1 link runs into its own module': 'f. a link runs into the module it lands on, or the end '
-        'link into the module it turns on',
+    'R1 link runs into its own module': 'f. a link runs into the module it lands on; g. a link '
+        '(or the end link) into the module it turns on, the pairs meant to touch excepted',
     'R1 end link refused': 'the version plans an end link and refused it',
 }
 NOT_CHECKED_CODES = ('R1 URDF not verified', 'R1 run record missing')
@@ -324,7 +324,7 @@ def one_link_per_joint_pair(placement):
 # ---- 11. each placed link one connected body, as planned, on its modules ----
 
 def each_link_one_body(model, placement):
-    """11. Every link placed on a pair of consecutive arm joints passes sub-checks a to f."""
+    """11. Every link placed on a pair of consecutive arm joints passes sub-checks a to g."""
     out = []
     for p in placement.links:
         if p.between:
@@ -333,7 +333,8 @@ def each_link_one_body(model, placement):
                      section_as_swept(p),                         # c
                      one_body(model, p.record, p.index),          # d
                      plate_seated(model, p),                      # e
-                     clear_of_landing_module(model, p))           # f
+                     clear_of_landing_module(model, p),           # f
+                     clear_of_its_rotor_module(model, p))         # g
             out += [r for r in found if r is not None]
     return out
 
@@ -447,6 +448,21 @@ def clear_of_landing_module(model, p):
         return None
     return link_reason('R1 link runs into its own module', p, '; '.join(
         '%s runs into %s, the module it lands on' % h for h in hits),
+        {'hits': ['%s x %s' % h for h in hits]})
+
+
+def clear_of_its_rotor_module(model, p):
+    """g. The link does not run into the module it turns on, at home (link_body.own_module_hits:
+    its pad, stop, ribbon and heads against that module's stator, actuator and joint stop, the
+    pairs meant to touch excepted: its fused top in the module, its stop against the joint
+    stop). The two turn against each other about one axis, so a part through the other at home
+    is a part through it at some angle (EXO-845: a stator block risen through its pad passed
+    rules 1, 2, 3, 5; only rule 4 saw it)."""
+    hits = link_body.own_module_hits(p.record, model, p.pad_module)
+    if not hits:
+        return None
+    return link_reason('R1 link runs into its own module', p, '; '.join(
+        '%s runs into %s, the module it turns on' % h for h in hits),
         {'hits': ['%s x %s' % h for h in hits]})
 
 

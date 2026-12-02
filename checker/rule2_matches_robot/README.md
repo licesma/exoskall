@@ -89,8 +89,12 @@ Angles are atan2(|a x b|, a . b) of unit vectors: no cosine is clipped.
   form from the blocks, on the turn holding the URDF mid-range; no planner window decides it).
   The zero is the lower contact, the sign MEASURED;
 - the planned part on rotor i carries a valid index notch: a record whose `kind` begins with
-  INDEX_FEATURE ("a notch on the pad rim", gen-v3's wording) at a finite `angle_deg` (words
-  that merely hold it, "no notch on the pad rim is cut", are no notch: EXO-880).
+  INDEX_FEATURE ("a notch on the pad rim", gen-v3's wording; words that merely hold it, "no
+  notch on the pad rim is cut", are no notch: EXO-880), DRAWN as geometry (NOTCH_FIELDS:
+  `angle_deg`, `r_in`, `r_out`, `width` mm across, `z` in the part's pad frame) that cuts its
+  pad's rim (r_in < pad r <= r_out, a width over 0, depth shared with the pad's z range): a
+  record of kind and angle alone is a label, no reference (EXO-845 W4). No generator draws one
+  yet.
 One valid reference is enough: a valid notch beside a stop that does not hold fixes the zero.
 Otherwise the joint fails, named by what its stop lacks: `R2b no zero reference` (no stop, no
 module), `R2b stop is not a solid`, `R2b stop not attached`, `R2b stop does not engage`,
@@ -155,6 +159,7 @@ joint axis, turned from the previous joint out to the flange):
 | FK_TOL_FACTOR | axes | 10 | posing chains up to seven transforms; stored plans: 6e-16 rad, 4e-13 mm |
 | TURNS | axes | revolute, continuous, revolute without limits | the URDF motions a module can match (`checker.common.urdf.joint_motion`) |
 | INDEX_FEATURE | encoder_zero | "a notch on the pad rim" | the one index feature a plan carries (gen-v3 end link `index.kind` begins with it); any other record is no feature |
+| NOTCH_FIELDS | encoder_zero | angle_deg, r_in, r_out, width, z | the notch as drawn; a record without them is a label (EXO-845 W4) |
 | FOUR_POSITIONS | encoder_zero | sentence | the information line of 2b (exo-joint.md, EXO-370) |
 | MOUNT_JOIN_OVERLAP_MM | gripper_mount | 0.5 mm | the block and its pad share this much material, or a stacked face (rule 1's CONNECT_OVERLAP_MM; EXO-616 overlap 0.5 mm) |
 | FLANGE_ON_FACE_TOL_MM | gripper_mount | 0.1 mm | the gripper is bolted to the face: a 0.1 mm stand-off or step is under print accuracy (scorer-3 END_FACE_TOL_MM) |
@@ -193,7 +198,7 @@ COLLISION_TOL_MM 0.1 mm, `checker.common.module` MODULE_MATCH_TOL 1e-3.
 | 2b carrier | the part placed on rotor i by its measured frame_a, by module index | a duplicated label borrows nothing; a record without frame_a carries nothing |
 | 2b stop | HELD: a solid, attached (flush 0.01 mm, 1 mm2), engaging 1.0 mm both ways, with a free arc in closed form on the turn holding the URDF mid-range | a floating or zero-width stop fails; a planner window changes nothing |
 | 2b zero | the lower contact, reported (information) | the URDF limits are rule 3's |
-| 2b notch | a dict whose `kind` begins with INDEX_FEATURE with a finite `angle_deg`, on the planned part on that rotor; one valid reference suffices | `{'made_up': True}`, `'yes'`, "no notch on the pad rim is cut", a notch on another rotor or a refused part fail; a notch beside a missing stop passes |
+| 2b notch | a dict whose `kind` begins with INDEX_FEATURE, drawn (NOTCH_FIELDS) across its pad's rim, on the planned part on that rotor; one valid reference suffices | `{'made_up': True}`, `'yes'`, "no notch on the pad rim is cut", a notch on another rotor or a refused part fail; a notch beside a missing stop passes |
 | 2b no limits | a revolute joint without URDF limits: NOT CHECKED | none in the corpus |
 | 2c record | only `end_link`; `end_mount`, `mount_link` recorded as claims, a malformed claim stated | a declared frame or a legacy body record under `end_mount` fails `R2c no end link` |
 | 2c placement | the end link's frame_a must coincide with the last corpus joint's module frame (1e-3 mm, 1e-9 per axis), turned about its z by one of the rotor's four positions (0, 90, 180, 270 deg; `common.model.pad_place`) | an end link drawn in another of the four rotor positions sits on its rotor, its mount measured in its own frame (`Model.record_frame`, EXO-733); a frame turned 45 deg is on no rotor |

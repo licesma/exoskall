@@ -5,7 +5,7 @@
                                    row: a solid block attached to its part's pad, engaging the
                                    joint stop, with a free arc): the zero is its contact
         notch_reference            an index notch on the planned part on its rotor: a supported
-                                   feature at a finite angle
+                                   feature drawn as geometry that cuts its pad's rim
     otherwise the joint fails, named by what its stop lacks.
 
 The stop rows are the shared ones (arm.stops(), checker.common.stops.joint_stops, which rule 3
@@ -29,6 +29,10 @@ INDEX_FEATURE = 'a notch on the pad rim'   # the one index feature a plan may ca
                                            # end link; read against the stator). Words that
                                            # merely hold them ('no notch on the pad rim is
                                            # cut') are no notch (EXO-880)
+NOTCH_FIELDS = ('angle_deg', 'r_in', 'r_out', 'width', 'z')   # the notch as drawn, in the part's
+                                           # pad frame: its angle, radial extent, width across
+                                           # (mm) and z range; a record without them is a label,
+                                           # no zero reference (EXO-845 W4)
 FOUR_POSITIONS = ('the link goes on the rotor in any of its four M3 positions, 90 deg apart '
                   '(exo-joint.md, EXO-370): the zero must also be confirmed on the built arm')
 
@@ -114,6 +118,10 @@ def notch_reference(arm, i):
     bad = notch_problem(part['index'])
     if bad:
         return None, 'the index record of %s is no notch: %s' % (part.get('name'), bad)
+    bad = notch_geometry_problem(part['index'], part.get('pad'))
+    if bad:
+        return None, 'the index notch of %s is not drawn on its pad: %s' % (part.get('name'),
+                                                                            bad)
     return 'the index notch of %s at %+.1f deg (%s)' % (
         part['name'], finite(part['index']['angle_deg']), part['index']['kind']), None
 
@@ -128,6 +136,32 @@ def notch_problem(index):
         return 'its kind %r is not %s' % (kind, INDEX_FEATURE)
     if finite(index.get('angle_deg')) is None:
         return 'its angle %r is not a finite number' % (index.get('angle_deg'),)
+    return None
+
+
+def notch_geometry_problem(index, pad):
+    """None when the notch is drawn (NOTCH_FIELDS, finite numbers) and cuts its part's pad rim:
+    r_in < the pad's radius <= r_out, a width over 0, a z range sharing depth with the pad's;
+    else what it lacks. The dump's notch is measured, never its label (EXO-845 W4: a record
+    of kind and angle alone gave Kinova Gen3's continuous A1 its zero)."""
+    v = dict((k, finite(index.get(k))) for k in NOTCH_FIELDS if k != 'z')
+    z = index.get('z')
+    z0, z1 = (finite(z[0]), finite(z[1])) if isinstance(z, (list, tuple)) and len(z) == 2 \
+        else (None, None)
+    missing = [k for k, x in v.items() if x is None] + ([] if None not in (z0, z1) else ['z'])
+    if missing:
+        return 'no drawn notch (%s not given as finite numbers)' % ', '.join(missing)
+    pr = finite(pad.get('r')) if isinstance(pad, dict) else None
+    pz = pad.get('z') if isinstance(pad, dict) else None
+    pz = (finite(pz[0]), finite(pz[1])) if isinstance(pz, (list, tuple)) and len(pz) == 2 \
+        else (None, None)
+    if pr is None or None in pz:
+        return 'its pad has no radius and z range to cut'
+    if not v['r_in'] < pr <= v['r_out'] or not v['width'] > 0.0:
+        return ('r %.3g to %.3g mm, %.3g mm wide, does not cut the pad rim at r %.3g'
+                % (v['r_in'], v['r_out'], v['width'], pr))
+    if not min(z1, max(pz)) - max(z0, min(pz)) > 0.0:
+        return 'z %.3g to %.3g mm misses the pad (z %.3g to %.3g)' % (z0, z1, min(pz), max(pz))
     return None
 
 

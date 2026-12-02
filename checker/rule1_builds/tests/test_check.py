@@ -760,6 +760,16 @@ class SharedRequests(RuleOneTest):
         for square in ((18.0, 0.0, 1.2), (18.0, 7.5, 1.2), (18.0, 7.5, 1.2, True)):
             self.assertPasses(judged(*square))
 
+    def test_R1_69_a_link_against_the_module_it_turns_on(self):
+        # EXO-845 (probe joint_stop_tower): the round 4 iiwa's A2 stator block risen to z +12,
+        # through link_A23's pad: rules 1, 2, 3, 5 passed, only rule 4 saw it at home
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        d['modules'][1]['joint_stop']['z'] = [-4.0, 12.0]
+        self.assertFailsWith(judge(d), LANDING, 'link_A23', 'A2.joint_stop',
+                             'the module it turns on')
+        d['modules'][1]['joint_stop']['z'] = [-4.0, -0.4]
+        self.assertPasses(judge(d))
+
     def test_owned_elsewhere_by_fields(self):
         d = stored_dump('yam')
         del d['links'][0]['frame_a']                    # step 9's, not step 5's

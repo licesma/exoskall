@@ -145,9 +145,10 @@ def landing_module_hits(L, model, ib):
 
 
 def own_module_hits(E, model, ia):
-    """[(end link part, module part)]: the end link's parts that overlap the parts of module ia,
-    the module it turns on (stator, actuator, joint stop), at home, the pairs meant to touch
-    excepted (its fused top in the module, its stop against the joint stop: Model.is_exempt)."""
+    """[(link part, module part)]: a link's (or the end link's) parts that overlap the parts of
+    module ia, the module it turns on (stator, actuator, joint stop), at home, the pairs meant
+    to touch excepted (its fused top in the module, its stop against the joint stop:
+    Model.is_exempt)."""
     module = model.module_parts(ia, OWN_MODULE_ROLES)
     return [(pa.name, pb.name) for pa in model.link_parts.get(id(E), []) for pb in module
             if not model.is_exempt(pa, pb) and parts_overlap(pa, pb)]

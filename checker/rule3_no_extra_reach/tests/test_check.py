@@ -322,7 +322,8 @@ class PlantedFaults(unittest.TestCase):
         # planted on gen-v2 Panda, whose end link stop holds joint7 (R3-22)
         d = stored_dump('franka_panda', 'gen-v2')
         d['end_link']['stop_block'] = None
-        d['end_link']['index'] = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim'}
+        d['end_link']['index'] = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim',
+                                  'r_in': 19.0, 'r_out': 40.0, 'width': 1.0, 'z': [0.0, 8.0]}
         r = judge(arm_of(d, 'franka_panda'))
         a7 = joint(r, 'A7')
         self.assertEqual((a7['code'], a7['carrier'], a7['carrier_status']),
