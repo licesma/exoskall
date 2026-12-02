@@ -10,8 +10,8 @@
 
 The stop rows are the shared ones (arm.stops(), checker.common.stops.joint_stops, which rule 3
 reads too): the carrier found by module INDEX, the block measured as a solid attached to its
-pad, the contacts in closed form from the blocks alone (no planner window decides them), the
-sign MEASURED from the module frame. 2b reads the
+pad, the contacts in closed form from the blocks alone (no planner window decides them; the
+joint stop the module's own, any size), the sign MEASURED from the module frame. 2b reads the
 row's `stop_state`, what the stop does whatever the URDF limits: a revolute joint without
 <limit> is judged by its stop like any other (EXO-733; `travel_state` classed it LIMITS_UNKNOWN
 before its stop was measured, so 2b could only say NOT CHECKED). One valid reference is
@@ -133,7 +133,8 @@ def joint_record(jn, row, ref, problem):
     out = {'joint': jn, 'zero_reference': ref, 'why': problem[1] if problem else None}
     if row is not None:
         for k in ('module', 'stop_state', 'travel_state', 'sign', 'declared_sign',
-                  'engagement_mm', 'attachment_mm', 'carrier', 'rotor_turn_deg'):
+                  'engagement_mm', 'attachment_mm', 'carrier', 'rotor_turn_deg',
+                  'joint_stop_source'):
             out[k] = row.get(k)
     return out
 

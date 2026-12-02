@@ -707,6 +707,17 @@ class SharedRequests(RuleOneTest):
         self.assertPasses(judge(stored_dump('yam'), returncode=0))
         self.assertPasses(judge(stored_dump('yam')))                   # no run record
 
+    def test_R1_65_a_module_joint_stop_that_is_no_block(self):
+        # EXO-736: a module's own joint stop record checked by common (declared 30 deg, drawn
+        # 20): a plan record problem by its fields, never matched by its sentence
+        d = stored_dump('yam', 'gen-v2')
+        d['modules'][2]['joint_stop'] = {'centre_deg': 168.00225, 'arc_deg': 30.0,
+                                         'lo_deg': 158.00225, 'hi_deg': 178.00225,
+                                         'r_in': 21.05, 'r_out': 27.0, 'z': [-4.0, -0.4]}
+        self.assertFailsWith(judge(d), INVALID, 'module 3 (A3) joint_stop', 'two blocks')
+        d['modules'][2]['joint_stop']['arc_deg'] = 20.0
+        self.assertPasses(judge(d))
+
     def test_owned_elsewhere_by_fields(self):
         d = stored_dump('yam')
         del d['links'][0]['frame_a']                    # step 9's, not step 5's

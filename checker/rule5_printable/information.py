@@ -11,12 +11,13 @@ link, exo-link.md "The fused rotor end"), and the end link is measured too.
 Printed mass: each part's volume from its proxies, solid, as score_arm.link_volume estimates a
 link (pad, fused top, stop block, the ribbon outside pad and plate, the plate less the
 opening); the end link's pad, top, stop and mount block; each module's printed stator and
-rotor bottom (checker.common.module.STATOR_CM3, BOTTOM_CM3).
+rotor bottom (checker.common.module.STATOR_CM3, BOTTOM_CM3), the stator with its OWN joint stop
+block (checker.common.module.stator_cm3: a per-joint block of another size, EXO-736).
 """
 import math
 
 from ..common.geometry2d import point_in_poly, poly_area
-from ..common.module import BOTTOM_CM3, DOC_MODULE, STATOR_CM3
+from ..common.module import BOTTOM_CM3, DOC_MODULE, stator_cm3
 from ..common.ribbon import centre_samples
 from ..common.transforms import add, col, cross, dot, mtv, mv, sub
 from .screw_heads import blocked_driver_paths, clearance_contacts
@@ -165,14 +166,14 @@ def _rotor_side_mm3(record):
     return v
 
 
-def printed_mass(parts, n_modules, g_per_cm3):
+def printed_mass(parts, model, g_per_cm3):
     """Grams of printed plastic, solid (an upper bound): per part, and in all with each
-    module's printed stator and rotor bottom."""
+    module's printed stator (with its own joint stop block) and rotor bottom."""
     per = {}
     for part in parts:
         mm3 = end_link_volume_mm3(part) if part.is_end_link else link_volume_mm3(part)
         per[part.name] = round(mm3 / 1000.0 * g_per_cm3, 1)
-    modules = n_modules * (STATOR_CM3 + BOTTOM_CM3) * g_per_cm3
+    modules = sum(stator_cm3(js) + BOTTOM_CM3 for js in model.joint_stops) * g_per_cm3
     return {'parts_g': per, 'modules_g': round(modules, 1),
             'total_g': round(sum(per.values()) + modules, 1)}
 
@@ -206,5 +207,5 @@ def report(found, poses, beds, footprint_step_deg, turn_step_deg, g_per_cm3, dri
     n = poses.model.n
     return {'parts': parts, 'reference_pose_deg': list(poses.reference_deg),
             'bed_fit': bed_report(placed, beds, footprint_step_deg, turn_step_deg),
-            'printed_mass': printed_mass(placed, n, g_per_cm3),
+            'printed_mass': printed_mass(placed, poses.model, g_per_cm3),
             'part_count': part_count(placed, n)}

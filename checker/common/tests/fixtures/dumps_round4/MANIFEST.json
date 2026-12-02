@@ -1,0 +1,33 @@
+{
+ "command": "python3 -I tools/plan_dump.py --planner-root <export of 1da0e77> --planner-tag gen-v3 --corpus <export>/arms/corpus.json --arm kuka_iiwa14 --budget 600 --out kuka_iiwa14.plan.json (plan_dump.py with carry_stops, EXO-736)",
+ "files": {
+  "kuka_iiwa14.plan.json": {
+   "bytes": 584926,
+   "end_link": "planned",
+   "gz_bytes": 107326,
+   "joint_stop_arcs_deg": {
+    "A1": 15.0,
+    "A2": 60.0,
+    "A3": 15.0,
+    "A4": 60.0,
+    "A5": 15.0,
+    "A6": 60.0,
+    "A7": 15.0
+   },
+   "links": [
+    "link_A12 planned",
+    "link_A23 planned",
+    "link_A34 planned",
+    "link_A45 planned",
+    "link_A56 planned",
+    "link_A67 planned"
+   ],
+   "planner_plan_status": "complete",
+   "sha256": "769bc7d58c2b3aad9de600e952015cb6635b5ec5444a0b0ea47cb4104856d974",
+   "status": "partial"
+  }
+ },
+ "note": "status partial: a 600 s budget (900 work units); the budget is information, not rule 1. The planner narrowed its 340 and 350 deg joints to 330 (choose_travels): the 332, 340 and 350 deg cases are planted in test_joint_stops_per_module.",
+ "planner": "fusion_scripts/BuildArm at 1da0e77 (git archive HEAD into /tmp, STOP_SPLIT equal, STOP_STRONG False, choose_travels on)",
+ "what": "A real round 4 plan (EXO-672 planner after the 330 deg cap, EXO-736): each module carries its own joint_stop record, written by tools/plan_dump.py carry_stops"
+}

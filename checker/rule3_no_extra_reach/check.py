@@ -30,7 +30,7 @@ from ..common.arm import URDF_MATCHES
 from ..common.material import CONTACT_MIN_MM2, FLUSH_TOL_MM
 from ..common.results import FAIL, NOT_CHECKED, PASS, Reason, RuleResult
 from ..common import stops
-from ..common.stops import DOC_JOINT_STOP, STOP_ENGAGE_MIN_MM
+from ..common.stops import STOP_ENGAGE_MIN_MM
 from ..common.urdf import CONTINUOUS
 from . import joint_report, software
 
@@ -279,10 +279,11 @@ def stop_does_not_engage(row):
 
 def stops_fill_the_circle(row):
     """The two blocks together span 360 deg or more: no angle is free, the joint cannot turn
-    (and cannot be assembled)."""
+    (and cannot be assembled). The joint stop is the module's own (the row's `joint_stop`,
+    any arc, EXO-736)."""
     if row['travel_state'] != stops.BLOCKED:
         return None
-    joint_half = (DOC_JOINT_STOP['hi_deg'] - DOC_JOINT_STOP['lo_deg']) / 2.0
+    joint_half = row['joint_stop']['half_deg']
     link_half = float(row['stop_block']['half_deg'])
     return Reason(FILLS_CIRCLE, '%s: the joint stop (%.3f deg) and the link stop (%.3f deg) '
                   'span %.3f deg: they overlap all the way round'

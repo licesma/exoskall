@@ -1,9 +1,11 @@
 """The planned arm as rigid bodies of convex proxies at the home pose (world millimetres).
 
 `Model(dump, urdf, entry)` builds, from the plan dump's GEOMETRY only:
-  * per module i (body i, the stator side): its stator (solid cylinder), its actuator (the
-    XL330 box) and its joint stop (15 deg sector), all with the checker's own dimensions
-    (checker.common.module.DOC_MODULE; the dump's module record is never read here);
+  * per module i (body i, the stator side): its stator (solid cylinder) and its actuator (the
+    XL330 box) with the checker's own dimensions (checker.common.module.DOC_MODULE; the dump's
+    module record is never read here), and its joint stop: the module's own block when its
+    record has one (`joint_stop`, read and checked by checker.common.module.module_joint_stop:
+    `joint_stops`, `joint_stop_problems`; EXO-736), else the documented 15 deg sector;
   * per planned link, on body ia + 1 (the rotor of the module its pad sits on): the rotor side
     (pad as annular pieces round the bore, cut by the pad chord when it has an outline; the
     fused top; the link stop; the four rotor M3 heads), the swept ribbon (checker.common.ribbon,
@@ -63,7 +65,8 @@ from .boundary import mount_pieces, outline_polygon
 from .collision import Prim, Placed, gjk, prims_overlap
 from .geometry2d import clip_halfplane, convex_pieces, ensure_ccw, simplify_ring
 from .kinematics import body_transforms
-from .module import DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R
+from .module import (DOC_BORE_R, DOC_MODULE, DOC_RECESS_R, M3_HEAD_H, M3_HEAD_R,
+                     module_joint_stop)
 from .proxies import (OUTLINE_TOL_MM, Part, annulus_pieces, face_point, plate_pieces,
                       sector_pieces)
 from .ribbon import bore_skip, ribbon_pieces
@@ -137,6 +140,12 @@ class Model(object):
             self.axis.append(mul(zt, sgn))
         self.points = [F[1] for F in self.frames]     # a point on each axis line (module origin)
         self.mod_names = module_names(self.mods)
+        # each module's own joint stop (EXO-736; the documented block when the record has
+        # none): (block or None, source, problem) per module, checker.common.module
+        js = [module_joint_stop(m) for m in self.mods]
+        self.joint_stops = [b for b, _s, _p in js]
+        self.joint_stop_sources = [s for _b, s, _p in js]
+        self.joint_stop_problems = [p for _b, _s, p in js]
         self.rotor_turn = {}
         self.record_frames = {}
         self.frame_problems = plan_problems(dump)
@@ -223,7 +232,6 @@ class Model(object):
         M = self.M
         sz0, sz1 = M['stator_z']
         box = M['actuator_box']
-        js = M['joint_stop']
         tops = {}
         for i, m in enumerate(self.mods):
             F = self.frames[i]
@@ -238,11 +246,15 @@ class Model(object):
                   (box['z'][1] - box['z'][0]) / 2.0)
             self._add(Part('%s.xl330' % lab, body, [Prim('box', hx, F[0], xf(F, cx))], i,
                            'xl330'))
-            mid = (js['lo_deg'] + js['hi_deg']) / 2.0
-            half = (js['hi_deg'] - js['lo_deg']) / 2.0
+            js = self.joint_stops[i]          # its own block, or the documented one (EXO-736)
+            if js is None:
+                self.notes.append('%s: its joint stop cannot be drawn (%s): not modelled'
+                                  % (lab, self.joint_stop_problems[i]))
+                continue
             self._add(Part('%s.joint_stop' % lab, body, [
                 Prim('prism', pc, F[0], F[1]) for pc in
-                sector_pieces(mid, half, js['r_in'], js['r_out'], js['z'][0], js['z'][1])],
+                sector_pieces(js['centre_deg'], js['half_deg'], js['r_in'], js['r_out'],
+                              js['z'][0], js['z'][1])],
                 i, 'joint_stop'))
         for L in self.links:
             if not isinstance(L, dict) or L.get('status') != 'planned':

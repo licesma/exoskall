@@ -116,6 +116,9 @@ class PlanProblemFields(unittest.TestCase):
         del d['links'][3]['centre_line'][0]['n1']
         d['links'][4]['pad']['r'] = 'abc'                      # the model cannot read it
         del d['end_link']['a']
+        d['modules'][4]['joint_stop'] = {'centre_deg': 168.0, 'arc_deg': 30.0,
+                                         'lo_deg': 158.0, 'hi_deg': 178.0, 'r_in': 21.05,
+                                         'r_out': 27.0, 'z': [-4.0, -0.4]}
         return arm_of(d, 'yam')
 
     def test_fields(self):
@@ -126,7 +129,8 @@ class PlanProblemFields(unittest.TestCase):
                     (MODULE, 'axis_sign', INVALID), (MODULE, 'R', INVALID),
                     (LINK, 'frame_a', MISSING), (LINK, 'section.width', MISSING),
                     (LINK, 'plate', INVALID), (LINK, 'centre_line.0.n1', MISSING),
-                    (LINK, None, UNREADABLE), (END_LINK, 'a', MISSING)):
+                    (LINK, None, UNREADABLE), (END_LINK, 'a', MISSING),
+                    (MODULE, 'joint_stop', INVALID)):
             self.assertIn(key, got)
         self.assertEqual(got[(MODULE, 'axis_sign', INVALID)].name, '3 (A3)')
         self.assertEqual(got[(LINK, None, UNREADABLE)].name, 'link_A56')

@@ -97,3 +97,4 @@ mutate.py, child*.md). One line per distinct fault; both reviewers' versions are
 ## Shared code asked for by this rule (EXO-761, EXO-762)
 
 - **R1-64** gen-v0 YAM judged with a run record whose planner process exited -9 (LoadedArm.returncode, read from `<arm>.run.json`): FAIL `R1 plan not returned` (a dead run was seen only through the interim test before). Exit 0 or no record: PASS.
+- **R1-65** gen-v2 YAM, module 3's own joint stop declared 30 deg and drawn 20 (EXO-736): FAIL `R1 plan record invalid`, selected on the problem's fields (checker.common.validate.Problem) where a regex read the sentence; the same record at 20 deg passes.

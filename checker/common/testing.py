@@ -27,12 +27,16 @@ STORED_DUMPS = {
     # YAM, SO-101, Panda planned by gen-v2 (50532db), the only stored plans with an end link:
     # gzipped copies of scores/gen-v2__criteria-v0__scorer-3/dumps (see MANIFEST.json there)
     'gen-v2': os.path.join(HERE, 'tests', 'fixtures', 'dumps_gen_v2'),
+    # a real round 4 plan (EXO-736): iiwa 14 by the planner at 1da0e77, each module with its own
+    # joint stop (see MANIFEST.json there)
+    'round-4': os.path.join(HERE, 'tests', 'fixtures', 'dumps_round4'),
 }
 _CACHE = {}
 
 
 def stored_dump_path(key, gen='gen-v0'):
-    """The stored plan dump of arm `key` planned by generator `gen` ('.gz' for gen-v2)."""
+    """The stored plan dump of arm `key` planned by generator `gen` ('.gz' for gen-v2 and
+    round-4)."""
     p = os.path.join(STORED_DUMPS[gen], key + '.plan.json')
     return p if os.path.isfile(p) else p + '.gz'
 

@@ -91,6 +91,10 @@ mutation run `fable_exo643/work/` (50 of 72 caught at 7051a5b), the issue texts 
 - **R3-44** (EXO-692 6) a continuous joint carrying a stop. Must: PASS, overtravel 0, range lost 30.
 - **R3-45** (EXO-688) a refused end link was named "nothing on its rotor". Must: the refused end link is the carrier (gen-v3 Panda); gen-v3 YAM passes 6 of 6 with every window matching.
 - **R3-46** (owner, 2026-12-01) each joint's turn and margin to its limits reported.
+- **R3-47** (EXO-736, owner 2026-12-01: the 330 deg cap removed) gen-v2 Panda A1 (332 deg) with its own equal blocks of 13.997 deg: held exactly at its limits, PASS (read as the documented 15 deg block the same link block stops it 0.5 deg early); its joint stop declared 30 deg and drawn 20: FAIL `R3a stop is not a solid`.
+- **R3-48** (EXO-736) gen-v2 YAM, joint1's limits edited to +-175 with two 5 deg blocks and A5 (180 deg) with two 90 deg blocks: PASS, travel -175 to 175 and -90 to 90; a 4 deg stator block beside the 5 deg link block: FAIL `R3a overtravel past a URDF limit`.
+- **R3-49** (EXO-736) blocks of 200 and 170 deg: FAIL `R3a stops fill the circle`, named with the module's own arc.
+- **R3-50** (EXO-736) a real round 4 plan (iiwa 14 by the planner at 1da0e77, blocks of 15 and 60 deg, `checker/common/tests/fixtures/dumps_round4`): PASS; read as the fixed 15 deg block (its records removed), A2, A4 and A6 travel 285 deg against 240: FAIL `R3a overtravel past a URDF limit`.
 
 Fable's other proposed tests (EXO-692) are folded into lines above: every failing joint in
 `reasons` and both limits on a no stop reason (R3-08), the numbers (R3-09), NOT_COVERED on a

@@ -814,7 +814,7 @@ def turned_end_link(d, deg):
 
 
 class SharedCode(unittest.TestCase):
-    """What rule 5 reads from checker.common since EXO-762."""
+    """What rule 5 reads from checker.common since EXO-762 and EXO-736."""
 
     def test_R5_47_an_end_link_in_another_rotor_position(self):
         # the gen-v3 Panda end link drawn 90 deg round the rotor (frame_a turned, its own
@@ -824,6 +824,22 @@ class SharedCode(unittest.TestCase):
         self.assertEqual((r.verdict, r.codes), (base.verdict, base.codes))
         for k in ('ring_min_mm', 'counterbore_wall_min_mm', 'screws_covered'):
             self.assertAlmostEqual(r.numbers[k]['end_A7'], base.numbers[k]['end_A7'], places=9)
+
+    def test_R5_48_the_modules_own_stop_blocks_as_drawn(self):
+        # EXO-736: a module's own strong stop (r 33) is a solid of the model and its stator
+        # volume is in the mass; the verdict is the same
+        d = stored_dump('franka_panda', 'gen-v2')
+        d['modules'][1]['joint_stop'] = {'centre_deg': 168.00225, 'arc_deg': 15.0,
+                                         'lo_deg': 160.50225, 'hi_deg': 175.50225,
+                                         'r_in': 21.05, 'r_out': 33.0, 'z': [-4.0, -0.4],
+                                         'shape': 'strong'}
+        base = stored_result('franka_panda', 'gen-v2')
+        r = dump_result(d, 'franka_panda')
+        self.assertEqual((r.verdict, r.codes), (base.verdict, base.codes))
+        grams = r.information['printed_mass']['modules_g'] - base.information[
+            'printed_mass']['modules_g']
+        # the lug: 15 deg of r 27 to 33 over 3.6 mm, 169.6 mm3 x 1.24 g/cm3 = 0.21 g (rounded)
+        self.assertAlmostEqual(grams, 0.2, places=6)
 
 
 class OneSolid(unittest.TestCase):

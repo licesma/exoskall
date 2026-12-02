@@ -73,6 +73,148 @@ MODULE_MATCH_TOL = 1e-3
 # thickness is also written as `pad_t` (exo-joint.md: "face z = armgen.PAD_T = 8").
 DOC_ALIASES = {'pad_t': 'rotor_pad_t'}
 
+# ---- each module's own joint stop (EXO-736) ----
+# The owner removed the 330 deg cap (2026-12-01, EXO-530) and the joint module is now an
+# OUTPUT of the generator, which may differ per joint (only the actuator is fixed): the
+# stator's stop block is sized per joint (EXO-672). A module record may carry it as
+# `joint_stop` {centre_deg, arc_deg, lo_deg, hi_deg, r_in, r_out, z [z0, z1], shape, frame}
+# (module frame, stator side, at q = 0; tools/plan_dump.py copies the planner's own record).
+# A module without it has the documented block above (old dumps, gen-v0 to gen-v3). Nothing
+# here knows how the planner sizes a block: the record is read, checked and drawn as given.
+JOINT_STOP_AGREE_DEG = 1e-6   # a record's two angular descriptions (centre_deg and arc_deg,
+                              # lo_deg and hi_deg) are one block when they agree this closely
+                              # (the planner writes all four from one number)
+JOINT_STOP_FIELDS = ('centre_deg', 'arc_deg', 'lo_deg', 'hi_deg', 'r_in', 'r_out', 'z')
+DOCUMENTED = 'documented'     # `source` of a module without its own record
+MODULE_RECORD = 'module record'   # `source` of a module's own record
+
+
+def _block(lo, hi, r_in, r_out, z0, z1, shape, source):
+    """A joint stop as every consumer reads it: lo_deg, hi_deg (its angular ends), centre_deg
+    and half_deg computed from them as the model and the stops always did, arc_deg, r_in,
+    r_out, z, shape, source."""
+    return {'lo_deg': lo, 'hi_deg': hi, 'centre_deg': (lo + hi) / 2.0, 'half_deg': (hi - lo) / 2.0,
+            'arc_deg': hi - lo, 'r_in': r_in, 'r_out': r_out, 'z': [z0, z1], 'shape': shape,
+            'source': source}
+
+
+DOC_JOINT_STOP_BLOCK = _block(DOC_MODULE['joint_stop']['lo_deg'],
+                              DOC_MODULE['joint_stop']['hi_deg'],
+                              DOC_MODULE['joint_stop']['r_in'], DOC_MODULE['joint_stop']['r_out'],
+                              DOC_MODULE['joint_stop']['z'][0], DOC_MODULE['joint_stop']['z'][1],
+                              'documented', DOCUMENTED)
+
+
+def module_joint_stop(m):
+    """(block, source, problem) of one module record's joint stop (the stator's block).
+    `block` is the dict `_block` makes (what the proxy model draws and the stops measure
+    against), or None when nothing can be drawn; `source` DOCUMENTED or MODULE_RECORD;
+    `problem` None, or what is wrong, by name. Never raises.
+
+    A record must be one block standing on the stator, checked against sane bounds and
+    against itself, so a plan cannot declare one block and draw another:
+      * its angular extent given as lo_deg and hi_deg, or centre_deg and arc_deg, or both
+        agreeing within JOINT_STOP_AGREE_DEG (two that disagree are drawn as the widest reading,
+        so a collision is never missed, and named);
+      * 0 < arc < 360 deg: a block, not nothing and not a ring (which would leave no travel);
+      * finite radii with r_out > r_in >= the fused rotor top's disk (DOC_MODULE fused_top
+        disk_r, 18 mm): the rotor's top turns inside the stator's block, and the model exempts
+        that pair as the bearing seat, so a block reaching inside it would cut the rotor
+        unseen;
+      * a z range of two finite numbers, z0 < z1;
+      * on the stator: its foot within checker.common.material.FLUSH_TOL_MM of the stator's
+        top face (DOC_MODULE stator_z) or below it while the block rises above it, over a
+        footprint inside the stator's radius of at least material.CONTACT_MIN_MM2: a block that
+        floats, or stands outside the stator, holds nothing.
+    `shape` ('plain', 'strong', ...) is the planner's word: kept, never judged."""
+    rec = m.get('joint_stop') if isinstance(m, dict) else None
+    if rec is None:
+        return DOC_JOINT_STOP_BLOCK, DOCUMENTED, None
+    if not isinstance(rec, dict):
+        return None, MODULE_RECORD, 'the joint stop is not a record (%r)' % (rec,)
+    v = dict((k, _number(rec.get(k))) for k in JOINT_STOP_FIELDS if k != 'z')
+    z = rec.get('z')
+    z0, z1 = (_number(z[0]), _number(z[1])) if isinstance(z, (list, tuple)) and len(z) == 2 \
+        else (None, None)
+    shape = rec.get('shape') if isinstance(rec.get('shape'), str) else None
+    by_ends = v['lo_deg'] is not None and v['hi_deg'] is not None
+    by_arc = v['centre_deg'] is not None and v['arc_deg'] is not None
+    if not by_ends and not by_arc:
+        return None, MODULE_RECORD, ('the joint stop gives no angular extent of finite numbers '
+                                     '(lo_deg and hi_deg, or centre_deg and arc_deg)')
+    if by_ends:
+        lo, hi = v['lo_deg'], v['hi_deg']
+    else:
+        lo, hi = v['centre_deg'] - v['arc_deg'] / 2.0, v['centre_deg'] + v['arc_deg'] / 2.0
+    problems = []
+    if by_ends and by_arc:
+        off_c = abs((lo + hi) / 2.0 - v['centre_deg'])
+        off_a = abs((hi - lo) - v['arc_deg'])
+        if max(off_c, off_a) > JOINT_STOP_AGREE_DEG:
+            problems.append('centre_deg %.6g and arc_deg %.6g declare %.6g to %.6g deg, lo_deg '
+                            'and hi_deg %.6g to %.6g: two blocks' % (
+                                v['centre_deg'], v['arc_deg'],
+                                v['centre_deg'] - v['arc_deg'] / 2.0,
+                                v['centre_deg'] + v['arc_deg'] / 2.0, lo, hi))
+            lo = min(lo, v['centre_deg'] - v['arc_deg'] / 2.0)     # the widest reading
+            hi = max(hi, v['centre_deg'] + v['arc_deg'] / 2.0)
+    drawable = 0.0 < hi - lo < 360.0
+    if not drawable:
+        problems.append('an arc of %.6g deg (need over 0 and under 360)' % (hi - lo))
+    r_in, r_out = v['r_in'], v['r_out']
+    seat = DOC_MODULE['fused_top']['disk_r']
+    if r_in is None or r_out is None:
+        problems.append('radii r_in %r, r_out %r are not finite numbers'
+                        % (rec.get('r_in'), rec.get('r_out')))
+        drawable = False
+    elif not seat <= r_in < r_out:
+        problems.append('radial extent r %.6g to %.6g mm (need r_out > r_in >= %.6g, the rotor '
+                        'top it turns round)' % (r_in, r_out, seat))
+        drawable = drawable and 0.0 <= r_in < r_out
+    if z0 is None or z1 is None:
+        problems.append('its z range %r is not two finite numbers' % (z,))
+        drawable = False
+    elif not z0 < z1:
+        problems.append('axial extent z %.6g to %.6g mm' % (z0, z1))
+        drawable = False
+    if drawable and not problems:
+        bad = _off_the_stator(lo, hi, r_in, r_out, z0, z1)
+        if bad:
+            problems.append(bad)
+    block = _block(lo, hi, r_in, r_out, z0, z1, shape, MODULE_RECORD) if drawable else None
+    return block, MODULE_RECORD, '; '.join(problems) if problems else None
+
+
+def _off_the_stator(lo, hi, r_in, r_out, z0, z1):
+    """None when the block stands on the stator (module_joint_stop), else why not."""
+    from .material import CONTACT_MIN_MM2, FLUSH_TOL_MM    # material imports this module
+    top, r_st = DOC_MODULE['stator_z'][1], DOC_MODULE['stator_r']
+    if not (z0 <= top + FLUSH_TOL_MM and z1 > top):
+        return ('its foot at z %.6g mm is off the stator\'s top face z %.6g (the block floats '
+                'or sinks into the stator)' % (z0, top))
+    foot = math.pi * (min(r_out, r_st) ** 2 - min(r_in, r_st) ** 2) * (hi - lo) / 360.0
+    if foot < CONTACT_MIN_MM2:
+        return ('its foot on the stator (inside r %.6g) is %.3g mm2, under %.3g: the block '
+                'stands off the stator' % (r_st, foot, CONTACT_MIN_MM2))
+    return None
+
+
+def joint_stop_volume_mm3(block):
+    """Volume of a joint stop block (an annular sector), mm3."""
+    return (math.pi * (block['r_out'] ** 2 - block['r_in'] ** 2) * block['arc_deg'] / 360.0
+            * (block['z'][1] - block['z'][0]))
+
+
+def stator_cm3(block):
+    """The printed stator's volume, cm3, with this joint stop block instead of the documented
+    one (STATOR_CM3 is the stator after the documented 15 deg cut); STATOR_CM3 for the
+    documented block, and for a module whose block cannot be drawn (None). Information only
+    (a mass estimate)."""
+    if block is None or block is DOC_JOINT_STOP_BLOCK:
+        return STATOR_CM3
+    return STATOR_CM3 + (joint_stop_volume_mm3(block)
+                         - joint_stop_volume_mm3(DOC_JOINT_STOP_BLOCK)) / 1000.0
+
 
 def _number(v):
     """v as a finite float, or None: a string ("NaN" included), a bool, None, NaN or an

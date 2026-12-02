@@ -17,6 +17,10 @@ when moving from the exoskeleton to the robot." It comes before coverage.
   A joint with finite limits is limited whatever its range (a +-360 deg UR joint, Sawyer's
   540 deg wrist); only a joint whose URDF TYPE is continuous has no limit to pass.
 - A capped joint (range over the module's 330 deg cap) whose stops lie inside its limits passes.
+- Since the owner removed the 330 deg cap (EXO-530), each module may carry its own joint stop
+  (`joint_stop`, any arc and radii, EXO-736): the travel is computed in closed form from that
+  block and the link's, so a 332, 350 or 180 deg joint is judged exactly; a module without the
+  record has the documented 15 deg block.
 - 2026-12-01, after the checks of 7051a5b (Codex EXO-642, Fable EXO-643):
   - any turn: a stop whose free arc fits inside the limits on some turn PASSES; the turn is
     reported; a planner window never changes the verdict;
@@ -155,7 +159,7 @@ model.
 | 9 | common.stops.stop_carrier | the carrier by module index: the planned link whose pad the model placed on that rotor by its measured frame_a, else the placed end link, else a refused record labelled for the module (only when the label is unique) | a relabelled module borrows nothing (Gen3 passed 7 of 7) |
 | 10 | common.stops.stop_carrier | only the first planned part on a rotor is measured | a second block on one rotor can only narrow the travel, so this can only fail a joint that holds |
 | 11 | common.stops | a stop is a solid (finite numbers, 0 < half width <= 180, r_out > r_in >= 0, z1 > z0) attached to its carrier's pad (FLUSH_TOL_MM over CONTACT_MIN_MM2) | a zero-width or floating block fails (they passed) |
-| 12 | common.stops.engages | both overlaps at least 1.0 mm less 1e-9 against the checker's own joint stop (15 deg at 168.00225, r 21.05 to 27, z -4 to -0.4); the dump's module record is never read | 0.99 mm fails, 1.0 holds, radially and axially (R3-21); the number is the audits', the owner said "physically engage" |
+| 12 | common.stops.engages | both overlaps at least 1.0 mm less 1e-9 against the module's own joint stop (its `joint_stop` record checked by common.module.module_joint_stop; without one the checker's documented block: 15 deg at 168.00225, r 21.05 to 27, z -4 to -0.4); the dump's module record is never read; a joint stop record that is no block makes the joint `R3a stop is not a solid` | 0.99 mm fails, 1.0 holds, radially and axially (R3-21); the number is the audits', the owner said "physically engage" |
 | 13 | common.stops, model | the axis sign measured (module z against the URDF axis); the dumped `axis_sign` is reported | a flipped declared sign changes nothing; rule 2 judges it |
 | 14 | common.stops.free_arc | the travel in closed form from the two blocks | no walk, no reference angle: equals scorer-3's walk within 1.2e-13 deg on every stored stop |
 | 15 | common.stops.place_turn | the turn holding the URDF mid-range when free, else the one overlapping the range most (ties: centre nearest the mid-range, then the lower turn) | UR5e's wedge on its mid-range holds (it failed "travel undefined"); a failing arc is reported on one of the turns that overlap most |

@@ -144,6 +144,7 @@ NOT_COVERED (check.py) is "What a PASS does not cover", below.
 | Sharp corner not a bend | rule 1's (R5-13) | builder |
 | Webs sampled every 0.1 mm, faces at the plate's z extremes | scorer-3's, validated on YAM's solids | scorer-3 |
 | Deviation measured by common.boundary's `Nearest` (exact, EXO-762) | about 0.2 s per outline where every edge cost 2 to 6 s (128 stored outlines: the same numbers, 736 s to 28 s); the per-record memo removed | cost |
+| Stop blocks as drawn | the link's block and the module's own joint stop (any arc, radii, height: `common.module.module_joint_stop`) are measured and collided as their records draw them; stator volume per module in the mass | EXO-736 |
 | Pad frame is the record's (`common.model.Model.record_frame`) | a link or end link drawn in another of the rotor's four positions is measured in its own frame | EXO-733 |
 
 ## Reasons
@@ -177,7 +178,10 @@ NOT_COVERED: plan level (convex proxies, not solids; no slicing, no print; fille
 the counterbores themselves are not modelled); no support, overhang or orientation rule; plate
 and pad thickness (rule 1's); no assembly order (a cover by another body is sampled one joint
 at a time); no stiffness or strength; screwdriver access, bed fit and the bend cap
-(information); the module's own printed parts (the documented module).
+(information); the module's own printed parts: the stator's joint stop block is sized per joint
+since the 330 deg cap went (EXO-736) and is a solid of the model (it can cover a head, its
+volume is in the mass), but no print rule judges it (a minimum printed chord, the planner's
+1.8 mm, awaits the owner).
 
 ## Inputs
 

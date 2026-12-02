@@ -657,6 +657,16 @@ class GenV2Adapter(GenV1Adapter):
             base_dump['time_s'] = time.time() - t0
             write_atomic(out_path, base_dump)
             return base_dump
+        try:
+            self.carry_stops(out, plan)
+        except Exception as e:
+            base_dump['status'] = 'crash'
+            base_dump['failures'] = failures + [{'kind': 'crash', 'where': 'adapter stops',
+                                                 'message': '%s: %s' % (type(e).__name__, e),
+                                                 'trace': traceback.format_exc()[-2000:]}]
+            base_dump['time_s'] = time.time() - t0
+            write_atomic(out_path, base_dump)
+            return base_dump
         base_dump.update(out)
         for L in out['links']:
             if L['status'] == 'refused':
@@ -687,6 +697,35 @@ class GenV2Adapter(GenV1Adapter):
         if joints is None:
             joints, _bc = self.g.parse_urdf(spec['urdf'])
         return GenV1Adapter.export(self, spec, joints, shift, plan, slides)
+
+    def carry_stops(self, out, plan):
+        """EXO-736: each joint's own stop blocks, from the planner's `sweepgen.plan_data`, so
+        the dump draws what the plan draws once the module is a per-joint output (EXO-672):
+          * modules[i].joint_stop: the stator's block of that module, copied as the planner
+            states it ({centre_deg, arc_deg, lo_deg, hi_deg, r_in, r_out, z, shape, frame});
+            a planner whose plan_data has no per-module record (gen-v2, gen-v3 at their tags)
+            writes none, and a dump without it means the documented 15 deg block
+            (.knuth/docs/exo-joint.md, checker.common.module.DOC_MODULE);
+          * links[i].stop_block: r_in, r_out and shape as plan_data gives them (route_geometry
+            writes r 20 to the pad radius, which a chord root or a strong r 33 stop changes);
+            the end link's stop_block is copied whole in export_v2 already.
+        Nothing here sizes a stop: the planner's numbers are copied, no rule is applied."""
+        pdat = self.s.plan_data(plan)
+        by_label = dict((m.get('label'), m) for m in pdat.get('modules') or [])
+        for m in out.get('modules') or []:
+            js = (by_label.get(m['label']) or {}).get('joint_stop')
+            if isinstance(js, dict):
+                m['joint_stop'] = dict((k, v if isinstance(v, str) else _f(v))
+                                       for k, v in js.items())
+        by_name = dict((L.get('name'), L) for L in pdat.get('links') or [])
+        for L in out.get('links') or []:
+            sb, src = L.get('stop_block'), (by_name.get(L['name']) or {}).get('stop_block')
+            if L.get('status') != 'planned' or not isinstance(sb, dict) or \
+                    not isinstance(src, dict):
+                continue
+            for k in ('r_in', 'r_out', 'shape'):
+                if k in src:
+                    sb[k] = src[k] if isinstance(src[k], str) else _f(src[k])
 
     def export_v2(self, plan):
         """The end link and the planner's own records, from `sweepgen.plan_data`."""

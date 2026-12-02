@@ -1,14 +1,17 @@
 """The mechanical stops, measured: where each joint's link stop meets its joint stop.
 
-Each module carries the joint stop (a 15 deg sector on the stator rim, checker constants). The
-link (or end link) on the module's rotor carries the link stop
+Each module carries the joint stop on its stator rim: its OWN block when its record has one
+(`joint_stop`, EXO-736: the module is a per-joint output of the generator since the 330 deg cap
+went; checker.common.module.module_joint_stop reads and checks it), else the documented 15 deg
+sector (checker constants). The link (or end link) on the module's rotor carries the link stop
 (`stop_block` in the dump: centre and half width in deg at q = 0, r_in, r_out, z range, in the
 frame its frame_a sits in: the module frame turned to one of the rotor's four positions,
 checker.common.model.pad_place, so its centre is read in the module frame turned back). As the
 joint turns by q, the link stop's centre moves to c + s q (s the axis sign). The two blocks
 touch where their angular gap closes; that contact pair is the joint's travel ("stop
 interval"), which rules 2 (the encoder zero is a stop contact), 3 (no joint passes a URDF
-limit) and 4 (the device's joint box) all need, so it is measured once, here.
+limit) and 4 (the device's joint box) all need, so it is measured once, here. Nothing here
+knows how a planner sizes its blocks: any arcs, radii and heights are measured as drawn.
 
 What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 and EXO-648):
   * the joint: module i is corpus arm joint i (the corpus order); the dump's `joint` name is
@@ -38,7 +41,9 @@ What is measured and what is trusted (EXO-653, after the Codex checks EXO-642 an
 Each row's `travel_state` names what the stop does to a joint judged against its limits
 (TRAVEL_STATES: a revolute joint without <limit> is LIMITS_UNKNOWN before anything else), and
 `stop_state` what the stop alone does, measured on every turning joint whatever its limits
-(STOP_STATES; EXO-733: rule 2b's zero reference needs no limit). `engaged` (kept for the rules written against scorer-3) is true only for a solid, attached
+(STOP_STATES; EXO-733: rule 2b's zero reference needs no limit). A joint stop record that is no
+block (module.module_joint_stop) makes the row NOT_SOLID, its problem named in `stop_problem`.
+`engaged` (kept for the rules written against scorer-3) is true only for a solid, attached
 block overlapping the joint stop by at least STOP_ENGAGE_MIN_MM radially and axially.
 
 Ported from scorer-3 (tools/score_arm.py at df7949b): stop_of, stop_engagement, stop_contacts,
@@ -84,7 +89,8 @@ STOP_STATES = (NOT_A_CORPUS_JOINT, UNSUPPORTED_MOTION, FREE, NOT_SOLID, DETACHED
                BLOCKED, HELD)
 
 STOP_FIELDS = ('centre_deg', 'half_deg', 'r_in', 'r_out')
-DOC_JOINT_STOP = DOC_MODULE['joint_stop']   # the joint stop every row is measured against
+DOC_JOINT_STOP = DOC_MODULE['joint_stop']   # the documented joint stop: a module without its own
+                                            # record (EXO-736) is measured against this one
 
 
 # ------------------------------------------------------------------------------ the carrier
@@ -349,6 +355,10 @@ def joint_stops(model, urdf):
       .joint_motion: only 'revolute' and 'continuous' are judged),
       urdf_lower_deg / urdf_upper_deg (a revolute joint's limits; None for any other joint:
       continuous, prismatic (metres are never reported as degrees), without <limit>),
+      joint_stop (the module's own joint stop as measured against, checker.common.module
+      ._block: lo_deg, hi_deg, centre_deg, half_deg, arc_deg, r_in, r_out, z, shape, source;
+      None when its record cannot be drawn), joint_stop_source ('documented' or 'module
+      record'), joint_stop_problem (why its record is no block, else None),
       carrier (the link whose stop block is on this rotor, else None), carrier_status,
       carrier_placement ('frame_a', 'label' or None), rotor_turn_deg (which of the rotor's
       four positions the carrier sits in, 0 to 270; None without a block),
@@ -387,6 +397,8 @@ def stop_row(model, urdf, i):
            'declared_joint': m.get('joint'), 'joint_matches_declared': m.get('joint') == jn,
            'motion': None if j is None else joint_motion(j),
            'urdf_lower_deg': lo, 'urdf_upper_deg': hi,
+           'joint_stop': model.joint_stops[i], 'joint_stop_source': model.joint_stop_sources[i],
+           'joint_stop_problem': model.joint_stop_problems[i],
            'carrier': L['name'] if sb else None,
            'carrier_status': None if L is None else L.get('status'),
            'carrier_placement': how if sb else None, 'rotor_turn_deg': turn,
@@ -418,9 +430,14 @@ def in_module_frame(sb, turn):
 
 
 def measure_block(row, model, L, sb, lo, hi):
-    """Fill a row's block measurements: solid, attachment, engagement, travel, window match."""
-    js = model.M['joint_stop']
+    """Fill a row's block measurements against module i's own joint stop (`row['joint_stop']`:
+    the documented block when its record has none): solid (the link block, and a joint stop
+    that is a block), attachment, engagement, travel, window match."""
+    js = row['joint_stop']
     row['stop_problem'] = stop_block_problem(sb)
+    if row['stop_problem'] is None and row['joint_stop_problem'] is not None:
+        row['stop_problem'] = 'the joint stop of module %s: %s' % (row['module'],
+                                                                  row['joint_stop_problem'])
     if not has_numbers(sb):
         return                                       # nothing to measure
     if stop_block_problem(sb) is None:
@@ -428,6 +445,8 @@ def measure_block(row, model, L, sb, lo, hi):
     gap, contact = stop_attachment(model, L)
     row['attachment_mm'] = {'gap': gap, 'contact_mm2': contact}
     row['attached'] = attached(gap, contact)
+    if js is None:
+        return                                       # no joint stop to measure against
     sb_m = in_module_frame(sb, row['rotor_turn_deg'])
     rad, axl = stop_engagement(sb_m, js)
     row['engagement_mm'] = {'radial': rad, 'axial': axl}

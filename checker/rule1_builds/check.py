@@ -64,8 +64,9 @@ REASONS = {
     'R1 crash': 'the generator raised: status crash or a crashed sign combination',
     'R1 plan not returned': 'the plan judged is not the one the generator returned: the run was '
         'killed, its process died, or the dump is a candidate written while the search ran',
-    'R1 plan record invalid': 'a frame is no rotation, an axis sign not +1 or -1, or a record '
-        'cannot be read (checker.common.arm.LoadedArm.plan_problems)',
+    'R1 plan record invalid': 'a frame is no rotation, an axis sign not +1 or -1, a module\'s '
+        'joint stop no block on its stator, or a record cannot be read '
+        '(checker.common.arm.LoadedArm.plan_problems)',
     'R1 module dimensions differ from the doc': 'the module record the plan was made for is not '
         'the documented module (checker.common.module.module_differences)',
     'R1 part dimensions differ from the doc': 'a pad is not z 0 to rotor_pad_t, or a plate not '
@@ -206,9 +207,9 @@ def generator_ran_as_shipped(arm):
 # ---- 5 to 8: the records, the dimensions, the counts ----
 
 def plan_records_valid(arm):
-    """5. Every frame of the plan is a rotation, every axis sign +1 or -1, every record readable
-    (checker.common.arm.LoadedArm.plan_problems), except what another step owns
-    (`owned_elsewhere`)."""
+    """5. Every frame of the plan is a rotation, every axis sign +1 or -1, every module's own
+    joint stop a block on its stator, every record readable (checker.common.arm.LoadedArm
+    .plan_problems), except what another step owns (`owned_elsewhere`)."""
     return [Reason('R1 plan record invalid', '%s: %s' % (p.where, p.what), {'where': p.where})
             for p in arm.plan_problems() if not owned_elsewhere(p)]
 

@@ -105,8 +105,9 @@ NOT_COVERED = (
     'body only at sampled single joint angles',
     'no stiffness or strength',
     'screwdriver access, bed fit and the planner\'s 135 deg bend cap: information only',
-    'the module\'s own printed parts (stator, rotor bottom) are the documented module, not '
-    'judged here',
+    'the module\'s own printed parts (stator, rotor bottom) are not judged here: the stator\'s '
+    'joint stop block, now sized per joint (EXO-736), is a solid of the model (it can cover a '
+    'head) but its print (a minimum chord) is no rule until the owner sets one',
 )
 
 

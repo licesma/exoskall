@@ -8,7 +8,8 @@ the frames are frames. This module says, for each value a measurement trusts, wh
   * a rigid frame (`frame_problem`: a proper rotation and a finite 3-vector origin);
   * an exact axis sign (`axis_sign_problem`: +1 or -1, nothing between).
 `plan_problems(dump)` lists every such problem of the plan's geometry (module frames and signs,
-planned links' frame_a and plate frames, the planned end link's frame_a), one `Problem` each, so a rule can fail or report them by name. Nothing here raises
+each module's own joint stop, planned links' frame_a and plate frames, the planned end link's
+frame_a), one `Problem` each, so a rule can fail or report them by name. Nothing here raises
 on a malformed dump.
 
 A `Problem` is the pair (where, what) it always was (a sentence for a reader; it still unpacks
@@ -16,13 +17,15 @@ as two values), with its parts as fields a rule can select on without reading th
 (EXO-761: rule 1 matched the sentences with a regex): `record` (DUMP, MODULE, LINK, END_LINK),
 `name` (the module's 1-based number and label, a link's name; None for the dump), `field`
 (the field of that record, dotted for a nested one: 'frame_a', 'plate', 'section.width',
-'centre_line.3.n1'; None when the whole record is unreadable) and `kind`
+'centre_line.3.n1', 'joint_stop'; None when the whole record is unreadable) and `kind`
 (MISSING, INVALID, UNREADABLE).
 
 New in the checker (EXO-653; Codex EXO-645 and EXO-648 passed a determinant-eight frame, a
 sheared rotation, axis_sign 1.5 and "NaN" dimensions).
 """
 import math
+
+from .module import module_joint_stop
 
 ROTATION_TOL = 1e-6          # largest entry of R R^T - I, and |det R - 1|, for a rotation (rule 1
                               # used the same 1e-6 for the plate frame, EXO-636)
@@ -120,9 +123,10 @@ def axis_sign_problem(v):
 
 
 def plan_problems(dump):
-    """Every problem of the plan's frames and signs, [Problem]: each module's frame and
-    axis_sign, each planned link's frame_a and plate frame, the planned end link's
-    frame_a."""
+    """Every problem of the plan's frames, signs and module joint stops, [Problem]: each
+    module's frame, axis_sign and own joint stop (checker.common.module.module_joint_stop: a
+    module without one has the documented block), each planned link's frame_a and plate frame,
+    the planned end link's frame_a."""
     out = []
     for i, m in enumerate(dump.get('modules') or []):
         name = '%d (%s)' % (i + 1, m.get('label') if isinstance(m, dict) else None)
@@ -134,6 +138,10 @@ def plan_problems(dump):
         p = axis_sign_problem(m.get('axis_sign') if isinstance(m, dict) else None)
         if p:
             out.append(Problem(where, p, MODULE, name, 'axis_sign'))
+        if isinstance(m, dict):
+            _js, _source, p = module_joint_stop(m)
+            if p:
+                out.append(Problem(where + ' joint_stop', p, MODULE, name, 'joint_stop'))
     for L in dump.get('links') or []:
         if not isinstance(L, dict) or L.get('status') != 'planned':
             continue

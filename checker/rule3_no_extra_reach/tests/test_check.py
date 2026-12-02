@@ -809,5 +809,76 @@ class FableEXO643(unittest.TestCase):
             self.assertTrue(all(abs(m) < 1e-9 for m in j['margin_to_limits_deg']), j['module'])
 
 
+
+def own_joint_stop(d, i, a, b, sign, lower, carrier):
+    """Module i's own joint stop of arc a deg (EXO-736) and its carrier's link block of arc b
+    deg, placed so the lower contact is `lower` (closed form: c = m - s (lower - (a + b) / 2))."""
+    m = JOINT_STOP_CENTRE_DEG
+    d['modules'][i]['joint_stop'] = {'centre_deg': m, 'arc_deg': a, 'lo_deg': m - a / 2.0,
+                                     'hi_deg': m + a / 2.0, 'r_in': 21.05, 'r_out': 27.0,
+                                     'z': [-4.0, -0.4], 'shape': 'plain'}
+    sb = carrier['stop_block']
+    sb['half_deg'] = b / 2.0
+    sb['centre_deg'] = (m - sign * (lower - (a + b) / 2.0)) % 360.0
+    return d
+
+
+class PerJointStops(unittest.TestCase):
+    """3a on each module's own joint stop (EXO-736: the 330 deg cap removed, the module an
+    output of the generator)."""
+
+    def test_R3_47_a_332_deg_joint_held_at_its_limits_by_equal_blocks(self):
+        base = stored_arm('franka_panda', 'gen-v2')
+        r0 = base.stops()[0]
+        lo, hi = r0['urdf_lower_deg'], r0['urdf_upper_deg']
+        a = (360.0 - (hi - lo)) / 2.0
+        d = stored_dump('franka_panda', 'gen-v2')
+        own_joint_stop(d, 0, a, a, r0['sign'], lo, d['links'][0])
+        r = judge(arm_of(d, 'franka_panda'))
+        self.assertEqual(r.verdict, PASS, r.codes)
+        self.assertTrue(all(abs(m) < 1e-9 for m in joint(r, 'A1')['margin_to_limits_deg']))
+        # declared 30 deg, drawn 20: the joint stop is no block, nothing holds the joint
+        d['modules'][0]['joint_stop']['arc_deg'] = 30.0
+        r = judge(arm_of(d, 'franka_panda'))
+        self.assertEqual(joint(r, 'A1')['code'], NOT_SOLID)
+        self.assertIn('joint stop of module A1', reason(r, 'A1').text)
+
+    def test_R3_48_a_350_deg_joint_and_two_90_deg_blocks(self):
+        base = stored_arm('yam', 'gen-v2')
+        u = urdf_with_limits({'joint1': (-math.radians(175.0), math.radians(175.0))},
+                             base.urdf_path, 'yam_350.urdf')
+        d = stored_dump('yam', 'gen-v2')
+        own_joint_stop(d, 0, 5.0, 5.0, base.stops()[0]['sign'], -175.0, d['links'][0])
+        own_joint_stop(d, 4, 90.0, 90.0, base.stops()[4]['sign'], -90.0, d['links'][4])
+        r = judge(arm_of(judged_against(d, u), 'yam', urdf_path=u))
+        self.assertEqual(r.verdict, PASS, r.codes)
+        self.assertEqual(joint(r, 'A1')['travel_deg'], [-175.0, 175.0])
+        a5 = joint(r, 'A5')['travel_deg']
+        self.assertAlmostEqual(a5[0], -90.0, places=9)
+        self.assertAlmostEqual(a5[1], 90.0, places=9)
+        # the same blocks one degree wider apart: 3a sees the overtravel
+        own_joint_stop(d, 0, 4.0, 5.0, base.stops()[0]['sign'], -175.0, d['links'][0])
+        r = judge(arm_of(judged_against(d, u), 'yam', urdf_path=u))
+        self.assertEqual(joint(r, 'A1')['code'], OVERTRAVEL)
+
+    def test_R3_49_blocks_filling_the_circle_named_with_their_own_arcs(self):
+        d = stored_dump('franka_panda', 'gen-v2')
+        own_joint_stop(d, 0, 200.0, 170.0, 1, 0.0, d['links'][0])
+        r = judge(arm_of(d, 'franka_panda'))
+        self.assertEqual(joint(r, 'A1')['code'], FILLS_CIRCLE)
+        self.assertIn('the joint stop (200.000 deg)', reason(r, 'A1').text)
+
+    def test_R3_50_a_real_round_4_plan(self):
+        # iiwa 14 planned by the planner after the cap (fixtures/dumps_round4 in common): equal
+        # blocks of 15 and 60 deg; read as the fixed 15 deg block it would pass its limits
+        d = stored_dump('kuka_iiwa14', 'round-4')
+        self.assertEqual(judge(arm_of(d, 'kuka_iiwa14')).verdict, PASS)
+        for m in d['modules']:
+            del m['joint_stop']
+        r = judge(arm_of(d, 'kuka_iiwa14'))
+        self.assertEqual(sorted(m for m, c in failing(r)), ['A2', 'A4', 'A6'])
+        self.assertEqual(set(c for _m, c in failing(r)), set([OVERTRAVEL]))
+
+
 if __name__ == '__main__':
     unittest.main()

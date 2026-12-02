@@ -101,8 +101,8 @@ class LoadedArm(object):
         this plan, [checker.common.validate.Problem] (each still the pair (where, what), with
         `record`, `name`, `field` and `kind` to select on): fields the dump lacks
         (checker.common.dump.schema_records, kind MISSING), frames that are no proper
-        rotation and signs that are not +1 or -1 (checker.common.validate.plan_problems,
-        INVALID), records the model could not read
+        rotation, signs that are not +1 or -1 and module joint stops that are no block
+        (checker.common.validate.plan_problems, INVALID), records the model could not read
         (model.problems, UNREADABLE), and modules that could not be read at all
         (model_problem, UNREADABLE). Never raises."""
         out = list(schema_records(self.dump))

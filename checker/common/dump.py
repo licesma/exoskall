@@ -45,6 +45,14 @@ gen-v3 adds (EXO-608, tag 9d0b5b1): the end link's mount gains holes [{x, y, r}]
   adapter's meaning (complete = the search finished); the planner's own plan status is
   `planner_plan_status`.
 
+Round 4 (EXO-672, the planner after the 330 deg cap, EXO-736; tools/plan_dump.py carry_stops):
+  modules[i] gains joint_stop {centre_deg, arc_deg, lo_deg, hi_deg, r_in, r_out, z, shape,
+  frame}: that module's own stator stop block, sized per joint (any arc; a strong stop grows it
+  to r 33); links[i].stop_block and end_link.stop_block carry the planner's r_in (a chord root
+  past r 20), r_out (r 33 when strong) and shape. A module without joint_stop has the
+  documented 15 deg block (every older dump); checker.common.module.module_joint_stop reads
+  and checks the record, so the stops and the model draw the same block.
+
 PLAN versus CLAIM. The checker measures the plan's GEOMETRY (module frames, centre lines,
 sections, pads, plates, stop blocks, the end link's pad and mount pieces) with its own
 constants and its own code. Everything the planner SAYS about its plan is a claim, recorded and
@@ -145,7 +153,8 @@ def schema_records(dump):
     `schema_problems`, `record` and `name` the record that lacks it (DUMP for a top-level
     field), `field` the field within that record (dotted when nested: 'section.width',
     'centre_line.0.n1'), `kind` MISSING (INVALID for a roll that is not [r0, r1]). Structure
-    only: no value is judged here."""
+    only: no value is judged here. A module's `joint_stop` and a stop block's `shape` are
+    optional (EXO-736: a module without its own joint stop has the documented one)."""
     out = []
     _need(dump, ('format', 'planner', 'arm', 'urdf', 'urdf_sha256', 'arm_joints', 'status',
                  'failures', 'module'), 'dump', out)

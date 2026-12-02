@@ -5,9 +5,10 @@
     kinematics       forward kinematics of the robot and of the device
     geometry2d       plate and pad outlines: polygons, distances, clipping, convex pieces
     collision        convex primitives and the GJK overlap test
-    module           the module's dimensions (the checker's own constants) and the dump check
-    validate         numbers, rotations, frames and signs the dump must hold before measuring;
-                     Problem, a named problem with its fields
+    module           the module's dimensions (the checker's own constants), the dump check,
+                     each module's own joint stop (module_joint_stop)
+    validate         numbers, rotations, frames, signs and joint stops the dump must hold
+                     before measuring; Problem, a named problem with its fields
     boundary         one boundary per outlined part (plate, pad chord, mount) for every rule
     ribbon           the link ribbon as the builder sweeps it
     proxies          convex pieces of stops, pads, plates; the Part
