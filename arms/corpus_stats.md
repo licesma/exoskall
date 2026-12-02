@@ -26,7 +26,7 @@ popularity_rank is a judgment (use in robot learning and manipulation research a
 | 16 | ur3e | Universal Robots UR3e | 6 | UR-style 6R, offset wrist | >330 x5, cont x1 |
 | 17 | xarm6 | UFACTORY xArm 6 | 6 | 6R elbow, offset wrist (xArm) | >330 x3 |
 | 18 | kuka_iiwa7 | KUKA LBR iiwa 7 R800 | 7 | 7R S-R-S | >330 x4 |
-| 19 | arx_l5 | ARX L5 | 6 | 6R desktop, 3 parallel pitch | PLACEHOLDER limits, >330 x6 |
+| 19 | arx_l5 | ARX L5 | 6 | 6R desktop, 3 parallel pitch | - |
 | 20 | unitree_z1 | Unitree Robotics Z1 | 6 | 6R desktop, 3 parallel pitch | - |
 
 Extended set: 21 galaxea_a1, 22 fanuc_lrmate200id, 23 lite6, 24 mycobot_280, 25 dobot_cr5, 26 open_manipulator_x, 27 abb_irb120, 28 doosan_m1013, 29 denso_hsr065 (out of scope: prismatic arm joint (joint_3): not a serial revolute arm).
@@ -59,7 +59,7 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 | 16 ur3e | 6 | UR-style 6R, offset wrist | 3 | 2 | 0 | 0 | 0 | 0 | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | 17 xarm6 | 6 | 6R elbow, offset wrist (xArm) | 4 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
 | 18 kuka_iiwa7 | 7 | 7R S-R-S | 6 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 | 0 | 6 | 6 | 0 | 0 |
-| 19 arx_l5 | 6 | 6R desktop, 3 parallel pitch | 3 | 2 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 |
+| 19 arx_l5 | 6 | 6R desktop, 3 parallel pitch | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 1 | 0 | 0 |
 | 20 unitree_z1 | 6 | 6R desktop, 3 parallel pitch | 3 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
 | 21 galaxea_a1 | 6 | 6R desktop, 3 parallel pitch | 4 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | 22 fanuc_lrmate200id | 6 | anthropomorphic 6R, spherical wrist | 4 | 1 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
@@ -70,7 +70,7 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 | 27 abb_irb120 | 6 | anthropomorphic 6R, spherical wrist | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | 28 doosan_m1013 | 6 | 6R cobot, offset wrist | 4 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 4 | 0 | 0 |
 | 29 denso_hsr065 (out of scope) | 4 | SCARA (RRPR) | 0 | 1 | 0 | 0 | 0 | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **total (29 arms)** | 176 | | **112** | **31** | **0** | **2** | **0** | **2** | **92** | **9** | **1** | **0** | **5** | **0** | **93** | **89** | **0** | **0** |
+| **total (29 arms)** | 176 | | **112** | **31** | **0** | **2** | **0** | **2** | **86** | **9** | **1** | **0** | **5** | **0** | **93** | **89** | **0** | **0** |
 
 ## Development set (not in the test totals)
 
@@ -121,6 +121,6 @@ tip_link stays at the last moving link; the flange is where a gripper bolts on. 
 | denso_hsr065 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | yam | (tip) | 0.0 0.0 0.0 | 0.0 | yes | - | - |
 
-Placeholder joint limits (limits_placeholder true): koch_v11, arx_l5. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; all other arms: URDF only.
+Placeholder joint limits (limits_placeholder true): koch_v11. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; all other arms: URDF only.
 
 Per arm tables: `python3 tools/corpus_stats.py`.

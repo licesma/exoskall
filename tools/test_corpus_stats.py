@@ -161,7 +161,7 @@ class TestCorpus(unittest.TestCase):
     def test_placeholder_and_pin_rules(self):
         arms = {e['key']: e for e in cs.load_index()['arms']}
         self.assertEqual(sorted(k for k, e in arms.items() if e['limits_placeholder']),
-                         ['arx_l5', 'koch_v11'])
+                         ['koch_v11'])
         bad = dict(arms['koch_v11'], limits_placeholder=False,
                    limits_basis='URDF only: test')
         self.assertTrue(any('placeholder' in p for p in cs.check_entry(bad)))
