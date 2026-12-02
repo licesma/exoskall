@@ -73,6 +73,9 @@ MODULE_H_MM = 24.5 + 8.0                 # 32.5: stator underside -24.5 .. rotor
 MODULE_H_ACT_MM = 36.5 + 8.0             # 44.5: with the XL330 back at -36.5
 
 CLASSES = ('square', 'parallel', 'coaxial', 'int-obl', 'skew-obl', 'prismatic')
+# limits_basis prefix of limits taken from a third-party model's estimates (not placeholders, not
+# maker data): the Koch v1.1, EXO-849
+APPROXIMATE_BASIS = 'MuJoCo Menagerie, approximate'
 
 
 # ---------------------------------------------------------------- small linear algebra
@@ -439,9 +442,9 @@ def check_entry(entry):
         probs.append('limits_placeholder must be true or false')
     lb = entry.get('limits_basis') or ''
     if not lb.startswith(('placeholder', 'maker page checked', 'maker README checked',
-                          'URDF only')):
+                          'URDF only', APPROXIMATE_BASIS)):
         probs.append('limits_basis must start with placeholder / maker page checked / maker '
-                     'README checked / URDF only')
+                     'README checked / URDF only / %s' % APPROXIMATE_BASIS)
     elif ph is True and not lb.startswith('placeholder'):
         probs.append('limits_placeholder is true but limits_basis does not say placeholder')
     elif ph is False and lb.startswith('placeholder'):
@@ -685,9 +688,13 @@ def flange_lines(arms):
             ('null (not verified)' if e['flange_pattern'] else '-')))
     out.append('')
     ph = [e['key'] for e in arms if e.get('limits_placeholder')]
+    approx = [e['key'] for e in arms
+              if (e.get('limits_basis') or '').startswith(APPROXIMATE_BASIS)]
     out += ['Placeholder joint limits (limits_placeholder true): ' + (', '.join(ph) or 'none') +
             '. Limits checked against maker data: ' + ', '.join(
                 e['key'] for e in arms if (e.get('limits_basis') or '').startswith('maker')) +
+            ('; approximate limits from a third-party model (%s, not maker data): %s'
+             % (APPROXIMATE_BASIS.split(',')[0], ', '.join(approx)) if approx else '') +
             '; all other arms: URDF only.', '']
     return out
 

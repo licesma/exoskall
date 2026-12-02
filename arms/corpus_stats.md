@@ -20,7 +20,7 @@ popularity_rank is a judgment (use in robot learning and manipulation research a
 | 10 | franka_fr3 | Franka Robotics FR3 | 7 | 7R offset S-R-S (Franka) | >330 x3, no0 x2 |
 | 11 | piper | AgileX Robotics PiPER | 6 | 6R desktop, offset wrist | - |
 | 12 | kinova_jaco2 | Kinova Jaco Gen2 j2n6s300 | 6 | 6R non-spherical 60 deg wrist (Jaco) | cont x4, no0 x2 |
-| 13 | koch_v11 | Alexander Koch / Jess Moss (open source) Koch v1.1 (follower) | 5 | 5R hobby arm | PLACEHOLDER limits, >330 x5 |
+| 13 | koch_v11 | Alexander Koch / Jess Moss (open source) Koch v1.1 (follower) | 5 | 5R hobby arm | >330 x1 |
 | 14 | flexiv_rizon4 | Flexiv Rizon 4 | 7 | 7R offset S-R-S | >330 x5 |
 | 15 | ur10e | Universal Robots UR10e | 6 | UR-style 6R, offset wrist | >330 x6 |
 | 16 | ur3e | Universal Robots UR3e | 6 | UR-style 6R, offset wrist | >330 x5, cont x1 |
@@ -53,7 +53,7 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 | 10 franka_fr3 | 7 | 7R offset S-R-S (Franka) | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 2 | 0 | 3 | 3 | 0 | 0 |
 | 11 piper | 6 | 6R desktop, offset wrist | 4 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 3 | 0 | 0 |
 | 12 kinova_jaco2 | 6 | 6R non-spherical 60 deg wrist (Jaco) | 2 | 1 | 0 | 2 | 0 | 0 | 0 | 4 | 0 | 0 | 2 | 0 | 4 | 4 | 0 | 0 |
-| 13 koch_v11 | 5 | 5R hobby arm | 2 | 2 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
+| 13 koch_v11 | 5 | 5R hobby arm | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
 | 14 flexiv_rizon4 | 7 | 7R offset S-R-S | 6 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 3 | 0 | 0 |
 | 15 ur10e | 6 | UR-style 6R, offset wrist | 3 | 2 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | 16 ur3e | 6 | UR-style 6R, offset wrist | 3 | 2 | 0 | 0 | 0 | 0 | 5 | 1 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
@@ -70,7 +70,7 @@ Spacing indicators against the CURRENT module (radius 27 mm; 32.5 mm along the a
 | 27 abb_irb120 | 6 | anthropomorphic 6R, spherical wrist | 4 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | 28 doosan_m1013 | 6 | 6R cobot, offset wrist | 4 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 4 | 4 | 0 | 0 |
 | 29 denso_hsr065 (out of scope) | 4 | SCARA (RRPR) | 0 | 1 | 0 | 0 | 0 | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **total (29 arms)** | 176 | | **112** | **31** | **0** | **2** | **0** | **2** | **86** | **9** | **1** | **0** | **5** | **0** | **93** | **89** | **0** | **0** |
+| **total (29 arms)** | 176 | | **112** | **31** | **0** | **2** | **0** | **2** | **82** | **9** | **1** | **0** | **5** | **0** | **93** | **89** | **0** | **0** |
 
 ## Development set (not in the test totals)
 
@@ -121,6 +121,6 @@ tip_link stays at the last moving link; the flange is where a gripper bolts on. 
 | denso_hsr065 | (tip) | 0.0 0.0 0.0 | 0.0 | no | - | - |
 | yam | (tip) | 0.0 0.0 0.0 | 0.0 | yes | - | - |
 
-Placeholder joint limits (limits_placeholder true): koch_v11. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; all other arms: URDF only.
+Placeholder joint limits (limits_placeholder true): none. Limits checked against maker data: franka_panda, wx250s, vx300s, franka_fr3, fanuc_lrmate200id, abb_irb120, yam; approximate limits from a third-party model (MuJoCo Menagerie, not maker data): koch_v11; all other arms: URDF only.
 
 Per arm tables: `python3 tools/corpus_stats.py`.

@@ -160,11 +160,23 @@ class TestCorpus(unittest.TestCase):
 
     def test_placeholder_and_pin_rules(self):
         arms = {e['key']: e for e in cs.load_index()['arms']}
-        self.assertEqual(sorted(k for k, e in arms.items() if e['limits_placeholder']),
-                         ['koch_v11'])
-        bad = dict(arms['koch_v11'], limits_placeholder=False,
-                   limits_basis='URDF only: test')
-        self.assertTrue(any('placeholder' in p for p in cs.check_entry(bad)))
+        # no arm is flagged since ARX L5 (EXO-848) and Koch v1.1 (EXO-849) got limits
+        self.assertEqual(sorted(k for k, e in arms.items() if e['limits_placeholder']), [])
+        # one symmetric full range on every arm joint must be flagged: the Koch v1.1 URDF with
+        # its upstream +-pi limits put back
+        with open(os.path.join(REPO, arms['koch_v11']['urdf'])) as f:
+            text = re.sub(r'lower="[^"]*" upper="[^"]*"',
+                          'lower="%r" upper="%r"' % (-math.pi, math.pi), f.read())
+        fd, path = tempfile.mkstemp(suffix='.urdf')
+        with os.fdopen(fd, 'w') as f:
+            f.write(text)
+        try:
+            bad = dict(arms['koch_v11'], urdf=path, limits_basis='URDF only: test')
+            self.assertTrue(any('looks like placeholder' in p for p in cs.check_entry(bad)))
+        finally:
+            os.unlink(path)
+        flagged = dict(arms['koch_v11'], limits_placeholder=True)
+        self.assertTrue(any('does not say placeholder' in p for p in cs.check_entry(flagged)))
         # a pin whose basis names no document is refused (the corpus pins are sourced, EXO-822)
         guess = dict(arms['ur5e'], flange_pin_direction=[1.0, 0.0, 0.0],
                      flange_pin_basis='not verified: a guess')

@@ -15,7 +15,7 @@
   "flange_from_tip": "fixed transform tip_link -> flange_link (the same at every pose): translation_mm in the tip_link frame, rotation (3 x 3, columns = flange axes in the tip frame) and rpy (URDF convention, rad); identity when flange_link is null",
   "flange_basis": "why this link is the flange and whether that is verified against maker data or only read from the URDF",
   "flange_pattern": "the maker's documented bolt pattern, null when not looked up",
-  "limits_placeholder": "true where the URDF's joint limits are placeholders rather than the robot's real limits; limits_basis says how that is known (placeholder / maker page checked / URDF only)",
+  "limits_placeholder": "true where the URDF's joint limits are placeholders rather than the robot's real limits; limits_basis says how that is known (placeholder / maker page checked / URDF only / MuJoCo Menagerie, approximate: a third-party model's estimates, not maker data)",
   "flange_pin_direction": "unit vector of the locating dowel pin in the flange_link frame, only when sourced from the maker's own drawing (document and page in flange_pin_basis), else null",
   "flange_bolt_circle_mm / flange_bolt_count / flange_thread": "the bolt pattern as stated by the document behind flange_pattern (flange_bolt_basis), null where that document does not state it",
   "headline": "the 20 best ranked in-scope test arms (the baseline's headline set); the other test arms are the extended set"
@@ -2034,53 +2034,45 @@
      "name": "follower_joint1",
      "type": "revolute",
      "unit": "deg",
-     "lower": -180.0,
-     "upper": 180.0,
-     "range": 360.0,
-     "flags": [
-      ">330"
-     ]
+     "lower": -126.0507,
+     "upper": 126.0507,
+     "range": 252.1014,
+     "flags": []
     },
     {
      "name": "follower_joint2",
      "type": "revolute",
      "unit": "deg",
-     "lower": -180.0,
-     "upper": 180.0,
-     "range": 360.0,
-     "flags": [
-      ">330"
-     ]
+     "lower": -34.3775,
+     "upper": 89.9544,
+     "range": 124.3318,
+     "flags": []
     },
     {
      "name": "follower_joint3",
      "type": "revolute",
      "unit": "deg",
-     "lower": -180.0,
-     "upper": 180.0,
-     "range": 360.0,
-     "flags": [
-      ">330"
-     ]
+     "lower": -83.0789,
+     "upper": 89.9544,
+     "range": 173.0333,
+     "flags": []
     },
     {
      "name": "follower_joint4",
      "type": "revolute",
      "unit": "deg",
-     "lower": -180.0,
-     "upper": 180.0,
-     "range": 360.0,
-     "flags": [
-      ">330"
-     ]
+     "lower": -114.5916,
+     "upper": 114.5916,
+     "range": 229.1831,
+     "flags": []
     },
     {
      "name": "follower_joint5",
      "type": "revolute",
      "unit": "deg",
-     "lower": -180.0,
-     "upper": 180.0,
-     "range": 360.0,
+     "lower": -179.9087,
+     "upper": 179.9087,
+     "range": 359.8175,
      "flags": [
       ">330"
      ]
@@ -2088,10 +2080,6 @@
    ],
    "flags": {
     "range_over_330": [
-     "follower_joint1",
-     "follower_joint2",
-     "follower_joint3",
-     "follower_joint4",
      "follower_joint5"
     ],
     "continuous": [],
@@ -2115,7 +2103,7 @@
    "collision_geometry": "meshes in https://github.com/Maverobot/koch_ros/tree/5414987: koch_description/meshes",
    "notes": [
     "THIRD PARTY: the Koch v1.1 repository (jess-moss/koch-v1-1) ships no URDF; this is Maverobot/koch_ros, a community ROS 2 description whose README says the forearm axis spacing was set from a ruler measurement (100.5 mm, about +-1 mm).",
-    "Every limit is a placeholder +-pi, so all five arm joints read as over 330 deg; the real servo limits are not in the file."
+    "Joint limits are approximate and not upstream's: the +-pi of the community URDF (the servo's single turn) was replaced by MuJoCo Menagerie's low_cost_robot_arm ranges (79a68d4, Apache-2.0, 'approximate joint limits') mapped into this URDF's signs: joint1 +-2.2, joint2 -0.6..1.57, joint3 -1.45..1.57, joint4 +-2.0, joint5 +-3.14, gripper -0.032..1.6 rad. LeRobot treats joints 1 and 5 as full turn; no maker limits exist (see SOURCE.md)."
    ],
    "flange_link": null,
    "flange_from_tip": {
@@ -2149,8 +2137,8 @@
    },
    "flange_basis": "no link past the last arm link; the fixed jaw is part of it; read from the URDF only, not checked against a maker drawing",
    "flange_pattern": null,
-   "limits_placeholder": true,
-   "limits_basis": "placeholder: every joint is +-180 deg in this community URDF; the real servo limits are not in the file",
+   "limits_placeholder": false,
+   "limits_basis": "MuJoCo Menagerie, approximate (not maker data): the ranges of low_cost_robot_arm (google-deepmind/mujoco_menagerie 79a68d4, Apache-2.0; the Koch v1.1; its README: 'Added approximate joint limits') written into the vendored URDF in this URDF's joint signs (mapping checked by forward kinematics and, for the gripper, the finger meshes); the community URDF has +-pi on every joint. LeRobot's driver treats joints 1 and 5 as full turn, so the two sources differ on joint 1 (+-2.2 rad here); see SOURCE.md",
    "flange_pin_direction": null,
    "flange_pin_basis": null,
    "flange_bolt_circle_mm": null,
