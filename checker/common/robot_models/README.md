@@ -24,6 +24,7 @@ file with its bytes and sha256 (checked by `tests/test_robot_models.py`). Data o
 | ur10e | Universal_Robots_ROS2_Description @0eb1a86, collision set | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
 | ur3e | Universal_Robots_ROS2_Description @0eb1a86, collision set | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
 | xarm6 | xArm-Developer/xarm_ros2 @ac736c9 | BSD-3-Clause | 7 STL, byte for byte | EXO-851 |
+| kuka_iiwa7 | facebookresearch/differentiable-robot-model @d7bd1b3 (iiwa_stack's files) | MIT over BSD-2-Clause | 8 STL, byte for byte | EXO-851 |
 
 ## Choices and their effects
 
