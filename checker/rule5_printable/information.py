@@ -19,6 +19,7 @@ from ..common.geometry2d import point_in_poly, poly_area
 from ..common.module import BOTTOM_CM3, DOC_MODULE, STATOR_CM3
 from ..common.ribbon import centre_samples
 from ..common.transforms import add, col, cross, dot, mtv, mv, sub
+from .screw_heads import blocked_driver_paths, clearance_contacts
 
 UNPRINTED_ROLES = ('rotor_heads', 'insert_heads')   # bought screws, not printed
 
@@ -122,7 +123,7 @@ def link_volume_mm3(part):
     pad_r = float(L['pad']['r'])
     v = _rotor_side_mm3(L)
     P, plate = L['plate'], part.plate
-    poly = [tuple(p) for p in P['outline_xy']]
+    poly = plate.outline.polygon
     FA = part.pad_frame
     free = 0.0
     for p, ds in centre_samples(L, 1.0):
@@ -134,8 +135,8 @@ def link_volume_mm3(part):
             continue
         free += ds
     v += free * W * T
-    box, m = DOC_MODULE['actuator_box'], DOC_MODULE['opening_margin']
-    opening = (box['x'][1] - box['x'][0] + 2 * m) * (box['y'][1] - box['y'][0] + 2 * m)
+    opening = abs(poly_area(part.model.opening_quad(plate.module_frame, plate.R, plate.origin,
+                                                    sum(P['z']) / 2.0)))
     return v + max(0.0, abs(poly_area(poly)) - opening) * (P['z'][1] - P['z'][0])
 
 
@@ -143,9 +144,9 @@ def end_link_volume_mm3(part):
     """The end link's printed volume, solid: pad, fused top, stop block, mount block."""
     E = part.record
     v = _rotor_side_mm3(E)
-    mount = part.mount()
-    if len(mount.get('outline_xy') or []) >= 3:
-        v += abs(poly_area([tuple(p) for p in mount['outline_xy']])) * (
+    mount = E.get('mount') or {}
+    if part.mount is not None and part.mount.pieces:
+        v += sum(abs(poly_area(pc)) for pc in part.mount.pieces) * (
             max(mount['z']) - min(mount['z']))
     return v
 
@@ -184,3 +185,26 @@ def part_count(parts, n_modules):
     return {'printed_parts': links + ends + 2 * n_modules, 'links': links, 'end_links': ends,
             'module_parts': 2 * n_modules,
             'm3_screws': 4 * (links + ends) + 3 * links}
+
+
+def report(found, poses, beds, footprint_step_deg, turn_step_deg, g_per_cm3, driver_r_mm,
+           driver_l_mm, insert_clear_mm, flush_mm):
+    """The information block of rule 5's card: per part what its checks measured, the screws
+    with a solid in their clearance and the blocked straight driver paths; bed fit, printed
+    mass and part count of the placed parts."""
+    placed = [part for part, _f in found if part.not_placed is None]
+    parts = {}
+    for part, findings in found:
+        parts[part.name] = {}
+        for f in findings:
+            parts[part.name].update(f.detail)
+        if part in placed:
+            parts[part.name]['head_clearance'] = clearance_contacts(part, poses, flush_mm,
+                                                                    insert_clear_mm)
+            parts[part.name]['driver_path_blocked'] = blocked_driver_paths(
+                part, poses, driver_r_mm, driver_l_mm, flush_mm)
+    n = poses.model.n
+    return {'parts': parts, 'reference_pose_deg': list(poses.reference_deg),
+            'bed_fit': bed_report(placed, beds, footprint_step_deg, turn_step_deg),
+            'printed_mass': printed_mass(placed, n, g_per_cm3),
+            'part_count': part_count(placed, n)}

@@ -2,15 +2,23 @@
 v0 card, v1: criteria v1 card of the same run). Used by checker/parity.py only; the rule's
 builder keeps it in step with the names check() reports."""
 
-# checker reason code -> scorer-3 code, where the checker renames one: none. scorer-3's six codes
-# are kept; the checker's three new ones ('R5 outlines disagree', 'R5 bend over 135 deg',
-# 'R5 part not on its modules') have no scorer-3 counterpart and occur on no stored dump.
-CODE_MAP = {}
+# checker reason code -> scorer-3 code, where the checker renames one. The section rule is the
+# owner's 3 mm wall now (scorer-3: 25 x 7.8 'under the smallest printed link'); the counterbore
+# wall was part of scorer-3's ring. The NOT CHECKED codes ('R5 no plan', 'R5 no printed part',
+# 'R5 URDF not verified', 'R5 part not on its modules', 'R5 outlines disagree') have no
+# scorer-3 counterpart and occur on no stored dump.
+CODE_MAP = {'R5 section side under 3.0': 'R5 section under the smallest printed link',
+            'R5 counterbore wall under 1.0': 'R5 screw ring under 2.0'}
 
 
 def stored_verdict(v0, v1):
-    """'pass' or 'fail' as scorer-3 judged rule 5."""
-    return 'pass' if v1['rules']['5']['pass'] else 'fail'
+    """'pass' or 'fail' as scorer-3 judged rule 5; its FAIL on no plan is read as 'not
+    checked', the checker's verdict for it (rule 1 is the one rule that fails a missing plan;
+    rules 2 to 5 cannot be judged without one)."""
+    r5 = v1['rules']['5']
+    if r5['pass']:
+        return 'pass'
+    return 'not checked' if 'R5 no plan' in (r5.get('codes') or []) else 'fail'
 
 
 def stored_numbers(v0, v1):

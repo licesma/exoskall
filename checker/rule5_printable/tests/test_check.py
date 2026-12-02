@@ -1,10 +1,16 @@
-"""Rule 5 tests: one per CHECKLIST.md line (test_R5_NN_...), planted faults caught by reason
-code and valid arms that must pass, on the stored dumps (checker.common.testing) and the
-audits' fixtures (fixtures/*.patch.json). Plus the interface and the rule's own conventions.
+"""Rule 5 tests: one per CHECKLIST.md line (test_R5_NN_...), each a planted fault caught by
+reason code AND verdict, or a valid arm that must pass, on the stored dumps
+(checker.common.testing), the audits' fixtures (fixtures/*.patch.json) and the reviewers'
+reproductions (fixtures/audit_scripts/codex_exo651, fable_exo652). Faults are isolated: one
+face, one bound, one threshold at a time, so a check that skips one of them is caught.
 
-    python3 -I -m unittest checker.rule5_printable.tests.test_check
+    python3 -I -m unittest discover -s checker/rule5_printable -t .
+
+The first measurement of a plate costs seconds (common.boundary.outline_deviation_mm); a
+plate the tests reuse is measured once.
 """
 import copy
+import json
 import math
 import os
 import unittest
@@ -13,17 +19,19 @@ from checker.common.collision import Prim
 from checker.common.geometry2d import point_in_poly, seg_dist
 from checker.common.proxies import OUTLINE_TOL_MM, Part
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
-from checker.common.ribbon import arc_info
+from checker.common.ribbon import arc_info, seg_tangent
 from checker.common.testing import arm_of, load_fixture, patched_dump, stored_arm, stored_dump
-from checker.common.transforms import add, mul, xf
+from checker.common.transforms import add, col, cross, mm, mul, rod, sub, unit, xf
 from checker.rule5_printable import RULE, TITLE, check
-from checker.rule5_printable.check import (NOT_COVERED, OUTLINE_AGREE_TOL_MM, REASONS,
-                                           WEB_MIN_MM)
+from checker.rule5_printable.check import (MEAS_TOL_MM, NOT_COVERED, OUTLINE_AGREE_TOL_MM,
+                                           REASONS, WEB_MIN_MM)
 from checker.rule5_printable.parts import printed_parts
 
 RULE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB, RING, HEAD = 'R5 web under 3.0', 'R5 screw ring under 2.0', 'R5 plate or wall on a screw head'
-SECTION, BEND = 'R5 section under the smallest printed link', 'R5 bend radius'
+WALL, SECTION, BEND = ('R5 counterbore wall under 1.0', 'R5 section side under 3.0',
+                       'R5 bend radius')
+OUTLINES, UNPLACED = 'R5 outlines disagree', 'R5 part not on its modules'
 _STORED = {}
 
 
@@ -45,9 +53,21 @@ def dump_result(dump, key):
 
 
 def found(result, code, part=None):
-    """The reasons of `result` with this code (on this part)."""
-    return [r for r in result.reasons
-            if r.code == code and (part is None or r.numbers.get('part') == part)]
+    """The reasons of `result` with this code (on this part): its failures, or what it could
+    not check (on a FAIL those are in information['not_checked'])."""
+    reasons = [(r.code, r.numbers, r.text) for r in result.reasons]
+    reasons += [(r['code'], r['numbers'], r['text'])
+                for r in result.information.get('not_checked', [])
+                if result.verdict == FAIL]
+    return [Found(c, n, t) for c, n, t in reasons
+            if c == code and (part is None or n.get('part') == part)]
+
+
+class Found(object):
+    """A reason as the tests read it: code, numbers, text."""
+
+    def __init__(self, code, numbers, text):
+        self.code, self.numbers, self.text = code, numbers, text
 
 
 def link(dump, name):
@@ -66,10 +86,26 @@ def scale_plate(dump, name, k):
             sg['r'] *= k
 
 
-def panda_end_link(hub_half=7.0, solid=False):
-    """gen-v0 Panda with a synthetic gen-v2 end link on its last rotor (scorer-3's
-    EndLink.make): a hub of half width `hub_half` and four corner blocks leave a slot over
-    each rotor screw; `solid` makes the mount one 44 x 44 block."""
+def tilt_plate(dump, name, deg):
+    """A link's plate frame turned `deg` about its own x axis (its outline turns with it)."""
+    P = link(dump, name)['plate']
+    R = tuple(tuple(r) for r in P['R'])
+    P['R'] = [list(r) for r in mm(rod(col(R, 0), math.radians(deg)), R)]
+
+
+def chord_pad(dump, name, x, r=26.0):
+    """A link's round pad cut by a chord at x (pad module frame), as the generator's EXO-181
+    chord: the circle from the chord round, and the chord itself, as a polygon."""
+    a = math.degrees(math.acos(x / r))
+    pts = [(r * math.cos(math.radians(t)), r * math.sin(math.radians(t)))
+           for t in [a + (360.0 - 2 * a) * k / 180.0 for k in range(181)]]
+    link(dump, name)['pad']['outline_xy'] = [list(p) for p in pts]
+
+
+def panda_end_link(hub_half=7.0, solid=False, mount=None):
+    """gen-v0 Panda with an end link on its last rotor: scorer-3's EndLink.make (a hub of half
+    width `hub_half` and four corner blocks leave a slot over each rotor screw; `solid` makes
+    the mount one 44 x 44 block), or the given `mount` record."""
     d = stored_dump('franka_panda')
     F = arm_of(copy.deepcopy(d), 'franka_panda').model.frames[-1]
     h = hub_half
@@ -85,34 +121,63 @@ def panda_end_link(hub_half=7.0, solid=False):
         'pad': {'r': 26.0, 'z': [0.0, 8.0]},
         'stop_block': {'centre_deg': -10.0, 'half_deg': 5.0, 'r_in': 20.0, 'r_out': 26.0,
                        'z': [-3.6, 0.0]},
-        'mount': {'outline_xy': big if solid else hub,
-                  'pieces_xy': [big] if solid else [hub] + corners, 'z': [8.0, 107.0]}}
+        'mount': mount or {'outline_xy': big if solid else None,      # hub and corners are
+                           'pieces_xy': [big] if solid else [hub] + corners,  # not one polygon
+                           'z': [8.0, 107.0]}}
     return d
 
 
-def yam_v2_channelled(holes=(), pin=None):
-    """gen-v2 YAM with its end link's slots widened to channels leaving 3.7 mm from each rotor
-    screw to the block (gen-v3's 2.1 mm ring by construction, b94b593: the slot walls from
-    3.5 to 3.7, the hub from 7.5 to 7.3) and the tool's flange holes and pin (x, y, r)."""
-    d = stored_dump('yam', 'gen-v2')
-    mo = d['end_link']['mount']
+def gen_v3_end_link_on_panda(holes=None, pin=None):
+    """gen-v0 Panda carrying the end link gen-v3 planned for it (fixtures/
+    gen_v3_panda_end_link.json: pad r 31.15, the ISO 50-4-M6 holes, the moved pin), on its last
+    rotor; `holes` and `pin` replace the planned ones."""
+    with open(os.path.join(RULE_DIR, 'tests', 'fixtures', 'gen_v3_panda_end_link.json')) as fh:
+        E = json.load(fh)['end_link']
+    d = stored_dump('franka_panda')
+    F = arm_of(copy.deepcopy(d), 'franka_panda').model.frames[-1]
+    E = dict(E, status='planned', reason=None,
+             frame_a={'R': [list(r) for r in F[0]], 't': list(F[1])})
+    if holes is not None:
+        E['mount']['holes'] = [{'x': x, 'y': y, 'r': r} for x, y, r in holes]
+    if pin is not None:
+        E['mount']['pin'] = {'x': pin[0], 'y': pin[1], 'r': pin[2]}
+    d['end_link'] = E
+    return d
 
-    def widen(v):
-        for was, now in ((3.5, 3.7), (7.5, 7.3)):
-            if abs(abs(v) - was) < 1e-6:
-                return math.copysign(now, v)
+
+def gen_v2_slots(dump, was, now, pieces_too=True):
+    """gen-v2 YAM's end link with its slots leaving `now` mm (not `was`) from each rotor
+    screw's axis to the block: the slot walls at +-now, the hub at 11 - now; in the outline and
+    (unless told otherwise) in the convex pieces too."""
+    mo = dump['end_link']['mount']
+    moves = ((was, now), (11.0 - was, 11.0 - now))
+
+    def move(v):
+        for a, b in moves:
+            if abs(abs(v) - a) < 1e-6:
+                return math.copysign(b, v)
         return v
-    mo['outline_xy'] = [[widen(x), widen(y)] for x, y in mo['outline_xy']]
-    mo['holes'] = [{'x': x, 'y': y, 'r': r} for x, y, r in holes]
-    mo['pin'] = None if pin is None else {'x': pin[0], 'y': pin[1], 'r': pin[2]}
-    return d
+    keys = ('outline_xy', 'pieces_xy') if pieces_too else ('outline_xy',)
+    for key in keys:
+        if key == 'outline_xy':
+            mo[key] = [[move(x), move(y)] for x, y in mo[key]]
+        else:
+            mo[key] = [[[move(x), move(y)] for x, y in pc] for pc in mo[key]]
+    return dump
 
 
-def add_box(arm, body, frame, centre_local, half):
-    """A foreign solid, a box in a module frame, added to the arm's proxy model."""
-    arm.model.add_part(Part('planted', body, [Prim('box', half, frame[0],
-                                                   xf(frame, centre_local))], None, 'planted'))
+def add_solid(arm, body, prim):
+    """A foreign solid fixed to a device body, added to the arm's proxy model."""
+    arm.model.add_part(Part('planted', body, [prim], None, 'planted'))
     return arm
+
+
+def box_in(frame, centre_local, half):
+    return Prim('box', half, frame[0], xf(frame, centre_local))
+
+
+def part_of(arm, name):
+    return [p for p in printed_parts(arm.model) if p.name == name][0]
 
 
 class Interface(unittest.TestCase):
@@ -132,34 +197,25 @@ class Interface(unittest.TestCase):
                 d = patched_dump(load_fixture(RULE_DIR, f))
                 self.assertEqual(d['format'], 'exo-plan-dump/1', f)
 
-    def test_no_plan_fails_and_an_unplaced_part_is_not_checked(self):
+    def test_no_plan_is_not_checked(self):
         d = stored_dump('piper')
         d['urdf_sha256'] = '0' * 64                      # a plan for another URDF
         r = dump_result(d, 'piper')
-        self.assertEqual((r.verdict, r.codes), (FAIL, ['R5 no plan']))
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R5 no plan']))
         d = stored_dump('piper')
-        fa = link(d, 'link_34')['frame_a']
-        fa['t'] = [fa['t'][0] + 1.0, fa['t'][1], fa['t'][2]]   # its pad off module A3's rotor
+        del d['urdf_sha256']                             # nothing shows which URDF
         r = dump_result(d, 'piper')
-        self.assertEqual(r.verdict, NOT_CHECKED)
-        self.assertEqual(r.codes, ['R5 part not on its modules'])
-        self.assertNotIn('link_34', r.numbers['ring_min_mm'])
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R5 URDF not verified']))
 
-    def test_bend_cap(self):
-        # the planner's cap (pairgen.BEND_MAX_DEG 135): link_45's 90 deg bend opened to 150
-        d = stored_dump('yam')
-        sg = [s for s in link(d, 'link_45')['centre_line'] if s['type'] == 'arc'][0]
-        c, r, _ax, e1, e2, _th = arc_info(sg)
-
-        def at(deg):
-            a = math.radians(deg)
-            return list(add(c, add(mul(e1, r * math.cos(a)), mul(e2, r * math.sin(a)))))
-        sg['pm'], sg['p1'] = at(75.0), at(150.0)
-        res = dump_result(d, 'yam')
-        bad = found(res, 'R5 bend over 135 deg', 'link_45')
-        self.assertEqual(len(bad), 1, res.reasons)
-        self.assertAlmostEqual(bad[0].numbers['turn_deg'], 150.0, places=6)
-        self.assertFalse(found(stored_result('yam'), 'R5 bend over 135 deg'))
+    def test_no_plan_maps_onto_scorer3(self):
+        # scorer-3 FAILED rule 5 on no plan; the checker cannot judge it (rule 1 fails it): the
+        # parity adapter reads such a stored card as NOT CHECKED, code unchanged
+        from checker.rule5_printable import scorer3
+        v1 = {'rules': {'5': {'pass': False, 'codes': ['R5 no plan']}}}
+        self.assertEqual(scorer3.stored_verdict({}, v1), NOT_CHECKED)
+        self.assertEqual(scorer3.stored_codes({}, v1), ['R5 no plan'])
+        v1 = {'rules': {'5': {'pass': False, 'codes': ['R5 web under 3.0']}}}
+        self.assertEqual(scorer3.stored_verdict({}, v1), FAIL)
 
 
 class Web(unittest.TestCase):
@@ -167,14 +223,16 @@ class Web(unittest.TestCase):
     def test_R5_01_plate_outline_scaled(self):
         for name, web in (('fable_E1_0990.patch.json', 2.704), ('fable_E1_0985.patch.json', 2.556),
                           ('fable_E1_0980.patch.json', 2.408)):
-            bad = found(fixture_result(name), WEB, 'link_23')
+            r = fixture_result(name)
+            self.assertEqual(r.verdict, FAIL)
+            bad = found(r, WEB, 'link_23')
             self.assertEqual(len(bad), 1, name)
-            self.assertAlmostEqual(bad[0].numbers['web_mm'], web, delta=0.001)
+            self.assertAlmostEqual(bad[0].numbers['web_mm'], web, delta=0.002)
 
     def test_R5_02_rim_moved_in_half_a_millimetre(self):
-        bad = found(fixture_result('codex_web_2_5.patch.json'), WEB, 'link_23')
-        self.assertEqual(len(bad), 1)
-        self.assertAlmostEqual(bad[0].numbers['web_mm'], 2.50002, delta=1e-4)
+        r = fixture_result('codex_web_2_5.patch.json')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [WEB]))
+        self.assertAlmostEqual(found(r, WEB, 'link_23')[0].numbers['web_mm'], 2.50002, delta=0.002)
 
     def test_R5_03_a_claimed_smaller_opening_changes_nothing(self):
         lie = fixture_result('fable_E2.patch.json')        # outline 0.98 and a 1 mm smaller box
@@ -184,33 +242,108 @@ class Web(unittest.TestCase):
 
     def test_R5_04_polygon_and_exact_outline_disagree(self):
         base = stored_result('yam')
-        self.assertFalse(found(base, 'R5 outlines disagree'))
-        gaps = [v['outline_gap_mm']['plate'] for v in base.information['parts'].values()]
-        self.assertLess(max(gaps), OUTLINE_AGREE_TOL_MM)
+        devs = [v['outline_deviation_mm']['plate'] for v in base.information['parts'].values()]
+        self.assertLess(max(devs), OUTLINE_AGREE_TOL_MM)
         for name in ('fable_E3.patch.json', 'fable_E3b.patch.json'):
             r = fixture_result(name)
-            self.assertEqual(len(found(r, 'R5 outlines disagree', 'link_23')), 1, name)
-        # E3b shrinks the exact segments (the geometry measured): the web fails as well;
-        # E3 shrinks only the polygon: the web on the exact outline is the base's
-        self.assertEqual(len(found(fixture_result('fable_E3b.patch.json'), WEB, 'link_23')), 1)
-        e3 = fixture_result('fable_E3.patch.json')
-        self.assertEqual(e3.numbers['web_min_mm']['link_23'], base.numbers['web_min_mm']['link_23'])
+            self.assertEqual(len(found(r, OUTLINES, 'link_23')), 1, name)
+            # the plate's solid is not known: it is not measured on either description
+            self.assertNotIn('link_23', r.numbers['web_min_mm'], name)
+            self.assertEqual(r.verdict, FAIL)                   # link_12's two heads remain
+        # at the tolerance: link_12's polygon alone moved 0.03 mm is measured (its web is
+        # 13 mm), moved 0.1 mm it is not
+        for shift, judged in ((0.03, True), (0.1, False)):
+            d = stored_dump('piper')
+            P = link(d, 'link_12')['plate']
+            P['outline_xy'] = [[x + shift, y] for x, y in P['outline_xy']]
+            r = dump_result(d, 'piper')
+            self.assertEqual('link_12' in r.numbers['web_min_mm'], judged, shift)
+            self.assertEqual(r.verdict, PASS if judged else NOT_CHECKED, shift)
 
     def test_R5_05_a_label_moves_no_measurement(self):
         base = stored_result('xarm6')
         relabelled = fixture_result('codex_xarm6_label_only.patch.json')
         self.assertEqual(relabelled.numbers, base.numbers)
-        self.assertEqual(relabelled.codes, base.codes)
-        self.assertAlmostEqual(base.numbers['web_min_mm']['link_56'], 2.999881, delta=1e-6)
+        self.assertEqual((relabelled.verdict, relabelled.codes), (base.verdict, base.codes))
 
     def test_R5_06_yam_webs_as_the_solids_measure_them(self):
+        # measured on the model's polygon (one solid), within its chords' 0.0016 mm of the
+        # exact outline; the solids (Fable EXO-588): 3.001, 3.0002, 3.0001, 9.300, 13.061
         r = stored_result('yam')
-        want = {'link_12': 3.0006, 'link_23': 3.0002, 'link_34': 3.0001, 'link_45': 9.2995,
-                'link_56': 13.0655}
-        for name, web in want.items():
-            self.assertAlmostEqual(r.numbers['web_min_mm'][name], web, delta=1e-4)
-            self.assertGreaterEqual(r.numbers['web_min_mm'][name], WEB_MIN_MM)
+        solids = {'link_12': 3.001, 'link_23': 3.0002, 'link_34': 3.0001, 'link_45': 9.300,
+                  'link_56': 13.061}
+        for name, web in solids.items():
+            self.assertAlmostEqual(r.numbers['web_min_mm'][name], web, delta=0.005)
         self.assertFalse(found(r, WEB))
+
+    def test_R5_30_a_ribbon_square_to_the_face_between_stations(self):
+        # Codex EXO-651: A4 onward moved 5.9 mm along link_34's plate y, the ribbon left: it
+        # enters the free face square to it, 1.99974 mm from the opening
+        d = stored_dump('piper')
+        P = link(d, 'link_34')['plate']
+        delta = mul(col(P['R'], 1), 5.9)
+        for m in d['modules'][3:]:
+            m['t'] = add(m['t'], delta)
+        P['origin'] = add(P['origin'], delta)
+        for L in d['links'][3:]:
+            L['plate']['origin'] = add(L['plate']['origin'], delta)
+            L['frame_a']['t'] = add(L['frame_a']['t'], delta)
+            for sg in L['centre_line']:
+                for k in ('p0', 'p1', 'pm', 'c'):
+                    if k in sg:
+                        sg[k] = add(sg[k], delta)
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, FAIL)
+        webs = r.information['parts']['link_34']['web_mm']
+        self.assertAlmostEqual(webs['free']['to_ribbon'], 1.99974, delta=1e-4)
+        self.assertGreater(webs['free']['to_outline'], 13.0)
+        self.assertEqual(len(found(r, WEB, 'link_34')), 1)
+
+    def test_R5_40_web_threshold_and_measuring_tolerance(self):
+        # Lite 6, xArm 6 and 7 as planned: 2.999881 mm to the ribbon, within MEAS_TOL_MM
+        for key in ('lite6', 'xarm6', 'xarm7'):
+            r = stored_result(key)
+            self.assertEqual(r.verdict, PASS, key)
+            low = min(r.numbers['web_min_mm'].values())
+            self.assertTrue(WEB_MIN_MM - MEAS_TOL_MM <= low < WEB_MIN_MM, (key, low))
+        # 2.95 on one face fails: PiPER link_23's outline brought 0.05 mm in
+        d = stored_dump('piper')
+        scale_plate(d, 'link_23', 1.0 - 0.0501 / 29.5927866599134)
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [WEB]))
+        self.assertAlmostEqual(found(r, WEB, 'link_23')[0].numbers['web_mm'], 2.95, delta=0.002)
+        # the opening off the plate altogether: the web is negative, however far the outline
+        d = stored_dump('piper')
+        P = link(d, 'link_23')['plate']
+        P['outline_xy'] = [[x + 80.0, y] for x, y in P['outline_xy']]
+        del P['outline']
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertLess(r.numbers['web_min_mm']['link_23'], -3.0)
+
+    def test_R5_41_web_on_one_face_only(self):
+        # free face: Panda link_45's ribbon moved 0.1 mm along its plate's -y (Fable EXO-683)
+        d = stored_dump('franka_panda')
+        L = link(d, 'link_45')
+        y = col(tuple(tuple(r) for r in L['plate']['R']), 1)
+        for sg in L['centre_line']:
+            for k in ('p0', 'p1', 'pm', 'c'):
+                if k in sg:
+                    sg[k] = [sg[k][i] - 0.1 * y[i] for i in range(3)]
+        r = dump_result(d, 'franka_panda')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [WEB]))
+        webs = r.information['parts']['link_45']['web_mm']
+        self.assertAlmostEqual(webs['free']['to_ribbon'], 2.9, delta=1e-3)
+        self.assertGreater(min(v for v in webs['mating'].values() if v is not None), 3.0)
+        # mating face: PiPER link_23's plate turned 0.8 deg and its outline brought in
+        d = stored_dump('piper')
+        tilt_plate(d, 'link_23', -0.8)
+        scale_plate(d, 'link_23', 1.0 - 0.36 / 29.5927866599134)
+        r = dump_result(d, 'piper')
+        webs = r.information['parts']['link_23']['web_mm']
+        self.assertGreater(webs['free']['to_outline'], 3.0)
+        self.assertLess(webs['mating']['to_outline'], 3.0)
+        self.assertEqual(len(found(r, WEB, 'link_23')), 1)
 
 
 class ScrewRings(unittest.TestCase):
@@ -218,28 +351,27 @@ class ScrewRings(unittest.TestCase):
     def test_R5_07_plate_pulled_in_toward_the_inserts(self):
         d = stored_dump('yam')
         scale_plate(d, 'link_45', 0.8)
-        bad = found(dump_result(d, 'yam'), RING, 'link_45')
-        self.assertEqual(len(bad), 1)
+        r = dump_result(d, 'yam')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertEqual(len(found(r, RING, 'link_45')), 1)
         d = stored_dump('yam')
         d['module']['inserts']['radius'] = 27.0            # a dump's module record moves nothing
         self.assertEqual(dump_result(d, 'yam').numbers, stored_result('yam').numbers)
 
     def test_R5_08_rotor_pad_r15_leaves_a_thin_counterbore_wall(self):
-        bad = found(fixture_result('codex_ring_pad_r15.patch.json'), RING, 'link_23')
-        self.assertEqual(len(bad), 1)
-        self.assertAlmostEqual(bad[0].numbers['ring_mm'], 15.0 - 11.0 - 3.1, places=9)
-        self.assertIn('pad rim (counterbore wall)', bad[0].text)
+        r = fixture_result('codex_ring_pad_r15.patch.json')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [WALL]))
+        self.assertAlmostEqual(found(r, WALL, 'link_23')[0].numbers['wall_mm'], 0.9, places=9)
+        self.assertAlmostEqual(r.numbers['ring_min_mm']['link_23'], 2.4, places=9)
 
     def test_R5_09_gen_v2_end_link_slots_leave_1_90(self):
         for key, end in (('yam', 'end_A6'), ('so101', 'end_A5'), ('franka_panda', 'end_A7')):
             r = stored_result(key, 'gen-v2')
-            self.assertEqual(r.codes, [RING], key)
-            bad = found(r, RING, end)
-            self.assertEqual(len(bad), 1, key)
-            self.assertAlmostEqual(bad[0].numbers['ring_mm'], 3.5 - 1.6, places=9)
-            self.assertEqual(bad[0].numbers['rings_under'], 4)
-            self.assertIn('bounded by the mount block', bad[0].text)
-        # the synthetic end link of scorer-3's test: 1.900 with a 7.5 hub, 2.4 with a 7.0 one
+            self.assertEqual((r.verdict, r.codes), (FAIL, [RING]), key)
+            bad = found(r, RING, end)[0]
+            self.assertAlmostEqual(bad.numbers['ring_mm'], 3.5 - 1.6, places=9)
+            self.assertEqual(bad.numbers['rings_under'], 4)
+            self.assertIn('bounded by the mount block', bad.text)
         r = dump_result(panda_end_link(hub_half=7.5), 'franka_panda')
         self.assertIn('screw ring 1.900 mm', found(r, RING, 'end_A7')[0].text)
         r = dump_result(panda_end_link(hub_half=7.0), 'franka_panda')
@@ -249,64 +381,239 @@ class ScrewRings(unittest.TestCase):
     def test_R5_10_route_mutations_pad_r5_and_width_0_2(self):
         d = stored_dump('piper')
         link(d, 'link_23')['pad']['r'] = 5.0               # the r 11 holes off the pad
-        self.assertEqual(len(found(dump_result(d, 'piper'), RING, 'link_23')), 1)
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertEqual(len(found(r, RING, 'link_23')), 1)
         d = stored_dump('piper')
         link(d, 'link_23')['section']['width'] = 0.2
-        self.assertEqual(len(found(dump_result(d, 'piper'), SECTION, 'link_23')), 1)
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [SECTION]))
 
     def test_R5_25_flange_holes_and_dowel_pin_on_the_mount_face(self):
-        s = 15.75 / math.sqrt(2.0)                          # a 31.5 mm pitch circle
-        holes = [(sx * s, sy * s, 2.0) for sx in (1, -1) for sy in (1, -1)]
-        pin = (20.0 * math.cos(math.radians(22.5)), 20.0 * math.sin(math.radians(22.5)), 1.5)
-        r = dump_result(yam_v2_channelled(holes, pin), 'yam')
-        rings = r.information['parts']['end_A6']['rings']
+        # the end link gen-v3 planned for the Panda: four M6 insert bores r 4.05 on 50 mm, the
+        # pin r 3.0 moved off a rotor screw; valid as planned
+        r = dump_result(gen_v3_end_link_on_panda(), 'franka_panda')
+        rings = r.information['parts']['end_A7']['rings']
         self.assertEqual(len([x for x in rings if x['face'] == 'mount face']), 5)
-        self.assertFalse(found(r, RING, 'end_A6'))          # gen-v3's channels: 2.1 mm
-        self.assertAlmostEqual(r.numbers['ring_min_mm']['end_A6'], 2.1, places=9)
-        far = [(22.0 / math.sqrt(2.0), 22.0 / math.sqrt(2.0), 2.0)] + holes[1:]
-        bad = found(dump_result(yam_v2_channelled(far, pin), 'yam'), RING, 'end_A6')
+        self.assertFalse([x for x in r.reasons if x.numbers.get('part') == 'end_A7'],
+                         r.reasons)
+        # a hole moved out to the block's edge fails, bounded by the block
+        far = [(30.0, 0.5, 4.05)]
+        bad = found(dump_result(gen_v3_end_link_on_panda(holes=far), 'franka_panda'), RING,
+                    'end_A7')
         self.assertEqual(len(bad), 1)
-        self.assertIn('flange hole 45 deg, mount face, bounded by the mount block outline',
-                      bad[0].text)
-        r = dump_result(yam_v2_channelled(holes, (13.0, 12.5, 1.5)), 'yam')   # pin on a hole
-        self.assertEqual(len(found(r, RING, 'end_A6')), 1)
-        pin_ring = [x for x in r.information['parts']['end_A6']['rings']
-                    if x['screw'].startswith('dowel pin')][0]
-        self.assertEqual(pin_ring['bound'], 'flange hole')
-        self.assertLess(pin_ring['ring_mm'], 0.0)
+        self.assertEqual(bad[0].numbers['screw'], 'flange hole 1 deg')
+
+    def test_R5_33_coincident_features_and_a_hole_held_by_nothing(self):
+        # Codex EXO-651, Fable EXO-682: a pin on a flange hole's centre; a hole off the block
+        E = json.load(open(os.path.join(RULE_DIR, 'tests', 'fixtures',
+                                        'gen_v3_panda_end_link.json')))['end_link']
+        h = E['mount']['holes'][0]
+        r = dump_result(gen_v3_end_link_on_panda(pin=(h['x'], h['y'], 3.0)), 'franka_panda')
+        self.assertEqual(r.verdict, FAIL)
+        pin = [x for x in r.information['parts']['end_A7']['rings']
+               if x['screw'].startswith('dowel pin')][0]
+        self.assertTrue(pin['bound'].startswith('flange hole'))
+        self.assertLess(pin['ring_mm'], 0.0)
+        r = dump_result(gen_v3_end_link_on_panda(holes=[(60.0, 0.0, 2.0)]), 'franka_panda')
+        self.assertEqual(r.verdict, FAIL)
+        hole = [x for x in r.information['parts']['end_A7']['rings']
+                if x['screw'].startswith('flange hole')]
+        self.assertEqual(len(hole), 1)
+        self.assertLess(hole[0]['ring_mm'], -2.0)
+
+    def test_R5_42_each_ring_bound_alone(self):
+        # rotor side, own stop block (Fable EXO-683): r_in 13 leaves 0.4 mm
+        d = stored_dump('piper')
+        link(d, 'link_23')['stop_block']['r_in'] = 13.0
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [RING]))
+        bad = found(r, RING, 'link_23')[0]
+        self.assertAlmostEqual(bad.numbers['ring_mm'], 0.4, places=9)
+        self.assertEqual((bad.numbers['face'], 'own stop block' in bad.text),
+                         ('pad rotor side', True))
+        # pad outer face, the ribbon leaving it: a pad 6.5 thick under the 8 mm ribbon
+        d = stored_dump('piper')
+        link(d, 'link_23')['pad']['z'] = [0.0, 6.5]
+        bad = found(dump_result(d, 'piper'), RING, 'link_23')
+        self.assertEqual(bad[0].numbers['face'], 'pad outer face')
+        self.assertIn('ribbon leaving the pad face', bad[0].text)
+        # ... a pad 7.8 thick: the ribbon stands 0.2 mm proud, past FLUSH_TOL_MM: a crossing
+        d = stored_dump('piper')
+        link(d, 'link_23')['pad']['z'] = [0.0, 7.8]
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [RING]))
+        self.assertIn('ribbon leaving the pad face', found(r, RING, 'link_23')[0].text)
+        # the own stop block's radial edge 10 deg off the 180 deg hole: 11 sin 10 - 1.6
+        d = stored_dump('piper')
+        link(d, 'link_23')['stop_block'].update(centre_deg=200.0, half_deg=10.0, r_in=5.0)
+        r = dump_result(d, 'piper')
+        bad = found(r, RING, 'link_23')[0]
+        self.assertAlmostEqual(bad.numbers['ring_mm'], 11.0 * math.sin(math.radians(10.0)) - 1.6,
+                               places=9)
+        self.assertEqual(bad.numbers['screw'], 'rotor M3 180 deg')
+        # inserts, one plate face at a time: the plate turned 0.8 deg, the ribbon crossing it
+        for deg, face, other in ((0.8, 'plate free face', 'plate mating face'),
+                                 (-0.8, 'plate mating face', 'plate free face')):
+            d = stored_dump('piper')
+            tilt_plate(d, 'link_23', deg)
+            r = dump_result(d, 'piper')
+            rings = [x for x in r.information['parts']['link_23']['rings']
+                     if x['screw'].startswith('insert')]
+            self.assertLess(min(x['ring_mm'] for x in rings if x['face'] == face), 2.0, deg)
+            self.assertGreater(min(x['ring_mm'] for x in rings if x['face'] == other), 2.0, deg)
+            self.assertEqual(found(r, RING, 'link_23')[0].numbers['face'], face)
+
+    def test_R5_43_a_pad_with_a_chord(self):
+        # Fable EXO-683: a chord at x 16 leaves the counterbore 1.9 mm and the hole 3.4: valid
+        d = stored_dump('piper')
+        chord_pad(d, 'link_23', 16.0)
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, PASS)
+        walls = r.information['parts']['link_23']['counterbore_walls']
+        self.assertAlmostEqual(r.numbers['counterbore_wall_min_mm']['link_23'], 1.0, places=6)
+        self.assertTrue(all(w['bound'] == 'centre bore' for w in walls))
+        # at x 15.0: the 0 deg counterbore's wall to the chord 0.9 (under 1.0), its ring 2.4
+        d = stored_dump('piper')
+        chord_pad(d, 'link_23', 15.0)
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [WALL]))
+        self.assertAlmostEqual(found(r, WALL, 'link_23')[0].numbers['wall_mm'], 0.9, delta=0.01)
+        # at x 14.0: the counterbore wall 0.9 (under 1.0), the hole's ring 1.4 (under 2.0)
+        d = stored_dump('piper')
+        chord_pad(d, 'link_23', 14.0)
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, sorted(r.codes)), (FAIL, sorted([RING, WALL])))
+        self.assertAlmostEqual(found(r, RING, 'link_23')[0].numbers['ring_mm'], 1.4, delta=0.01)
+        # the chord dumped twice, at x 16 (polygon) and x 15 (segments): not one solid
+        d = stored_dump('piper')
+        chord_pad(d, 'link_23', 16.0)
+        y = math.sqrt(26.0 ** 2 - 15.0 ** 2)
+        link(d, 'link_23')['pad']['outline'] = [
+            {'type': 'line', 'p0': [15.0, -y], 'p1': [15.0, y]},
+            {'type': 'arc', 'p0': [15.0, y], 'pm': [-26.0, 0.0], 'p1': [15.0, -y],
+             'c': [0.0, 0.0], 'r': 26.0}]
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [OUTLINES]))
+        self.assertEqual(found(r, OUTLINES)[0].numbers['outline'], 'pad chord')
 
 
-class BendsAndSection(unittest.TestCase):
+class Counterbores(unittest.TestCase):
+
+    def test_R5_29_every_counterbore_1_0_from_the_centre_bore(self):
+        # Codex EXO-651: 11 - 3.1 - 6.9 = 1.0 by the module's design: the minimum, not a fault
+        for key in ('piper', 'yam'):
+            r = stored_result(key)
+            self.assertEqual(set(round(v, 9) for v in r.numbers['counterbore_wall_min_mm']
+                                 .values()), {1.0}, key)
+            self.assertFalse(found(r, WALL))
+
+
+class SectionAndBends(unittest.TestCase):
 
     def test_R5_11_a_wider_ribbon_thins_the_inside_wall(self):
-        d = stored_dump('yam')
-        link(d, 'link_45')['section']['width'] = 54.0
-        r = dump_result(d, 'yam')
-        bad = found(r, BEND, 'link_45')
-        self.assertEqual(len(bad), 1)
-        self.assertAlmostEqual(r.numbers['bend_wall_min_mm']['link_45'], 4.0, places=6)
-        self.assertAlmostEqual(stored_result('yam').numbers['bend_wall_min_mm']['link_45'], 5.0,
-                               places=6)
+        for width, wall in ((54.0, 4.0), (52.2, 4.9)):
+            d = stored_dump('yam')
+            link(d, 'link_45')['section']['width'] = width
+            r = dump_result(d, 'yam')
+            self.assertEqual(r.verdict, FAIL)
+            self.assertEqual(len(found(r, BEND, 'link_45')), 1, width)
+            self.assertAlmostEqual(r.numbers['bend_wall_min_mm']['link_45'], wall, places=6)
+        # an arc bending across the ribbon's thickness: gen-v2 YAM link_A23, r 15 - 8 / 2
+        r = stored_result('yam', 'gen-v2')
+        self.assertAlmostEqual(r.numbers['bend_wall_min_mm']['link_A23'], 11.0, places=6)
 
-    def test_R5_12_sections_under_the_smallest_printed_link(self):
-        for name in ('fable_E5.patch.json', 'fable_E6.patch.json'):
+    def test_R5_12_sections_with_a_side_under_3_mm(self):
+        for name in ('fable_E5.patch.json', 'fable_E6.patch.json'):   # 52 x 1 and 6 x 2
             r = fixture_result(name)
+            self.assertEqual(r.verdict, FAIL)
             self.assertEqual(sorted(x.numbers['part'] for x in found(r, SECTION)),
                              ['link_12', 'link_23', 'link_34', 'link_45', 'link_56'], name)
+        # scorer-3's 25 x 7.8 is not the owner's: 52 x 7.79 and 24.9 x 8 pass, 52 x 2.99 fails
+        for width, thick, ok in ((52.0, 7.79, True), (24.9, 8.0, True), (52.0, 2.99, False)):
+            d = stored_dump('piper')
+            link(d, 'link_12')['section'].update(width=width, thickness=thick)
+            r = dump_result(d, 'piper')
+            self.assertEqual(bool(found(r, SECTION)), not ok, (width, thick))
 
     def test_R5_13_a_sharp_corner_is_rule_1s(self):
         r = fixture_result('fable_B4.patch.json')          # link_45's bend replaced by a corner
-        self.assertFalse(found(r, BEND) + found(r, 'R5 bend over 135 deg'))
+        self.assertFalse(found(r, BEND))
         self.assertNotIn('link_45', r.numbers['bend_r_min_mm'])
-        self.assertEqual(r.codes, stored_result('yam').codes)
+        self.assertEqual((r.verdict, r.codes), (FAIL, stored_result('yam').codes))
+
+    def test_R5_36_one_solid_whatever_its_record(self):
+        # Codex EXO-651: 52 x 8 written as 8 x 52 with its normals turned is the same solid
+        d = stored_dump('piper')
+        L = link(d, 'link_23')
+        st = L['centre_line'][0]
+        st['n0'] = st['n1'] = list(cross(seg_tangent(st, 0), st['n0']))
+        L['section'].update(width=8.0, thickness=52.0)
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, PASS)
+        self.assertEqual(r.numbers['section_min_side_mm']['link_23'], 8.0)
+        # an arc is its three points: r 14 declared for an arc drawn at 31 changes nothing
+        d = stored_dump('piper')
+        link(d, 'link_34')['centre_line'][1]['r'] = 14.0
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, PASS)
+        self.assertAlmostEqual(r.numbers['bend_r_min_mm']['link_34'], 31.0, places=6)
+        # the planner's own normals on YAM link_45's arc turned 90 deg: the swept section,
+        # carried from the first segment, is unchanged, and so is the bend
+        d = stored_dump('yam')
+        sg = [s for s in link(d, 'link_45')['centre_line'] if s['type'] == 'arc'][0]
+        for key in ('n0', 'n1'):
+            t = seg_tangent(sg, 0 if key == 'n0' else 1)
+            sg[key] = list(cross(t, sg[key]))
+        r = dump_result(d, 'yam')
+        self.assertEqual(r.numbers['bend_wall_min_mm'], stored_result('yam').numbers[
+            'bend_wall_min_mm'])
+        # ... and an arc drawn at r 14 with 31 declared fails (gen-v2 YAM link_A23's at 15)
+        d = stored_dump('yam', 'gen-v2')
+        sg = [s for s in link(d, 'link_A23')['centre_line'] if s['type'] == 'arc'][0]
+        c, r0, _ax, e1, e2, th = arc_info(sg)
+        k = 14.0 / r0
+
+        def at(f):
+            return list(add(c, add(mul(e1, 14.0 * math.cos(f)), mul(e2, 14.0 * math.sin(f)))))
+        sg['p0'], sg['pm'], sg['p1'] = at(0.0), at(th / 2.0), at(th)
+        r = dump_result(d, 'yam')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertAlmostEqual(found(r, BEND, 'link_A23')[0].numbers['r_mm'], r0 * k, places=6)
+
+    def test_R5_44_the_bend_cap_is_information(self):
+        # the planner's 135 deg cap is a solver rule: link_45's 90 deg bend opened to 150
+        d = stored_dump('yam')
+        sg = [s for s in link(d, 'link_45')['centre_line'] if s['type'] == 'arc'][0]
+        c, r, _ax, e1, e2, _th = arc_info(sg)
+
+        def at(deg):
+            a = math.radians(deg)
+            return list(add(c, add(mul(e1, r * math.cos(a)), mul(e2, r * math.sin(a)))))
+        sg['pm'], sg['p1'] = at(75.0), at(150.0)
+        res = dump_result(d, 'yam')
+        self.assertEqual(res.information['parts']['link_45']['over_bend_cap'], [1])
+        self.assertFalse(found(res, BEND, 'link_45'))
+        self.assertEqual(res.codes, stored_result('yam').codes)
+
+    def test_R5_45_bend_radius_threshold(self):
+        # gen-v2 YAM link_A23's arc drawn at r 14.98 (under 15) and at 15.0 (passes)
+        for radius, bad in ((14.98, True), (15.0, False)):
+            d = stored_dump('yam', 'gen-v2')
+            sg = [s for s in link(d, 'link_A23')['centre_line'] if s['type'] == 'arc'][0]
+            c, _r, _ax, e1, e2, th = arc_info(sg)
+            pts = [list(add(c, add(mul(e1, radius * math.cos(f)), mul(e2, radius * math.sin(f)))))
+                   for f in (0.0, th / 2.0, th)]
+            sg.update(p0=pts[0], pm=pts[1], p1=pts[2], r=radius)
+            r = dump_result(d, 'yam')
+            self.assertEqual(bool(found(r, BEND, 'link_A23')), bad, radius)
 
 
 class ScrewHeads(unittest.TestCase):
 
     def test_R5_14_yam_link_12_plate_over_two_rotor_screws(self):
         r = stored_result('yam')
-        self.assertEqual(r.verdict, FAIL)
-        self.assertEqual(r.codes, [HEAD, HEAD])
+        self.assertEqual((r.verdict, r.codes), (FAIL, [HEAD, HEAD]))
         self.assertEqual(sorted(x.numbers['screw'] for x in found(r, HEAD, 'link_12')),
                          ['rotor M3 180 deg', 'rotor M3 90 deg'])
 
@@ -321,39 +628,60 @@ class ScrewHeads(unittest.TestCase):
         n = [R[i][0] for i in range(3)]
         L['centre_line'].insert(0, {'type': 'line', 'p0': w([11.0, 0.0, 8.0]),
                                     'p1': w([11.0, 0.0, 16.0]), 'n0': n, 'n1': n})
-        screws = [x.numbers['screw'] for x in found(dump_result(d, 'yam'), HEAD, 'link_23')]
-        self.assertIn('rotor M3 0 deg', screws)
+        r = dump_result(d, 'yam')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertIn('rotor M3 0 deg', [x.numbers['screw'] for x in found(r, HEAD, 'link_23')])
 
     def test_R5_16_wall_on_link_34s_pad(self):
-        screws = [x.numbers['screw'] for x in found(fixture_result('fable_E7.patch.json'), HEAD,
-                                                    'link_34')]
-        self.assertIn('rotor M3 90 deg', screws)
+        r = fixture_result('fable_E7.patch.json')
+        self.assertEqual(r.verdict, FAIL)
+        self.assertIn('rotor M3 90 deg', [x.numbers['screw'] for x in found(r, HEAD, 'link_34')])
+
+    def freed(self, r, part):
+        """(screw, covering parts) of the heads a turn of a joint frees."""
+        return [(c['screw'], c['under']) for c in
+                r.information['parts'][part]['heads_freed_by_turning']]
 
     def test_R5_17_plate_moved_onto_an_exposed_head(self):
-        bad = found(fixture_result('codex_plate_on_exposed_head.patch.json'), HEAD, 'link_12')
-        self.assertEqual([(x.numbers['screw'], x.numbers['under']) for x in bad],
-                         [('rotor M3 0 deg', ['link_23.plate'])])
+        # link_23's plate (another body) on link_12's head at the reference pose: turning A2
+        # frees it (decided: information); link_23's plate is then off its module
+        r = fixture_result('codex_plate_on_exposed_head.patch.json')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [UNPLACED]))
+        self.assertEqual(self.freed(r, 'link_12'), [('rotor M3 0 deg', ['link_23.plate'])])
+        self.assertFalse(found(r, HEAD))
 
     def test_R5_18_foreign_plate_buried_in_a_head_below_the_pad_face(self):
-        bad = found(fixture_result('codex_buried_head_foreign_plate.patch.json'), HEAD, 'link_56')
-        self.assertTrue(any(x.numbers['screw'] == 'rotor M3 0 deg' and
-                            'link_23.plate' in x.numbers['under'] for x in bad), bad)
+        # the whole head volume is tested (scorer-2 tested its top millimetre only): the tongue
+        # is found; it belongs to another body and a turn frees it (decided: information)
+        r = fixture_result('codex_buried_head_foreign_plate.patch.json')
+        self.assertEqual(r.verdict, PASS)
+        self.assertIn(('rotor M3 0 deg', ['link_23.plate']), self.freed(r, 'link_56'))
 
-    def test_R5_19_own_plate_round_a_head_below_the_pad_face(self):
-        # scorer-3 passed this (it tested the link's own plate in the top millimetre only)
-        self.assertEqual(stored_result('piper').verdict, PASS)
-        bad = found(fixture_result('codex_buried_head_own_plate.patch.json'), HEAD, 'link_23')
-        self.assertTrue(any(x.numbers['screw'] == 'rotor M3 0 deg' and
-                            x.numbers['under'] == ['link_23.plate'] for x in bad), bad)
+    def test_R5_19_own_plate_judged_after_the_counterbore_cut(self):
+        # the own plate round a head INSIDE the pad slab is cut by the counterbore, as the
+        # ribbon is: not a fault (decided; scorer-3 passed it too)
+        r = fixture_result('codex_buried_head_own_plate.patch.json')
+        self.assertEqual(r.verdict, PASS, r.reasons)
+        # the same plate risen 1 mm above the pad face over the head is
+        d = patched_dump(load_fixture(RULE_DIR, 'codex_buried_head_own_plate.patch.json'))
+        P = link(d, 'link_23')['plate']
+        arm = arm_of(copy.deepcopy(d), 'piper')
+        same = sum(col(P['R'], 2)[i] * col(arm.model.frames[1][0], 2)[i] for i in range(3)) > 0
+        P['z'] = [P['z'][0], P['z'][1] + 1.0] if same else [P['z'][0] - 1.0, P['z'][1]]
+        r = dump_result(d, 'piper')                  # its slab now rises 1 mm past the pad face
+        self.assertEqual(r.verdict, FAIL)
+        self.assertIn('rotor M3 0 deg', [x.numbers['screw'] for x in found(r, HEAD, 'link_23')])
 
     def test_R5_20_thin_strip_in_and_over_a_head(self):
+        # a 0.5 mm strip (link_23, another body) inside and over link_12's head: found, freed
+        # by a turn (information); the strip fails its own section
         for name in ('codex_strip_in_head_z7.patch.json', 'codex_strip_over_head_z8_5.patch.json'):
-            bad = found(fixture_result(name), HEAD, 'link_12')
-            self.assertEqual([(x.numbers['screw'], x.numbers['under']) for x in bad],
-                             [('rotor M3 0 deg', ['link_23.ribbon'])], name)
+            r = fixture_result(name)
+            self.assertEqual((r.verdict, r.codes), (FAIL, [SECTION]), name)
+            self.assertEqual(self.freed(r, 'link_12'), [('rotor M3 0 deg', ['link_23.ribbon'])],
+                             name)
 
     def test_R5_21_piper_as_planned(self):
-        # the stored PiPER cards are scorer failures; scorer-3's rule5 on this dump passes
         r = fixture_result('codex_piper_control.patch.json')
         self.assertEqual(r.verdict, PASS)
         self.assertEqual(r.numbers, stored_result('piper').numbers)
@@ -361,34 +689,35 @@ class ScrewHeads(unittest.TestCase):
 
     def test_R5_22_solid_end_block_over_the_rotor_screws(self):
         r = dump_result(panda_end_link(solid=True), 'franka_panda')
+        self.assertEqual(r.verdict, FAIL)
         bad = found(r, HEAD, 'end_A7')
         self.assertEqual(len(bad), 4)
         self.assertTrue(all('end_A7.mount' in x.numbers['under'] for x in bad))
         self.assertEqual(len(found(r, RING, 'end_A7')), 1)
 
     def test_R5_23_a_slab_above_the_heads_is_driver_access_only(self):
-        # Fable E8 as built is no slab: the swept section stands 52 mm tall on the 90 deg head
-        # and its return straight lies on the 270 deg head (the checker sweeps one transported
-        # section), so it fails rightly. The slab Fable meant: a box 2 mm above the heads.
+        # Fable E8 as built is no slab (its section stands 52 mm tall on the 90 deg head and
+        # its return straight lies on the 270 deg one): it fails rightly
         e8 = fixture_result('fable_E8.patch.json')
         self.assertEqual(sorted(x.numbers['screw'] for x in found(e8, HEAD, 'link_34')
                                 if x.numbers['screw'].startswith('rotor')),
                          ['rotor M3 270 deg', 'rotor M3 90 deg'])
+        # the slab Fable meant: a box 2 mm above the heads, on link_34's own body
         arm = stored_arm('yam')
-        part = [p for p in printed_parts(arm.model) if p.name == 'link_34'][0]
-        add_box(arm, part.body, part.pad_frame, (0.0, 11.0, 15.0), (8.0, 8.0, 4.0))  # z 11..19
+        part = part_of(arm, 'link_34')
+        add_solid(arm, part.body, box_in(part.pad_frame, (0.0, 11.0, 15.0), (8.0, 8.0, 4.0)))
         r = check(arm)
         self.assertFalse(found(r, HEAD, 'link_34'))
-        paths = r.information['parts']['link_34']['driver_path_blocked']
-        self.assertIn({'screw': 'rotor M3 90 deg', 'under': ['planted']}, paths)
+        self.assertIn({'screw': 'rotor M3 90 deg', 'under': ['planted']},
+                      r.information['parts']['link_34']['driver_path_blocked'])
 
     def test_R5_24_end_link_driver_path_is_information(self):
         r = stored_result('yam', 'gen-v2')
         self.assertEqual(r.numbers['screws_covered']['end_A6'], 0)
         self.assertEqual(r.information['parts']['end_A6']['driver_path_blocked'], [])
         arm = arm_of(panda_end_link(), 'franka_panda')
-        part = [p for p in printed_parts(arm.model) if p.is_end_link][0]
-        add_box(arm, part.body, part.pad_frame, (11.0, 0.0, 14.0), (2.0, 2.0, 2.0))  # z 12..16
+        part = part_of(arm, 'end_A7')
+        add_solid(arm, part.body, box_in(part.pad_frame, (11.0, 0.0, 14.0), (2.0, 2.0, 2.0)))
         r = check(arm)
         self.assertFalse(found(r, HEAD, 'end_A7'))
         self.assertIn({'screw': 'rotor M3 0 deg', 'under': ['planted']},
@@ -396,22 +725,20 @@ class ScrewHeads(unittest.TestCase):
 
     def test_R5_26_the_proxies_hold_all_plate_material(self):
         # Codex EXO-596: a point 0.999 mm inside link_Y56's plate lay outside the planner's own
-        # proxy; the checker's plate pieces (outline simplified to OUTLINE_TOL_MM) hold it and
-        # every point of every plate deeper than that, outside the opening
+        # proxy; the checker's plate pieces hold every point of every plate deeper than
+        # OUTLINE_TOL_MM, outside the opening (a 2 mm grid), and Codex's point
         arm = stored_arm('yam', 'gen-v2')
         for part in printed_parts(arm.model):
             if part.plate is None:
                 continue
-            pieces = [p.dims[0] for px in part.proxies if px.role == 'plate' for p in px.prims]
-            zm = sum(part.plate.record['z']) / 2.0
+            pieces = [p.dims[0] for px in part.proxies_of('plate') for p in px.prims]
             quad = arm.model.opening_quad(part.plate.module_frame, part.plate.R,
-                                          part.plate.origin, zm)
-            xs = [p[0] for p in part.plate.outline.polygon]
-            ys = [p[1] for p in part.plate.outline.polygon]
-            x = min(xs)
-            while x < max(xs):
-                y = min(ys)
-                while y < max(ys):
+                                          part.plate.origin, sum(part.plate.record['z']) / 2.0)
+            poly = part.plate.outline.polygon
+            x = min(p[0] for p in poly)
+            while x < max(p[0] for p in poly):
+                y = min(p[1] for p in poly)
+                while y < max(p[1] for p in poly):
                     p = (x, y)
                     if part.plate.outline.signed_distance(p) > OUTLINE_TOL_MM + 0.01 and \
                             not point_in_poly(p, quad) and \
@@ -422,8 +749,140 @@ class ScrewHeads(unittest.TestCase):
                 x += 2.0
             if part.name == 'link_A56':
                 p = (19.97537161343161, -16.64285218660884)
-                self.assertAlmostEqual(part.plate.outline.signed_distance(p), 1.0, places=6)
+                self.assertAlmostEqual(part.plate.outline.signed_distance(p), 1.0, delta=0.002)
                 self.assertTrue(any(point_in_poly(p, pc) for pc in pieces))
+
+    def test_R5_35_contact_at_the_head_radius(self):
+        # Codex EXO-651: a solid 2.90 mm from a head's axis is 0.15 mm clear of the r 2.75 head
+        # (inside the r 3.1 counterbore: reported); at 2.60 mm it is on the head
+        for gap, on_head in ((2.90, False), (2.60, True)):
+            arm = stored_arm('piper')
+            part = part_of(arm, 'link_12')
+            add_solid(arm, part.body, box_in(part.pad_frame, (11.0 + gap + 2.0, 0.0, 8.5),
+                                             (2.0, 2.0, 0.3)))
+            r = check(arm)
+            self.assertEqual(r.verdict, FAIL if on_head else PASS, gap)
+            near = r.information['parts']['link_12']['head_clearance']
+            self.assertEqual(bool(near), not on_head, gap)
+
+    def test_R5_46_a_cover_by_another_body(self):
+        # FANUC and Unitree Z1 as planned: covered only near the reference pose, by another
+        # body (Fable EXO-683): information with the angle that frees it
+        for key, part in (('fanuc_lrmate200id', 'link_34'), ('unitree_z1', 'link_45')):
+            r = stored_result(key)
+            self.assertEqual(r.verdict, PASS, key)
+            freed = r.information['parts'][part]['heads_freed_by_turning']
+            names = list(stored_arm(key).entry['arm_joints'])
+            ref = r.information['reference_pose_deg']
+            self.assertTrue(freed, key)
+            for c in freed:                         # freed within 15 deg of the reference
+                for joint, deg in c['freed'].values():
+                    self.assertLessEqual(abs(deg - ref[names.index(joint)]), 15.0, (key, c))
+        # a ring round link_34's heads on A3's stator side: covered at every sampled angle
+        arm = stored_arm('piper')
+        part = part_of(arm, 'link_34')
+        F = part.pad_frame
+        add_solid(arm, part.body - 1, Prim('cyl', (14.0, 7.0, 8.5), F[0], F[1]))
+        r = check(arm)
+        self.assertEqual(r.verdict, FAIL)
+        self.assertEqual(len(found(r, HEAD, 'link_34')), 4)
+        self.assertIn('every sampled angle', found(r, HEAD, 'link_34')[0].text)
+
+
+class OneSolid(unittest.TestCase):
+
+    def test_R5_31_measurement_and_collision_see_one_boundary(self):
+        # Codex EXO-651: YAM link_12 described by its exact segments only: the same two heads
+        d = stored_dump('yam')
+        link(d, 'link_12')['plate']['outline_xy'] = []
+        r = dump_result(d, 'yam')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [HEAD, HEAD]))
+        # gen-v2 YAM's mount without its outline: its pieces still leave 1.90 mm (Fable 1a)
+        d = stored_dump('yam', 'gen-v2')
+        del d['end_link']['mount']['outline_xy']
+        r = dump_result(d, 'yam')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [RING]))
+        self.assertAlmostEqual(r.numbers['ring_min_mm']['end_A6'], 1.9, places=9)
+        # its outline widened to 3.7, the pieces left at 3.5 (Fable 1b): not one solid
+        r = dump_result(gen_v2_slots(stored_dump('yam', 'gen-v2'), 3.5, 3.7, pieces_too=False),
+                        'yam')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [OUTLINES]))
+        # both widened: one solid, 2.1 mm, valid; both at 2.9: 1.3 mm, a ring fault and the
+        # heads (r 2.75) still clear
+        r = dump_result(gen_v2_slots(stored_dump('yam', 'gen-v2'), 3.5, 3.7), 'yam')
+        self.assertNotIn('end_A6', [x.numbers.get('part') for x in r.reasons])
+        r = dump_result(gen_v2_slots(stored_dump('yam', 'gen-v2'), 3.5, 2.9), 'yam')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [RING]))
+        self.assertAlmostEqual(r.numbers['ring_min_mm']['end_A6'], 1.3, places=9)
+        # at the threshold: 3.57 leaves 1.97 (fails), 3.60 leaves 2.00 (passes)
+        for slot, fails in ((3.57, True), (3.60, False)):
+            r = dump_result(gen_v2_slots(stored_dump('yam', 'gen-v2'), 3.5, slot), 'yam')
+            self.assertEqual(bool(found(r, RING, 'end_A6')), fails, slot)
+            self.assertAlmostEqual(r.numbers['ring_min_mm']['end_A6'], slot - 1.6, places=9)
+
+    def test_R5_32_a_shortcut_through_an_arc(self):
+        # Codex EXO-651: PiPER link_23's polygon without its points x < -1, y < -1: 8 mm off
+        d = stored_dump('piper')
+        P = link(d, 'link_23')['plate']
+        P['outline_xy'] = [v for v in P['outline_xy'] if not (v[0] < -1 and v[1] < -1)]
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [OUTLINES]))
+        self.assertGreater(found(r, OUTLINES)[0].numbers['deviation_mm'], 8.0)
+
+
+class Placement(unittest.TestCase):
+
+    def test_R5_34_names_change_no_verdict(self):
+        # Codex EXO-651: without frame_a a link is placed nowhere, whatever its label says
+        for label in ('A3', 'A1'):
+            d = stored_dump('piper')
+            L = link(d, 'link_34')
+            del L['frame_a']
+            L['a'] = label
+            r = dump_result(d, 'piper')
+            self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [UNPLACED]), label)
+        # an end link on link_12's pad: the same eight heads whatever it is called
+        for name in ('end', 'link_12'):
+            d = stored_dump('piper')
+            part = d['links'][0]
+            st = part['centre_line'][0]
+            st['p0'] = add(st['p0'], mul(unit(sub(st['p1'], st['p0'])), 16))
+            end = dict((k, copy.deepcopy(part[k])) for k in ('a', 'status', 'frame_a', 'pad',
+                                                              'stop_block'))
+            sq = [[-5, -5], [5, -5], [5, 5], [-5, 5]]
+            end.update(name=name, mount={'outline_xy': sq, 'pieces_xy': [sq], 'z': [8, 12]})
+            d['end_link'] = end
+            r = dump_result(d, 'piper')
+            self.assertEqual((r.verdict, r.codes), (FAIL, [HEAD] * 8), name)
+
+    def test_R5_37_no_printed_part_is_not_checked(self):
+        d = stored_dump('piper')
+        for L in d['links']:
+            L['status'] = 'refused'
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, ['R5 no printed part']))
+
+    def test_R5_38_a_wrong_joint_label_does_not_raise(self):
+        d = stored_dump('piper')
+        d['modules'][2]['joint'] = 'no_such_joint'
+        r = dump_result(d, 'piper')
+        self.assertEqual(r.verdict, PASS)
+        self.assertEqual(r.numbers, stored_result('piper').numbers)
+
+    def test_R5_39_part_local_checks_run_before_placement(self):
+        # Codex EXO-651: an unplaced link 0.2 mm wide fails on its section
+        d = stored_dump('piper')
+        L = link(d, 'link_34')
+        L['frame_a']['t'][0] += 1.0
+        L['section']['width'] = 0.2
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (FAIL, [SECTION]))
+        self.assertTrue(any('link_34' in x for x in r.not_checked))
+        # ... and valid otherwise: NOT CHECKED, never a pass
+        d = stored_dump('piper')
+        link(d, 'link_34')['frame_a']['t'][0] += 1.0
+        r = dump_result(d, 'piper')
+        self.assertEqual((r.verdict, r.codes), (NOT_CHECKED, [UNPLACED]))
 
 
 class Information(unittest.TestCase):
@@ -442,14 +901,16 @@ class Information(unittest.TestCase):
         self.assertGreater(r.information['printed_mass']['total_g'], 0.0)
         self.assertEqual(r.information['part_count']['printed_parts'], 5 + 2 * 6)
 
-    def test_R5_28_plate_thickness_has_no_threshold(self):
+    def test_R5_28_plate_thickness_is_rule_1s(self):
         r = fixture_result('fable_E4.patch.json')          # link_23's plate 1 mm thick
-        self.assertTrue(any('plate thickness' in x for x in r.not_checked))
+        self.assertTrue(any('plate and pad thickness' in x for x in r.not_checked))
         # what fails on link_23 is measured, not the thickness: the ribbon now crosses the
         # thin plate's free face at the opening and under the insert heads
+        self.assertEqual(r.verdict, FAIL)
         self.assertEqual(sorted(set(x.code for x in r.reasons
                                     if x.numbers.get('part') == 'link_23')), [HEAD, RING, WEB])
-        self.assertAlmostEqual(found(r, RING, 'link_23')[0].numbers['ring_mm'], -1.6, places=6)
+        self.assertEqual(sorted(x.numbers['screw'] for x in found(r, HEAD, 'link_23')),
+                         ['insert M3 0 deg', 'insert M3 180 deg', 'insert M3 270 deg'])
 
 
 if __name__ == '__main__':

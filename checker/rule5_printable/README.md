@@ -6,203 +6,226 @@
 nothing on a screw head." (Esteban, criteria v1, EXO-528: "Every part passes the print and
 assembly rules.")
 
-## Decisions taken
+## Decisions
 
-Owner (2026-12-01, EXO-529, EXO-528):
-- Every part the plan emits is judged, the end link included.
-- Screwdriver access is NOT a rule (an L-shaped hex key is fine): material on a screw head
-  counts, a blocked straight driver path above it is information.
-- Bed fit is information (Bambu P1S 256 x 256 mm, Bambu H2S 340 x 320 x 340 mm).
+Owner (2026-12-01, EXO-528, EXO-529): every part the plan emits is judged, the end link
+included; screwdriver access is NOT a rule (an L-shaped hex key is fine), material on a screw
+head is; bed fit is information (Bambu P1S 256 x 256 mm, Bambu H2S 340 x 320 x 340 mm).
 
-This builder (EXO-640), each a question for the owner if he sees it otherwise:
-- A sharp corner (no arc) is rule 1's: rule 5 does not count it again (CHECKLIST R5-13).
-- The rotor pad's outer face is opened by the counterbores (r 3.1): the wall from a counterbore
-  to the pad's edge is the material round that screw (Codex R5-08: a pad of r 15 leaves 0.9 mm,
-  which scorer-3 passed as a 2.4 mm ring from the hole). What rises from the face is measured
-  from the hole's edge, as the planner's HOLE_FLAT_RING is (gen-v2's 1.90 mm, gen-v3's 2.1).
-- The link's own plate, stop and insert heads count over a rotor head's whole volume; only the
-  link's own ribbon, which joins the pad inside its slab where the counterbore is cut through
-  it, counts above the pad face alone (Codex R5-19, which scorer-3 passed).
-- A dump whose two descriptions of one outline disagree fails (`R5 outlines disagree`): the
-  printed plate is then undefined (Fable E3, E3b; CHECKLIST R5-04).
-- The planner's bend cap (135 deg) is part of the bend rule.
+Coordinator, after the Codex and Fable checks (EXO-651, EXO-652; EXO-640 fix round), each one
+constant or one line to change if the owner sees it otherwise: rings 2.0 mm from the hole's
+EDGE (the planner's rule); the counterbore wall its own 1.0 mm (the module's design value, to
+be confirmed by the owner); a link's own plate round a head judged after the builder's
+counterbore cut; outlines that disagree NOT CHECKED; the 135 deg bend cap information; lengths
+judged within 1e-3 mm, angles never; no 25 x 7.8 section, only no side under the 3 mm wall; a
+head covered by ANOTHER body fails only if no sampled angle of the joints between frees it; a
+1 mm plate is rule 1's.
 
 ## The rule as code
 
-`check(arm)` in `check.py`, for every printed part (`parts.printed_parts`: each planned link and
-the end link, placed by measured geometry, never by the labels a, b, attach):
+`check(arm)` in `check.py`, for every printed part (`parts.printed_parts`):
 
 ```
-check(arm)                no plan geometry for this URDF: FAIL, R5 no plan
-  outlines(part)          the plate's (and pad's) outline is one geometry
-  web(part, faces)        WEB_MIN_MM round the actuator opening, both plate faces
-  screw_rings(part, faces)  RING_MIN_MM round every screw hole
-  section(part)           the ribbon at least the smallest printed link body
-  bends(part)             every arc: radius, inside wall, turn
-  screw_heads(part, pose) no solid in a screw head's volume
+check(arm)            no model: NOT CHECKED (R5 no plan); no planned part: NOT CHECKED
+  judge(part)
+    outlines(part)    an outline the dump gives twice is one solid      (else NOT CHECKED)
+    section(part)     neither side of the ribbon's section under 3 mm
+    bends(part)       every bend: centre line radius, inside wall
+    -- the part placed on its modules, its outlines agreeing (else NOT CHECKED) --
+    web(part)         3 mm round the actuator opening, both plate faces
+    screw_rings(part) 2 mm round every screw hole; 1 mm round every counterbore
+    screw_heads(part) no solid on a screw head that cannot be moved off it
+  information: bed fit, mass, part count, head clearances, driver paths (information.py)
 ```
 
-Each sub-check returns a `Finding` (numbers, named reasons, details); the thresholds and the
-judging are in check.py, the measurements in the sibling modules: `outline.py` (one geometry per
-outline), `footprint.py` (where the ribbon crosses a face), `web.py`, `rings.py`, `bends.py`,
-`screw_heads.py`, `information.py` (bed fit, mass, part count). A part that is not on its
-modules is not measured: the rule is then NOT CHECKED (never a pass) unless something else fails.
+The verdict is FAIL with any failure reason; else NOT CHECKED with any not-checked reason (a
+part not placed, outlines that disagree, a URDF not shown to be the plan's); else PASS. The
+thresholds and the comparisons are in check.py; the measurements in `outline.py` (one boundary
+per part, from checker.common.boundary), `footprint.py` (the swept ribbon sliced by a face),
+`web.py`, `rings.py`, `bends.py`, `screw_heads.py`; the reason sentences in `reasons.py`;
+placement and poses in `parts.py`.
 
 ## Exact definition
 
-Rule 5 PASSES when every printed part is placed and, for each:
+1. **Outlines.** A plate outline, a pad chord and an end link's mount block are each dumped
+   twice (exact segments and polygon; pieces and outline). Each is measured as the solid the
+   proxy model builds (`boundary.outline_polygon`, `mount_pieces` and their `union_boundary`).
+   Their two descriptions more than OUTLINE_AGREE_TOL_MM apart (`outline_deviation_mm`,
+   `mount_outline_deviation_mm`: every edge and arc walked): the part is NOT CHECKED.
+2. **Section.** The ribbon's thinner side at least SECTION_SIDE_MIN_MM (sides compared as
+   lengths: 52 x 8 and 8 x 52 are one solid).
+3. **Bends.** Every arc of the centre line, drawn through its three points (`ribbon.arc_info`):
+   radius at least BEND_R_MIN_MM; inside wall, the radius less the swept section's reach toward
+   the centre (T/2 |n . e1| + W/2 |w . e1|), at least BEND_WALL_MIN_MM.
+4. **Web.** On both plate faces (free: the plate's lowest z; mating: its highest), the actuator
+   opening (the checker's XL330 box plus margin, projected along the landing module's axis
+   onto the face, `model.opening_quad`) lies inside the plate's outline at least WEB_MIN_MM
+   from it (its edges walked every WEB_SAMPLE_MM); and at least WEB_MIN_MM from where the
+   ribbon's swept volume crosses that face inside the plate (`footprint.ribbon_slices`: slabs
+   between consecutive sections, one exact slab per straight, every FOOTPRINT_STEP_MM along an
+   arc, sliced by the face; a slab within FLUSH_TOL_MM of it lies in it).
+5. **Screw rings** (`rings.py`), each the smallest of its bounds, at least RING_MIN_MM from the
+   hole's edge: the 3 inserts on each plate face (plate outline, the projected opening, the
+   other inserts, the ribbon crossing that face); the 4 rotor holes on the pad's outer face
+   (pad edge, other holes, the ribbon leaving the face outside the r 6.9 bore, the mount
+   block) and rotor side (pad edge, other holes, the own stop block's annular sector, exact);
+   the flange holes and pin on the mount face (the block's boundary, every other feature by
+   index; a feature off every piece is held by nothing). **Counterbore walls**: from each rotor
+   counterbore (r 3.1) to the pad edge, the centre bore (r 6.9) and the other counterbores, at
+   least COUNTERBORE_WALL_MIN_MM.
+6. **Nothing on a screw head**: each head's volume, a cylinder of the M3 head radius 2.75
+   (rotor: seat z 6 to top z 9 in the pad module frame; insert: 3 mm under the plate's free
+   face), against the arm's proxies by GJK (each eroded by 0.1 mm), exemptions by part
+   identity. A rotor head may sit in its own pad, fused top and beside its own heads; the
+   link's own ribbon, plate, stop and mount count only above the pad face (the counterbore is
+   cut through them below it); its own insert screws count over the whole head. An insert head
+   may touch only its plate and its own insert heads. Judged at the reference pose (each joint
+   at its URDF zero or nearest swept angle; module i is corpus joint i). A cover by the part's
+   own rigid body FAILS; a cover by another body fails only if no angle frees it: each joint
+   between the two bodies alone, every HEAD_FREE_STEP_DEG of the range the device turns it
+   (URDF range less 0.5 deg, narrowed to its stop contacts where the stop holds), the others
+   at the reference pose.
 
-1. **Outlines.** Where the dump gives a plate (or pad) outline both as exact segments and as a
-   polygon, the two lie within OUTLINE_AGREE_TOL_MM of each other (two sided: every polygon
-   vertex to the segments, every segment's ends and middle to the polygon). The exact segments
-   are what is measured, distance and inside test alike (`outline.Outline`).
-2. **Web.** On both plate faces (free, the plate's lowest z; mating, its highest), the actuator
-   opening (the checker's XL330 box plus the opening margin, projected along the landing
-   module's axis onto that face) lies inside the outline with at least WEB_MIN_MM to it
-   (the opening's edges walked every WEB_SAMPLE_MM, corners included); and where the ribbon
-   crosses that face inside the outline (its section cut by the face every FOOTPRINT_STEP_MM; a
-   section within FLUSH_TOL_MM of the face lies in it), at least WEB_MIN_MM to that footprint.
-   The end link has no plate.
-3. **Screw rings.** At least RING_MIN_MM for every ring (`rings.py`), each the smallest of its
-   bounds:
-   - the 3 insert holes (r 1.6 at r 19.25), each plate face: plate outline, actuator opening,
-     the other inserts, the ribbon crossing that face; all from the hole's edge;
-   - the 4 rotor holes (r 1.6, counterbore r 3.1, at r 11), pad outer face: the pad's edge
-     (rim, or chord outline) and the other counterbores from the counterbore's edge; the ribbon
-     leaving the face (outside the r 6.9 bore) and the end link's mount block from the hole's
-     edge;
-   - the same holes, pad rotor side: the pad's edge, the other holes, the part's own stop block
-     (exact distance to its annular sector), from the hole's edge;
-   - the tool's flange holes and dowel pin on the end link's mount face (gen-v3 `mount.holes`,
-     `mount.pin`): the block's outline and each other.
-4. **Section.** The ribbon at least SECTION_MIN_W_MM wide and SECTION_MIN_T_MM thick.
-5. **Bends.** Every arc of the centre line: radius at least BEND_R_MIN_MM; inside wall at least
-   BEND_WALL_MIN_MM, the wall being the radius less the swept section's reach toward the bend
-   centre, T/2 |n . e1| + W/2 |w . e1| (checker.common.ribbon's transported section); turn at
-   most BEND_TURN_MAX_DEG.
-6. **Nothing on a screw head**, at the reference pose (each joint at its URDF zero or the
-   nearest angle inside its swept range): no solid of the arm in a head's volume, tested by
-   GJK against every part's convex proxies (each eroded by the 0.1 mm overlap tolerance):
-   - each rotor M3 head, the counterbore cylinder r 3.1 from the seat z 6 to the head top z 9
-     (pad module frame): against every part except the part's own pad, fused top and rotor
-     heads; the part's own ribbon only from the pad face (z 8 + FLUSH_TOL_MM) up;
-   - each insert M3 head, r 2.75 + INSERT_HEAD_CLEAR, 3 mm under the plate's free face (up to
-     FLUSH_TOL_MM under it): against every part except that plate and its own insert heads.
-
-Module dimensions (holes, counterbores, heads, the opening, the pad face) are
-checker.common.module's (exo-joint.md); the dump's module record is never read.
+Module dimensions are checker.common.module's (exo-joint.md); the dump's module record is
+never read.
 
 ## Constants
 
 | Constant | Value | Why |
 |---|---|---|
-| WEB_MIN_MM | 3.0 mm | the owner's rule |
-| RING_MIN_MM | 2.0 mm | the owner's rule (the planner's HOLE_FLAT_RING) |
+| WEB_MIN_MM | 3.0 mm | the owner's web |
+| RING_MIN_MM | 2.0 mm | the owner's 2 mm round a screw, from the hole's edge (the planner's HOLE_FLAT_RING) |
+| COUNTERBORE_WALL_MIN_MM | 1.0 mm | the module's design: every counterbore is 1.0 mm from the centre bore (exo-link.md "Walls"); the owner to confirm |
+| SECTION_SIDE_MIN_MM | 3.0 mm | the owner's 3 mm wall, for the ribbon's thinner side; he set no section |
 | BEND_R_MIN_MM | 15.0 mm | the bend radius rule, centre line (the planner's BEND_R) |
 | BEND_WALL_MIN_MM | 5.0 mm | the bend radius rule, inside wall (the planner's WALL_R_MIN) |
-| BEND_TURN_MAX_DEG | 135 deg | the planner's bend cap (pairgen.BEND_MAX_DEG, EXO-578: a 177 deg hairpin was taken) |
-| SECTION_MIN_W_MM | 25.0 mm | the smallest printed link body, Link 23's 25 x 7.8 bar (exo-link.md) |
-| SECTION_MIN_T_MM | 7.8 mm | same |
-| INSERT_HEAD_CLEAR | 0.25 mm | radial clearance asked round an insert screw head |
-| MEAS_TOL_MM | 1e-6 mm | numerical tolerance on every threshold (YAM webs of 3.0001 mm pass) |
-| FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane (gen-v2 absorbs 7e-5 mm tilts) |
-| OUTLINE_AGREE_TOL_MM | 0.05 mm | the proxy model simplifies outlines to 0.05 mm; the stored dumps differ by 0.0016 mm at most (the polygon's chords on the arcs) |
-| WEB_SAMPLE_MM | 0.1 mm | the opening's edges walked this finely (scorer-3's, validated against the solids, R5-06) |
-| FOOTPRINT_STEP_MM | 0.05 mm | the ribbon's section cut by a face this often (scorer-3's) |
+| MEAS_TOL_MM | 1e-3 mm | lengths only: Lite 6, xArm 6, xArm 7 webs are 0.00012 mm short |
+| FLUSH_TOL_MM | 0.01 mm | a ribbon face this close to a plate or pad face lies in its plane |
+| OUTLINE_AGREE_TOL_MM | 0.05 mm | the proxies simplify outlines to 0.05 mm; stored plates deviate 0.0005 mm at most |
+| WEB_SAMPLE_MM | 0.1 mm | the opening's edges walked this finely (scorer-3's; the solids agree, R5-06) |
+| FOOTPRINT_STEP_MM | 0.25 mm | arc slabs this long: 0.0005 mm off the swept arc at r 15 |
+| HEAD_FREE_STEP_DEG | 5.0 deg | a cover by another body: the joints between sampled this finely |
+| INSERT_HEAD_CLEAR_MM | 0.25 mm | information: clearance asked round an insert head |
+| BEND_CAP_DEG | 135 deg | information: the planner's cap (pairgen.BEND_MAX_DEG), a solver rule against hairpins |
 | DRIVER_PATH_R_MM | 3.5 mm | information: the planner's report-only driver path (pairgen.DRIVER_R) |
-| DRIVER_PATH_L_MM | 30.0 mm | information: its length from the seat face (pairgen.DRIVER_L) |
-| BEDS | P1S 256 x 256 x 256, H2S 340 x 320 x 340 | information: the owner's two printers |
-| BED_FOOTPRINT_STEP_DEG | 1.0 deg | information: a part's smallest footprint searched in these turns |
-| BED_TURN_STEP_DEG | 0.5 deg | information: its fit on a bed searched in these turns |
-| PLA_G_CM3 | 1.24 g/cm3 | information: printed plastic, solid, so the mass is an upper bound |
+| DRIVER_PATH_L_MM | 30.0 mm | information: its length out from the face driven from (32 mm from a rotor seat) |
+| BEDS | P1S 256 x 256 x 256, H2S 340 x 320 x 340 | information: the owner's printers |
+| BED_FOOTPRINT_STEP_DEG | 1.0 deg | information: footprint search |
+| BED_TURN_STEP_DEG | 0.5 deg | information: turned on the bed |
+| PLA_G_CM3 | 1.24 g/cm3 | information: solid, so an upper bound |
 
-NOT_COVERED (check.py) lists what a PASS does not cover (below).
+NOT_COVERED (check.py) is "What a PASS does not cover", below.
 
-## Failure reasons
+## Every implementation choice and its effect
 
-The keys of `REASONS` in `check.py`; one reason per web, ring set (the worst ring, with the count
-under the threshold), section, bend and covered screw, each with its numbers (part, measured
-value, threshold):
+| Choice | Effect | Source |
+|---|---|---|
+| One boundary per part: the model's polygon, pieces' union | measurement and collision see one solid; webs move by up to 0.0016 mm against the exact arcs (chords) | Codex #3, EXO-715 |
+| Two descriptions over 0.05 mm apart: NOT CHECKED | E3, E3b, an 8 mm shortcut, a mount outline wider than its pieces are not judged | Codex #4, Fable #1 |
+| Ribbon as swept slabs sliced by the face | a ribbon square to a face is seen (1.99974 mm) | Codex #2 |
+| Rings from the hole's edge, 2.0 | the planner's own rule; gen-v2 1.90 fails, gen-v3 2.1 passes | decision |
+| Counterbore wall 1.0 (pad edge, centre bore, counterbores) | r 15 pad fails (0.9); the 1.0 bore wall passes | decision, Codex #1 |
+| Rotor side rings kept (rim, holes, own stop) | the planner's hole_flat_rings bounds; that face is no seat since the fused top (Fable EXO-694) | task |
+| Stop block distance exact (annular sector) | ring_min 7.4 where scorer-3 read 7.4001 to 7.4009 | builder |
+| Features compared by index; no bound means held by nothing | a pin on a hole fails; a hole off the block fails | Codex #5, Fable #2 |
+| Head contact at r 2.75; r 3.1 (or 2.75 + 0.25) reported | 0.15 mm of air is no hit | Codex #7 |
+| Exemptions by part identity, never names | a renamed end link no longer hides 8 hits | Codex #6 |
+| Own printed parts count only above the pad face | the own plate inside the pad slab (R5-19) passes; raised 1 mm it fails | decision |
+| Cover by another body: free at a sampled angle is information | FANUC, Unitree Z1 pass | decision |
+| Placement measured; no label; module i is corpus joint i | no frame_a is NOT CHECKED; a wrong joint label does not raise | Codex #6, Fable #5 |
+| Section, bends, outlines judged before placement | an unplaced 0.2 mm ribbon fails | Codex |
+| Section: thinner side under 3 mm only | 52 x 7.79, 24.9 x 8, 8 x 52 pass | decision, Codex #8 |
+| Arcs through their three points | a declared r that disagrees is not believed | Codex #8, EXO-653 |
+| Bend cap 135 deg information | no failure on a 150 deg arc | decision |
+| Tolerance 1e-3 mm on lengths, none on angles | Lite 6, xArm 6, xArm 7 pass | decision |
+| No plan: NOT CHECKED (scorer-3 FAILED it; scorer3.py reads that card as not checked) | rule 1 is the one rule that fails a missing plan; rules 2 to 5 cannot judge one | coordinator |
+| No printed part, unverified URDF: NOT CHECKED | never a pass | Fable #4, EXO-653 |
+| Plate and pad thickness not judged | rule 1's (documented 8 mm) | decision |
+| Sharp corner not a bend | rule 1's (R5-13) | builder |
+| Webs sampled every 0.1 mm, faces at the plate's z extremes | scorer-3's, validated on YAM's solids | scorer-3 |
+| Deviation memoized per record | each distinct plate measured once (about 2.6 s) | cost |
 
-- `R5 no plan`: no model of the plan (no geometry, or a plan for another URDF).
-- `R5 part not on its modules`: NOT CHECKED, a part whose pad is on no module rotor or whose
-  plate is under no module cannot be measured (rule 1 fails it).
-- `R5 outlines disagree`: a plate's (or pad's) exact segments and polygon more than
-  OUTLINE_AGREE_TOL_MM apart.
-- `R5 web under 3.0`: a plate face leaves less than WEB_MIN_MM round the opening.
-- `R5 screw ring under 2.0`: a ring under RING_MIN_MM.
-- `R5 section under the smallest printed link`: a section under 25 x 7.8.
-- `R5 bend radius`: a bend's radius or inside wall under its minimum.
-- `R5 bend over 135 deg`: an arc turning more than BEND_TURN_MAX_DEG.
-- `R5 plate or wall on a screw head`: a solid in a head's volume.
+## Reasons
+
+The keys of `REASONS` in `check.py`; one reason per part for its web, its rings (the worst,
+with the count under), its counterbore walls, its section; one per bad bend and per stuck head:
+`R5 web under 3.0`, `R5 screw ring under 2.0`, `R5 counterbore wall under 1.0`,
+`R5 section side under 3.0`, `R5 bend radius`, `R5 plate or wall on a screw head` (failures);
+`R5 no plan`, `R5 no printed part`, `R5 URDF not verified`, `R5 part not on its modules`,
+`R5 outlines disagree` (NOT CHECKED). The codes keep scorer-3's threshold values in their
+names (parity; rename at the switch-over, Fable EXO-694).
 
 ## Numbers reported
 
-Each by part name, the end link included where it applies: `web_min_mm` (links), `ring_min_mm`,
-`bend_r_min_mm`, `bend_wall_min_mm`, `bend_turn_max_deg` (parts with an arc), `screws_covered`
-(count).
+By part name: `web_min_mm` (links), `ring_min_mm`, `counterbore_wall_min_mm`,
+`section_min_side_mm` (parts with a ribbon), `bend_r_min_mm`, `bend_wall_min_mm` (parts with an
+arc), `screws_covered` (heads that fail).
 
 ## Information only (never the verdict)
 
-- Per part (`information.parts`): the webs per face, every ring with its bound, the section,
-  every bend, the outline gaps, the covered screws, and the screws whose straight driver path
-  (DRIVER_PATH_R_MM about the axis, from the head out to DRIVER_PATH_L_MM from the seat face) is
-  blocked, and by what.
-- `bed_fit`: per part the extent laid on its largest face (its proxies, fused top included,
-  screws left out) and its fit on each bed lying straight or turned on it; the longest part;
-  the parts no printer takes (UR5e, UR10e, Jaco2 in gen-v0).
-- `printed_mass`: grams per part and in all, with each module's printed stator and rotor
-  bottom, solid.
-- `part_count`: printed parts (links, end link, a stator and a rotor bottom per module) and M3
-  screws.
+Per part (`information.parts`): the outline deviations, the section, every bend with its turn
+and the arcs over BEND_CAP_DEG, the webs per face, every ring and counterbore wall with its
+bound, the heads freed by turning a joint (which joint, which angle), the solids inside a
+head's clearance (`head_clearance`), the blocked straight driver paths. `bed_fit` (extent laid
+on the largest face, fit on each bed straight or turned, the longest part, the parts no printer
+takes), `printed_mass`, `part_count`.
 
 ## What a PASS does not cover
 
-NOT_COVERED, on every result: plan level (convex proxies, not solids; no slicing, no print;
-fillets, labels and the counterbores themselves are not modelled); no support, overhang, plate
-thickness or orientation rule (Fable E4: a 1 mm plate has no threshold of its own); no
-assembly order (each screw judged with every part in place at the reference pose); no stiffness
-or strength; screwdriver access (information); bed fit (information); the module's own printed
-parts (the documented module, not judged here). Whether the flange bolt pattern is the robot's
-is rule 2's question; only its rings are judged here.
+NOT_COVERED: plan level (convex proxies, not solids; no slicing, no print; fillets, labels and
+the counterbores themselves are not modelled); no support, overhang or orientation rule; plate
+and pad thickness (rule 1's); no assembly order (a cover by another body is sampled one joint
+at a time); no stiffness or strength; screwdriver access, bed fit and the bend cap
+(information); the module's own printed parts (the documented module).
 
 ## Inputs
 
 `arm.model` (placement, frames, proxies, `link_parts`, the end link, `opening_quad`, `body_T`),
-`arm.dump` through it (links: plate outlines, centre lines, sections, pads, stop blocks;
-end_link: pad, stop, mount), `arm.urdf` (reference pose). Shared code: checker.common.geometry2d,
-proxies (face_point, Part), ribbon (section_walk, transported, arc_info, centre_samples), model
-(envelope_hits), collision (Prim), module (DOC_MODULE, DOC_BORE_R, DOC_PAD_FACE_Z, M3_HEAD_R,
-M3_HEAD_H, STATOR_CM3, BOTTOM_CM3), joint_ranges (sweep_interval).
+`arm.stops()` (held travel, for the joint sweeps), `arm.urdf` (reference pose),
+`arm.urdf_verified`. Shared code: checker.common.boundary, geometry2d, proxies (face_point),
+ribbon (arc_info, arc_defects, transported, seg_roll, centre_samples), collision (Prim, GJK),
+module, joint_ranges (sweep_interval), sampling (grid), model (MALFORMED).
 
 ## Source in scorer-3
 
-tools/score_arm.py at df7949b: `rule5` (2629: web, insert rings, section, bends, screws, the end
-link's rings and screws), `rotor_pad_rings` (2867), `ribbon_footprint` (2937) and
-`footprint_dist` (2968) in footprint.py, `bed_fit` (3015) and `prim_vertices` (3071) in
-information.py, `link_volume` (3142) and the counts of `graded` (3095). Not ported:
-`section_model_twist` (rule 1 judges the planner's section model), `hull2d`,
-`poly_dist_or_inside` (unused), the end link's driver path as a failure (now information).
+tools/score_arm.py at df7949b: `rule5` (web, insert rings, section, bends, screws, the end
+link), `rotor_pad_rings`, `bed_fit`, `prim_vertices`, `link_volume`, the counts of `graded`.
+Not ported: `ribbon_footprint` (replaced by the swept slabs), `section_model_twist` (rule 1's),
+`hull2d`, `poly_dist_or_inside`, the end link's driver path as a failure.
 
 ## Parity with scorer-3
 
 `python3 -I checker/parity.py --rules 5 --details` on every stored scorer-3 card pair
-(2026-12-01): 31 arms compared (gen-v0 28, Piper's stored card is a scorer failure; gen-v2 3).
-Verdicts 31 the same; codes 31 the same; numbers 12 the same, 19 differ, all in `ring_min_mm`
-and all for one reason, a fix: where a link's smallest ring is the one to its own stop block,
-the checker measures the distance to the stop's annular sector exactly (7.4 mm on every such
-link), scorer-3 to points sampled on the sector's edges every degree and every 0.3 mm (7.4001 to
-7.4009, too long by up to 0.001 mm). Run with scorer-3's sampled distance put back
-(verification only, not in the package), all 31 arms are the same in verdict, codes and every
-number. The other fixes change no stored card: no stored plan has an arc over 135 deg (90 at
-most), an outline disagreement (0.0016 mm at most), or an own plate in a head only below the
-pad face (every such plate also covers the head above it); every stored pad is r 26, so the
-counterbore wall (11.9 mm) is never a link's smallest ring; the stored gen-v2 end links have
-nothing on a head or on a driver path, so dropping the driver path from the verdict changes
-nothing there.
+(2026-12-01): 36 arms (gen-v0 28, Piper's card a scorer failure; gen-v2 3; gen-v3 5).
+Verdicts: 30 the same, 6 changed, each by a decision of this fix round:
+- Lite 6, xArm 6, xArm 7 (gen-v0) PASS: their webs of 2.999881 mm are within MEAS_TOL_MM
+  1e-3 (scorer-3: 1e-6);
+- FANUC LR Mate, Unitree Z1 (gen-v0), Panda (gen-v3) PASS: the head scorer-3 found covered is
+  covered by ANOTHER body, and a turn of a joint between frees it (reported with the angle).
+Codes: one more on Doosan M1013 (`R5 web under 3.0`, link_56 2.9934 mm on a plate face: the
+ribbon's swept volume enters the face there; its outline web is 10.9934, the same 0.0066 mm
+short; the arm already fails on its heads). Numbers, every difference in five classes (a
+classifier over the parity log, nothing else):
+- `ring_min_mm` 7.4 exact where the own stop block bounds it (scorer-3 7.4001 to 7.4009), 38;
+- `ring_min_mm` and `web_min_mm` on the model's polygon instead of the exact arcs, within
+  0.0016 mm (the chords), 226;
+- `web_min_mm` lower where the ribbon enters a face square to it, which scorer-3's section cuts
+  never saw (Codex EXO-651): 67, often exactly 8 mm lower (3.0 for 11.0: the planner lands the
+  ribbon 3.0 mm from the opening by design), all at least 2.99988 but Doosan's;
+- `screws_covered` 1 to 0 on the three heads above;
+- `bend_r_min_mm`, `bend_wall_min_mm` gone on MyCobot link_45 and Sawyer link_67: their only
+  "arc" is 0.0001 mm long (0.0003 deg), three points that fix no circle
+  (common.ribbon.arc_is_degenerate); scorer-3 read r 31 from its declared fields.
+`scorer3.py` maps the renamed codes back (CODE_MAP) and reads a stored "no plan" FAIL as not
+checked (rules 2 to 5 cannot judge a missing plan; rule 1 fails it).
 
 ## Tests
 
-`tests/test_check.py`: one test per CHECKLIST line (test_R5_NN_...), planted faults asserted by
-reason code and part, valid arms that must pass; plus the interface, no plan, a part off its
-modules (NOT CHECKED) and the bend cap. About a minute (each check takes about a second).
+`tests/test_check.py`: one test per CHECKLIST line (R5-01 to R5-46) plus the interface, each
+asserting the verdict with the reason; faults isolated per face, bound and threshold. About 7
+minutes for the file: the first measurement of each plate costs seconds
+(`common.boundary.outline_deviation_mm`, memoized per record in outline.py).
+
+Mutations (one at a time: a constant moved, a bound, face or check dropped, the verdict or the
+placement bypassed; scratch harness, not in the package): 42 of 42 caught after the fix round.
+The reviews counted on 369c29d: Codex 8 of 15, Fable 22 of 58 (14 of 50 thresholds and bounds).

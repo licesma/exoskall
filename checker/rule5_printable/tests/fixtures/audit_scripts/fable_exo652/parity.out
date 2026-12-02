@@ -1,0 +1,60 @@
+| set | arm | R5 |
+|---|---|---|
+| gen-v0 | abb_irb120 | numbers |
+| gen-v0 | arx_l5 | same |
+| gen-v0 | dobot_cr5 | numbers |
+| gen-v0 | doosan_m1013 | same |
+| gen-v0 | fanuc_lrmate200id | numbers |
+| gen-v0 | flexiv_rizon4 | numbers |
+| gen-v0 | franka_fr3 | numbers |
+| gen-v0 | franka_panda | numbers |
+| gen-v0 | galaxea_a1 | numbers |
+| gen-v0 | kinova_gen3 | same |
+| gen-v0 | kinova_jaco2 | numbers |
+| gen-v0 | koch_v11 | same |
+| gen-v0 | kuka_iiwa14 | same |
+| gen-v0 | kuka_iiwa7 | same |
+| gen-v0 | lite6 | numbers |
+| gen-v0 | mycobot_280 | numbers |
+| gen-v0 | open_manipulator_x | numbers |
+| gen-v0 | piper | stored card is a scorer failure |
+| gen-v0 | sawyer | same |
+| gen-v0 | so101 | numbers |
+| gen-v0 | unitree_z1 | numbers |
+| gen-v0 | ur10e | same |
+| gen-v0 | ur3e | same |
+| gen-v0 | ur5e | same |
+| gen-v0 | vx300s | numbers |
+| gen-v0 | wx250s | numbers |
+| gen-v0 | xarm6 | numbers |
+| gen-v0 | xarm7 | same |
+| gen-v0 | yam | numbers |
+| gen-v2 | franka_panda | same |
+| gen-v2 | so101 | numbers |
+| gen-v2 | yam | numbers |
+| gen-v3 | franka_panda | same |
+| gen-v3 | yam | numbers |
+
+cells: numbers 20, same 13
+
+differences:
+  gen-v0 abb_irb120 rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 7.4, "link_34": 7.4, "link_45": 6.15, "link_56": 6.15}, scorer-3 {"link_12": 6.15, "link_23": 7.4009222791933595, "link_34": 7.400922266515538, "link_45": 6.15, "link_56": 6.15}
+  gen-v0 dobot_cr5 rule 5: number ring_min_mm: checker {"link_12": 6.149999999999997, "link_23": 7.474966546483394, "link_34": 7.4, "link_45": 6.149880620704296, "link_56": 6.1499999996298325}, scorer-3 {"link_12": 6.149999999999997, "link_23": 7.474966546483392, "link_34": 7.4008223248247305, "link_45": 6.149880620704296, "link_56": 6.1499999996298325}
+  gen-v0 fanuc_lrmate200id rule 5: number ring_min_mm: checker {"link_12": 7.474966546483394, "link_23": 7.4, "link_34": 7.4, "link_45": 6.15, "link_56": 6.15}, scorer-3 {"link_12": 7.474966546483392, "link_23": 7.400457984038729, "link_34": 7.400922364253033, "link_45": 6.15, "link_56": 6.15}
+  gen-v0 flexiv_rizon4 rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 6.15, "link_34": 7.474966546483394, "link_45": 7.4, "link_56": 6.15, "link_67": 7.474973529761584}, scorer-3 {"link_12": 6.15, "link_23": 6.15, "link_34": 7.474966546483392, "link_45": 7.400883241996272, "link_56": 6.15, "link_67": 7.474973529761584}
+  gen-v0 franka_fr3 rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 6.15, "link_34": 7.474966546483394, "link_45": 6.15, "link_56": 6.15, "link_67": 7.4}, scorer-3 {"link_12": 6.15, "link_23": 6.15, "link_34": 7.474966546483392, "link_45": 6.15, "link_56": 6.15, "link_67": 7.400650480689524}
+  gen-v0 franka_panda rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 6.149999999999997, "link_34": 7.474966546483394, "link_45": 6.149999999999997, "link_56": 6.15, "link_67": 7.4}, scorer-3 {"link_12": 6.15, "link_23": 6.149999999999997, "link_34": 7.474966546483392, "link_45": 6.149999999999997, "link_56": 6.15, "link_67": 7.4001931853023155}
+  gen-v0 galaxea_a1 rule 5: number ring_min_mm: checker {"link_12": 6.1499999996298325, "link_23": 7.4, "link_34": 7.4, "link_45": 6.149880620704311, "link_56": 6.149999999629836}, scorer-3 {"link_12": 6.1499999996298325, "link_23": 7.400919965151635, "link_34": 7.400924853787682, "link_45": 6.149880620704311, "link_56": 6.149999999629836}
+  gen-v0 kinova_jaco2 rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 7.4, "link_34": 6.15, "link_45": 6.14999999999999, "link_56": 6.15}, scorer-3 {"link_12": 6.15, "link_23": 7.400090716619511, "link_34": 6.15, "link_45": 6.14999999999999, "link_56": 6.15}
+  gen-v0 lite6 rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 7.4, "link_34": 6.149999999629818, "link_45": 6.149880620704268, "link_56": 6.1499999996298325}, scorer-3 {"link_12": 6.15, "link_23": 7.400921943437778, "link_34": 6.149999999629818, "link_45": 6.149880620704268, "link_56": 6.1499999996298325}
+  gen-v0 mycobot_280 rule 5: number ring_min_mm: checker {"link_12": 6.149880620704261, "link_23": 7.4, "link_34": 7.4, "link_45": 6.149999999999993, "link_56": 6.1499999996298325}, scorer-3 {"link_12": 6.149880620704261, "link_23": 7.400917790343133, "link_34": 7.400912204170888, "link_45": 6.149999999999993, "link_56": 6.1499999996298325}
+  gen-v0 open_manipulator_x rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 7.4, "link_34": 7.4}, scorer-3 {"link_12": 6.15, "link_23": 7.400759869214172, "link_34": 7.40016175103017}
+  gen-v0 so101 rule 5: number ring_min_mm: checker {"link_12": 7.4, "link_23": 7.4, "link_34": 7.4, "link_45": 6.14999999963071}, scorer-3 {"link_12": 7.4009222791933595, "link_23": 7.400027265286811, "link_34": 7.400828827521586, "link_45": 6.14999999963071}
+  gen-v0 unitree_z1 rule 5: number ring_min_mm: checker {"link_12": 6.149999999999986, "link_23": 7.4, "link_34": 7.4, "link_45": 7.4, "link_56": 6.15}, scorer-3 {"link_12": 6.149999999999986, "link_23": 7.400922364253033, "link_34": 7.400922364253033, "link_45": 7.400922364253033, "link_56": 6.15}
+  gen-v0 vx300s rule 5: number ring_min_mm: checker {"link_12": 6.149999999999986, "link_23": 7.4, "link_34": 6.15, "link_45": 6.15, "link_56": 6.15}, scorer-3 {"link_12": 6.149999999999986, "link_23": 7.400922364253033, "link_34": 6.15, "link_45": 6.15, "link_56": 6.15}
+  gen-v0 wx250s rule 5: number ring_min_mm: checker {"link_12": 6.15, "link_23": 7.4, "link_34": 6.149999999999997, "link_45": 6.15, "link_56": 6.15}, scorer-3 {"link_12": 6.15, "link_23": 7.400922364253033, "link_34": 6.149999999999997, "link_45": 6.15, "link_56": 6.15}
+  gen-v0 xarm6 rule 5: number ring_min_mm: checker {"link_12": 6.149880620704289, "link_23": 7.4, "link_34": 6.149999999629804, "link_45": 6.149880620704279, "link_56": 6.149999999629804}, scorer-3 {"link_12": 6.149880620704289, "link_23": 7.400899752932599, "link_34": 6.149999999629804, "link_45": 6.149880620704279, "link_56": 6.149999999629804}
+  gen-v0 yam rule 5: number ring_min_mm: checker {"link_12": 7.550000000000001, "link_23": 7.4, "link_34": 7.4, "link_45": 6.149999999999947, "link_56": 6.149999999999986}, scorer-3 {"link_12": 7.550000000000001, "link_23": 7.400922152963766, "link_34": 7.4009220432872365, "link_45": 6.149999999999947, "link_56": 6.149999999999986}
+  gen-v2 so101 rule 5: number ring_min_mm: checker {"link_A12": 7.4, "link_A23": 7.4, "link_A34": 7.4, "end_A5": 1.8999999999999972}, scorer-3 {"link_A12": 7.4009222791933595, "link_A23": 7.400027265286811, "link_A34": 7.400828827521586, "end_A5": 1.8999999999999972}
+  gen-v2 yam rule 5: number ring_min_mm: checker {"link_A12": 6.149999999806793, "link_A23": 7.4, "link_A34": 7.4, "link_A45": 6.149999999999983, "link_A56": 6.149999999999997, "end_A6": 1.8999999999999972}, scorer-3 {"link_A12": 6.149999999806793, "link_A23": 7.40092252385991, "link_A34": 7.400922606721672, "link_A45": 6.149999999999983, "link_A56": 6.149999999999997, "end_A6": 1.8999999999999972}
+  gen-v3 yam rule 5: number ring_min_mm: checker {"link_A12": 7.550000000000001, "link_A23": 7.4, "link_A34": 7.4, "link_A45": 7.4, "link_A56": 6.149999999999997, "end_A6": 2.1}, scorer-3 {"link_A12": 7.550000000000001, "link_A23": 7.400922152963766, "link_A34": 7.4009220432872365, "link_A45": 7.400011796661804, "link_A56": 6.149999999999997, "end_A6": 2.1}

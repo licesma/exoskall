@@ -1,0 +1,49 @@
+T01 | WEB_MIN_MM 3.0 -> 2.9 | SURVIVED | 55 s
+T03 | RING_MIN_MM 2.0 -> 1.85 | caught by test_R5_09_gen_v2_end_link_slots_leave_1_90 | 36 s
+T04 | RING_MIN_MM 2.0 -> 2.2 | caught by test_R5_25_flange_holes_and_dowel_pin_on_the_mount_face | 40 s
+T05 | BEND_R_MIN_MM 15 -> 10 | SURVIVED | 55 s
+T06 | BEND_R_MIN_MM 15 -> 16 | caught by test_R5_27_bed_fit_is_information | 6 s
+T07 | BEND_WALL_MIN_MM 5 -> 4.5 | SURVIVED | 55 s
+T08 | BEND_WALL_MIN_MM 5 -> 5.5 | caught by test_R5_13_a_sharp_corner_is_rule_1s | 6 s
+T09 | BEND_TURN_MAX_DEG 135 -> 100 | SURVIVED | 54 s
+T10 | BEND_TURN_MAX_DEG 135 -> 160 | caught by test_bend_cap | 12 s
+T11 | SECTION_MIN_W_MM 25 -> 10 | SURVIVED | 55 s
+T12 | SECTION_MIN_T_MM 7.8 -> 3.0 | SURVIVED | 55 s
+T13 | INSERT_HEAD_CLEAR 0.25 -> 0 | SURVIVED | 55 s
+T14 | MEAS_TOL_MM 1e-6 -> 1e-3 (xArm6 2.999881 would pass) | SURVIVED | 54 s
+T15 | OUTLINE_AGREE_TOL_MM 0.05 -> 1.0 | SURVIVED | 54 s
+T16 | FLUSH_TOL_MM 0.01 -> 0.5 | SURVIVED | 54 s
+L01 | bends: the centre line radius test deleted | SURVIVED | 53 s
+L02 | section: or -> and | caught by test_R5_12_sections_under_the_smallest_printed_link | 3 s
+L03 | check: NOT CHECKED takes precedence over FAIL | caught by test_R5_17_plate_moved_onto_an_exposed_head | 18 s
+L04 | web: the ribbon footprint ignored | caught by test_R5_28_plate_thickness_has_no_threshold | 10 s
+L05 | outlines: the pad outline not compared | SURVIVED | 53 s
+L06 | screw_rings: rotor side rings never fail | SURVIVED | 53 s
+L07 | screw_rings: mating face insert rings never fail | SURVIVED | 53 s
+P01 | the mating face not measured | SURVIVED | 43 s
+P02 | the free face not measured | caught by test_R5_28_plate_thickness_has_no_threshold | 7 s
+P03 | reference pose: every joint at 0 | caught by test_R5_27_bed_fit_is_information | 8 s
+P04 | pad_edge_distance: the chord outline ignored (rim only) | SURVIVED | 53 s
+R01 | insert rings: the actuator opening bound deleted | SURVIVED | 54 s
+R02 | insert rings: the plate outline bound deleted | caught by test_R5_07_plate_pulled_in_toward_the_inserts | 31 s
+R03 | rotor rings: the ribbon leaving the pad face deleted | SURVIVED | 54 s
+R04 | rotor rings: the own stop block bound deleted | SURVIVED | 55 s
+R05 | rotor rings: the rotor side rim bound deleted | SURVIVED | 54 s
+R06 | rotor rings: counterbore to counterbore deleted | SURVIVED | 54 s
+R07 | insert rings: insert to insert deleted | SURVIVED | 55 s
+R08 | sector_distance: the radial branch deleted (edges only) | SURVIVED | 54 s
+R09 | rotor rings: mount block measured from the counterbore | caught by test_R5_09_gen_v2_end_link_slots_leave_1_90 | 33 s
+S01 | heads: the own ribbon above the pad face not tested | caught by test_R5_15_ribbon_piece_standing_on_the_pad | 15 s
+S02 | heads: own insert heads and own stop exempt from rotor heads | SURVIVED | 54 s
+S03 | heads: only the top 0.5 mm of an insert head tested | SURVIVED | 53 s
+S04 | heads: the own pad side exempt from insert heads | SURVIVED | 53 s
+S05 | heads: rotor head r 3.1 -> 2.75 | SURVIVED | 53 s
+S06 | heads: only the first insert screw tested | SURVIVED | 54 s
+O01 | gap: segments to polygon direction deleted | SURVIVED | 51 s
+O02 | gap: polygon to segments direction deleted | SURVIVED | 52 s
+O03 | contains: inside test on the polygon (scorer-3) | SURVIVED | 155 s
+W01 | web: an opening outside the outline not made negative | SURVIVED | 51 s
+W02 | web: a footprint inside the opening not made negative | SURVIVED | 53 s
+B01 | bends: the thickness term of the reach deleted | SURVIVED | 53 s
+B02 | bends: the planner's n0 label instead of the transported section | SURVIVED | 54 s
+F01 | footprint: only sections within T/2 of the face are cut | SURVIVED | 44 s

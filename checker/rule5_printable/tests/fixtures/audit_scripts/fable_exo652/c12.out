@@ -1,0 +1,62 @@
+--- (a) web thin on the MATING face only: PiPER link_12 plate tilted about a plate axis
+link_12 plate tilted +0.9 deg about its x axis               R5 pass []
+        free 12.7081 mating 12.7967 | rule 1 ('fail', ['R1 link not one connected body'])
+link_12 plate tilted -0.9 deg about its x axis               R5 pass []
+        free 12.8865 mating 13.0122 | rule 1 ('fail', ['R1 link not one connected body'])
+link_12 plate tilted +0.9 deg about its y axis               R5 pass []
+        free 12.6901 mating 12.7831 | rule 1 ('fail', ['R1 link not one connected body'])
+link_12 plate tilted -0.9 deg about its y axis               R5 pass []
+        free 12.6901 mating 12.7831 | rule 1 ('fail', ['R1 link not one connected body'])
+--- (b) own stop block reaching in to the rotor holes: PiPER link_23 stop_block.r_in = 13
+link_23 stop r_in 13 (ring 0.4 on the rotor side)            R5 fail ['R5 screw ring under 2.0']
+        link_23: screw ring 0.400 mm (need 2.0) at the rotor M3 180 deg, pad rotor side, bounded by the own stop block (2 of 14 rings under 2.0)
+--- (c) mount material 2.9 mm from a rotor screw axis (inside the r 3.1 counterbore, outside the r 2.75 head)
+gen-v2 YAM slots narrowed 3.5 -> 2.9 (outline and pieces)    R5 fail ['R5 plate or wall on a screw head', 'R5 screw ring under 2.0']
+        end_A6: screw ring 1.300 mm (need 2.0) at the rotor M3 270 deg, pad outer face, bounded by the mount block (4 of 8 rings under 2.0)
+        end_A6: rotor M3 0 deg under end_A6.mount
+        end_A6: rotor M3 90 deg under end_A6.mount
+        end_A6: rotor M3 180 deg under end_A6.mount
+        end_A6: rotor M3 270 deg under end_A6.mount
+--- (d) gen-v3 YAM (real dump, passes): flange holes, then a pin concentric with a hole
+gen-v3 YAM 4 holes on a 31.5 circle, no pin                  R5 pass []
+        mount face: [('flange hole 45 deg', 5.437, 'mount block outline'), ('flange hole -45 deg', 5.437, 'mount block outline'), ('flange hole 135 deg', 5.437, 'mount block outline'), ('flange hole -135 deg', 5.437, 'mount block outline')]
+gen-v3 YAM same, pin r 1.5 concentric with hole 1            R5 pass []
+        mount face: [('flange hole 45 deg', 5.437, 'mount block outline'), ('flange hole -45 deg', 5.437, 'mount block outline'), ('flange hole 135 deg', 5.437, 'mount block outline'), ('flange hole -135 deg', 5.437, 'mount block outline'), ('dowel pin 45 deg', 5.937, 'mount block outline')]
+gen-v3 YAM same, pin r 1.5 0.5 mm from hole 1 centre         R5 fail ['R5 screw ring under 2.0']
+        mount face: [('flange hole 45 deg', -3.0, 'dowel pin'), ('flange hole -45 deg', 5.437, 'mount block outline'), ('flange hole 135 deg', 5.437, 'mount block outline'), ('flange hole -135 deg', 5.437, 'mount block outline'), ('dowel pin 44 deg', -3.0, 'flange hole')]
+--- (e) arcs: a radius LABEL that lies, and a real r 14 bend with a thick inside wall
+YAM link_45 arc r field 31 -> 40, points unchanged           R5 fail []
+        bend_r 40.0 wall 14.0 | rule 1 ('fail', ['R1 link not one connected body'])
+        base link_A23 bends [(1, 15.0, 11.0, 90.0), (3, 15.0, 11.0, 90.0)]
+gen-v2 YAM link_A23 first arc scaled to r 14 about its start R5 fail ['R5 bend radius']
+        link_A23: bend 1 has centre line r 14.00 and inside wall r 10.00 (need 15.0 and 5.0)
+        bends [(1, 14.0, 10.0), (3, 15.0, 11.0)]
+--- (f) heads covered by a part on ANOTHER body in the stored arms; does the cover go away at another pose?
+doosan_m1013       link_12 rotor M3 0 deg under ['link_12.plate'] (bodies [1], own body 1)
+doosan_m1013       link_12 rotor M3 90 deg under ['link_12.plate'] (bodies [1], own body 1)
+doosan_m1013       link_12 rotor M3 180 deg under ['link_12.plate'] (bodies [1], own body 1)
+fanuc_lrmate200id  link_34 rotor M3 90 deg under ['link_45.ribbon', 'link_45.plate'] (bodies [4], own body 3) CROSS-BODY; free of it with joint (index, deg off the reference): [(3, -90), (3, -45), (3, -20), (3, 90)]
+flexiv_rizon4      link_12 rotor M3 90 deg under ['link_12.plate'] (bodies [1], own body 1)
+flexiv_rizon4      link_12 rotor M3 270 deg under ['link_12.plate'] (bodies [1], own body 1)
+flexiv_rizon4      link_34 rotor M3 0 deg under ['link_34.plate'] (bodies [3], own body 3)
+flexiv_rizon4      link_34 rotor M3 180 deg under ['link_34.plate'] (bodies [3], own body 3)
+flexiv_rizon4      link_56 rotor M3 0 deg under ['link_56.plate'] (bodies [5], own body 5)
+flexiv_rizon4      link_56 rotor M3 180 deg under ['link_56.plate'] (bodies [5], own body 5)
+flexiv_rizon4      link_67 rotor M3 0 deg under ['link_67.plate'] (bodies [6], own body 6)
+koch_v11           link_45 rotor M3 90 deg under ['link_45.plate'] (bodies [4], own body 4)
+sawyer             link_34 rotor M3 90 deg under ['link_34.plate'] (bodies [3], own body 3)
+sawyer             link_56 rotor M3 0 deg under ['link_56.plate'] (bodies [5], own body 5)
+sawyer             link_56 rotor M3 180 deg under ['link_56.plate'] (bodies [5], own body 5)
+so101              link_12 rotor M3 180 deg under ['link_12.plate'] (bodies [1], own body 1)
+so101              link_12 rotor M3 270 deg under ['link_12.plate'] (bodies [1], own body 1)
+unitree_z1         link_45 insert M3 270 deg under ['link_23.ribbon'] (bodies [2], own body 4) CROSS-BODY; free of it with joint (index, deg off the reference): [(2, -90), (2, -45), (2, -20), (3, -45)]
+yam                link_12 rotor M3 90 deg under ['link_12.plate'] (bodies [1], own body 1)
+yam                link_12 rotor M3 180 deg under ['link_12.plate'] (bodies [1], own body 1)
+--- (g) reference angles that are not 0 (a joint label can then move the pose)
+    franka_panda [0.0, 0.0, 0.0, -4.5, 0.0, 0.0, 0.0]
+    franka_fr3 [0.0, 0.0, 0.0, -7.2, 0.0, 25.7, 0.0]
+    piper [0.0, 0.5, -0.5, 0.0, 0.0, 0.0]
+    kinova_jaco2 [0.0, 47.5, 19.5, 0.0, 0.0, 0.0]
+    unitree_z1 [0.0, 0.5, -0.5, 0.0, 0.0, 0.0]
+    galaxea_a1 [0.0, 0.5, -0.5, 0.0, 0.0, 0.0]
+    yam [0.0, 0.5, 0.5, 0.0, 0.0, 0.0]

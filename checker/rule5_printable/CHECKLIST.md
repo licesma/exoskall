@@ -16,7 +16,7 @@ C596 = /tmp/codex_exo/scratch_review3.
 - **R5-02** PiPER link_23's plate rim moved 0.5001 mm in: web 2.50002 mm (Codex). FAIL. EXO-581. C579/collide/print_probes.py. `codex_web_2_5.patch.json`. analogue.
 - **R5-03** a thin web while the dump claims a 1 mm smaller actuator opening (Fable E2). FAIL by the checker's own opening (rule 1 fails the claim). EXO-590. `fable_E2.patch.json`. FableAudit.test_module_dimensions_that_lie_fail_rule1.
 - **R5-04** the plate polygon shrunk 3 percent while the exact outline segments are not (Fable E3), and the reverse (E3b). OPEN: measure one geometry consistently, or flag the disagreement. EXO-590, EXO-588. `fable_E3.patch.json`, `fable_E3b.patch.json`. none.
-  Checker: both. The exact segments are measured (distance and inside test); polygon and segments more than 0.05 mm apart fail `R5 outlines disagree` (E3 and E3b: 1.446 mm); E3b's web on its shrunk segments also fails.
+  Checker (fix round, EXO-651/652): one solid per part. The model's polygon (common.boundary.outline_polygon) is what is measured and collided with; its distance to the exact segments (outline_deviation_mm, every edge and arc walked) over 0.05 mm makes the part NOT CHECKED `R5 outlines disagree`, measured on neither (E3, E3b).
 - **R5-05** xArm6's last link relabelled face to edge, geometry unchanged: scorer-2's web went from 2.999881 to 10.999881 and the verdict flipped (Codex). Numbers unchanged: labels are never read. EXO-579. C579/baseline_evidence.py. `codex_xarm6_label_only.patch.json`. CodexAudit.test_label_does_not_move_a_measurement.
 - **R5-06** YAM webs validated against the solids: 3.0006, 3.0002, 3.0001, 9.2995, 13.0655 against 3.001, 3.0002, 3.0001, 9.300, 13.061 (Fable EXO-588). The webs of 3.0001 pass (MEAS_TOL_MM).
 
@@ -24,7 +24,7 @@ C596 = /tmp/codex_exo/scratch_review3.
 
 - **R5-07** link_45's plate scaled 0.8 toward the inserts. FAIL `R5 screw ring under 2.0`; a dump whose module record moves the inserts changes nothing (the checker's own module). EXO-535. recipe in the test. PlantedFaults.test_ring_under_2.
 - **R5-08** PiPER link_23's rotor pad r 15 with no outline: about 0.9 mm round the r 11 holes (Codex). FAIL. EXO-581. `codex_ring_pad_r15.patch.json`. analogue.
-  Checker: scorer-3 PASSED it (2.4 mm, rim to the hole's edge). On the outer face the counterbore (r 3.1) is the screw's opening: its wall to the pad's edge is 0.9 mm, FAIL.
+  Checker: scorer-3 PASSED it (2.4 mm from the hole's edge, which still passes the 2.0 ring). Decided (coordinator, EXO-640 fix round): the counterbore wall has its own minimum, 1.0 mm, the module's design value to the centre bore; r 15 leaves 0.9: FAIL `R5 counterbore wall under 1.0`.
 - **R5-09** gen-v2's end link: its mount block's slots leave 3.5 - 1.6 = 1.90 mm on all four rotor holes (Codex EXO-596 #6). FAIL "screw ring 1.900 mm ... bounded by the mount block (4 holes under 2.0)". The stored gen-v2 YAM v1 card fails rule 5 on this alone. C596/end_review.py, end_adversarial.py, yam-claim-end-final.log. `checker/common/tests/fixtures/dumps_gen_v2/` (YAM, SO-101, Panda as planned); synthetic: EndLink.make(hub_half=7.5). EndLink.test_flat_ring_to_the_mount_block.
 - **R5-10** route mutations the planner's checker missed: pad r 5 (ring), width 0.2 (section) (Codex EXO-596). C596/previous/mutations.py, mut.log (route dicts, not dumps).
 
@@ -32,6 +32,7 @@ C596 = /tmp/codex_exo/scratch_review3.
 
 - **R5-11** link_45 width 54: inside wall 5.0 becomes 4.0. FAIL `R5 bend radius`. EXO-535. recipe in the test. PlantedFaults.test_bend_radius.
 - **R5-12** every ribbon 52 x 1 mm (Fable E5) and 6 x 2 mm (E6). FAIL `R5 section under the smallest printed link`. EXO-590, EXO-595. `fable_E5.patch.json`, `fable_E6.patch.json`. FableAudit.test_section_under_the_smallest_printed_link.
+  Checker: decided, the owner set no section: scorer-3's 25 x 7.8 is not enforced; a side under the 3 mm wall fails `R5 section side under 3.0` (E5, E6 still fail; 52 x 7.79 and 24.9 x 8 pass, Fable EXO-683).
 - **R5-13** link_45's bend replaced by a sharp corner (Fable B4, counted here by Fable). scorer-3 fails it under rule 1 ("sharp corner"); decide whether rule 5 reports it too (a radius-0 bend). EXO-590. `fable_B4.patch.json`. FableAudit.test_sharp_corner_fails_rule1.
   Checker: rule 1's only; rule 5 measures arcs, B4's codes are the base's.
 
@@ -43,7 +44,7 @@ C596 = /tmp/codex_exo/scratch_review3.
 - **R5-17** PiPER link_23's plate point moved onto module A1's rotor head at (11, 0, 8.5) (Codex). FAIL. EXO-581. `codex_plate_on_exposed_head.patch.json`. none.
 - **R5-18** a foreign plate tongue 2 mm into A5's 0 deg rotor head, seated z 6 to 9, below the pad face (Codex; scorer-2 checked only z 8.01 to 9). FAIL "link_56: rotor pad M3 at 0 deg under link_23.plate". EXO-579. C579/collide/foreign_plate_buried.py. `codex_buried_head_foreign_plate.patch.json`. CodexAudit.test_buried_screw_head.
 - **R5-19** link_23's own plate grown round A2's 0 deg head at z 7 (Codex). FAIL. EXO-579. C579/collide/plate_buried.py. `codex_buried_head_own_plate.patch.json`. none.
-  Checker: scorer-3 PASSED it (the link's own plate tested only above the pad face). The own plate, stop and insert heads now count over the whole head; only the own ribbon (joined into the pad slab, where the counterbore is cut through it) counts above the face alone.
+  Checker: decided (coordinator, after Codex and Fable EXO-651/652): NOT a fault. The builder joins the plate before it cuts the counterbores (BuildArmGen.build_link), so the material inside the pad slab is cut as the ribbon's is: the link's own printed parts (ribbon, plate, stop, mount) count only above the pad face; the same plate raised 1 mm over the head fails.
 - **R5-20** a 0.5 x 0.5 mm strip at A1 module z 7 (inside the head) and z 8.5 (over it) (Codex). FAIL both. EXO-579. C579/collide/embedded_head.py. `codex_strip_in_head_z7.patch.json`, `codex_strip_over_head_z8_5.patch.json`. none.
 - **R5-21** PiPER unchanged (Codex control). The stored PiPER card's rule 5 result. EXO-581. `codex_piper_control.patch.json`.
   Checker: both stored PiPER cards are scorer failures; scorer-3's rule5 on this dump passes, and so does the checker, with the numbers of the stored dump.
@@ -53,7 +54,7 @@ C596 = /tmp/codex_exo/scratch_review3.
 - **R5-24** the end link's driver path: scorer-3 tests a cylinder from the head seat up to the mount face. Keep the head part (seat to head top) only, per the owner's decision; confirm with the parity run (on the stored gen-v2 YAM card the end link's screw test finds nothing either way).
   Checker: the head only, as for every link; the straight driver path over EVERY screw (r 3.5, 30 mm from the seat face, the planner's report-only path) is information. Tested with a solid above an end link screw.
 - **R5-25** gen-v3's end link carries the tool's flange bolt holes and a dowel pin on its mount face (EXO-608 1, b94b593; in the dump since df7949b): their rings to the block outline and to each other, the same 2.0 mm rule (scorer-3 df7949b). No stored gen-v3 dump yet (scores/gen-v3__criteria-v0__scorer-3 was still planning on 2026-12-01).
-  Checker: tested on gen-v2 YAM's end link with gen-v3's channels (3.7 mm from each rotor screw) and a 31.5 mm flange pattern: valid, a hole moved out to the rim, a pin on a hole.
+  Checker: tested on the end link gen-v3 planned for the Panda (`gen_v3_panda_end_link.json`: ISO 50-4-M6, the moved pin; refused there by the planner's tool box), put on gen-v0 Panda's last rotor: valid as planned, a hole at the block's edge fails.
 - **R5-26** plate material outside the planner's own proxy: a point 0.999 mm inside the plate, 0.237 mm outside every gate wedge (Codex EXO-596). The checker's proxies must hold all plate material (outline simplified to 0.05 mm only). C596/plate_gap.py, plate_gap.log.
   Checker: every gen-v2 YAM plate point more than 0.06 mm inside the outline and outside the opening, on a 2 mm grid, and Codex's point (link_A56, 1.000 mm inside), lie in a plate proxy.
 
@@ -61,8 +62,28 @@ C596 = /tmp/codex_exo/scratch_review3.
 
 - **R5-27** bed fit: UR5e, UR10e and Jaco2 links are longer than any bed (Fable EXO-590): reported, never a failure (owner). Printers: Bambu P1S 256 x 256, Bambu H2S 340 x 320 x 340.
 - **R5-28** plate 1 mm thick (Fable E4): no rule 5 threshold; rule 1 catches the plate off the stator. `fable_E4.patch.json`.
+  Checker: decided, plate and pad thickness are rule 1's (the documented 8 mm); NOT_COVERED says so. Fable EXO-682 #4: PiPER link_12 at 1.0 mm passes rule 1 today: rule 1's to fix.
 
-## Decided (EXO-640)
+## Fix round: the Codex and Fable checks (EXO-651, EXO-652 and its children)
 
-- R5-04: one geometry measured, a disagreement fails. R5-13: rule 1's. R5-24: information.
-  R5-08 and R5-19: scorer-3 misses, now caught. R5-23: the fixture is not what it says.
+C651 = fixtures/audit_scripts/codex_exo651 (reproduce_rule5.py, rule5_out.md), F652 =
+fixtures/audit_scripts/fable_exo652 (c*.py, mutate.py).
+
+- **R5-29** every rotor counterbore is 1.0 mm from the centre bore (11 - 3.1 - 6.9) by the module's design (Codex EXO-651 #1). The counterbore wall minimum, 1.0 mm: stock arms pass. C651.
+- **R5-30** a ribbon entering the free face square to it, between scorer-3's sections: PiPER A4 onward moved 5.9 mm along link_34's plate y, web 1.99974 mm passed (Codex #2). FAIL `R5 web under 3.0`: the swept volume is sliced. C651 shift_downstream.
+- **R5-31** collision and measurement on different solids: YAM link_12 without `outline_xy` lost its two heads; gen-v2 YAM's mount without `outline_xy` went from 1.90 to 7.4 (Codex #3, Fable EXO-682 #1). Both still FAIL; a mount outline widened with its pieces left is NOT CHECKED. C651, F652/c1.py.
+- **R5-32** an 8 mm shortcut through an exact arc read as 0.0005 mm (Codex #4, Fable #7). NOT CHECKED `R5 outlines disagree`. C651.
+- **R5-33** a dowel pin on a flange hole's centre passed; a hole with no bound was dropped (Codex #5, Fable EXO-682 #2, #3). FAIL; features compared by index, a hole off the block held by nothing. C651, F652/c2.py.
+- **R5-34** names changed verdicts: a link without frame_a placed by its label (A3 PASS, A1 FAIL); an end link renamed link_12 hid eight heads (Codex #6). NOT CHECKED whatever the label; FAIL whatever the name. C651.
+- **R5-35** a head hit reported with 0.15 mm of air: the counterbore's r 3.1 used for contact (Codex #7). Contact at the head's r 2.75; the counterbore clearance is information. C651.
+- **R5-36** equivalent records: 52 x 8 written 8 x 52 failed the section; an arc's declared r overrode its three points (Codex #8, Fable #8). The same solid gives the same verdict. C651.
+- **R5-37** no printed part was a PASS (Fable EXO-682 #6). NOT CHECKED `R5 no printed part`.
+- **R5-38** a wrong module joint label raised (Fable EXO-683 #5). Module i is corpus joint i. F652.
+- **R5-39** an unplaced link 0.2 mm wide hid behind NOT CHECKED (Codex, should fix). The part's own record is judged before its placement: FAIL `R5 section side under 3.0`.
+- **R5-40** Lite 6, xArm 6 and 7 failed on webs 0.00012 mm short (Fable EXO-683 #1). Decided: MEAS_TOL_MM 1e-3 on lengths, never angles: they pass; 2.95 fails.
+- **R5-41** a web fault on one face only, each face (mutation survivors, Codex, Fable EXO-712): Panda link_45's ribbon 0.1 mm off (free face, 2.900), PiPER link_23's plate turned -0.8 deg and brought in (mating face).
+- **R5-42** each ring bound alone (Fable EXO-712): the own stop block (r_in 13, 0.4 mm), the ribbon leaving the pad face (pad 6.5 thick), the inserts on one plate face at a time (plate turned +-0.8 deg).
+- **R5-43** a pad with a chord, untested (Fable EXO-683 #4, EXO-712): x 16 passes (wall 1.9, ring 3.4), x 14 fails both.
+- **R5-44** the planner's 135 deg bend cap (Codex, Fable EXO-703 #5). Decided: information only.
+- **R5-45** the bend radius at its threshold (Fable EXO-712: r 10 survived): an arc drawn at 14.98 fails, at 15.0 passes.
+- **R5-46** FANUC and Unitree Z1 failed only on a head covered by ANOTHER body at the reference pose, free 20 deg away (Fable EXO-683 #2). Decided: such a head fails only when no sampled angle of the joints between the bodies frees it; else information with the freeing angle. A ring on the stator side over link_34's heads fails.

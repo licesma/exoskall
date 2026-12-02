@@ -1,0 +1,8 @@
+K1 | sub-check outlines knocked out | caught by test_R5_04_polygon_and_exact_outline_disagree (ERROR) | 43 s
+K2 | sub-check web knocked out | caught by test_R5_28_plate_thickness_has_no_threshold | 8 s
+K3 | sub-check screw_rings knocked out | caught by test_R5_28_plate_thickness_has_no_threshold | 9 s
+K4 | sub-check section knocked out | caught by test_R5_12_sections_under_the_smallest_printed_link | 4 s
+K5 | sub-check bends knocked out | caught by test_R5_11_a_wider_ribbon_thins_the_inside_wall | 1 s
+K6 | sub-check screw_heads knocked out | caught by test_R5_28_plate_thickness_has_no_threshold | 10 s
+K7 | check: only the first part goes through the sub-checks | caught by test_R5_11_a_wider_ribbon_thins_the_inside_wall | 1 s
+K8 | check: the end link is not judged | caught by test_R5_22_solid_end_block_over_the_rotor_screws | 28 s
