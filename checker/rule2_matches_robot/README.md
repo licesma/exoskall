@@ -164,7 +164,10 @@ most nearly along the last joint axis, turned from the previous joint out to the
     diameter and fit with the allowance, at least the recorded depth; a boss standing proud of
     the face (the corpus face diameter larger than the boss: Z1, the Interbotix horns) drawn by
     the mount's `register` record (`checker.common.mount.register_boss`: shape, size, height,
-    on the face's extent); a boss whose top is the face (the face diameter is the boss's own:
+    on the face's extent; less the cut-outs its `scallops` make round the holes it would cover,
+    EXO-983: each cut-out must cut the boss and stand round a hole the whole boss would reach
+    into, and no arc wider than REGISTER_CUT_ARC_MAX_DEG may be cut from its rim, so what is
+    left still centres the tool); a boss whose top is the face (the face diameter is the boss's own:
     SO-101's horn, YAM's hex hub) is the block itself: its outline that round or hex boss
     within the fit and allowance (a hexagon's turn searched), its height at least the boss's;
   - the face diameter: the block reaches at least half of it round T's origin (the distance to
@@ -204,6 +207,7 @@ most nearly along the last joint axis, turned from the previous joint out to the
 | TOOL_PROBE_OFFSET_MM | gripper_mount | 0.1 mm | the probe starts off the face so the face itself is no hit |
 | FLANGE_PATTERN_TOL_MM | gripper_mount | 0.1 mm | the plan places holes exactly (gen-v3: 0.0 mm); the makers hold 0.04 to 0.1 mm (EXO-842); 0.1 mm is the face tolerance, under an M6 clearance |
 | THREAD_HOLE_TOL_MM | gripper_mount | 0.2 mm (common.fasteners INSERT_BORE_TOL_MM) | a threaded hole's bore within this of its thread's insert bore, either side; provisional with the bore (EXO-880: 0.02 mm bores passed all five rules) |
+| REGISTER_CUT_ARC_MAX_DEG | gripper_mount | 120 deg | the widest arc a register boss's cut-outs may take from its rim: a circle is centred in every direction while rim is left on three arcs at most 120 deg apart (three-point location); a gap of 180 deg or more lets the tool slide into it. Owner to confirm (EXO-983) |
 | DEPTH_TOL_MM | gripper_mount | 1e-3 mm | a drilled depth this close under the robot's (holes, pin, recess, boss) is as deep |
 | CONFIDENT | tool_interface | high, medium | a corpus part is judged at these confidences, the ones the generator builds at; low or null: NOT CHECKED (owner, EXO-965) |
 | PRINT_ALLOWANCE_MM | tool_interface | 0.2 mm | a printed hole may be drawn this much over its fit, a boss this much under (a print closes holes and swells bosses about this much); the pin hole's 6.0 to 6.2 mm of before (EXO-842) |

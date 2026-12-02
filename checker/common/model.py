@@ -19,7 +19,7 @@
     mount block (the dumped convex pieces over the mount's z range; role 'cup' when generator
     v5 prints it as a second body, EXO-965) and the register boss its record stands proud of
     the face (checker.common.mount.register_boss: printed material, drawn round its corner
-    circle).
+    circle, less the cut-outs its record makes round the holes it would cover, EXO-983).
 A link is placed by MEASURED geometry, not by its labels a / b (`locate`): its pad on the
 module whose frame its frame_a coincides with, turned about the module's z to any of the
 rotor's four positions (`pad_place`, ROTOR_TURNS_DEG; EXO-733), its rotor side then drawn in
@@ -490,8 +490,10 @@ class Model(object):
                 ia, role))
             boss = mount.register_boss(mo, z1)                # EXO-965: printed over the face
             if boss is not None:
-                bp = self._add(Part('%s.boss' % name, ia + 1, [Prim(
-                    'prism', (mount.boss_polygon(boss), boss.z0, boss.z1), FA[0], FA[1])],
+                pieces = convex_pieces(mount.boss_shape(boss)) if boss.cuts else \
+                    [mount.boss_polygon(boss)]               # EXO-983: less its cut-outs
+                bp = self._add(Part('%s.boss' % name, ia + 1, [
+                    Prim('prism', (pc, boss.z0, boss.z1), FA[0], FA[1]) for pc in pieces],
                     ia, role))
                 bp.register = True        # the interface the tool engages (rule 2c's probe)
         self.link_parts[id(E)] = self.parts[first:]

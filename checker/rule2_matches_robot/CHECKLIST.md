@@ -96,6 +96,7 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
 - **R2-68** (owner, EXO-965) blank gen-v4 faces where the corpus records an interface now fail (stored gen-v4 YAM and SO-101). ToolInterface.test_R2_68_blank_gen_v4_faces_now_fail.
 - **R2-69** (EXO-965) the ISO 9409-1 fields kept consistent with tool_interface: a pin direction, count, thread or pitch circle that disagrees is `R2c corpus records disagree` (NOT CHECKED); every corpus arm agrees; the thread table holds M2, M3, M4, M5, M6 (CNC Kitchen's standard inserts) and the ISO pin table sizes 40 and 50. Pattern.test_R2_47_the_pin_is_the_tool_interfaces, test_R2_48_the_hole_count_comes_from_the_corpus, test_R2_49_the_threaded_holes_take_their_inserts, test_R2_49_M2_M3_M5_holes_take_their_inserts, test_R2_26_a_thread_or_size_the_checker_does_not_know.
 - **R2-70** (EXO-916 3, EXO-965) generator v5's index notches carry the stator mark they read against: a mark off the notch's angle, or a notch where its pad's chord took the rim, is no zero reference. Notch.test_R2_70_the_notch_and_its_stator_mark.
+- **R2-71** (EXO-966 2, EXO-983) a register boss cut back round the holes it would cover (`register.scallops`, generator v5 at c179ffa): Z1's boss cut r 4.1 round its eight M3 bores (8 cuts of 14.7 deg, two thirds of its rim left) passes 2c; a cut-out round no hole, one that cuts nothing off the boss and one taking the whole rim (over REGISTER_CUT_ARC_MAX_DEG) fail `R2c register not reproduced`.
 
 ## Open (owner or builder decision)
 

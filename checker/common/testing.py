@@ -75,6 +75,16 @@ def stored_arm(key, gen='gen-v0', **kw):
     return arm_of(stored_dump(key, gen), key, **kw)
 
 
+def scalloped(dump, r=4.1, holes=None):
+    """The dump with its end link's register boss cut back round its mount face holes (all,
+    or `holes` [(x, y)]) by cut-outs of radius r, as generator v5 writes them at c179ffa
+    (`register.scallops`, EXO-983: Z1's eight M3 bores, r 4.1); changed in place, returned."""
+    mo = dump['end_link']['mount']
+    at = holes if holes is not None else [(h['x'], h['y']) for h in mo.get('holes') or []]
+    mo['register']['scallops'] = [{'x': x, 'y': y, 'r': r} for x, y in at]
+    return dump
+
+
 def documented_joint_stops(dump):
     """Every module of the dump without its own `joint_stop` record given the documented 15 deg
     block as one (checker.common.module.DOC_JOINT_STOP_BLOCK): a test that gives one module its

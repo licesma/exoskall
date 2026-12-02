@@ -183,8 +183,8 @@ def mount_face_rings(part):
     """Each feature's ring on the mount face (`mount_face_features`): to the block's boundary
     (the union of its pieces; a feature outside every piece is held by nothing), to every other
     feature, to a recess pocket the face's record cuts (`_cut_bound`) and, where a register boss
-    stands on the face (checker.common.mount.register_boss), into the boss (a feature it covers
-    in part has none)."""
+    stands on the face (checker.common.mount.register_boss), into the boss as drawn, its disc
+    less its cut-outs (EXO-983; a feature it covers in part has none)."""
     feats = mount_face_features(part)
     mo = part.record.get('mount') or {}
     face = max(float(v) for v in mo['z']) if feats else None
@@ -195,6 +195,7 @@ def mount_face_rings(part):
         if None not in v and mount.hole_at(mount.solid(mo), v[0], v[1]) is None:
             pocket = v
     boss = mount.register_boss(mo, face) if feats else None
+    boss = mount.boss_shape(boss) if boss is not None else None    # less its cut-outs (EXO-983)
     out = []
     for k, (name, c, r, _rec) in enumerate(feats):
         held = part.mount is not None and part.mount.pieces
@@ -207,8 +208,8 @@ def mount_face_rings(part):
             b = _cut_bound(c, r, pocket[:2], pocket[2], 'register pocket')
             if b:
                 bounds.append(b)
-        if boss is not None:
-            over = boss.r_out + r - math.hypot(c[0] - boss.x, c[1] - boss.y)
+        if boss is not None and not boss.is_empty:
+            over = r + signed_distance(boss, c)       # how far the boss reaches into it
             if over > 0.0:
                 bounds.append(('register boss over it', -over))
         out.append(ring('%s %.0f deg' % (name, math.degrees(math.atan2(c[1], c[0]))),

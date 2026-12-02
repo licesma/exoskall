@@ -67,6 +67,12 @@ FLANGE_PATTERN_TOL_MM = 0.1    # each drilled hole, the pin hole and the registe
 THREAD_HOLE_TOL_MM = INSERT_BORE_TOL_MM   # a threaded hole's bore within this of its thread's
                                # insert bore (common.fasteners.INSERTS), either side (provisional)
 DEPTH_TOL_MM = 1e-3            # a drilled depth this close under the robot's is as deep
+REGISTER_CUT_ARC_MAX_DEG = 120.0   # a register boss cut back round the holes it would cover
+                               # (EXO-983) still centres the tool while no arc cut from its rim is
+                               # wider than this: a circle is located in every direction by rim
+                               # left on three arcs at most 120 deg apart (three-point location);
+                               # a gap of 180 deg or more lets the tool slide into it. Owner to
+                               # confirm
 
 Flange = namedtuple('Flange', 'link source R origin axis_name axis normal beyond_previous_mm')
 
@@ -627,7 +633,8 @@ def interface_register(face, iface, at, found):
     round the tool face's origin (a bore) or the pocket its `register` record cuts, of the
     recorded diameter and fit with the print allowance and at least the recorded depth; a boss
     standing proud of the face, drawn by the `register` record, of the recorded shape, size,
-    height, standing on the face's material; a boss whose top is the face itself (the corpus
+    height, standing on the face's material, its cut-outs each round a hole it would cover and
+    no arc wider than REGISTER_CUT_ARC_MAX_DEG cut from its rim (EXO-983); a boss whose top is the face itself (the corpus
     face diameter is the boss's own), the block's outline of that size and shape."""
     if not iface.register.known:
         unknown(found, 'register', iface.register)
@@ -705,7 +712,16 @@ def boss_proud_problem(face, cx, cy, d, shape, fit, depth, found):
         return 'the plan\'s boss is %.3f mm (need %.3f to %.3f)' % (boss.d, lo, hi)
     if boss.z1 - boss.z0 < depth - DEPTH_TOL_MM:
         return 'the plan\'s boss stands %.2f mm' % (boss.z1 - boss.z0)
-    foot = Polygon(M.boss_polygon(boss))
+    cuts = M.cut_problems(boss, M.face_holes(face.mount))
+    if cuts:
+        return 'the plan\'s boss: %s' % '; '.join(cuts)
+    left, widest = M.rim_left(boss)
+    found.information.update(register_cuts=len(boss.cuts), register_rim_left=left,
+                             register_widest_cut_deg=widest)
+    if widest > REGISTER_CUT_ARC_MAX_DEG:
+        return ('its cut-outs take an arc of %.1f deg from the boss\'s rim (at most %g: the rim '
+                'left must centre the tool)' % (widest, REGISTER_CUT_ARC_MAX_DEG))
+    foot = M.boss_shape(boss)
     if not face.solid.convex_hull.buffer(M.RECORD_AGREE_MM).contains(foot):
         return 'the plan\'s boss stands partly off the face (beyond its material\'s extent)'
     return None

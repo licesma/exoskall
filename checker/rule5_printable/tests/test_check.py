@@ -22,7 +22,7 @@ from checker.common.proxies import OUTLINE_TOL_MM, Part
 from checker.common.results import FAIL, NOT_CHECKED, PASS, VERDICTS, RuleResult
 from checker.common.ribbon import arc_info, seg_tangent
 from checker.common.testing import (arm_of, documented_joint_stops, load_fixture, patched_dump,
-                                    stored_arm, stored_dump)
+                                    scalloped, stored_arm, stored_dump)
 from checker.common.transforms import add, col, cross, mm, mul, rod, sub, unit, xf
 from checker.rule5_printable import RULE, TITLE, check
 from checker.rule5_printable.check import (MEAS_TOL_MM, NOT_COVERED, OUTLINE_AGREE_TOL_MM,
@@ -1162,6 +1162,27 @@ class GenV5Mounts(unittest.TestCase):
         d = stored_dump('unitree_z1', 'gen-v5')
         d['end_link']['mount']['register'].update(d=50.0, r=25.0)
         self.assertFalse(found(dump_result(d, 'unitree_z1'), RING, 'end_A6'))
+
+    def test_R5_63_holes_beside_a_cut_boss(self):
+        # EXO-983: Z1's boss cut back r 4.1 round each M3 bore (generator v5 at c179ffa,
+        # register.scallops) leaves them clear and their walls whole; cut-outs of r 1.5 leave
+        # the boss over each bore by 0.25 mm, and so does a bore left uncut
+        d = scalloped(stored_dump('unitree_z1', 'gen-v5'))
+        r = dump_result(d, 'unitree_z1')
+        self.assertEqual(r.verdict, PASS)
+        self.assertFalse(found(r, RING, 'end_A6'))
+        for d in (scalloped(stored_dump('unitree_z1', 'gen-v5'), 1.5),
+                  scalloped(stored_dump('unitree_z1', 'gen-v5'), holes=[(-29.75, 0.0)])):
+            rings = found(dump_result(d, 'unitree_z1'), RING, 'end_A6')
+            self.assertTrue(rings)
+            self.assertAlmostEqual(rings[0].numbers['ring_mm'], -0.25, places=2)
+        # a cut-out that cuts the boss but too little (r 1.0, 1.25 mm inside each bore's centre)
+        k = 28.5 / 29.75
+        d = stored_dump('unitree_z1', 'gen-v5')
+        scalloped(d, 1.0, [(h['x'] * k, h['y'] * k) for h in d['end_link']['mount']['holes']])
+        rings = found(dump_result(d, 'unitree_z1'), RING, 'end_A6')
+        self.assertTrue(rings)
+        self.assertAlmostEqual(rings[0].numbers['ring_mm'], -0.039, delta=0.002)
 
     def test_R5_62_holes_in_a_recess_pocket(self):
         # Gen3: the four M5 open in the floor of the 71.05 recess pocket (no bound); one moved

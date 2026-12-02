@@ -24,7 +24,11 @@ not draw):
     circumscribing it (each hole edge tangent to the circle within its distance, no hole vertex
     inside it), a hole or a circle without the other as infinite;
   * `register_boss(mo)`: a register boss the plan says stands proud of the face (the record's
-    shape, x, y, d, depth), drawn by the model as printed material over the face;
+    shape, x, y, d, depth), drawn by the model as printed material over the face, less its
+    cut-outs (`scallops` [{x, y, r}], generator v5 at c179ffa: the boss cut back round every
+    hole it would cover, as the robot's own boss is): `boss_shape` is the boss as drawn
+    (Shapely), `cut_problems` what a cut-out does that is no cut round a hole the boss would
+    cover, `rim_left` how much of the register's rim the cut-outs leave (EXO-983);
   * `cup(E)`: the second body, its record checked against the drawn cup and the end link's pad
     (`cup_problems`): its radius and z range the pieces', every screw over a pad insert of its
     thread with its seat in the cup, every insert and the dowel in the pad's material (a pocket
@@ -52,8 +56,13 @@ GRID_MM = 1e-9                # the pieces are united on this grid: two pieces d
                               # number meet in the last bits only (a bore's 24 ring sectors
                               # closed round their seam only once snapped)
 PROUD = 'proud of the face'   # a register boss's `stands`: printed over the face
+CUT_SIDES = 24                # a cut-out is cut as the polygon of this many sides inscribed in its
+                              # circle (the boss left is never understated)
+RIM_STEP_DEG = 0.05           # the register's rim is walked this finely to measure what is left
+SHAPE_SIDES = 720             # the boss as measured: the polygon of this many sides round its
+                              # circle (over it by 0.0003 mm at r 28)
 
-Boss = collections.namedtuple('Boss', 'shape x y d r_out z0 z1')
+Boss = collections.namedtuple('Boss', 'shape x y d r_out z0 z1 cuts cut_problems')
 CupScrew = collections.namedtuple('CupScrew', 'x y thread through_r cbore_r seat_z length_mm')
 PadInsert = collections.namedtuple('PadInsert', 'x y thread bore_r depth')
 Pocket = collections.namedtuple('Pocket', 'x y r z0 z1')
@@ -175,7 +184,25 @@ def register_boss(mo, face_z):
         return None
     shape = reg.get('shape') or 'round'
     r_out = d / 2.0 / math.cos(math.radians(30.0)) if shape == 'hex' else d / 2.0
-    return Boss(shape, x, y, d, r_out, face_z, face_z + depth)
+    cuts, problems = _cuts(reg.get('scallops'))
+    return Boss(shape, x, y, d, r_out, face_z, face_z + depth, cuts, problems)
+
+
+def _cuts(raw):
+    """([(x, y, r)] of a boss's cut-outs, [problems]): a cut-out that is not finite numbers with
+    r > 0 is named and not cut (the boss is drawn whole there)."""
+    if raw is None:
+        return [], []
+    if not isinstance(raw, list):
+        return [], ['its scallops are not a list (%r): nothing is cut' % (raw,)]
+    cuts, bad = [], []
+    for c in raw:
+        v = [finite(c.get(k)) for k in ('x', 'y', 'r')] if isinstance(c, dict) else [None]
+        if None in v or v[2] <= 0.0:
+            bad.append('a cut-out is not finite numbers with r > 0 (%r): not cut' % (c,))
+            continue
+        cuts.append(tuple(v))
+    return cuts, bad
 
 
 def hex_deviation_mm(ring, cx, cy, d, step_deg=0.25):
@@ -192,11 +219,74 @@ def hex_deviation_mm(ring, cx, cy, d, step_deg=0.25):
 
 
 def boss_polygon(boss, sides=72):
-    """The boss's footprint as the model draws it: its circle (a hex by its corner circle, the
+    """The boss's footprint before its cut-outs: its circle (a hex by its corner circle, the
     flats' turn not being recorded), a polygon of `sides` circumscribing it."""
     R = boss.r_out / math.cos(math.pi / sides)
     return [(boss.x + R * math.cos(2.0 * math.pi * k / sides),
              boss.y + R * math.sin(2.0 * math.pi * k / sides)) for k in range(sides)]
+
+
+def _cut_discs(boss):
+    return shapely.union_all([Point(x, y).buffer(r, quad_segs=CUT_SIDES // 4)
+                              for x, y, r in boss.cuts])
+
+
+def boss_shape(boss):
+    """The boss as drawn and measured (Shapely): its circle (`boss_polygon` of SHAPE_SIDES)
+    less its cut-outs."""
+    disc = Polygon(boss_polygon(boss, SHAPE_SIDES))
+    return disc.difference(_cut_discs(boss)) if boss.cuts else disc
+
+
+def face_holes(mo):
+    """[(x, y, r)] of the holes the tool needs in the mount's face: the flange holes along its
+    normal, the plain locating holes and the dowel pin's hole (rule 5's mount face features)."""
+    out = []
+    for rec in [h for h in mo.get('holes') or [] if isinstance(h, dict) and
+                h.get('axis', 'normal') == 'normal'] + list(mo.get('pin_holes') or []) + \
+            ([mo['pin']] if isinstance(mo.get('pin'), dict) else []):
+        v = [finite(rec.get(k)) for k in ('x', 'y', 'r')] if isinstance(rec, dict) else [None]
+        if None not in v:
+            out.append(tuple(v))
+    return out
+
+
+def cut_problems(boss, holes):
+    """What the boss's cut-outs do that is no cut round a hole it would cover, [text] ([] when
+    every cut-out is one): unreadable cut-outs (`register_boss`), a cut-out that cuts nothing off
+    the boss, a cut-out round no hole the whole boss reaches into (`holes`: face_holes)."""
+    disc = Polygon(boss_polygon(boss))
+    out = list(boss.cut_problems)
+    for x, y, r in boss.cuts:
+        if Point(x, y).buffer(r, quad_segs=CUT_SIDES // 4).intersection(disc).area <= 1e-9:
+            out.append('its cut-out at (%.2f, %.2f) r %.2f cuts nothing off the boss' % (x, y, r))
+        elif not any(math.hypot(hx - x, hy - y) < r and disc.distance(Point(hx, hy)) < hr
+                     for hx, hy, hr in holes):
+            out.append('its cut-out at (%.2f, %.2f) r %.2f is round no hole the boss would '
+                       'cover' % (x, y, r))
+    return out
+
+
+def rim_left(boss):
+    """(share of the register's rim its cut-outs leave, the widest arc they cut from it, deg) on
+    the rim's circle of d / 2 (a round boss's edge, a hex's flats), walked every RIM_STEP_DEG
+    (Shapely): (1.0, 0.0) for a boss that is not cut."""
+    if not boss.cuts:
+        return 1.0, 0.0
+    R = boss.d / 2.0
+    n = int(round(360.0 / RIM_STEP_DEG))
+    walk = [(boss.x + R * math.cos(2.0 * math.pi * k / n),
+             boss.y + R * math.sin(2.0 * math.pi * k / n)) for k in range(n)]
+    rim = LineString(walk + walk[:1])
+    cut = shapely.line_merge(rim.intersection(_cut_discs(boss)))
+    pieces = [g for g in getattr(cut, 'geoms', [cut]) if not g.is_empty and g.length > 0.0]
+    lengths = [g.length for g in pieces]
+    start = rim.coords[0]
+    seam = [k for k, g in enumerate(pieces) if start in (g.coords[0], g.coords[-1])]
+    if len(seam) == 2:                              # one arc across the walk's start
+        lengths = [l for k, l in enumerate(lengths) if k not in seam] + \
+            [lengths[seam[0]] + lengths[seam[1]]]
+    return 1.0 - sum(lengths) / rim.length, math.degrees(max(lengths + [0.0]) / R)
 
 
 # ------------------------------------------------------------------------------ the cup

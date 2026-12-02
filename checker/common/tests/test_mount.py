@@ -3,9 +3,11 @@ for every rule, on real generator v5 plans (fixtures/dumps_gen_v5)."""
 import math
 import unittest
 
+import shapely
+
 from checker.common import fasteners, mount
 from checker.common.boundary import mount_outline_deviation_mm
-from checker.common.testing import arm_of, stored_dump
+from checker.common.testing import arm_of, scalloped, stored_dump
 
 
 class Kinds(unittest.TestCase):
@@ -42,6 +44,48 @@ class Kinds(unittest.TestCase):
                                28.0 / math.cos(math.radians(30.0)), places=9)
         so = stored_dump('so101', 'gen-v5')['end_link']['mount']   # the face's own top
         self.assertIsNone(mount.register_boss(so, 76.2))
+
+    def test_a_boss_cut_back_round_the_holes(self):
+        # EXO-983: generator v5 (c179ffa) cuts Z1's 56 mm boss r 4.1 round its eight M3 bores
+        from shapely.geometry import Point
+        d = scalloped(stored_dump('unitree_z1', 'gen-v5'))
+        mo = d['end_link']['mount']
+        boss = mount.register_boss(mo, 16.0)
+        self.assertEqual((len(boss.cuts), mount.cut_problems(boss, mount.face_holes(mo))),
+                         (8, []))
+        shape = mount.boss_shape(boss)
+        for x, y, r in boss.cuts:                  # nothing of the boss left within a cut-out
+            inner = r * math.cos(math.pi / mount.CUT_SIDES)       # (its inscribed polygon)
+            self.assertLess(shape.intersection(Point(x, y).buffer(inner * 0.999)).area, 1e-9)
+        self.assertGreater(shape.area, 0.9 * math.pi * 28.0 ** 2 - 8 * math.pi * 4.1 ** 2)
+        left, widest = mount.rim_left(boss)
+        self.assertAlmostEqual(widest, 14.7, delta=0.1)           # 2 x 7.36 deg each
+        self.assertAlmostEqual(left, 1.0 - 8 * widest / 360.0, places=3)
+        # an arc across the rim walk's start (angle 0) is one arc
+        mo['register']['scallops'] = [{'x': 28.0, 'y': 0.0, 'r': 3.0}]
+        self.assertAlmostEqual(mount.rim_left(mount.register_boss(mo, 16.0))[1],
+                               2.0 * math.degrees(math.acos(1.0 - 9.0 / (2.0 * 28.0 ** 2))),
+                               delta=0.1)
+        # what a cut-out record may not do: be unreadable, cut nothing, cut round no hole
+        mo['register']['scallops'] = [{'x': 'a', 'y': 0.0, 'r': 1.0},
+                                      {'x': 90.0, 'y': 0.0, 'r': 3.0},
+                                      {'x': 0.0, 'y': 0.0, 'r': 3.0}]
+        boss = mount.register_boss(mo, 16.0)
+        got = mount.cut_problems(boss, mount.face_holes(mo))
+        self.assertEqual(len(boss.cuts), 2)
+        self.assertEqual([('not finite' in g, 'cuts nothing' in g, 'round no hole' in g)
+                          for g in got], [(True, False, False), (False, True, False),
+                                          (False, False, True)])
+
+    def test_the_model_draws_the_cut_boss(self):
+        from shapely.geometry import Polygon
+        d = scalloped(stored_dump('unitree_z1', 'gen-v5'))
+        m = arm_of(d, 'unitree_z1').model
+        part = [p for p in m.parts if p.name.endswith('.boss')][0]
+        boss = mount.register_boss(d['end_link']['mount'], 16.0)
+        drawn = shapely.union_all([Polygon(p.dims[0]) for p in part.prims])
+        self.assertLess(drawn.symmetric_difference(mount.boss_shape(boss)).area, 1e-6)
+        self.assertTrue(part.register and len(part.prims) > 1)
 
     def test_a_hexagon_turned_any_way(self):
         from shapely.geometry import Polygon

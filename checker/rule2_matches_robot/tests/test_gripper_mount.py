@@ -12,8 +12,9 @@ from checker.common.flange import flange_normal
 from checker.common.transforms import col, compose, dot, frame_of, norm, sub
 from checker.common.fasteners import INSERTS
 from checker.rule2_matches_robot import check, tool_interface
+from checker.rule2_matches_robot import gripper_mount as gm
 from checker.rule2_matches_robot.gripper_mount import gripper_mount
-from checker.common.testing import load_fixture, patched_dump
+from checker.common.testing import load_fixture, patched_dump, scalloped
 from checker.rule2_matches_robot.tests.planted import (
     RULE_DIR, arm_of, checked, codes, codes_of, drilled, drilled_panda, fixture_arm,
     flange_point, frame_record, gen_v3_dump, hole_codes, module, panda_with_end_link,
@@ -719,6 +720,27 @@ class ToolInterface(unittest.TestCase):
         d = gen_v5_dump('unitree_z1')
         d['end_link']['mount']['register'] = None
         self.assertIn('draws no boss', texts(checked(d), REGISTER)[0])
+
+    def test_R2_71_a_boss_cut_back_round_the_holes(self):
+        # EXO-983: generator v5 (c179ffa) cuts Z1's boss r 4.1 round its eight M3 bores
+        # (register.scallops): 8 cuts of 14.7 deg leave two thirds of its rim, which centres the
+        # tool. A cut-out round no hole, one that cuts nothing and one taking the whole rim
+        # (more than REGISTER_CUT_ARC_MAX_DEG) fail
+        d = scalloped(gen_v5_dump('unitree_z1'))
+        r = checked(d)
+        self.assertNotIn(REGISTER, codes(r))
+        info = r.information['gripper_mount']
+        self.assertEqual(info['register_cuts'], 8)
+        self.assertAlmostEqual(info['register_widest_cut_deg'], 14.7, delta=0.1)
+        self.assertEqual(gm.REGISTER_CUT_ARC_MAX_DEG, 120.0)
+        for cut, why in (((0.0, 0.0, 3.0), 'round no hole the boss would cover'),
+                         ((90.0, 0.0, 3.0), 'cuts nothing off the boss'),
+                         ((0.0, 0.0, 40.0), 'take an arc of 360.0 deg')):
+            d = scalloped(gen_v5_dump('unitree_z1'))
+            d['end_link']['mount']['register']['scallops'].append(dict(zip('xyr', cut)))
+            r = checked(d)
+            self.assertIn(REGISTER, codes(r), cut)
+            self.assertIn(why, texts(r, REGISTER)[0], cut)
 
     def test_R2_64_a_boss_that_is_the_face(self):
         # SO-101's horn (19.95 mm, 2.5 high) and YAM's hex hub (35.54 across flats, 9.8 high)
