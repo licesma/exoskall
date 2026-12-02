@@ -4336,7 +4336,9 @@ def plan_arm(spec, rep=None, gate=True, budget_s=None, improve=True):
     search['phase_cpu_s']['full'] = time.process_time() - c2
     # EXO-672 (Codex, EXO-734): the windows were placed before any link existed; the best
     # answer is judged again with the symmetric windows, and the better of the two is kept
-    if spec is not spec0 and best[0] is not None:
+    if WINDOW_PLACE and spec is not spec0 and best[0] is not None:
+        # (not after choose_travels: its narrower travels are chosen for stronger blocks at a
+        # stop-only cost under TRAVEL_TOL, and the full travels would win on coverage alone)
         _key, bplan, brows, bk, _src = best[0]
         consider(plan_at(spec0, bplan['combo'], bplan['slides']), brows, bk, 'symmetric_windows')
     search['finished'] = len(done) == n and not search['stopped_by_budget']
