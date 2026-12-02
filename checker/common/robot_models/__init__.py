@@ -8,7 +8,8 @@ One directory per corpus arm key (VENDORED), holding the mesh files under the na
 Files are data only. Today: `yam/` (I2RT, MIT, EXO-638) and, from EXO-794, `wx250s/`,
 `vx300s/` (Interbotix, BSD-3-Clause), `so101/` (TheRobotStudio, Apache-2.0), `ur5e/`
 (Universal Robots, BSD-3-Clause), `franka_panda/` (Franka via example-robot-data, Apache-2.0),
-`kuka_iiwa14/` (Drake and iiwa_stack, BSD). README.md says what each holds.
+`kuka_iiwa14/` (Drake and iiwa_stack, BSD); from EXO-851, the rest of the
+headline 20, one commit each (VENDORED). README.md says what each holds.
 
 Two optional records a directory may add, read by checker.common.robot_collision:
   * `links.json` ({URDF link: [STL file, ...]}, metres, the link's own frame): the files for
@@ -33,7 +34,7 @@ New in the checker (EXO-638); scorer-3 read the meshes from a temporary folder.
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VENDORED = ('yam', 'wx250s', 'vx300s', 'so101', 'ur5e', 'franka_panda', 'kuka_iiwa14')
+VENDORED = ('yam', 'wx250s', 'vx300s', 'so101', 'ur5e', 'franka_panda', 'kuka_iiwa14', 'xarm7')
 
 
 def mesh_dir(key):
