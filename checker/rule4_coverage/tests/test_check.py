@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from checker.common.arm import DEFAULT_CORPUS, urdf_path_of
 from checker.common.collision import Prim
 from checker.common.flange import flange_link, tool_direction
-from checker.common.model import collides, envelope_hits
+from checker.common.model import collides, envelope_hits, pair_name
 from checker.common.proxies import Part, face_point
 from checker.common.results import FAIL, NOT_CHECKED, PASS, RuleResult, VERDICTS
 from checker.common.robot_models import mesh_dir
@@ -32,7 +32,7 @@ from checker.rule4_coverage.check import (CHEAP, GAVE_UP, JAMMED, NO_FREE_HOME, 
                                           NO_PLAN, NO_ROBOT_MODEL, NO_TARGET, NOT_THIS_URDF,
                                           OUTSIDE_LIMITS, PASS_MARK, PLACEHOLDER, STORED, UNDER,
                                           EXTRA_MODULE, decide)
-from checker.rule4_coverage.contacts import Contacts, pair_name
+from checker.rule4_coverage.contacts import Contacts
 from checker.rule4_coverage.covered import (BLOCKED, COLLIDING, COVERED, PROVEN, UNRESOLVED,
                                             Covered, Outcome)
 from checker.rule4_coverage.device import Device, pose_error
@@ -607,7 +607,7 @@ class FixRound(unittest.TestCase):
         r = check(arm_of(d, 'franka_panda'), CHEAP)
         self.assertEqual(r.verdict, PASS)
         arm0 = arm_of(stored_dump('franka_panda', 'gen-v2'), 'franka_panda')
-        js = arm0.model.M['joint_stop']
+        js = arm0.stops()[3]['joint_stop']                  # module A4's own joint stop
         st = d['links'][3]['stop_block']
         st['centre_deg'] = (js['hi_deg'] + js['lo_deg'] - st['centre_deg']) % 360.0
         r = check(arm_of(d, 'franka_panda'), CHEAP)
@@ -745,6 +745,22 @@ class FixRound(unittest.TestCase):
         T0 = device.T_flange_home
         rho = math.hypot(T0[1][0], T0[1][1])
         self.assertAlmostEqual(reach.radius_mm, rho, places=6)
+
+    def test_FR_18_each_module_its_own_joint_stop(self):
+        # EXO-736: the joint stop is a per-module block (round 4 iiwa: 15 and 60 deg); the
+        # device's travel is the shared row's, measured against the module's own block
+        arm = stored_arm('kuka_iiwa14', 'round-4')
+        device = Device(arm)
+        widths = {}
+        for k, row in enumerate(arm.stops()):
+            js, sb = row['joint_stop'], row['stop_block']
+            self.assertEqual(row['travel_state'], 'held', row['joint'])
+            self.assertEqual([device.stops[k].lo, device.stops[k].hi], row['held_travel_deg'])
+            arc = js['hi_deg'] - js['lo_deg']
+            self.assertAlmostEqual(device.stops[k].hi - device.stops[k].lo,
+                                   360.0 - arc - 2.0 * sb['half_deg'], places=6)
+            widths[round(arc, 6)] = True
+        self.assertEqual(sorted(widths), [15.0, 60.0])
 
     def test_FR_16_attribution_names_the_cut_the_shape_lies_beyond(self):
         # Codex EXO-673: a shape below a cut got the upper pair when both ends were blocked

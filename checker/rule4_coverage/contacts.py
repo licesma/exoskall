@@ -33,24 +33,20 @@ axis are skipped (turning there changes nothing; the shape at the start settled 
 
 `NoContacts` answers None to all: the device with no links and nothing to collide.
 
-Ported from scorer-3 (tools/score_arm.py at df7949b): Workspace.collides (as
-checker.common.model.collides, here naming the pair), free_at; the sampled path_free and
+Ported from scorer-3 (tools/score_arm.py at df7949b): Workspace.collides and free_at (now
+checker.common.model.collision_at, which names the pair, EXO-762); the sampled path_free and
 reach_from_home walk are replaced by the certified move (fix round, decision 1).
 """
 import math
 
 from ..common.collision import Placed, gjk
+from ..common.model import collision_at, pair_name
 from ..common.transforms import add, compose, cross, dot, mt, mtv, mul, mv, norm, sub, xf
 
 CACHE_DECIMALS = 6            # shapes equal to this many decimals of a degree share one answer
 TINY = 1e-15                  # a support direction shorter than this has no direction to grow
 SAG_FACTOR = 1.0 / 8.0        # a curve strays from its chord by at most this times its
                               # largest second derivative
-
-
-def pair_name(pa, pb):
-    """The name of a part pair, the same whichever order it was found in."""
-    return ' x '.join(sorted((pa.name, pb.name)))
 
 
 def distance_to_line(p, point, axis):
@@ -97,10 +93,8 @@ class Contacts(object):
         """The two parts that meet at shape q (a name 'a x b'), or None."""
         key = tuple(round(v, CACHE_DECIMALS) for v in q)
         if key not in self._cache:
-            m = self.model
-            Ts = m.body_T([math.radians(v) for v in q])
-            self._cache[key] = self._pair_at(Ts, self._ordered(
-                [(i, j) for i in range(m.n + 1) for j in range(i + 1, m.n + 1)]))
+            hit = collision_at(self.model, q, hint=self._hint)
+            self._cache[key] = None if hit is None else hit.name
         return self._cache[key]
 
     def all_at(self, q):
@@ -114,14 +108,6 @@ class Contacts(object):
         if self._hint and self._hint[0] in pairs:
             pairs = [self._hint[0]] + [p for p in pairs if p != self._hint[0]]
         return pairs
-
-    def _pair_at(self, Ts, pairs):
-        for i, j in pairs:
-            hits = self.model.pair_hits(i, j, Ts, first_only=True)
-            if hits:
-                self._hint[:] = [(i, j)]
-                return pair_name(hits[0][0], hits[0][1])
-        return None
 
     # -- a straight joint-space move --
     def on_path(self, a, d):

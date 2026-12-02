@@ -1,0 +1,13 @@
+  (gen-v0 ur5e rule 4 took 123 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v0 | ur5e | numbers |
+
+cells: numbers 1
+
+differences:
+  gen-v0 ur5e rule 4: number ci95_high: checker 0.8475110544162506, scorer-3 0.7821803723222442
+  gen-v0 ur5e rule 4: number ci95_low: checker 0.7796701866722183, scorer-3 0.7060683153605514
+  gen-v0 ur5e rule 4: number covered_share: checker 0.816, scorer-3 0.746
+  gen-v0 ur5e rule 4: number unresolved_share: checker 0.074, scorer-3 0.098
+caffeinate -i -s python3 -I checker/parity.py --rules 4 --sets $1 --arms $2   119.69s user 0.76s system 97% cpu 2:03.63 total

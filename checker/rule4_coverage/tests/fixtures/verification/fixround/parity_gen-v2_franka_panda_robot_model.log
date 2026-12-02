@@ -1,0 +1,7 @@
+  (gen-v2 franka_panda rule 4 took 80 s)
+| set | arm | R4 |
+|---|---|---|
+| gen-v2 | franka_panda | same |
+
+cells: same 1
+caffeinate -i -s python3 -I checker/parity.py --rules 4 --sets $1 --arms $2   77.99s user 0.36s system 97% cpu 1:20.69 total

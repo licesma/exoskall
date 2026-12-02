@@ -32,7 +32,7 @@ import math
 
 from ..common.collision import Prim
 from ..common.flange import tool_direction
-from ..common.model import envelope_hits
+from ..common.model import envelope_parts
 from ..common.sampling import rng as stream
 from ..common.transforms import add, col, dot, frame_along, mtv, mul, mv, norm, sub
 from .contacts import NO_CONTACTS
@@ -109,7 +109,7 @@ def tool_box_share(arm, device, tally, s):
     for o in tally.outcomes:
         if o.status == COVERED:
             Ts = device.flange_pose(o.q)[0]
-            if not envelope_hits(arm.model, box, Ts[-1], skip=set(), Ts=Ts):
+            if not envelope_parts(arm.model, box, Ts[-1], Ts):
                 free += 1
     return free / float(tally.n or 1)
 
