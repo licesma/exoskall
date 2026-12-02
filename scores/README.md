@@ -6,7 +6,10 @@ the planner's geometry as data, nothing here is built.
 Directories are `<generator>__criteria-<v0|v1>__<scorer>/`: `scorer-3` cards come from
 `tools/score_arm.py` (kept, no longer the judge); `checker-1` cards come from the `checker/`
 package (EXO-613), the judge from EXO-846 on. Plan dumps (`<arm>.plan.json`, written by
-`tools/plan_dump.py`) sit in a `dumps/` directory beside the cards. Each `summary.md` says how it
+`tools/plan_dump.py`, committed) sit in a `dumps/` directory: gen-v0 in
+`gen-v0__criteria-v0/dumps/`, gen-v2 and gen-v3 in `<gen>__criteria-v0__scorer-3/dumps/`, gen-v4
+in `gen-v4__criteria-v1__checker-1/dumps/` (each card's `dump` and `generator_commit` name its
+plan and the commit it was planned at). Each `summary.md` says how it
 was made; the focus-set table (the six best ranked arms and YAM) is at its top.
 
 ## Score a plan with the checker

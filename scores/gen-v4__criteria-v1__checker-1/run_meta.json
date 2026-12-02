@@ -131,6 +131,32 @@
    "phase": "summary",
    "arms": "all",
    "started": "2026-12-01 21:41:34"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "sawyer"
+   ],
+   "started": "2026-12-01 21:43:29"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "kinova_gen3"
+   ],
+   "started": "2026-12-01 21:43:29"
+  },
+  {
+   "phase": "plan",
+   "arms": [
+    "xarm7"
+   ],
+   "started": "2026-12-01 21:43:29"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-01 21:44:02"
   }
  ]
 }

@@ -1,7 +1,7 @@
 {
  "arm": "ur5e",
  "checker_commit": "23057d8bab854deef424f9966b121b2d5c6b5daa",
- "dump": "scores/gen-v4-candidate__criteria-v1__checker-1/dumps/ur5e.plan.json",
+ "dump": "scores/gen-v4__criteria-v1__checker-1/dumps/ur5e.plan.json",
  "errors": [],
  "format": "exo-checker-card/1",
  "generator": "gen-v4",
@@ -28,6 +28,7 @@
    "stopped_by_budget": true
   }
  },
+ "renamed": "scored as gen-v4-candidate before the tag gen-v4 (0ba3bd8) was made; the folder was renamed, nothing re-scored",
  "rules": {
   "1": {
    "information": {

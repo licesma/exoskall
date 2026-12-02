@@ -956,7 +956,9 @@ def write_focus(w, corpus, versions):
                           '%.0f' % se['budget_s'] if se.get('budget_s') else '?',
                           pv.get('combos_tried'), pv.get('combos_total'),
                           ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
-                          ', stopped by budget' if pv.get('cut_short') else ', finished'),
+                          ', stopped by budget' if pv.get('cut_short') else
+                          ', stopped early on a passing plan' if se.get('early_stop') else
+                          ', finished'),
                       nc['first']]
         w('| ' + ' | '.join(cells) + ' |')
     w('')
@@ -1081,7 +1083,8 @@ def write_summary_checker(out, s3_dir, corpus, meta):
         srch = '%s of %s in full%s, %s' % (
             pv.get('combos_tried'), pv.get('combos_total'),
             ', %.0f s CPU' % se['cpu_s'] if se.get('cpu_s') else '',
-            'stopped by budget' if pv.get('cut_short') else 'finished')
+            'stopped by budget' if pv.get('cut_short') else
+            'stopped early on a passing plan' if se.get('early_stop') else 'finished')
         diffs = difference_causes(c, s3[e['key']]) if b else ['no scorer-3 card']
         w('| %s | %s | %s | %s | %s (%s) | %s | %s | %s |' % (
             e['key'], a['verdict'], b['verdict'] if b else '-',
