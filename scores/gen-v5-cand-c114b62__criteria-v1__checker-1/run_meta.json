@@ -87,12 +87,75 @@
    "started": "2026-12-02 12:20:53"
   },
   {
+   "phase": "check",
+   "arms": [
+    "ur3e"
+   ],
+   "started": "2026-12-02 12:43:27"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "xarm6"
+   ],
+   "started": "2026-12-02 12:43:39"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "xarm7"
+   ],
+   "started": "2026-12-02 12:51:25"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "ur10e"
+   ],
+   "started": "2026-12-02 12:58:45"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "franka_fr3"
+   ],
+   "started": "2026-12-02 13:00:38"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_gen3"
+   ],
+   "started": "2026-12-02 13:03:28"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "flexiv_rizon4"
+   ],
+   "started": "2026-12-02 13:04:45"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kuka_iiwa7"
+   ],
+   "started": "2026-12-02 13:08:06"
+  },
+  {
+   "phase": "check",
+   "arms": [
+    "kinova_jaco2"
+   ],
+   "started": "2026-12-02 13:21:03"
+  },
+  {
    "phase": "summary",
    "arms": "all",
-   "started": "2026-12-02 12:21:41"
+   "started": "2026-12-02 16:05:48"
   }
  ],
  "planner_commit": "c114b62",
  "checker_commit": "ac9b967",
- "note": "EXO-966 round 2: the arms its items change (Sawyer, Z1, PiPER, ARX L5, Koch v1.1, SO-101, ViperX) and the seven focus arms, planned at c114b62 (1,800 units, tools/plan_dump.py gen-v5 adapter), judged at ac9b967 (645 tests green). Koch v1.1 and SO-101 were planned in /tmp/exo966/runs/item3_c114b62 and their dumps judged here; the other 20 headline arms keep 67f66e3 (gen-v5-cand-67f66e3__criteria-v1__checker-1); planner_tag corrected as there"
+ "note": "EXO-966: the 20 headline arms and YAM, every one planned at c114b62 (1,800 units, tools/plan_dump.py gen-v5 adapter, /tmp/exo966/scripts/plan_check.sh) and judged at ac9b967 (645 tests green). Koch v1.1 and SO-101 were planned in /tmp/exo966/runs/item3_c114b62 at the same commit and judged here. planner_tag corrected from gen-v4 (the check phase's unused argument)"
 }

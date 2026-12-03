@@ -15,8 +15,17 @@
 | vx300s | NOT CHECKED | - | pass n/c pass pass pass | 0.961 [0.951, 0.968] (0.964) | - | 8 of 16 in full, 1034 s CPU, stopped by budget | no scorer-3 card |
 | kuka_iiwa14 | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 16 in full, 188 s CPU, stopped early on a passing plan | no scorer-3 card |
 | sawyer | REPRODUCED | - | pass pass pass pass pass | 0.992 [0.980, 0.997] (0.992) | - | 1 of 2 in full, 250 s CPU, stopped early on a passing plan | no scorer-3 card |
+| xarm7 | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 16 in full, 455 s CPU, stopped early on a passing plan | no scorer-3 card |
+| kinova_gen3 | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 2 in full, 135 s CPU, stopped early on a passing plan | no scorer-3 card |
+| franka_fr3 | REPRODUCED | - | pass pass pass pass pass | 0.996 [0.986, 0.999] (0.998) | - | 1 of 32 in full, 513 s CPU, stopped early on a passing plan | no scorer-3 card |
 | piper | REPRODUCED | - | pass pass pass pass pass | 0.998 [0.989, 1.000] (1.000) | - | 1 of 16 in full, 394 s CPU, stopped early on a passing plan | no scorer-3 card |
+| kinova_jaco2 | FAILED | - | pass n/c pass FAIL pass | 0.844 [0.810, 0.873] (FAIL) (0.996) | - | 1 of 4 in full, 3406 s CPU, stopped by budget | no scorer-3 card |
 | koch_v11 | REPRODUCED | - | pass pass pass pass pass | 0.972 [0.954, 0.983] (0.972) | - | 3 of 4 in full, 970 s CPU, stopped by budget | no scorer-3 card |
+| flexiv_rizon4 | REPRODUCED | - | pass pass pass pass pass | 0.996 [0.986, 0.999] (0.996) | - | 1 of 2 in full, 336 s CPU, stopped early on a passing plan | no scorer-3 card |
+| ur10e | REPRODUCED | - | pass pass pass pass pass | 0.978 [0.961, 0.988] (0.978) | - | 1 of 8 in full, 873 s CPU, stopped early on a passing plan | no scorer-3 card |
+| ur3e | REPRODUCED | - | pass pass pass pass pass | 0.980 [0.964, 0.989] (0.980) | - | 2 of 8 in full, 1157 s CPU, stopped early on a passing plan | no scorer-3 card |
+| xarm6 | REPRODUCED | - | pass pass pass pass pass | 0.972 [0.954, 0.983] (0.974) | - | 2 of 16 in full, 1169 s CPU, stopped by budget | no scorer-3 card |
+| kuka_iiwa7 | REPRODUCED | - | pass pass pass pass pass | 1.000 [0.992, 1.000] (1.000) | - | 1 of 16 in full, 168 s CPU, stopped early on a passing plan | no scorer-3 card |
 | arx_l5 | REPRODUCED | - | pass pass pass pass pass | 0.951 [0.944, 0.957] (0.990) | - | 4 of 32 in full, 1236 s CPU, stopped by budget | no scorer-3 card |
 | unitree_z1 | FAILED | - | pass pass pass pass FAIL | 1.000 [0.992, 1.000] (1.000) | - | 1 of 32 in full, 487 s CPU, stopped early on a passing plan | no scorer-3 card |
 | yam | FAILED | - | pass FAIL pass pass pass | 0.994 [0.983, 0.998] (0.994) | - | 1 of 32 in full, 330 s CPU, stopped early on a passing plan | no scorer-3 card |
@@ -30,6 +39,12 @@
   rule 2 FAIL, R2c register not reproduced: the robot's round boss 19.95 mm (height 2.5 mm): the face is 51.951 to 52.000 mm across, not a boss of 19.750 to 19.950
 - **vx300s** (NOT CHECKED):
   rule 2 n/c, R2c tool interface part not known: the robot's register: the corpus gives its register at confidence low (judged at high or medium)
+- **kinova_jaco2** (FAILED):
+  rule 2 n/c, R2c tool interface part not known: the robot's holes: the corpus records no holes (unknown)
+  rule 2 n/c, R2c tool interface part not known: the robot's pin: the corpus records no pin (unknown)
+  rule 2 n/c, R2c tool interface part not known: the robot's register: the corpus records no register (unknown)
+  rule 2 n/c, R2c tool interface part not known: the robot's face diameter: the corpus records no face diameter (unknown)
+  rule 4 FAIL, R4 covered share under 95 percent: covered share 0.844 (95 % interval 0.810 to 0.873) on 500 targets; at most 0.854 if every give-up were covered; pass mark 0.95
 - **unitree_z1** (FAILED):
   rule 5 FAIL, R5 screw ring under 2.0: end_A6: screw ring -0.251 mm (need 2.0) at the flange hole -135 deg, mount face, bounded by the register boss over it (8 of 16 rings under 2.0)
   rule 5 FAIL, R5 insert wall too thin: end_A6: 8 insert bores walled thinner than asked: the worst, flange hole at (-21.0, -21.0) (M3), -0.251 mm (need 2.00: the insert maker's, the 2 mm rule and its record's 2.0)

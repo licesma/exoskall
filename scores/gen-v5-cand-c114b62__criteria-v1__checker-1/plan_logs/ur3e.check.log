@@ -1,0 +1,5 @@
+check ur3e                 rules 1,2,3,5 start
+check ur3e                 rules 1,2,3,5 rc 0 in 5 s
+check ur3e                 rules 4 start
+check ur3e                 rules 4 rc 0 in 15 s
+check ur3e                 REPRODUCED

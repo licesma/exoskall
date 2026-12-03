@@ -1,0 +1,2 @@
+*** ROBOT SELF-COLLISION FILTER kinova_jaco2: PARTIAL: links without a mesh ['j2n6s300_link_6'], files absent ['hand_3finger.STL'], links the map leaves out [] ***
+kinova_jaco2: partial, 5 of 5 links planned, 3445 s; budget 

@@ -14,8 +14,8 @@ plan and the commit it was planned at). A candidate that is not a tag is named b
 headline arms and YAM (EXO-966, table EXO-974), checker 0056134: the cards, `dumps/` (written by
 `tools/plan_dump.py`'s gen-v5 adapter; the cards' `dump` paths are where they were written, in
 /tmp), `answers/` (each plan's answer, for `tools/test_gen_focus.py`), `plan_logs/`;
-`gen-v5-cand-c114b62__criteria-v1__checker-1/` the same for candidate c114b62 (EXO-966 round 2) on
-the arms it changes and the focus arms, checker ac9b967. Each `summary.md` says how it
+`gen-v5-cand-c114b62__criteria-v1__checker-1/` the same for candidate c114b62 (EXO-966 round 2):
+all 20 headline arms and YAM planned at c114b62, checker ac9b967. Each `summary.md` says how it
 was made; the focus-set table (the six best ranked arms and YAM) is at its top.
 
 ## Score a plan with the checker
