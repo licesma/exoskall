@@ -15,7 +15,7 @@
      "A2": 0.0,
      "A3": -33.1875,
      "A4": 0.0,
-     "A5": -128.0,
+     "A5": -68.0,
      "A6": 0.0,
      "A7": 90.99999999999999
     },
@@ -69,7 +69,7 @@
    "coverage_device": 0.9917,
    "coverage_samples": 600,
    "coverage_tool": 0.9917,
-   "cpu_s": 14.5,
+   "cpu_s": 14.2,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -79,7 +79,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -229,7 +229,7 @@
    "coverage_device": 0.9967,
    "coverage_samples": 600,
    "coverage_tool": 0.9967,
-   "cpu_s": 14.9,
+   "cpu_s": 15.0,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -239,7 +239,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -330,7 +330,7 @@
     },
     "route_variants": {},
     "slides": {
-     "A1": 0.0,
+     "A1": 120.0,
      "A2": 72.22265625,
      "A3": 102.27734374999982,
      "A4": -77.77734374999977,
@@ -373,10 +373,10 @@
     0,
     null
    ],
-   "coverage_device": 0.9917,
+   "coverage_device": 0.9967,
    "coverage_samples": 600,
-   "coverage_tool": 0.99,
-   "cpu_s": 9.2,
+   "coverage_tool": 0.975,
+   "cpu_s": 9.7,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -386,7 +386,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -452,16 +452,16 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": 1,
+     "A2": -1,
      "A3": 1
     },
     "route_variants": {},
     "slides": {
      "A1": -38.0,
-     "A2": 90.0,
-     "A3": 122.5,
-     "A4": 21.700000000000017,
-     "A5": 16.751953125,
+     "A2": 60.0,
+     "A3": 24.5,
+     "A4": -76.29999999999998,
+     "A5": -103.248046875,
      "A6": -16.0
     },
     "stop_lanes": {
@@ -500,16 +500,16 @@
     }
    },
    "arm": "ur5e",
-   "branch": 271,
+   "branch": 160,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.9783,
+   "coverage_device": 0.9917,
    "coverage_samples": 600,
-   "coverage_tool": 0.975,
-   "cpu_s": 21.5,
+   "coverage_tool": 0.99,
+   "cpu_s": 17.9,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -519,7 +519,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -595,15 +595,15 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": -1,
+     "A2": 1,
      "A3": 1,
      "A5": 1
     },
     "route_variants": {},
     "slides": {
      "A1": 0.0,
-     "A2": 120.0,
-     "A3": 24.5,
+     "A2": -60.0,
+     "A3": 32.5,
      "A4": 0.0,
      "A5": -36.1015625,
      "A6": -16.0
@@ -644,16 +644,16 @@
     }
    },
    "arm": "vx300s",
-   "branch": 81,
+   "branch": 85,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.98,
+   "coverage_device": 0.9783,
    "coverage_samples": 600,
-   "coverage_tool": 0.9767,
-   "cpu_s": 9.8,
+   "coverage_tool": 0.975,
+   "cpu_s": 9.4,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -663,7 +663,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -739,17 +739,17 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": -1,
+     "A2": 1,
      "A3": 1,
      "A5": 1
     },
     "route_variants": {},
     "slides": {
-     "A1": 0.0,
-     "A2": 0.0,
-     "A3": 0.0,
+     "A1": -30.0,
+     "A2": -30.0,
+     "A3": 32.5,
      "A4": 0.0,
-     "A5": -28.501953125,
+     "A5": -37.001953125,
      "A6": -16.0
     },
     "stop_lanes": {
@@ -788,31 +788,27 @@
     }
    },
    "arm": "wx250s",
-   "branch": 0,
+   "branch": 80,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.0,
+   "coverage_device": 0.975,
    "coverage_samples": 600,
-   "coverage_tool": 0.0,
-   "cpu_s": 3.4,
+   "coverage_tool": 0.9633,
+   "cpu_s": 8.8,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
    "home_contacts": [],
-   "joints_without_stop": [
-    "A5"
-   ],
-   "outside_stops": 0,
+   "joints_without_stop": [],
+   "outside_stops": 11,
    "phase_cpu_s": {},
    "phase_work": {},
-   "refused": [
-    "link_A56"
-   ],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
-   "status": "partial",
+   "refused": [],
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
+   "status": "complete",
    "stops": {
     "A1": {
      "chords_mm": [
@@ -899,7 +895,7 @@
      "A3": -55.47480468779566,
      "A4": 45.825195312204336,
      "A5": 0.0,
-     "A6": -27.7470703125
+     "A6": -25.2001953125
     },
     "stop_lanes": {
      "A1": 38.0,
@@ -946,7 +942,7 @@
    "coverage_device": 0.9983,
    "coverage_samples": 600,
    "coverage_tool": 0.9933,
-   "cpu_s": 12.4,
+   "cpu_s": 12.6,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -956,7 +952,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_6b53f75",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -1849,7 +1845,7 @@
      "A2": 0.0,
      "A3": -33.1875,
      "A4": 0.0,
-     "A5": -128.0,
+     "A5": -68.0,
      "A6": 0.0,
      "A7": 90.99999999999999
     },
@@ -1903,7 +1899,7 @@
    "coverage_device": 0.9917,
    "coverage_samples": 600,
    "coverage_tool": 0.9917,
-   "cpu_s": 14.5,
+   "cpu_s": 14.2,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -1913,7 +1909,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -2063,7 +2059,7 @@
    "coverage_device": 0.9967,
    "coverage_samples": 600,
    "coverage_tool": 0.9967,
-   "cpu_s": 14.9,
+   "cpu_s": 15.0,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -2073,7 +2069,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -2164,7 +2160,7 @@
     },
     "route_variants": {},
     "slides": {
-     "A1": 0.0,
+     "A1": 120.0,
      "A2": 72.22265625,
      "A3": 102.27734374999982,
      "A4": -77.77734374999977,
@@ -2207,10 +2203,10 @@
     0,
     null
    ],
-   "coverage_device": 0.9917,
+   "coverage_device": 0.9967,
    "coverage_samples": 600,
-   "coverage_tool": 0.99,
-   "cpu_s": 9.2,
+   "coverage_tool": 0.975,
+   "cpu_s": 9.7,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -2220,7 +2216,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -2286,16 +2282,16 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": 1,
+     "A2": -1,
      "A3": 1
     },
     "route_variants": {},
     "slides": {
      "A1": -38.0,
-     "A2": 90.0,
-     "A3": 122.5,
-     "A4": 21.700000000000017,
-     "A5": 16.751953125,
+     "A2": 60.0,
+     "A3": 24.5,
+     "A4": -76.29999999999998,
+     "A5": -103.248046875,
      "A6": -16.0
     },
     "stop_lanes": {
@@ -2334,16 +2330,16 @@
     }
    },
    "arm": "ur5e",
-   "branch": 271,
+   "branch": 160,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.9783,
+   "coverage_device": 0.9917,
    "coverage_samples": 600,
-   "coverage_tool": 0.975,
-   "cpu_s": 21.5,
+   "coverage_tool": 0.99,
+   "cpu_s": 17.9,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -2353,7 +2349,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -2429,15 +2425,15 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": -1,
+     "A2": 1,
      "A3": 1,
      "A5": 1
     },
     "route_variants": {},
     "slides": {
      "A1": 0.0,
-     "A2": 120.0,
-     "A3": 24.5,
+     "A2": -60.0,
+     "A3": 32.5,
      "A4": 0.0,
      "A5": -36.1015625,
      "A6": -16.0
@@ -2478,16 +2474,16 @@
     }
    },
    "arm": "vx300s",
-   "branch": 81,
+   "branch": 85,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.98,
+   "coverage_device": 0.9783,
    "coverage_samples": 600,
-   "coverage_tool": 0.9767,
-   "cpu_s": 9.8,
+   "coverage_tool": 0.975,
+   "cpu_s": 9.4,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -2497,7 +2493,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
@@ -2573,17 +2569,17 @@
    "answer": {
     "combo": {
      "A1": 1,
-     "A2": -1,
+     "A2": 1,
      "A3": 1,
      "A5": 1
     },
     "route_variants": {},
     "slides": {
-     "A1": 0.0,
-     "A2": 0.0,
-     "A3": 0.0,
+     "A1": -30.0,
+     "A2": -30.0,
+     "A3": 32.5,
      "A4": 0.0,
-     "A5": -28.501953125,
+     "A5": -37.001953125,
      "A6": -16.0
     },
     "stop_lanes": {
@@ -2622,31 +2618,27 @@
     }
    },
    "arm": "wx250s",
-   "branch": 0,
+   "branch": 80,
    "budget": 1800.0,
    "combos": [
     0,
     null
    ],
-   "coverage_device": 0.0,
+   "coverage_device": 0.975,
    "coverage_samples": 600,
-   "coverage_tool": 0.0,
-   "cpu_s": 3.4,
+   "coverage_tool": 0.9633,
+   "cpu_s": 8.8,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
    "home_contacts": [],
-   "joints_without_stop": [
-    "A5"
-   ],
-   "outside_stops": 0,
+   "joints_without_stop": [],
+   "outside_stops": 11,
    "phase_cpu_s": {},
    "phase_work": {},
-   "refused": [
-    "link_A56"
-   ],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_4efe487",
-   "status": "partial",
+   "refused": [],
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
+   "status": "complete",
    "stops": {
     "A1": {
      "chords_mm": [
@@ -2733,7 +2725,7 @@
      "A3": -55.47480468779566,
      "A4": 45.825195312204336,
      "A5": 0.0,
-     "A6": -27.7470703125
+     "A6": -25.2001953125
     },
     "stop_lanes": {
      "A1": 38.0,
@@ -2780,7 +2772,7 @@
    "coverage_device": 0.9983,
    "coverage_samples": 600,
    "coverage_tool": 0.9933,
-   "cpu_s": 12.4,
+   "cpu_s": 12.6,
    "end_link": true,
    "face_blocked": [],
    "finished": null,
@@ -2790,7 +2782,7 @@
    "phase_cpu_s": {},
    "phase_work": {},
    "refused": [],
-   "source": "EXO-916 final round, /tmp/exo916/plan_final_6b53f75",
+   "source": "EXO-966 candidate c114b62, 1,800 units (/tmp/exo966/runs/cand_c114b62)",
    "status": "complete",
    "stops": {
     "A1": {
