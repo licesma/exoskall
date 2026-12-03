@@ -444,11 +444,12 @@ class GenV0Adapter(object):
         attach = route.get('attach', 'face')
         if attach == 'face':
             if general:
-                collar = {'r': s.ELBOW_R_IN, 'point': w_pt(route['near_pt']),
-                          'normal': w_dir(route['t1'])}
+                collar = collar_record(route, s.ELBOW_R_IN, w_pt(route['near_pt']),
+                                       w_dir(route['t1']))
             else:
-                collar = {'r': s.ELBOW_R_IN, 'point': w_pt(a_of((route['s_near'], 0.0, 0.0))),
-                          'normal': w_dir(a_of((1.0, 0.0, 0.0)))}
+                collar = collar_record(route, s.ELBOW_R_IN,
+                                       w_pt(a_of((route['s_near'], 0.0, 0.0))),
+                                       w_dir(a_of((1.0, 0.0, 0.0))))
         rings = route.get('rings') or []
         return {
             'solver': 'general' if general else 'square',
@@ -492,6 +493,29 @@ class GenV0Adapter(object):
                 'land_r': _f(route.get('land_r')),
             },
         }
+
+
+def collar_record(route, default_r, point, normal):
+    """A face-attached link's collar (the EXO-151 inside fillet) as the planner drew it: its
+    radius the route's own `collar_r` (0 where the planner left it off because it would stand
+    on a screw head, EXO-966, with `collar_why`), else the planner's default (`ELBOW_R_IN`).
+    EXO-1001: the adapter wrote the default for every link, so eight collars the planner set to
+    0 mm on six arms came back at 3 mm."""
+    rec = {'r': float(route.get('collar_r', default_r)), 'point': point, 'normal': normal}
+    if route.get('collar_why'):
+        rec['why'] = route['collar_why']
+    return rec
+
+
+def selftest():
+    """The adapter's own checks that need no planner (python3 tools/plan_dump.py --selftest)."""
+    p, n = [1.0, 2.0, 3.0], [0.0, 0.0, 1.0]
+    assert collar_record({}, 3.0, p, n) == {'r': 3.0, 'point': p, 'normal': n}
+    got = collar_record({'collar_r': 0.0, 'collar_why': 'EXO-966: no collar'}, 3.0, p, n)
+    assert got == {'r': 0.0, 'point': p, 'normal': n, 'why': 'EXO-966: no collar'}, got
+    assert collar_record({'collar_r': 2.0}, 3.0, p, n)['r'] == 2.0
+    print('plan_dump selftest: collar_record ok')
+    return 0
 
 
 class GenV1Adapter(GenV0Adapter):
@@ -931,6 +955,8 @@ ADAPTERS = {'gen-v0': GenV0Adapter, 'gen-v1': GenV1Adapter, 'gen-v2': GenV2Adapt
 
 
 def main(argv=None):
+    if argv is None and sys.argv[1:] == ['--selftest'] or argv == ['--selftest']:
+        return selftest()
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--planner-root', required=True)
     ap.add_argument('--planner-tag', required=True, choices=sorted(ADAPTERS))
