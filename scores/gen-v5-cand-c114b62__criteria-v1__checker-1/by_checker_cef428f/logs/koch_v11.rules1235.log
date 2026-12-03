@@ -1,0 +1,36 @@
+
+== koch_v11 (gen-v5, plan partial): NOT CHECKED (not judged: rule 4)
+  mount: manual adapter
+  checker None (files 7353590fb4d3), dump 0c70fdba83f5, URDF 67526911a72b
+  rule 1 Builds: pass
+    numbers: {"end_link": "planned and valid", "links_needed": 4, "links_planned": 4}
+    not checked: plan level: a link "builds" when its planned geometry is one connected body on its two modules; no CAD is made and nothing is printed (the Fusion path does not draw the end link yet, Codex EXO-596)
+    not checked: proxies, not solids: holes, counterbores, fillets and the actuator opening cut through a ribbon are not modelled; overlaps under 0.1 mm are not counted
+    not checked: the end link's mount pose, face and holes are rule 2 (2c); the budget is not judged
+  rule 2 Matches the robot: pass
+    numbers: {"axes_pass": true, "axes_worst_angle_rad": 4.336808689942017e-19, "axes_worst_off_line_mm": 1.4238583238573986e-14, "documented_module_pass": true, "encoder_zero_pass": true, "face_reach_mm": 25.975253761128293, "fk_poses": 25, "fk_worst_angle_rad": 1.8824747269678055e-16, "fk_worst_off_line_mm": 1.1418534512577734e-13, "flange_hole_d_off_mm": 0.0, "flange_hole_worst_off_mm": 4.441422749366313e-1
+    not checked: plan level: the end link is judged as planned; whether the Fusion path builds it is not verified
+    not checked: the encoder offset itself: 2b asks for a physical zero reference, the offset is read against it on the built arm
+    not checked: the tool interface: a manual adapter (owner, 2026-12-02): the robot's integral_gripper is not an ISO 9409-1 flange, so its holes, register, pin and face size are reported, not judged
+  rule 3 Reaches nothing the robot cannot: pass
+    numbers: {"joints_passing": 5, "joints_total": 5, "overtravel_deg": [2.842170943040401e-14, 1.4210854715202004e-14, 0.0, 0.0, 0.0], "robot_also_reaches_share": null}
+    not checked: the plan, not a print: contacts are measured on the planned stop blocks; the planner puts first contact exactly on the limit (each joint's margin is reported), so a printed block 0.1 mm off at r 24 mm lets the joint pass it by about 0.24 deg
+    not checked: the turn the recorder reads: the travel is judged on the turn that fits the URDF limits; that the encoder is read on that turn is rule 2's encoder zero (where several turns fit, the assembly chooses one: reported)
+    not checked: multi-turn stops or turn counting: a joint of 360 deg or more needs a single-turn stop
+    not checked: module frames, placement and the module record are rule 1's and rule 2's; the problems found are reported here (plan_problems)
+    not checked: 3b: not computed, needs robot meshes
+  rule 4 Covers the robot's reach: skipped
+  rule 5 Printable and assemblable: pass
+    numbers: {"bend_r_min_mm": {"link_A45": 30.99999704811715}, "bend_wall_min_mm": {"link_A45": 4.999997048117152}, "counterbore_wall_min_mm": {"end_A5": 1.0, "link_A12": 1.0, "link_A23": 1.0, "link_A34": 1.0, "link_A45": 1.0}, "cup_screw_engage_min_mm": {"end_A5.cup": 5.699999999999999}, "insert_wall_min_mm": {"end_A5": 2.0999999999999996, "end_A5.cup": 3.2788410739515093}, "ring_min_mm": {"end_A5": 2.099999
+    not checked: plan level: the checker's convex proxies of the planned geometry, not solids; no slicing, no print (fillets, labels and the counterbores themselves are not modelled)
+    not checked: no support material, overhang or print orientation rule
+    not checked: plate and pad thickness: rule 1's (the documented 8 mm), not repeated here
+    not checked: no assembly order: each screw is judged with every part in place, a cover by another body only at sampled single joint angles
+    not checked: no stiffness or strength
+    not checked: screwdriver access, bed fit and the planner's 135 deg bend cap: information only
+    not checked: the module's printed stator is judged on its own stop block's root chord only (its other dimensions are the documented module's); the rotor bottom is not judged
+    not checked: a stop block's strength: its root chord is held to the 3 mm wall, not its load under impact (printed test pieces); a stop face's engagement is rules 2 and 3's
+
+| arm | generator | plan | verdict | R1 | R2 | R3 | R4 | R5 | first reason |
+|---|---|---|---|---|---|---|---|---|---|
+| koch_v11 | gen-v5 | partial | NOT CHECKED | pass | pass | pass | - | pass |  |

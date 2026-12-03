@@ -1,0 +1,44 @@
+{
+ "planner_tag": "gen-v5",
+ "planner_root": "/tmp/exo966/gen-v5-cand-c114b62",
+ "budget_s": 2700.0,
+ "hard_s": 5400.0,
+ "score_hard_s": 5400.0,
+ "jobs": 2,
+ "corpus": "arms/corpus.json",
+ "python": "3.9.6",
+ "phases": [
+  {
+   "phase": "check",
+   "arms": [
+    "arx_l5",
+    "flexiv_rizon4",
+    "franka_fr3",
+    "franka_panda",
+    "kinova_gen3",
+    "kinova_jaco2",
+    "koch_v11",
+    "kuka_iiwa14",
+    "kuka_iiwa7",
+    "piper",
+    "sawyer",
+    "so101",
+    "unitree_z1",
+    "ur10e",
+    "ur3e",
+    "ur5e",
+    "vx300s",
+    "wx250s",
+    "xarm6",
+    "xarm7",
+    "yam"
+   ],
+   "started": "2026-12-02 16:10:21"
+  },
+  {
+   "phase": "summary",
+   "arms": "all",
+   "started": "2026-12-02 16:20:58"
+  }
+ ]
+}
