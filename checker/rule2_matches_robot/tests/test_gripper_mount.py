@@ -749,6 +749,15 @@ class ToolInterface(unittest.TestCase):
             self.assertIn(REGISTER, codes(r), cut)
             self.assertIn(why, texts(r, REGISTER)[0], cut)
 
+    def test_R2_73_a_missing_hole_depth_does_not_pass(self):
+        # Codex EXO-993 (EXO-1001): an ISO flange's hole depths deleted passed by absence
+        d = gen_v5_dump('ur5e')
+        for h in d['end_link']['mount']['holes']:
+            h.pop('depth', None)
+        r = checked(d)
+        self.assertEqual((r.verdict, r.codes), ('not checked', ['R2c hole depth not given']))
+        self.assertIn('4 drilled holes give no depth', texts(r, 'R2c hole depth not given')[0])
+
     def test_R2_64_a_boss_that_is_the_face(self):
         # SO-101's horn (19.95 mm, 2.5 high) and YAM's hex hub (35.54 across flats, 9.8 high)
         # are the robot's face itself: generator v5's 52 mm discs are not them

@@ -31,7 +31,8 @@ not draw):
     cover, `rim_left` how much of the register's rim the cut-outs leave (EXO-983);
   * `cup(E)`: the second body, its record checked against the drawn cup and the end link's pad
     (`cup_problems`): its radius and z range the pieces', every screw over a pad insert of its
-    thread with its seat in the cup, every insert and the dowel in the pad's material (a pocket
+    thread with its seat in the cup, its clearance hole and counterbore sized for its screw
+    (common.fasteners, EXO-1001), every insert and the dowel in the pad's material (a pocket
     over every rotor screw head, `pocket_clears`, is rule 5's: the cup on a screw head).
 """
 import collections
@@ -41,7 +42,7 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon
 
 from .boundary import _points, mount_pieces
-from .fasteners import insert_of
+from .fasteners import CLEARANCE_D_MM, HEAD_D_MM, insert_of
 from .material import stacked_contact
 from .module import DOC_BORE_R, DOC_MODULE, M3_HEAD_H, M3_HEAD_R
 from .validate import finite
@@ -393,6 +394,19 @@ def cup_problems(E, cp):
         elif ins.thread != s.thread:
             out.append('the screw at (%.2f, %.2f) is %s, its insert %s'
                        % (s.x, s.y, s.thread, ins.thread))
+        if s.thread not in CLEARANCE_D_MM:
+            out.append('the screw at (%.2f, %.2f) is %r, a thread the checker does not size'
+                       % (s.x, s.y, s.thread))
+        else:
+            if 2.0 * s.through_r < CLEARANCE_D_MM[s.thread] - 1e-6:
+                out.append('the screw at (%.2f, %.2f) passes a hole %.3f mm across: an %s needs '
+                           '%.1f (ISO 273 fine clearance)' % (s.x, s.y, 2.0 * s.through_r,
+                                                              s.thread,
+                                                              CLEARANCE_D_MM[s.thread]))
+            if 2.0 * s.cbore_r < HEAD_D_MM[s.thread] - 1e-6:
+                out.append('the screw at (%.2f, %.2f) seats in a counterbore %.3f mm across: an '
+                           '%s head is %.1f (ISO 4762)' % (s.x, s.y, 2.0 * s.cbore_r, s.thread,
+                                                          HEAD_D_MM[s.thread]))
         if not body.buffer(-s.through_r).contains(Point(s.x, s.y)):
             out.append('the screw at (%.2f, %.2f) is not through the cup\'s material'
                        % (s.x, s.y))

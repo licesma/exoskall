@@ -307,6 +307,8 @@ counted under.
   (holes), `R2c flange holes not at the pattern` (holes, need, worst_off_mm, tol_mm),
   `R2c flange hole not the thread's size` (holes, d_mm, tol_mm),
   `R2c hole shallower than the robot's` (holes, depth_mm, need_mm),
+  `R2c hole depth not given` (holes; NOT CHECKED: a missing depth does not pass by absence,
+  EXO-1001),
   `R2c radial hole not drilled` (holes),
   `R2c flange hole not in material` (holes), `R2c pin hole not at its place` (off_mm, tol_mm;
   missing: None), `R2c pin hole not the pin's size` (d_mm, pin_d_mm, lo_mm, hi_mm),
@@ -348,6 +350,9 @@ face's centre).
 - Plan level: whether the Fusion path builds the end link.
 - The encoder offset itself: 2b asks for a physical reference; the offset is read on the built
   arm. An index notch is judged as drawn, not as cut; its stator mark is not in exo-joint.md.
+  A notch needs its stator mark (EXO-1001): the notch turns with its link and the documented
+  stator has no fixed mark of its own, so a notch whose record draws no mark is no zero
+  reference (`R2b no zero reference`; the gen-v3 and gen-v4 notches drew none).
 - A part of the interface the corpus gives at low confidence or not at all; a blank face's
   clocking where the corpus records no interface; the size of a hole whose thread the table
   does not hold (M8) or that has neither thread nor diameter (YAM's radial holes); a drilled

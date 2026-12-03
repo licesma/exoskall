@@ -109,6 +109,8 @@ REASONS = {
         'PRINT_ALLOWANCE_MM',
     'R2c hole shallower than the robot\'s': 'a drilled hole is shallower than the robot\'s '
         'recorded depth (the tool\'s bolts are sized for it)',
+    'R2c hole depth not given': 'NOT CHECKED: a drilled hole gives no depth where the robot '
+        'records one (EXO-1001: it does not pass by absence)',
     'R2c radial hole not drilled': 'a radial hole the corpus records (into the side of a hub) is '
         'not drilled at its place and height',
     'R2c flange hole not in material': 'a drilled hole (or the pin hole) is not wholly inside '

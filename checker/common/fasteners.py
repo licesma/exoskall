@@ -17,6 +17,11 @@ table's 8.0. M2.5 is left out: its bore is M3's, so a bore could not tell the tw
 NUT_HEIGHT_MM: the height m (max) of the ISO 4032 regular hexagon nut of each thread (ISO
 4032:2012, Table 1): a screw that engages its insert at least this far holds as a standard nut
 does.
+
+CLEARANCE_D_MM: the fine series clearance hole of each thread (ISO 273:1979, Table 1), the
+least a screw passes through; HEAD_D_MM: the head diameter dk (max) of the ISO 4762 socket head
+cap screw (ISO 4762:2004, Table 1), the least a counterbore holds (EXO-1001: a cup screw drawn
+through a 0.02 mm hole passed).
 """
 import collections
 
@@ -30,6 +35,8 @@ INSERTS = {'M2': Insert(3.2, 3.0, 1.3),
 INSERT_BORE_TOL_MM = 0.2      # a bore within this of its thread's insert bore takes the insert,
                               # either side (provisional, as the bore: EXO-962)
 NUT_HEIGHT_MM = {'M2': 1.6, 'M3': 2.4, 'M4': 3.2, 'M5': 4.7, 'M6': 5.2}
+CLEARANCE_D_MM = {'M2': 2.2, 'M3': 3.2, 'M4': 4.3, 'M5': 5.3, 'M6': 6.4}
+HEAD_D_MM = {'M2': 3.8, 'M3': 5.5, 'M4': 7.0, 'M5': 8.5, 'M6': 10.0}
 
 
 def insert_of(thread):

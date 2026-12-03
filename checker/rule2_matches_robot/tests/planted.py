@@ -84,7 +84,9 @@ def drilled(key):
         E['mount']['holes'] = [{'x': 25.0 * math.cos(math.radians(pin + 45.0 * k)),
                                 'y': 25.0 * math.sin(math.radians(pin + 45.0 * k)), 'r': 4.05}
                                for k in range(1, 8)]
-    return d
+    for h in E['mount'].get('holes') or []:
+        h.setdefault('depth', 10.0)        # as deep as generator v5 drills (EXO-1001: a missing
+    return d                               # depth on an ISO flange hole is NOT CHECKED)
 
 
 def drilled_panda():

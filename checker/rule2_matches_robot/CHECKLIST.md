@@ -113,3 +113,5 @@ test_gripper_mount.py, test_check.py (README "The checks of this rule").
   the ISO 9409-1 pin table holds sizes 40 and 50 only (the standard was not read).
 
 - **R2-72** (owner 2026-12-02, EXO-988) the mount generated on ISO 9409-1 flanges only: UR5e's card says `generated (ISO 9409-1)` and its face left blank fails; Gen3 (a maker flange) left blank passes, `manual adapter`, its interface reported (`would_not_match`, the proposed MANUAL_FACE_MIN_MM2); Gen3's face 5 mm off its place or 10 deg tilted fails. The full checks R2-49 to R2-71 run on non-ISO arms with their corpus kind planted as ISO.
+- **R2-73** (Codex EXO-993, EXO-1001) a missing depth on an ISO flange hole does not pass by absence: UR5e's four M6 bores with their depths deleted are NOT CHECKED, `R2c hole depth not given`.
+- **R2-74** (Codex EXO-993, EXO-1001) a notch needs its stator mark: Gen3's notches with their marks deleted fail `R2b no zero reference` (the record draws no stator mark).

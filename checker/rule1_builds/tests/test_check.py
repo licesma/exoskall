@@ -197,6 +197,16 @@ class GenV5(RuleOneTest):
         arm.model.link_parts[id(L)].append(part)
         self.assertFailsWith(check(arm), LANDING, 'A3.buttress')
 
+    def test_R1_74_a_cups_screw_holes_take_its_screws(self):
+        # Codex EXO-993 (EXO-1001): M3 cup screws drawn through 0.02 mm holes into 0.04 mm
+        # counterbores passed; each hole is now held to its thread's clearance and head
+        d = stored_dump('vx300s', 'gen-v5')
+        for s in d['end_link']['mount']['second_body']['screws']:
+            s.update(through_r=0.01, cbore_r=0.02)
+        r = judge(d)
+        self.assertFailsWith(r, 'R1 plan record invalid', 'ISO 273 fine clearance')
+        self.assertFailsWith(r, 'R1 plan record invalid', 'ISO 4762')
+
     def test_R1_73_a_cup_is_a_second_body_seated_on_its_pad(self):
         for key in ('so101', 'vx300s'):
             self.assertPasses(judge(stored_dump(key, 'gen-v5')))

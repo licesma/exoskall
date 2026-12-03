@@ -42,6 +42,7 @@ CODE_MAP = {
     # EXO-965: the tool interface's parts (scorer-3 judged none of them)
     'R2c hole shallower than the robot\'s': 'R2 no end mount',
     'R2c radial hole not drilled': 'R2 no end mount',
+    'R2c hole depth not given': 'R2 no end mount',
     'R2c pin hole shallower than the robot\'s': 'R2 no end mount',
     'R2c pin not drawn': 'R2 no end mount',
     'R2c register not reproduced': 'R2 no end mount',

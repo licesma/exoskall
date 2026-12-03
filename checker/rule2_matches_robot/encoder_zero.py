@@ -146,10 +146,12 @@ def stator_mark_problem(index, turn_deg):
     EXO-916 3) is drawn where the notch reads it: at the notch's angle in the module frame (its
     record's angle turned by the rotor position its part sits in) within MARK_AGREE_DEG, cutting
     the stator's rim (r_in < the stator's radius <= r_out, a width over 0) within the stator's
-    z range; or when the record states no mark (a gen-v3 or gen-v4 notch: stated, not judged)."""
+    z range. A notch without a mark is no reference (EXO-1001): the notch turns with its link,
+    and the documented module's stator carries no fixed mark of its own to read it against."""
     mark = index.get('stator_mark')
     if mark is None:
-        return None
+        return ('the record draws no stator mark: the notch turns with its link and nothing '
+                'fixed on the stator reads it')
     if not isinstance(mark, dict):
         return 'its stator mark is not a record (%r)' % (mark,)
     v = dict((k, finite(mark.get(k))) for k in ('angle_deg', 'r_in', 'r_out', 'width'))

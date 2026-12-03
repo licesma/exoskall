@@ -576,8 +576,9 @@ def interface_holes(face, iface, drilled, at, found):
                    'are sized for it)' % (len(shallow), got, want), holes=len(shallow),
                    depth_mm=got, need_mm=want)
     if deep_unknown:
-        found.not_covered.append('the depth of %d drilled holes: the dump gives none'
-                                 % deep_unknown)
+        found.cannot_judge('R2c hole depth not given', '%d drilled holes give no depth where the '
+                           'robot records one: a missing depth does not pass by absence '
+                           '(EXO-1001)' % deep_unknown, holes=deep_unknown)
     radial_holes(radial, drilled, at, found)
     return False
 

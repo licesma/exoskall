@@ -8,7 +8,7 @@ import re
 import tempfile
 import unittest
 
-from checker.common.testing import arm_of, judged_against, stored_arm
+from checker.common.testing import arm_of, judged_against, stored_arm, stored_dump
 from checker.rule2_matches_robot import check
 from checker.rule2_matches_robot.tests.planted import (
     checked, codes, codes_of, fixture_arm, link, panda_with_end_link, stored_dump, texts,
@@ -20,7 +20,9 @@ NO_CONTACT = 'R2b stop has no contact angle'
 NOT_SOLID = 'R2b stop is not a solid'
 DETACHED = 'R2b stop not attached'
 PAD_NOTCH = {'angle_deg': 0.0, 'kind': 'a notch on the pad rim', 'r_in': 19.0, 'r_out': 40.0,
-             'width': 1.0, 'z': [0.0, 8.0]}           # drawn: cuts any pad rim from r 19 to 40
+             'width': 1.0, 'z': [0.0, 8.0],           # drawn: cuts any pad rim from r 19 to 40
+             'stator_mark': {'angle_deg': 0.0, 'r_in': 25.5, 'r_out': 27.5, 'width': 2.0,
+                             'z': [-6.0, -4.0]}}      # and the stator mark it reads (EXO-1001)
 
 
 def urdf_without_limit(base, joint):
@@ -247,6 +249,19 @@ class Notch(unittest.TestCase):
         r = check(without_interface(d, 'yam'))
         self.assertEqual(r.verdict, 'pass', codes(r))
         self.assertIn('index notch of end_A6', joint_row(r, 'A6')['zero_reference'])
+
+    def test_R2_74_a_notch_needs_its_stator_mark(self):
+        # Codex EXO-993 (EXO-1001): Gen3's stator marks deleted passed on the notches alone; a
+        # notch turns with its link and the documented stator has no fixed mark of its own
+        d = stored_dump('kinova_gen3', 'gen-v5')
+        for part in d['links'] + [d['end_link']]:
+            if part.get('index'):
+                part['index'].pop('stator_mark', None)
+        r = check(arm_of(d, 'kinova_gen3'))
+        self.assertEqual(r.verdict, 'fail')
+        self.assertIn('R2b no zero reference', r.codes)
+        self.assertTrue(all('draws no stator mark' in x.text for x in r.reasons
+                            if x.code == 'R2b no zero reference'))
 
     def test_R2_70_the_notch_and_its_stator_mark(self):
         # generator v5 (EXO-916 3): Gen3's continuous joints A1, A3, A5 and its end link A7 are
