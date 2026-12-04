@@ -171,6 +171,8 @@ def main(argv=None):
     ap.add_argument('--dump', default=DUMP)
     ap.add_argument('--side', type=float, default=195.0, help='deg about the tool axis, in the tool frame')
     ap.add_argument('--behind', type=float, default=0.0, help='cuff mid-plane behind the tool face, mm')
+    ap.add_argument('--open-deg', type=float, default=0.0,
+                    help='turn the hook this far about its hinge pin (positive opens; the ratchet steps 3 deg)')
     ap.add_argument('--no-render', action='store_true')
     ap.add_argument('--no-forearm', action='store_true', help='leave out the optional forearm shape')
     a = ap.parse_args(argv)
@@ -193,7 +195,7 @@ def main(argv=None):
     parts.append(('cuff lug on end_A6', 'cuff_mount', 'link', apply(M, V), T,
                   'drawn: 01\'s ear (2 prongs 6 mm round a 28 mm slot, 2x O4.5 20.2 apart) on a base on the end '
                   'link\'s cylinder; printed with the end link'))
-    for n, lab, Vq, Tq in CF.cuff_pieces_world(d, cuff, pl):
+    for n, lab, Vq, Tq in CF.cuff_pieces_world(d, cuff, pl, a.open_deg):
         parts.append(('cuff 07 %s' % lab, 'cuff', 'link', apply(M, Vq), Tq, 'mesh of 07_wrist_clamp_v12 body %r' % n))
     for name, s in fasteners_C(cuff):
         V, T = mesh_of(s)
@@ -271,12 +273,20 @@ def main(argv=None):
                          'mesh_closed': str(sh.m[new_idx[k]].status()).endswith('NoError'), 'source': src,
                          'optional': bool(sub)})
     dist = CF.cuff_centre_distances(cuff, pl)
+    pitch, engaged = cuff.ratchet_pitch()
+    opening = {'open_deg': a.open_deg, 'hinge_yz_in_C_mm': list(cuff.hinge_yz()), 'ratchet_pitch_deg': pitch,
+               'hook_lock_overlap_as_drawn_mm3': engaged,
+               'is_ratchet_position': bool(pitch and abs(a.open_deg / pitch - round(a.open_deg / pitch)) < 1e-6),
+               'moves': 'the hook turns about its hinge pin; the shells carry the hanging holes and stay; the lock, '
+                        'button and spring sit in the shells and stay (the pawl meets the hook as drawn at every '
+                        'ratchet position); the hinge screw is the pin',
+               'opening': cuff.opening_at(a.open_deg) if a.open_deg else cuff.opening}
     rec = {'units': 'mm', 'frame': inv.get('frame', 'robot URDF world'), 'pose_deg': inv.get('pose_deg'),
            'scene_inventory': inv_path, 'dump': D.dump_ref(d['_path']), 'dump_sha256': CF.sha256(a.dump),
            'placement': dict(pl.as_dict(), hole_r_used_mm=CF.least_hole_r(cuff) if pl.hole_r_mm is None else pl.hole_r_mm,
                              side_frame='tool frame T (the gripper frame: +x across the jaws, +y down at q = 0, +z out '
                                         'of the face); side 180 is world +y at the scene pose'),
-           'distance_tool_face_to_cuff_centre': dist,
+           'distance_tool_face_to_cuff_centre': dist, 'cuff_opening': opening,
            'alternative_01_on_adapter': CF.adapter_01_distance(cuff),
            'world_from_exo_A6_mm': W_A6.tolist(), 'world_from_tool_mm': W_T.tolist(),
            'world_from_cuff_C_mm': W_C.tolist(),
@@ -317,7 +327,7 @@ def main(argv=None):
             if not os.path.isfile(cp):
                 continue
             cam = json.load(open(cp))
-            for tag, new, close in (('palette', base, None), ('palette_close', base, centre),
+            for tag, new, close in (('palette', base, None), ('palette_close', base, centre), ('orange', hi, None),
                                     ('orange_close', hi, centre), ('forearm', base + arm, None)):
                 if tag == 'forearm' and not arm:
                     continue

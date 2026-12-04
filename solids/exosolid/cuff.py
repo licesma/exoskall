@@ -89,6 +89,34 @@ def _circles(mesh, origin, normal, d_lo, d_hi):
     return out
 
 
+def _opening(meshes, x0, x1, n=41):
+    """The cuff's opening seen along x: the largest hole of the union of every body's sections
+    across the width (shapely). Returns (polygon, inscribed centre y, z, numbers)."""
+    import shapely
+    from shapely.geometry import Polygon, Point
+    from shapely.ops import unary_union
+    polys = []
+    for x in np.linspace(x0 + 0.2, x1 - 0.2, n):
+        for g in meshes:
+            sec = g.section(plane_origin=[x, 0, 0], plane_normal=[1, 0, 0])
+            for lp in (sec.discrete if sec is not None else []):
+                p = Polygon(lp[:, 1:3]).buffer(0)
+                if p.area > 1.0:
+                    polys.append(p)
+    U = unary_union(polys)
+    holes = sorted([Polygon(r) for g in getattr(U, 'geoms', [U]) for r in g.interiors], key=lambda p: -p.area)
+    if not holes:
+        raise ValueError('the cuff shows no closed opening along x')
+    op = holes[0]
+    mic = shapely.maximum_inscribed_circle(op, 0.01)
+    cy, cz = mic.coords[0]
+    r_in = Point(mic.coords[0]).distance(Point(mic.coords[1]))
+    b = op.bounds
+    return op, cy, cz, {'inscribed_d_mm': 2.0 * r_in, 'area_mm2': op.area, 'perimeter_mm': op.length,
+                        'equal_area_d_mm': 2.0 * math.sqrt(op.area / math.pi),
+                        'extent_y_mm': b[2] - b[0], 'extent_z_mm': b[3] - b[1]}
+
+
 class Cuff(object):
     """The cuff and its hanging interface, measured. Lengths mm, in C unless named."""
 
@@ -105,35 +133,12 @@ class Cuff(object):
 
     # ---- measurement ----
     def _measure(self, bodies, h):
-        import shapely
-        from shapely.geometry import Polygon, Point
-        from shapely.ops import unary_union
         allv = np.vstack([g.vertices for _n, g in bodies])
         x0, x1 = float(allv[:, 0].min()), float(allv[:, 0].max())
-        # the opening seen along x: the hole of the union of every body's sections across the width
-        polys = []
-        for x in np.linspace(x0 + 0.2, x1 - 0.2, 41):
-            for _n, g in bodies:
-                sec = g.section(plane_origin=[x, 0, 0], plane_normal=[1, 0, 0])
-                for lp in (sec.discrete if sec is not None else []):
-                    p = Polygon(lp[:, 1:3]).buffer(0)
-                    if p.area > 1.0:
-                        polys.append(p)
-        U = unary_union(polys)
-        holes = sorted([Polygon(r) for g in getattr(U, 'geoms', [U]) for r in g.interiors], key=lambda p: -p.area)
-        if not holes:
-            raise ValueError('the cuff shows no closed opening along x')
-        op = holes[0]
-        mic = shapely.maximum_inscribed_circle(op, 0.01)
-        cy, cz = mic.coords[0]
-        r_in = Point(mic.coords[0]).distance(Point(mic.coords[1]))
+        op, cy, cz, self.opening = _opening([g for _n, g in bodies], x0, x1)
+        self.opening['as_drawn'] = 'the hook at the ratchet position the Fusion assembly holds'
         self.origin_src = np.array([0.5 * (x0 + x1), cy, cz])
         o = self.origin_src
-        b = op.bounds
-        self.opening = {'inscribed_d_mm': 2.0 * r_in, 'area_mm2': op.area, 'perimeter_mm': op.length,
-                        'equal_area_d_mm': 2.0 * math.sqrt(op.area / math.pi),
-                        'extent_y_mm': b[2] - b[0], 'extent_z_mm': b[3] - b[1],
-                        'as_drawn': 'the hook at the ratchet position the Fusion assembly holds'}
         self.width = x1 - x0
         self.pieces = []
         for n, g in bodies:
@@ -203,6 +208,52 @@ class Cuff(object):
         cb = [c for c, _dd in _circles(g, [0.45 * self.width, 0, 0], [1, 0, 0], 7.5, 8.5)]
         head_plus_x = all(any(math.hypot(c[1] - y, c[2] - z) < 1.0 for c in cb) for y, z in out)
         return sorted(out), head_plus_x
+
+    # ---- opening the cuff the way it opens ----
+    def hinge_yz(self):
+        """The hook's hinge pin: the cuff's own M4 hole farthest from the hanging holes."""
+        return min(self.screw_holes()[0], key=lambda h: h[0])
+
+    def hook_turn(self, open_deg):
+        """4x4 in C: the hook turned `open_deg` about its hinge pin (C x through the hinge hole);
+        positive opens (measured: the opening grows). The shells carry the hanging holes and stay;
+        the lock, button and spring sit in the shells and stay."""
+        import trimesh
+        y, z = self.hinge_yz()
+        return trimesh.transformations.rotation_matrix(math.radians(open_deg), [1, 0, 0], [0, y, z])
+
+    def posed_pieces(self, open_deg=0.0):
+        out = []
+        for n, lab, g in self.pieces:
+            if lab == 'hook' and open_deg:
+                g = g.copy()
+                g.apply_transform(self.hook_turn(open_deg))
+            out.append((n, lab, g))
+        return out
+
+    def opening_at(self, open_deg):
+        x0, x1 = -0.5 * self.width, 0.5 * self.width
+        return _opening([g for _n, _l, g in self.posed_pieces(open_deg)], x0, x1)[3]
+
+    def ratchet_pitch(self, step=0.25, upto=8.0):
+        """The hook's ratchet pitch (deg): the first turn past 1 deg where the hook meets the lock
+        as it does as drawn (manifold3d overlap within 1 percent), i.e. the pawl in the next tooth."""
+        import manifold3d as mf
+
+        def man(g):
+            m = mf.Mesh64(vert_properties=np.ascontiguousarray(g.vertices, float),
+                          tri_verts=np.asarray(g.faces, np.uint64), tolerance=1e-5)
+            m.merge()
+            return mf.Manifold(m)
+        pc = dict((lab, g) for _n, lab, g in self.pieces)
+        lock = man(pc['lock'])
+        rest = (man(pc['hook']) ^ lock).volume()
+        for a in np.arange(1.0 + step, upto + 1e-9, step):
+            g = pc['hook'].copy()
+            g.apply_transform(self.hook_turn(a))
+            if abs((man(g) ^ lock).volume() - rest) <= 0.01 * rest:
+                return float(a), rest
+        return None, rest
 
     # ---- what the cuff needs from the ear ----
     def hole_y(self):
@@ -392,7 +443,8 @@ def ear_solid(d, cuff, placements):
     return G.place(G.single_solid(ear_T), frame_T(d))
 
 
-def cuff_pieces_world(d, cuff, pl):
-    """[(body name, label, V world mm at q = 0, T)] of the cuff's bodies at this placement."""
+def cuff_pieces_world(d, cuff, pl, open_deg=0.0):
+    """[(body name, label, V world mm at q = 0, T)] of the cuff's bodies at this placement, the
+    hook turned `open_deg` about its hinge."""
     R, t = world_from_C(d, cuff, pl)
-    return [(n, lab, g.vertices.dot(R.T) + t, np.asarray(g.faces)) for n, lab, g in cuff.pieces]
+    return [(n, lab, g.vertices.dot(R.T) + t, np.asarray(g.faces)) for n, lab, g in cuff.posed_pieces(open_deg)]
