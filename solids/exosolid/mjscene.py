@@ -26,6 +26,9 @@ photos of the printed device (~/Downloads/yam_v3.png, yam_exo.png). It is NOT a 
 (EXO-1095: none exists). The column top meets the A1 stator underside; the XL330 below the stator
 is left inside the solid column (visual overlap accepted, the column is not hollow).
 
+COLOURS (EXO-1099): the robot and both grippers in the real YAM's colours, Menagerie i2rt_yam's black and
+white (exosolid.yam_colors, white shells of link2 and link3 from yam/yam_colors.npz); the exo stays green.
+
 MuJoCo does the URDF reading, the model merge (MjSpec attach), the kinematics and the viewer; ours
 is the layout, the placeholder base and the demo trajectory.
 """
@@ -88,7 +91,36 @@ def _urdf_spec(gripper_only=False):
     ext = ET.Element('mujoco')     # MuJoCo's URDF extension: URDF defaults would drop the visual-only geoms
     ET.SubElement(ext, 'compiler', discardvisual='false', fusestatic='false')
     root.insert(0, ext)
-    return mujoco.MjSpec.from_string(ET.tostring(root, encoding='unicode'))
+    spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding='unicode'))
+    paint(spec)
+    return spec
+
+
+def paint(spec):
+    """The real YAM's colours (EXO-1099, exosolid.yam_colors): everything black but the white shells of
+    link2 and link3, whose single URDF mesh is split here into a white and a black mesh by the stored
+    per-face masks (yam/yam_colors.npz). Same frame, same geom pose: nothing moves."""
+    import mujoco
+    from . import yam_colors as C
+    for g in spec.geoms:
+        g.rgba = C.BLACK
+    if not all(n in [b.name for b in spec.bodies] for n in C.SPLIT):
+        return
+    masks = C.load_masks()
+    for link, white in masks.items():
+        g = [g for g in spec.geoms if g.parent.name == link][0]
+        body, pos, quat, old = g.parent, list(g.pos), list(g.quat), spec.mesh(g.meshname)
+        keep = dict(contype=g.contype, conaffinity=g.conaffinity, group=g.group, density=g.density)
+        v, f = C.stl(old.file)
+        assert len(f) == len(white), '%s.stl does not match yam/yam_colors.npz' % link
+        spec.delete(g)
+        spec.delete(old)
+        for part, sel, rgba in (('white', white, C.WHITE), ('black', ~white, C.BLACK)):
+            m = spec.add_mesh(name='%s_%s' % (link, part), uservert=v.ravel().tolist(),
+                              userface=f[sel].ravel().tolist())
+            m.inertia = mujoco.mjtMeshInertia.mjMESH_INERTIA_SHELL
+            body.add_geom(name='%s_%s' % (link, part), type=mujoco.mjtGeom.mjGEOM_MESH, meshname=m.name,
+                          pos=pos, quat=quat, rgba=rgba, **keep)
 
 
 def robot_spec():

@@ -69,6 +69,20 @@ class Scene(unittest.TestCase):
                 T = np.linalg.inv(self.pose('exo/exo_A6')) @ off @ self.pose('gripper')
                 self.assertLess(np.abs(T - M.T_EXO_A6_FROM_GRIPPER).max(), 1e-9)
 
+    def test_colors(self):
+        """EXO-1099: the YAM and both grippers black but the white shells of link2 and link3; the exo's printed
+        parts keep their green."""
+        from exosolid import yam_colors as C
+        for g in range(self.m.ngeom):
+            name, body = self.m.geom(g).name, self.m.body(self.m.geom_bodyid[g]).name
+            rgba = self.m.geom_rgba[g].tolist()
+            if body in M.ROBOT_BODIES + M.GRIPPER_LINKS + ['base'] or body.startswith('exo/' + M.EXO_TOOL):
+                np.testing.assert_allclose(rgba, C.WHITE if name.endswith('_white') else C.BLACK, atol=1e-6, err_msg=name or body)
+            elif body.startswith('exo/') and not name.startswith('exo/placeholder'):
+                np.testing.assert_allclose(rgba, [0.42, 0.52, 0.32, 1.0], atol=1e-6, err_msg=name)
+        self.assertEqual(sorted(n for n in (self.m.geom(g).name for g in range(self.m.ngeom)) if n.endswith('_white')),
+                         ['link2_white', 'link3_white'])
+
     def test_clamp(self):
         q = np.array([-2.61, 0.5, 0.5, 0.0, 0.0, 0.0])      # robot joint1 past the exo's A1 stop (-148.75 deg)
         self.frames(q)
