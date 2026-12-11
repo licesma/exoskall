@@ -83,6 +83,27 @@ class Scene(unittest.TestCase):
         self.assertEqual(sorted(n for n in (self.m.geom(g).name for g in range(self.m.ngeom)) if n.endswith('_white')),
                          ['link2_white', 'link3_white'])
 
+    def test_demo_exo_leads(self):
+        """EXO-1101: in the demo the exo is the leader (it sits on the trajectory, kinematic), the robot's
+        actuators target the exo's angles of FOLLOW_DELAY ago and the robot tracks them; the loop closes."""
+        P, eps = M.DEMO_PERIOD, 1e-6
+        np.testing.assert_allclose(M.demo_pose(0.0), M.demo_pose(P - 1e-9), atol=1e-9)
+        np.testing.assert_allclose(M.demo_pose(eps) - M.demo_pose(-eps), 0.0, atol=1e-9)   # at rest at the seam
+        lo, hi = self.ix[3], self.ix[4]
+        for t in np.linspace(0.0, P, 200):
+            self.assertTrue(np.all(M.demo_q(t) > lo + 0.1) and np.all(M.demo_q(t) < hi - 0.1), t)
+        m = M.build(gap=M.DEMO_GAP)
+        d, ix = mujoco.MjData(m), M.ids(m)
+        M.demo_start(m, d, ix)
+        err = 0.0
+        while d.time < 6.0:          # home, the reach and the lowering over the desk
+            M.demo_step(m, d, ix)
+            np.testing.assert_allclose(d.qpos[ix[1]], M.demo_q(d.time), atol=1e-12)
+            np.testing.assert_allclose(d.ctrl[:6], M.demo_q(d.time - m.opt.timestep - M.FOLLOW_DELAY), atol=1e-9)
+            err = max(err, np.abs(d.qpos[ix[0]] - d.ctrl[:6]).max())
+        self.assertLess(err, 0.05)
+        self.assertGreater(np.abs(d.qpos[ix[0]] - d.qpos[ix[1]]).max(), 0.0)
+
     def test_clamp(self):
         q = np.array([-2.61, 0.5, 0.5, 0.0, 0.0, 0.0])      # robot joint1 past the exo's A1 stop (-148.75 deg)
         self.frames(q)
