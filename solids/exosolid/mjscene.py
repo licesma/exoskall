@@ -29,6 +29,9 @@ is left inside the solid column (visual overlap accepted, the column is not holl
 COLOURS (EXO-1099): the robot and both grippers in the real YAM's colours, Menagerie i2rt_yam's black and
 white (exosolid.yam_colors, white shells of link2 and link3 from yam/yam_colors.npz); the exo stays green.
 
+STAGE (EXO-1100): both stand on a grey desk 0.75 m high over a dark floor with a light 1 m grid, soft
+lighting, a three-quarter free camera and named cameras 'both', 'robot', 'exo' (see stage()).
+
 MuJoCo does the URDF reading, the model merge (MjSpec attach), the kinematics and the viewer; ours
 is the layout, the placeholder base and the demo trajectory.
 """
@@ -71,7 +74,24 @@ EXO_LIFT = PLATE_T + COLUMN_H - STATOR_UNDERSIDE_Z   # exo_base origin above the
 # Powell from the best 8, EXO-1098): robot 0.799 m, exo 0.799 m (the gripper is the farthest part of both),
 # sum 1.598 m, so at 1.65 m the two can never overlap (EXO-1097 had 1.45 m without the gripper).
 EXO_GAP = 1.65
-EXO_OFFSET = np.array([EXO_GAP, 0.0, EXO_LIFT])
+EXO_OFFSET = np.array([EXO_GAP, 0.0, EXO_LIFT])   # exo_base origin from the robot's base origin
+
+# Tabletop stage (EXO-1100, the owner's reference figure): both stand on a grey desk at desk height, its back
+# edge just behind the two bases, over a dark floor with a light 1 m grid. Look only: the desk and floor
+# collide with nothing (contacts are off).
+TABLE_H = 0.75                          # table top above the floor (m); robot base and exo plate stand on it
+TABLE_X = (-0.60, EXO_GAP + 0.40)       # along the arms' line, room for both reaching -x
+TABLE_Y = (-0.62, 0.22)                 # bases 0.22 m from the back edge, the working side towards -y
+TABLE_T = 0.04                          # top thickness; its edges are rounded with radius TABLE_T / 2
+TABLE_RGBA = [0.60, 0.60, 0.61, 1.0]
+FLOOR_RGB = [0.13, 0.13, 0.14]
+GRID_RGB = [0.55, 0.55, 0.57]
+# Named cameras (target, distance, azimuth deg, elevation deg), switchable in the viewer's Rendering panel.
+CAMERAS = {
+    'both': ([EXO_GAP / 2, -0.05, TABLE_H + 0.22], 2.3, 76.0, -34.0),
+    'robot': ([-0.05, -0.05, TABLE_H + 0.32], 1.65, 58.0, -26.0),
+    'exo': ([EXO_GAP - 0.05, -0.05, TABLE_H + 0.36], 1.65, 58.0, -26.0),
+}
 
 
 def _urdf_spec(gripper_only=False):
@@ -147,6 +167,81 @@ def exo_spec(urdf=EXO_URDF):
     return spec
 
 
+def _look(target, distance, azimuth, elevation):
+    """Camera position and quaternion of MuJoCo's free camera with these lookat, distance, azimuth, elevation."""
+    import mujoco
+    a, e = np.radians(azimuth), np.radians(elevation)
+    fwd = np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+    pos = np.asarray(target, float) - distance * fwd
+    z = -fwd
+    x = np.cross([0.0, 0.0, 1.0], z)
+    x /= np.linalg.norm(x)
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, np.column_stack([x, np.cross(z, x), z]).flatten())
+    return pos.tolist(), quat.tolist()
+
+
+def stage(spec):
+    """The tabletop look (EXO-1100) with MuJoCo's standard means: a light grey gradient skybox, a dark floor
+    plane whose builtin texture is marked on its edges (one light line per 1 m tile), a matte grey desk (box top,
+    edges rounded by cylinders and corner spheres, on an inset box to the floor), soft light from a large
+    overhead spot with 8k shadow maps, a directional fill and a dim headlight, and the named cameras."""
+    import mujoco
+    T, G = mujoco.mjtTexture, mujoco.mjtGeom
+    vis = spec.visual
+    vis.global_.offwidth, vis.global_.offheight = 1600, 1000
+    vis.quality.shadowsize, vis.quality.offsamples = 8192, 8
+    vis.headlight.ambient, vis.headlight.diffuse, vis.headlight.specular = [0.32] * 3, [0.22] * 3, [0.0] * 3
+    vis.map.shadowclip, vis.map.shadowscale, vis.map.haze = 0.8, 0.7, 0.25
+    vis.rgba.haze = [0.62, 0.63, 0.65, 1.0]
+    spec.add_texture(name='sky', type=T.mjTEXTURE_SKYBOX, builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
+                     rgb1=[0.93, 0.93, 0.94], rgb2=[0.70, 0.71, 0.73], width=512, height=3072)
+    spec.add_texture(name='floor', type=T.mjTEXTURE_2D, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
+                     rgb1=FLOOR_RGB, rgb2=FLOOR_RGB, mark=mujoco.mjtMark.mjMARK_EDGE, markrgb=GRID_RGB,
+                     width=400, height=400)
+    spec.add_material(name='floor', textures=['', 'floor'], texrepeat=[1, 1], texuniform=True,
+                      specular=0.05, shininess=0.05, reflectance=0.0)
+    # The desk top: a grey with a faint speckle, the reference's slightly rough matte finish.
+    spec.add_texture(name='desk', type=T.mjTEXTURE_2D, builtin=mujoco.mjtBuiltin.mjBUILTIN_FLAT,
+                     rgb1=TABLE_RGBA[:3], rgb2=TABLE_RGBA[:3], mark=mujoco.mjtMark.mjMARK_RANDOM,
+                     markrgb=[c - 0.06 for c in TABLE_RGBA[:3]], random=0.25, width=512, height=512)
+    spec.add_material(name='desk', textures=['', 'desk'], texrepeat=[4, 4], texuniform=True,
+                      specular=0.08, shininess=0.1, reflectance=0.0)
+    spec.add_material(name='desk_side', rgba=[c * 0.85 for c in TABLE_RGBA[:3]] + [1.0],
+                      specular=0.05, shininess=0.1, reflectance=0.0)
+    wb = spec.worldbody
+    look = dict(contype=0, conaffinity=0, group=0)
+    wb.add_geom(name='floor', type=G.mjGEOM_PLANE, size=[0, 0, 0.05], material='floor', **look)
+    cx, cy = sum(TABLE_X) / 2, sum(TABLE_Y) / 2
+    hx, hy, r = (TABLE_X[1] - TABLE_X[0]) / 2, (TABLE_Y[1] - TABLE_Y[0]) / 2, TABLE_T / 2
+    z = TABLE_H - r
+    wb.add_geom(name='desk_top', type=G.mjGEOM_BOX, size=[hx - r, hy - r, r], pos=[cx, cy, z], material='desk', **look)
+    along_x, along_y = [0.7071068, 0, 0.7071068, 0], [0.7071068, 0.7071068, 0, 0]
+    for s in (-1, 1):
+        wb.add_geom(name='desk_edge_y%+d' % s, type=G.mjGEOM_CYLINDER, size=[r, hx - r, 0], quat=along_x,
+                    pos=[cx, cy + s * (hy - r), z], material='desk', **look)
+        wb.add_geom(name='desk_edge_x%+d' % s, type=G.mjGEOM_CYLINDER, size=[r, hy - r, 0], quat=along_y,
+                    pos=[cx + s * (hx - r), cy, z], material='desk', **look)
+        for t in (-1, 1):
+            wb.add_geom(name='desk_corner_%+d%+d' % (s, t), type=G.mjGEOM_SPHERE, size=[r, 0, 0],
+                        pos=[cx + s * (hx - r), cy + t * (hy - r), z], material='desk', **look)
+    inset = 0.04
+    wb.add_geom(name='desk_body', type=G.mjGEOM_BOX, size=[hx - inset, hy - inset, (TABLE_H - TABLE_T) / 2],
+                pos=[cx, cy, (TABLE_H - TABLE_T) / 2], material='desk_side', **look)
+    # Key: three wide spots high over the back left, 0.3 m apart, each a third of the light and each casting
+    # a shadow: the classic renderer's shadows are hard, three overlapping ones give a stepped penumbra (the
+    # nearest it comes to an area light). Fill from the front right, no shadow.
+    for i, (dx, dy) in enumerate([(0.0, 0.0), (0.3, 0.0), (0.15, 0.26)]):
+        wb.add_light(name='key%d' % i, type=mujoco.mjtLightType.mjLIGHT_SPOT,
+                     pos=[cx - 0.6 + dx, cy + 0.9 + dy, TABLE_H + 3.0], dir=[0.6 - dx, -0.9 - dy, -3.0], cutoff=38,
+                     exponent=2, diffuse=[0.21] * 3, specular=[0.03] * 3, castshadow=True, bulbradius=0.3)
+    wb.add_light(name='fill', type=mujoco.mjtLightType.mjLIGHT_DIRECTIONAL, pos=[cx + 1.5, cy - 2.0, TABLE_H + 2.0],
+                 dir=[-0.5, 0.8, -0.9], diffuse=[0.22] * 3, specular=[0.0] * 3, castshadow=False)
+    for name, view in CAMERAS.items():
+        pos, quat = _look(*view)
+        wb.add_camera(name=name, pos=pos, quat=quat, fovy=45.0)
+
+
 def build(exo_urdf=EXO_URDF):
     """The compiled scene (mujoco.MjModel)."""
     import mujoco
@@ -154,15 +249,8 @@ def build(exo_urdf=EXO_URDF):
     spec.compiler.autolimits = True
     spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     spec.option.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
-    spec.visual.global_.offwidth, spec.visual.global_.offheight = 1280, 960
-    wb = spec.worldbody
-    spec.add_texture(name='grid', type=mujoco.mjtTexture.mjTEXTURE_2D, builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
-                     rgb1=[0.16, 0.45, 0.5], rgb2=[0.14, 0.40, 0.45], width=512, height=512)
-    spec.add_material(name='desk', textures=['', 'grid'], texrepeat=[8, 8])
-    wb.add_geom(name='desk', type=mujoco.mjtGeom.mjGEOM_PLANE, size=[1.8, 1.5, 0.05], pos=[EXO_GAP / 2, 0, 0],
-                material='desk')
-    wb.add_light(pos=[EXO_GAP / 2, -0.5, 2.5], dir=[0, 0.2, -1], diffuse=[0.8, 0.8, 0.8], castshadow=True)
-    wb.add_light(pos=[EXO_GAP / 2, -1.8, 1.5], dir=[0, 1, -0.6], diffuse=[0.35, 0.35, 0.35], castshadow=False)
+    stage(spec)
+    spec.body('base').pos = [0.0, 0.0, TABLE_H]        # the robot's base stands on the table top
     for b in ROBOT_BODIES + GRIPPER_LINKS[1:]:
         spec.body(b).gravcomp = 1.0
     for j in JOINTS:
@@ -193,15 +281,16 @@ def build(exo_urdf=EXO_URDF):
                   pos=[0, 0, STATOR_UNDERSIDE_Z - COLUMN_H / 2], rgba=[0.08, 0.08, 0.09, 1], contype=0, conaffinity=0)
     base.add_geom(name='placeholder_plate', type=mujoco.mjtGeom.mjGEOM_BOX, size=[PLATE_HALF, PLATE_HALF, PLATE_T / 2],
                   pos=[0, 0, -EXO_LIFT + PLATE_T / 2], rgba=[0.08, 0.08, 0.09, 1], contype=0, conaffinity=0)
-    frame = wb.add_frame(pos=EXO_OFFSET.tolist())
+    frame = spec.worldbody.add_frame(pos=(EXO_OFFSET + [0.0, 0.0, TABLE_H]).tolist())
     spec.attach(exo, frame=frame, prefix='exo/')
     return spec.compile()
 
 
 def set_camera(cam):
-    """Free camera looking along +y at both arms side on, the exo right (the mouse still orbits)."""
-    cam.lookat[:] = [EXO_GAP / 2, 0.0, 0.33]
-    cam.distance, cam.azimuth, cam.elevation = 2.5, 90.0, -12.0
+    """Free camera, three-quarter from the front left looking down on the desk, both arms in frame, the exo
+    right (the mouse still orbits; the named cameras 'both', 'robot', 'exo' are in the Rendering panel)."""
+    target, cam.distance, cam.azimuth, cam.elevation = CAMERAS['both']
+    cam.lookat[:] = target
 
 
 def ids(model):
